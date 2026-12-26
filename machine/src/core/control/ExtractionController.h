@@ -116,6 +116,14 @@ class ExtractionController {
     // The setpoint of the pressure now (bar): pumpSetpoint() in a phase with a PRESSURE pump, 0 otherwise (the journal records it)
     float pressureSetpoint(uint32_t now) const;
 
+    // The user changes the pressure while the extraction runs (asked by the user 2026-12-26), PRESSURE_TURN_STEP_BAR per notch between
+    // PRESSURE_TARGET_MIN_BAR and PRESSURE_TARGET_MAX_BAR: in the copy of the profile of this extraction only, the settings and the next
+    // coffee are not concerned. Only while pressureAdjustable(): a phase that says so (ProfilePhase::adjustable), not in a pause.
+    bool pressureAdjustable() const;
+    void turnPressure(int16_t steps, uint32_t now);
+    float pressureTargetBar() const { return phase().pump.pressureBar; }   // what the setpoint goes to; only meaningful while adjustable
+    uint8_t pressureTurns() const { return pressureTurns_; }               // the turns of this phase, one at a limit too; 0: none
+
     // A manual extraction from the start (the "Manual" and "Time" profiles): the pump runs until a push, or until the duration of the
     // phase of the profile when it has one
     void startManual(uint32_t pressTime, const ShotProfile &profile);
@@ -349,6 +357,7 @@ class ExtractionController {
     float pressureRate_ = 0.0f;
     bool pressureValid_ = false;
     PhaseSetpoint setpoint_;
+    uint8_t pressureTurns_ = 0;     // see pressureTurns()
 
     WaterEnd waterEnd_;         // see waterEnding()
     bool paused_ = false;           // no water in an AUTO / profile extraction: waits for resume()

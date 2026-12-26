@@ -23,6 +23,8 @@ the cup, "pumped" ml pumped, both since the start of the phase. With a duration 
 kind, else (as with "time") as long as the phase (core/control/PhaseSetpoint.h). Another "target" is refused, and so is a ramp over the
 water that starts from a setpoint of 0: the pump would give no water, so the ramp would never move (check_ramp_start()). For the same reason
 a profile with "menu": true has none.
+"adjustable": true in a phase (not GaggiMate) lets the encoder change its pressure while it runs, for that extraction only: refused in a phase whose
+pump does not regulate a pressure. Absent = false.
 Standard library only. Keys that start with "_" are notes and are ignored, and so is the "temperature" of a phase (decided by the user
 2026-12-06: the temperature is the setting of the machine). What the machine cannot do is refused with a message, not skipped: another
 target type, an unknown transition, more phases or targets than model/ShotProfile.h holds, a duration that is not whole.
@@ -40,7 +42,7 @@ MAX_SLOT = 8  # PROFILE_SLOTS - 1 of model/Settings.h: the 9 records of each zon
 SHORT_NAME_MAX = 11  # the characters the profile screen shows (see ScreenController::selectProfile; its width is checked by test_text)
 
 EMPTY_TARGET = "{ 0, 0, 0.0f }"
-EMPTY_PHASE = ("    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { "
+EMPTY_PHASE = ("    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { "
                + ", ".join([EMPTY_TARGET] * MAX_TARGETS) + " } }")
 
 
@@ -118,7 +120,17 @@ def convert_target(target, where):
     return f"{{ {types[target['type']]}, {operators[target['operator']]}, {number(checked(target['value'], where, 'the value of a target'))} }}"
 
 
-def convert_transition(transition, where):
+def check_adjustable(phase, where):
+    """1 when the encoder may change the pressure of the phase"""
+    adjustable = phase.get("adjustable", False)
+    if not isinstance(adjustable, bool):
+        raise ValueError(f"{where}: \"adjustable\" must be true or false, not {json.dumps(adjustable)}")
+    if adjustable and not holds_pressure(phase):
+        raise ValueError(f"{where}: \"adjustable\" is only for a phase that holds a pressure")
+    return int(adjustable)
+
+
+def convert_transition(transition, where, adjustable):
     types = {"instant": "PROFILE_TRANSITION_INSTANT", "linear": "PROFILE_TRANSITION_LINEAR", "ease-in": "PROFILE_TRANSITION_EASE_IN",
              "ease-out": "PROFILE_TRANSITION_EASE_OUT", "ease-in-out": "PROFILE_TRANSITION_EASE_IN_OUT"}
     ramps = {"time": "PROFILE_RAMP_TIME", "volumetric": "PROFILE_RAMP_CUP", "pumped": "PROFILE_RAMP_PUMPED"}
@@ -133,7 +145,7 @@ def convert_transition(transition, where):
     if kind == "instant":
         duration, over = 0.0, "time"
     adaptive = 1 if transition.get("adaptive", False) else 0
-    return f"{types[kind]}, {adaptive}, {ramps[over]}, {number(duration)}"
+    return f"{types[kind]}, {adaptive}, {ramps[over]}, {adjustable}, {number(duration)}"
 
 
 def check_ramp_start(phases, index, menu=False):
@@ -180,7 +192,7 @@ def convert_phase(phase, index, before, menu=False):
     converted = [convert_target(t, where) for t in targets]
     converted += [EMPTY_TARGET] * (MAX_TARGETS - len(converted))
     return (f'    {{ "{ascii_text(phase["name"])}", {kinds[phase["phase"]]}, {1 if phase["valve"] else 0}, {int(duration)}, '
-            f'{convert_transition(phase.get("transition", {}), where)}, '
+            f'{convert_transition(phase.get("transition", {}), where, check_adjustable(phase, where))}, '
             f'{convert_pump(phase["pump"], where, before)}, {len(targets)}, {{ {", ".join(converted)} }} }}')
 
 

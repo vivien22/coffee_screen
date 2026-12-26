@@ -11,10 +11,15 @@
   A ramp that follows the water never goes back within a phase: a cup lifted from the scale or an estimate that is corrected leaves the
   setpoint where it is, until the water has passed that point again.
 
+  The target of a PRESSURE pump may be changed by the user during the phase (turn()): from there the setpoint leaves the transition of the phase,
+  or the pressure it held, and goes from where it IS to the new target at a constant speed. Never a jump, whether the ramp of the phase
+  was over or not; another turn on the way starts again from the point reached. The time is the one of the phase, so a pause stops it too.
+
   Pure logic (no Arduino): the phase, its time and the measures are given by the sequencer (test/test_phase_setpoint.cpp).
 */
 
 #pragma once
+#include <math.h>   // fabsf
 #include <stdint.h>
 #include "../../common/model/ShotProfile.h"
 #include "../pump/PumpController.h"   // PumpCommand
@@ -31,6 +36,14 @@ class PhaseSetpoint {
       start_ = phase.adaptive ? measured : last;
       waterAtStart_ = water;
       waterPart_ = 0.0f;
+      turned_ = false;
+    }
+
+    // The target of this phase (a PRESSURE pump) is about to be changed, phaseMs after its start: call it BEFORE the change
+    void turn(const ProfilePhase &phase, uint32_t phaseMs) {
+      start_ = at(phase, phaseMs, 0.0f);
+      turnedAtMs_ = phaseMs;
+      turned_ = true;
     }
 
     // The ramp of this phase follows the water, over its own length or, without one, up to the target of the phase of the same kind.
@@ -56,6 +69,9 @@ class PhaseSetpoint {
         return constantFlow;
       }
       const float target = holdsPressure(phase) ? phase.pump.pressureBar : phase.pump.flowMlPerS;
+      if (turned_) {
+        return glide(target, phaseMs);
+      }
       if (phase.transition == PROFILE_TRANSITION_INSTANT) {
         return target;
       }
@@ -75,6 +91,16 @@ class PhaseSetpoint {
     }
 
   private:
+    // From the setpoint of the last turn to the target, PRESSURE_TURN_BAR_PER_S. The time may be the one of a pass that began before the turn: signed.
+    float glide(float target, uint32_t phaseMs) const {
+      const int32_t elapsedMs = (int32_t)(phaseMs - turnedAtMs_);
+      const float way = elapsedMs > 0 ? elapsedMs * PRESSURE_TURN_BAR_PER_S / 1000.0f : 0.0f;
+      if (fabsf(target - start_) <= way) {
+        return target;
+      }
+      return target > start_ ? start_ + way : start_ - way;
+    }
+
     // The target of the phase that ends a ramp over the water without a length of its own, or 0
     static const ProfileTarget *rampTarget(const ProfilePhase &phase) {
       return phase.find(phase.rampOver == PROFILE_RAMP_CUP ? PROFILE_TARGET_VOLUMETRIC : PROFILE_TARGET_PUMPED);
@@ -96,7 +122,9 @@ class PhaseSetpoint {
       }
     }
 
-    float start_ = 0.0f;          // where the transition of the phase starts
+    float start_ = 0.0f;          // where the transition of the phase starts, or the setpoint at the last turn
+    bool turned_ = false;         // the user changed the target of this phase...
+    uint32_t turnedAtMs_ = 0;     // ...last at this time of the phase
     float waterAtStart_ = 0.0f;   // the water its ramp follows, when the phase began
     float waterPart_ = 0.0f;      // how far that ramp is (over 1: done); never goes back within the phase
 };

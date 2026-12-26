@@ -76,6 +76,7 @@ ShotProfile makeMenuProfile(const ShotProfile &source, const MenuValues &values)
     } else if (phase.kind == PROFILE_KIND_BREW && values.flowLimitMlPerS > 0.0f) {
       phase.pump.mode = PROFILE_PUMP_FLOW;
       phase.pump.flowMlPerS = values.flowLimitMlPerS;
+      phase.adjustable = 0;   // its pressure is now a ceiling that is usually not reached: a turn would do nothing that shows
     }
 
     profile.phases[profile.phaseCount++] = phase;

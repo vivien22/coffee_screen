@@ -27,6 +27,9 @@ class MachineRequests {
     // the first turn was made over the result of the last extraction. Closed too by whatever starts.
     virtual void pastCoffeesTurned(int16_t older, bool overResult) = 0;
     virtual void pastCoffeesClosed() = 0;
+    // The encoder turned that many notches while an extraction runs: its pressure, for this extraction only. Ignored when the phase does not allow
+    // it (any more): a turn is never kept for a later phase.
+    virtual void pressureTurned(int16_t steps) = 0;
     virtual void steamSwitched(bool closed) = 0;   // the steam switch moved
 
     // What the user set is validated: these settings are in force from now on. Their loss is not taken: it is the control's, which

@@ -120,7 +120,9 @@ class ScreenController {
     // "--" (fault, not filtered yet). Call it on every pass; the pressure is drawn again at most every PRESSURE_DISPLAY_MS, only when its text changes.
     // live: what runs draws the graph of its pressure (an extraction, not a flush nor a warm up): the graph, with the pressure and the
     // temperature in one row over it, in place of the two rows and of the name of the profile (asked by the user 2026-12-26).
-    void showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid, bool live = false);
+    // setpoint: bar is not the measure but the setpoint the user is turning. It looks the same (decided by the user 2026-12-26); it is drawn at once, and so
+    // is the measure that takes its place back.
+    void showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid, bool live = false, bool setpoint = false);
 
     // The settings mode (a navigation and an edit, which look the same but for the ring): the ring is the one of the mode and "Time" shows
     // its duration large. Call it on every pass.
@@ -305,6 +307,7 @@ class ScreenController {
     bool live_ = false;                 // ...and draws its graph (compact_ is true too)
     bool compact_ = false;              // something runs, with a transducer: the top of the screen is to be compact (see topWanted())
     bool pressurePresent_ = false;
+    bool setpointShown_ = false;        // the number is the setpoint, not the measure
     float pressureShown_ = 0.0f;
     bool pressureValidShown_ = false;
     int16_t pressureKey_ = -2;          // the text shown: tenths of bar, -1 = "--", -2 = none

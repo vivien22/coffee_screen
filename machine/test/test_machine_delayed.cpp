@@ -102,6 +102,7 @@ class Queue : public MachineRequests {
     void tareAsked() override { send([=] { control_.tareAsked(); }); }
     void pastCoffeesTurned(int16_t older, bool overResult) override { send([=] { control_.pastCoffeesTurned(older, overResult); }); }
     void pastCoffeesClosed() override { send([=] { control_.pastCoffeesClosed(); }); }
+    void pressureTurned(int16_t steps) override { send([=] { control_.pressureTurned(steps); }); }
     void steamSwitched(bool closed) override { send([=] { control_.steamSwitched(closed); }); }
     void settingsValidated(const Settings &settings) override { const Settings copy = settings; send([=] { control_.settingsValidated(copy); }); }
     void cupWeightEntered(uint8_t grams, bool changed) override { send([=] { control_.cupWeightEntered(grams, changed); }); }

@@ -111,7 +111,7 @@ int main() {
   CHECK(setRemoteSetting(s, "pretimeout", "4") == REMOTE_OUT_OF_RANGE && s.preinfusionTimeout == 45);
   CHECK(setRemoteSetting(s, "pretimeout", "121") == REMOTE_OUT_OF_RANGE);
 
-  // the pressure "Flat" holds: whole bar, 3 to 9, kept by the profile and listed for it only
+  // the pressure "Flat" holds: whole bar, 1 to 9, kept by the profile and listed for it only
   {
     Serial.out.clear();
     printRemoteSettings(s);
@@ -119,13 +119,13 @@ int main() {
     Settings flat = s;
     flat.switchProfile(profileIndexOfSlot(6));
     CHECK(flat.pressureBar == 6);   // its JSON
-    CHECK(setRemoteSetting(flat, "pressure", "3") == REMOTE_OK && flat.pressureBar == 3);
+    CHECK(setRemoteSetting(flat, "pressure", "1") == REMOTE_OK && flat.pressureBar == 1);
     CHECK(setRemoteSetting(flat, "pressure", "9") == REMOTE_OK && flat.pressureBar == 9);
-    CHECK(setRemoteSetting(flat, "pressure", "2") == REMOTE_OUT_OF_RANGE && setRemoteSetting(flat, "pressure", "10") == REMOTE_OUT_OF_RANGE);
+    CHECK(setRemoteSetting(flat, "pressure", "0") == REMOTE_OUT_OF_RANGE && setRemoteSetting(flat, "pressure", "10") == REMOTE_OUT_OF_RANGE);
     CHECK(setRemoteSetting(flat, "pressure", "4.5") == REMOTE_BAD_VALUE && flat.pressureBar == 9);
     Serial.out.clear();
     printRemoteSettings(flat);
-    CHECK(has("SET pressure 9 3 9 6 0"));
+    CHECK(has("SET pressure 9 1 9 6 0"));
 
     // each profile keeps its own, as its other values: 0 for those that hold none
     CHECK(profileDefaults(6).pressureBar == 6 && profileDefaults(0).pressureBar == 0 && profileDefaults(1).pressureBar == 0);

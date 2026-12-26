@@ -88,6 +88,12 @@ for (const type of [undefined, null, 5, "constructor"]) {
   check(words === `ends at ${type} ≥ 3 `, `a condition of the type ${type}: ${words}`);
 }
 
+// ---- only "Flat" lets the encoder set its pressure (decided by the user 2026-12-26), in the phase that holds it
+{
+  const adjustable = files.flatMap((f) => JSON.parse(lines(path.join(folder, f))).phases.map((phase, i) => (phase.adjustable ? f + " " + i : ""))).filter(Boolean);
+  check(adjustable.join() === "flat.json 2", "the phases whose pressure is set with the encoder: " + adjustable);
+}
+
 // ---- one profile changed in many ways: does the converter take it?
 const base = () => ({ id: "trial", slot: 8, label: "Trial", type: "pro", utility: false, phases: [
   { name: "Fill", phase: "preinfusion", valve: 1, duration: 8, transition: { type: "linear", duration: 2, adaptive: true }, pump: { target: "flow", pressure: 3, flow: 2 }, targets: [{ type: "pressure", operator: "gte", value: 2 }] },
@@ -108,6 +114,10 @@ const TAKEN = {
   "the puck resists or a pressure": (p) => { p.phases[0].targets.push({ type: "resistance" }); },
   "the puck resists or a volume pumped": (p) => { resists(p); p.phases[0].targets.push({ type: "pumped", operator: "gte", value: 30 }); },
   "the puck resists, settings of the menu": (p) => { resists(p); p.menu = true; },
+  "a pressure set with the encoder": (p) => { p.phases[0].pump = { target: "pressure", pressure: 9 }; p.phases[0].adjustable = true; },
+  "a pressure not set with the encoder": (p) => { p.phases[0].pump = { target: "pressure", pressure: 9 }; p.phases[0].adjustable = false; },
+  "a flow not set with the encoder": (p) => { p.phases[0].adjustable = false; },
+  "a pressure set with the encoder, settings of the menu": (p) => { p.phases[1].pump = { target: "pressure", pressure: 9 }; p.phases[1].adjustable = true; p.menu = true; },
   "no limit given": (p) => { p.phases[0].pump = { target: "flow", flow: 2 }; delete p.phases[0].duration; delete p.phases[0].transition; },
   "a pump at 0": (p) => { p.phases[0].pump = 0; },
   "utility without a slot": (p) => { p.utility = true; delete p.slot; },
@@ -167,6 +177,13 @@ const REFUSED = {
   "flow -1 as a limit": (p) => { holdThenFlow(p); p.phases[1].pump.target = "pressure"; },
   "constant flow -1": (p) => { holdThenFlow(p); p.phases[1].pump.target = "constant-flow"; },
   "pressure -1 (GaggiMate: held)": (p) => { holdThenFlow(p); p.phases[1].pump = { target: "pressure", pressure: -1, flow: 0 }; },
+  "a flow set with the encoder": (p) => { p.phases[0].adjustable = true; },
+  "a power set with the encoder": (p) => { p.phases[1].adjustable = true; },
+  "a constant flow set with the encoder": (p) => { p.phases[1].pump = { target: "constant-flow" }; p.phases[1].adjustable = true; },
+  "a held flow set with the encoder": (p) => { holdThenFlow(p); p.phases[1].adjustable = true; },
+  "adjustable as a number": (p) => { holdThenFlow(p); p.phases[0].adjustable = 1; },
+  "adjustable as a text": (p) => { holdThenFlow(p); p.phases[0].adjustable = "true"; },
+  "adjustable emptied": (p) => { holdThenFlow(p); p.phases[0].adjustable = null; },
   "held-flow as a target": (p) => { holdThenFlow(p); p.phases[1].pump = { target: "held-flow", pressure: 9 }; },
   "the puck resists in the extraction": (p) => { p.phases[1].targets.push({ type: "resistance" }); },
   "the puck resists, without a longest duration": (p) => { resists(p); p.phases[0].duration = 0; },

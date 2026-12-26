@@ -162,7 +162,8 @@ Gestures
   most recent, then the rest screen (not the profiles in the same gesture). Only the end reasons `TARGET` and `TIMER` are kept, by the rule of
   the filter of the journal page (`wentToItsEnd()` on both sides: change both); the others are skipped, but keep their own result at their end. Its number in the journal and the profile it ran are over its graph. A recall lasts 30 s after the last action; a short push closes it and does not
   tare; any other gesture closes it and does what it does at rest. A long push elsewhere enters / leaves the settings mode (only when nothing runs). A short push at rest
-  tares the scale. During an extraction only the temperature can be changed, and a long or a double push does nothing.
+  tares the scale. During an extraction only the temperature can be changed, and the pressure while a phase that is `adjustable` in its JSON holds it
+  ("Flat" only): 0.5 bar per notch, for that extraction, never saved; the setpoint is shown 2 s in place of the measure, same colour. A long or a double push does nothing.
 - Settings mode: navigation (a turn moves to the next / previous parameter, shown large; the ring has one part per
   parameter, the one reached lit; the row that is left goes back to its small size at once, and only then the row reached fades in) and edit (a push of the select button: the ring is a gauge of the value, a turn
   changes it, a push validates). NOTHING blinks in the mode, neither the row nor the ring, which alone tells the two states apart (decided by the user 2026-12-23). The ring comes and changes AT ONCE; when the mode is left, what is lit fades out and the rest goes at once

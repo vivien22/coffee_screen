@@ -246,6 +246,7 @@ draws only those that change.
 | Action | Effect |
 |---|---|
 | **Turn** the encoder | Changes the selected value (not while an extraction runs, except the temperature) |
+| **Turn** the encoder while "Flat" holds its pressure | Changes that pressure by 0.5 bar per notch, 1 to 9 bar, for this extraction only: see [below](#the-pressure-changed-during-an-extraction) |
 | **Turn to the right** at rest or over a result | Opens the [profile screen](#profiles-with-a-pressure-2026-12-06) |
 | **Turn to the left** at rest or over a result | Shows the [past coffees](#the-past-coffees), from the last one back |
 | **Push** of the select button | Flush of the grouphead, as soon as the button goes down; stops a flush or a warm up |
@@ -675,7 +676,7 @@ without a valid record takes the values of its JSON (the layouts of before the r
 | `prepump` | level of the pump dimmer in the pre-infusion, % | 0 (the profile) or 44 to 100 | 0 |
 | `pretimeout` | timeout of the pre-infusion (volume and Auto), s | 5 to 120 | the profile (30) |
 | `flowlimit` | flow limit of the extraction, ml/s | 0 (none) or 0.5 to 8.0 | 0 |
-| `pressure` | pressure held by the main extraction, bar ("Flat" only) | 3 to 9 | the profile (6) |
+| `pressure` | pressure held by the main extraction, bar ("Flat" only) | 1 to 9 | the profile (6) |
 | `flush`, `warm` | flush (s), cup warming water (ml) | 1 to 10, 30 to 100 | 5, 60 |
 | `offset` | the probe reads this much above the water at the grouphead, °C | 0 to 15 | 5 |
 | `loss` | water that does not end in the cup, ml | 0 to 200 | 50 |
@@ -1403,7 +1404,7 @@ reaches it), output on **A7**.
   the wait are those of the menu as for "Ascaso"; its default is NO pre-infusion (the pump goes straight to 6 bar), which is also
   the only case where the first drop is counted. A flow limit turns the extraction into a limited flow capped at 6 bar. The
   pressure is a setting, on the machine (the row **LIMIT** in **bar**, in the cycle right after the flow limit, which has the same tag in
-  ml/s: `docs/images/set-pressure.png`) and on the phone, `pressure` (2026-12-24): whole bar, 3 to 9, 6 by default (its JSON), which replaces the 6 bar
+  ml/s: `docs/images/set-pressure.png`) and on the phone, `pressure` (2026-12-24): whole bar, 1 to 9 (from 3 until 2026-12-26), 6 by default (its JSON), which replaces the 6 bar
   above. It is one of the values each profile keeps (its byte follows the flow limit in the record of the profile), used and listed
   only for a profile of the menu whose main extraction regulates a pressure (`ShotProfile::takesPressure()`): this one. Asked by the
   user to compare the scale with the flow sensors while the pressure does not fall. Tried with one coffee, at 6 bar (#255, see `DECISIONS.md`). Test `test_profile_run`.
@@ -1459,6 +1460,22 @@ comes back and the arc goes. The line starts 1 s after the start (two samples).
 
 A whole graph is long to draw (about 26 ms on the board) while the pump is regulated every 50 ms: a new sample draws only its own columns, and a step
 draws the graph again in 8 parts of 24 px, one per pass, from the left (`PressureGraph::drawPart()`).
+
+##### The pressure changed during an extraction
+
+Asked by the user 2026-12-26. While "Flat" holds its pressure (its third phase, the ramp of its start included), a turn of the encoder moves the setpoint
+by **0.5 bar per notch** (`PRESSURE_TURN_STEP_BAR`), between `PRESSURE_TARGET_MIN_BAR` (1) and `PRESSURE_TARGET_MAX_BAR` (9). It is for **the extraction in
+progress only**: the setting `pressure`, what is saved and the next coffee do not change. The setpoint goes from where it is to the new value at 2 bar/s
+(`PRESSURE_TURN_BAR_PER_S`), without a jump, what was left of the ramp of the phase included; the integral of the regulation is not reset. The curve of the
+setpoint (the grey area, the journal, the page) follows.
+
+For 2 s after a turn (`SETPOINT_DISPLAY_MS`) the row over the graph shows the **setpoint** asked for in place of the measured pressure, at once and in
+the same cream colour, then the measure comes back. Each turn starts the 2 s again, also at a limit, where the value does not change. The end of the
+phase or of the extraction ends it.
+
+A turn does nothing, and is not kept for later, in the pre-infusion, the wait, a pause for lack of water, with a flow limit (the main extraction then holds a flow and the
+pressure is only its ceiling), and in every other profile. A phase allows it with `"adjustable": true` in its JSON
+([format](profiles/ARCHITECTURE.md)); only `flat.json` has it. Tests: `test_pressure_turn`, `test_phase_setpoint`, `test_machine`, `test_compact`, and `flat turned` in the trials of the simulator.
 
 While anything else runs (flush, warm up, "Manual", "Time": their curve is not recorded), the top of the screen is **compact**: a gauge
 and "9.2 bar", then a small thermometer, the heater dot and "92.4 °C", in the font `FontMini`, icons on the axis of the clock and values

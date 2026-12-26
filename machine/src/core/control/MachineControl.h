@@ -82,6 +82,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void tareAsked() override;     // short push of the encoder: a tare, when nothing runs and the scale is there
     void pastCoffeesTurned(int16_t older, bool overResult) override { pastCoffees_.turn(older, overResult, millis()); }
     void pastCoffeesClosed() override { pastCoffees_.close(); }
+    void pressureTurned(int16_t steps) override { extraction_.turnPressure(steps, millis()); }
     void steamSwitched(bool closed) override;
     void settingsValidated(const Settings &settings) override;   // the draft becomes the settings in force (but their losses)
     void cupWeightEntered(uint8_t grams, bool changed) override;   // CAL: the weight goes to the journal (if changed), the loss (or barloss: learning_) is corrected

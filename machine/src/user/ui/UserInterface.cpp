@@ -228,11 +228,17 @@ bool UserInterface::turnPastCoffees(int16_t delta) {
   return false;
 }
 
-// A turn of the encoder changes the selected parameter. During an extraction only the temperature can be changed.
+// A turn of the encoder changes the selected parameter. During an extraction it changes the pressure, for this extraction only, when the phase
+// allows it ("Flat", asked by the user 2026-12-26); in any other phase or profile it does nothing.
 // At rest and over the result of an extraction (outside the settings mode, nothing running, no error) a turn to the left shows the past
 // coffees (turnPastCoffees()), a turn to the right chooses the profile (asked by the user 2026-12-06, and over the result 2026-12-08: it
 // ends the display of the result, and CAL is set in the settings mode only). On the profile screen both directions choose. The target volume is set in the settings mode only.
 void UserInterface::adjustActiveParameter(int16_t delta) {
+  if (snapshot_.pressureAdjustable) {
+    requests_.pressureTurned(delta / ENCODER_STEP);   // in notches
+    return;
+  }
+
   if (!input_.settingsMode() && atRest() && !steamingOrCooldown() && editor_.active() == PARAMETER_VOLUME) {
     if (snapshot_.settlePending) {
       return;   // the water after the stop is still being counted, for this profile: its result stays

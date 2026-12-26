@@ -82,6 +82,7 @@ struct FedInterface : MachineRequests {
   void selectPushed(bool) override {}
   void tareAsked() override {}
   void pastCoffeesTurned(int16_t, bool) override {}
+  void pressureTurned(int16_t) override {}
   void steamSwitched(bool) override {}
   void settingsValidated(const Settings &) override {}
   void cupWeightEntered(uint8_t, bool) override {}

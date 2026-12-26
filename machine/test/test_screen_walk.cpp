@@ -99,6 +99,7 @@ struct ModelControl : MachineRequests {
       runPhase();
       s.bar = 3 + t / 300 % 7;
     }
+    s.pressureAdjustable = s.active && !s.noWaterError && s.state == EXTRACTION_RUNNING && s.pressureCurve.setpoints;
     s.scaleReady = s.scaleShown = scale;
     s.scaleGrams = !scale ? 0 : frozen ? 3.3f : t / 700 % 9 * 1.1f;
     s.at = t;
@@ -180,6 +181,13 @@ struct ModelControl : MachineRequests {
   }
   void pastCoffeesClosed() override { s.pastCoffee.open = s.pastCoffee.ready = false; }
 
+  void pressureTurned(int16_t steps) override {
+    if (s.pressureAdjustable) {
+      s.pressureTargetBar = constrain(s.pressureTargetBar + steps * PRESSURE_TURN_STEP_BAR, (float)PRESSURE_TARGET_MIN_BAR, (float)PRESSURE_TARGET_MAX_BAR);
+      s.pressureTurns++;
+    }
+  }
+
   void steamSwitched(bool closed) override {
     s.standby = false;
     if (closed && !s.active && !s.settlePending) {
@@ -204,6 +212,8 @@ struct ModelControl : MachineRequests {
       s.state = state;
       s.phaseProgress = 0;
       phaseAt = t;
+      s.pressureTurns = 0;
+      s.pressureTargetBar = 6;
       pastCoffeesClosed();
     }
 

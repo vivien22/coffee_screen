@@ -86,7 +86,7 @@ int main() {
     const ShotProfile automatic = makeMenuProfile(flat, menu(PREINFUSION_AUTO, 0, 0.0f, 0, 0));   // "Auto", no wait
     CHECK(automatic.phaseCount == 2 && automatic.phases[0].find(PROFILE_TARGET_RESISTANCE) != 0);
 
-    // The pressure it holds is a setting (3 to 9 bar), for this profile only: its JSON gives the default
+    // The pressure it holds is a setting (1 to 9 bar), for this profile only: its JSON gives the default
     CHECK(flat.takesPressure() && flat.heldPressureBar() == 6.0f);
     CHECK(!adaptive.takesPressure() && !bloom.takesPressure() && !profileAt(1).takesPressure() && !profileAt(3).takesPressure());
     CHECK(!profileAt(5).takesPressure() && !profileAt(6).takesPressure());
@@ -97,6 +97,11 @@ int main() {
 
     const ShotProfile limited = makeMenuProfile(flat, menu(0, 0, 2.0f, 0, 0, 9.0f));   // under a flow limit, it is the limit of pressure
     CHECK(limited.phases[0].pump.mode == PROFILE_PUMP_FLOW && limited.phases[0].pump.flowMlPerS == 2.0f && limited.phases[0].pump.pressureBar == 9.0f);
+
+    // The encoder may change that pressure while it is held ("Flat" alone, asked by the user 2026-12-26), not once it is only a limit
+    CHECK(low.phases[2].adjustable == 1 && low.phases[0].adjustable == 0 && low.phases[1].adjustable == 0 && limited.phases[0].adjustable == 0);
+    for (uint8_t i = 0; i < profileCount(); i++)
+      for (const ProfilePhase &phase : profileAt(i).phases) CHECK(!phase.adjustable || (i == 4 && &phase == &flat.phases[2]));
 
     const ShotProfile ascaso = makeMenuProfile(profileAt(1), menu(0, 0, 0.0f, 0, 0, 3.0f));   // a profile that holds no pressure: nothing changes
     CHECK(ascaso.phaseCount == 1 && ascaso.phases[0].pump.mode == PROFILE_PUMP_LEVEL && ascaso.phases[0].pump.pressureBar == 0.0f);

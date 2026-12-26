@@ -68,6 +68,7 @@ class ScreenFeed {
     void showWeighedArc(const MachineSnapshot &s);   // the progress arc of an extraction weighed by the scale
     void showWeightArc(const MachineSnapshot &s);    // its main phase: the weight in the cup against the target
     static bool drawsLive(const MachineSnapshot &s);
+    bool showsSetpoint(const MachineSnapshot &s);   // the pressure was turned a moment ago: call it once per pass
     void showPressureGraph(const MachineSnapshot &s);   // the graph of what runs, of the result or of a past coffee, in place of the temperature
 
     ScreenController &screen_;
@@ -87,5 +88,8 @@ class ScreenFeed {
     uint32_t targetShownUntil_ = 0;   // the target stays on the screen, not the weight of the scale, until then
     bool scaleBatteryShown_ = false;  // the battery of the scale is shown, until scaleBatteryUntil_
     uint32_t scaleBatteryUntil_ = 0;
+    uint8_t pressureTurnsSeen_ = 0;   // the turns of the pressure shown so far (MachineSnapshot::pressureTurns)
+    bool setpointShown_ = false;      // the setpoint of the pressure is shown in place of the measure, until setpointUntil_
+    uint32_t setpointUntil_ = 0;
     bool scaleWasThere_ = false;      // the scale sent weights on the last pass
 };

@@ -2616,6 +2616,53 @@ static void liveGraph(){
   printf("graph in live: ok\n");
 }
 
+// The encoder changes the pressure of "Flat" while it is held, for that extraction only; the screen shows the setpoint for 2 s, at once, then the
+// measure again (asked by the user 2026-12-26)
+static std::string lastBar(){ for(size_t i=calls.size();i-->0;) if(startsWith(calls[i],"lpres(")) return calls[i]; return ""; }
+static void pressureTurnedInExtraction(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,profile,profileIndexOfSlot(6)); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  CoffeeMachine m; t+=1000; m.begin(); for(int i=0;i<300;i++) passWithPressure(m,0);
+  setDraft(m,&Settings::volume,80); saveDraft(m); for(int i=0;i<400;i++) passWithPressure(m,0);
+  const auto pass=[&](int ms,float bar=5.9f){ for(int i=0;i<ms/20;i++){ flowOf(m).in+=0.02f; flowOf(m).rate=100; passWithPressure(m,bar); } };
+
+  pressStart(m); pass(4000); pass(3000);
+  CHECK(m.snapshot().pressureAdjustable && m.snapshot().pressureTargetBar==6 && lastBar()=="lpres(5.9,1)");
+  const Settings before=inForce(m); const int ops=EEPROM.blockOps;
+  calls.clear(); turnActive(m,1); pass(20); CHECK(lastBar()=="lpres(6.5,1)");          // in the very pass
+  turnActive(m,1); pass(20); CHECK(lastBar()=="lpres(7.0,1)");                          // (not every PRESSURE_DISPLAY_MS)
+  pass(1000,6.4f); CHECK(lastBar()=="lpres(7.0,1)" && extractionOf(m).pressureSetpoint(t)==7);
+  turnActive(m,-1); pass(20,6.4f); pass(1900,6.4f); CHECK(lastBar()=="lpres(6.5,1)");   // each turn starts the 2 s again
+  pass(200,6.4f); CHECK(lastBar()=="lpres(6.4,1)" && extractionOf(m).pressureSetpoint(t)==6.5f);
+  // at the limit too, though nothing changes there
+  turnActive(m,20); pass(3000,8.8f); CHECK(lastBar()=="lpres(8.8,1)");
+  turnActive(m,1); pass(20,8.8f); CHECK(lastBar()=="lpres(9.0,1)");
+  // nothing else moved: the settings, the draft, the parameter shown, the data flash. The curve has the setpoint
+  CHECK(settings(m).volume==80 && settings(m).pressureBar==6 && settings(m).profile==before.profile && inForce(m).pressureBar==6 && inForce(m).temperature==before.temperature);
+  CHECK(activeParameter(m)==PARAMETER_VOLUME && EEPROM.blockOps==ops);
+  pass(1000,8.8f); { const PressureCurve&c=m.snapshot().pressureCurve; CHECK(c.setpoints && c.setpoints[c.count-1]==90); }
+
+  // the stop in the 2 s: the result; the next one starts from the setting
+  turnActive(m,-1); pass(100,8.8f); pressStart(m); calls.clear(); pass(100,8.8f); CHECK(!m.snapshot().active && !m.snapshot().pressureAdjustable && lastBar()=="");
+  flowOf(m).rate=0; for(int i=0;i<2000;i++) passWithPressure(m,0);
+  pressStart(m); pass(4000); CHECK(m.snapshot().pressureAdjustable && extractionOf(m).pressureSetpoint(t)==6 && m.snapshot().pressureTurns==0 && lastBar()=="lpres(5.9,1)");
+  // lack of water: a turn does nothing, on the screen neither
+  turnActive(m,1); pass(100); flowOf(m).rate=0; for(int i=0;i<400;i++) passWithPressure(m,3); CHECK(extractionOf(m).paused() && lastBar()=="lpres(3.0,1)");
+  turnActive(m,2); passWithPressure(m,3); CHECK(!m.snapshot().pressureAdjustable && extractionOf(m).pressureTargetBar()==6.5f && lastBar()=="lpres(3.0,1)");
+  extractionOf(m).stop(EXTRACTION_FINISHED); for(int i=0;i<2000;i++) passWithPressure(m,0);
+
+  // "Adaptive": a turn does nothing in any of its phases, and "Ascaso" neither
+  for(const uint8_t slot:{(uint8_t)1,(uint8_t)0}){
+    editor(m).setProfile(profileIndexOfSlot(slot)); saveDraft(m); for(int i=0;i<100;i++) passWithPressure(m,0);
+    const Settings kept=inForce(m); int held=0; pressStart(m); const unsigned long t0=t;
+    for(int i=0;i<30;i++){ pass(400,min((t-t0)*0.001f,8.9f)); if(!m.snapshot().active) break;
+      const float asked=extractionOf(m).pressureSetpoint(t); turnActive(m,2); CHECK(extractionOf(m).pressureSetpoint(t)==asked && !m.snapshot().pressureAdjustable && m.snapshot().pressureTurns==0); held+=asked==9; }
+    CHECK((slot==0 || held>5) && inForce(m).volume==kept.volume && settings(m).volume==kept.volume && inForce(m).profile==kept.profile && settings(m).temperature==kept.temperature);
+    if(extractionOf(m).isActive()) pressStart(m); flowOf(m).rate=0; for(int i=0;i<2000;i++) passWithPressure(m,0);
+  }
+  stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0;
+  printf("pressure turned in an extraction: ok\n");
+}
+
 // The settings mode entered 1 s after the stop ends the result on the screen only: the last drops are counted, the journal line, the curve,
 // what is learned and the offer of CAL are those of the same coffee left alone. A turn to the left after it starts from this last coffee.
 struct AfterCoffee { JournalEntry line; uint8_t curve[CURVE_BYTES]; uint16_t samples; float loss, barLoss, delay; int cal; };
@@ -3285,6 +3332,7 @@ struct RequestLog : MachineRequests {
   void tareAsked() override { log+="tare "; }
   void pastCoffeesTurned(int16_t older, bool overResult) override { char s[24]; snprintf(s,24,"past%d%s ",older,overResult?"r":""); log+=s; }
   void pastCoffeesClosed() override { log+="pastclosed "; }
+  void pressureTurned(int16_t steps) override { char s[24]; snprintf(s,24,"bar%+d ",steps); log+=s; }
   void steamSwitched(bool closed) override { log+=closed?"steam ":"steamoff "; }
   void settingsValidated(const Settings &settings) override { log+="settings "; last=settings; }
   void cupWeightEntered(uint8_t grams, bool changed) override { char s[24]; snprintf(s,24,"cup%d%s ",grams,changed?"!":""); log+=s; }
@@ -3847,7 +3895,7 @@ static void waterLevel(){
   printf("water level: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureOfWhatWaited(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); targetInPreinfusion(); puckNeverFull(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); liveGraph(); settingsDuringTheDrops(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyCompleteRecalled(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32);
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureOfWhatWaited(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); targetInPreinfusion(); puckNeverFull(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); liveGraph(); pressureTurnedInExtraction(); settingsDuringTheDrops(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyCompleteRecalled(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32);
   heldFlowTold(9.0f,0.8f,"HELD FLOW 0.80 ml/s In - Out | measured 0.80 ml/s at 9.0 bar, 8.5 needed\n");
   heldFlowTold(9.0f,0.2f,"HELD FLOW 0.50 ml/s In - Out | measured 0.20 ml/s at 9.0 bar, 8.5 needed\n");
   heldFlowTold(7.0f,2.4f,"HELD FLOW 2.20 ml/s In (default) | measured 2.40 ml/s at 7.0 bar, 8.5 needed\n");

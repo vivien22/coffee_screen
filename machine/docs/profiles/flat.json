@@ -4,7 +4,7 @@
   "label": "Flat",
   "shortName": "Flat",
   "type": "pro",
-  "description": "Extraction à pression constante : la pompe est régulée à une pression réglable (3 à 9 bar, 6 par défaut : le réglage « pressure ») jusqu'au volume cible, sans pression dégressive. La pré-infusion (volume ou Auto) et l'attente sont celles du menu, comme pour Ascaso ; par défaut il n'y en a pas, la pompe monte directement à cette pression. Demandé par l'utilisateur le 2026-12-23, pour comparer la balance et les débitmètres quand la pression ne baisse pas.",
+  "description": "Extraction à pression constante : la pompe est régulée à une pression réglable (1 à 9 bar, 6 par défaut : le réglage « pressure », et l'encodeur pendant l'extraction, pour ce café seulement) jusqu'au volume cible, sans pression dégressive. La pré-infusion (volume ou Auto) et l'attente sont celles du menu, comme pour Ascaso ; par défaut il n'y en a pas, la pompe monte directement à cette pression. Demandé par l'utilisateur le 2026-12-23, pour comparer la balance et les débitmètres quand la pression ne baisse pas.",
   "temperature": 93,
   "utility": false,
   "menu": true,
@@ -40,10 +40,11 @@
       "temperature": 0,
       "transition": { "type": "linear", "duration": 3, "adaptive": true },
       "pump": { "target": "pressure", "pressure": 6, "flow": 0 },
+      "adjustable": true,
       "targets": [
         { "type": "volumetric", "operator": "gte", "value": 40 }
       ],
-      "_note": "La consigne part de la pression mesurée et monte à 6 bar en 3 s, puis y reste jusqu'au volume. Une LIMIT du menu en fait une extraction à débit limité, plafonnée à 6 bar."
+      "_note": "La consigne part de la pression mesurée et monte à 6 bar en 3 s, puis y reste jusqu'au volume. Une LIMIT du menu en fait une extraction à débit limité, plafonnée à 6 bar. \"adjustable\" : l'encodeur change la pression pendant cette phase, 0,5 bar par cran, de 1 à 9 bar, pour cette extraction seulement (demandé par l'utilisateur le 2026-12-26) ; pas avec une LIMIT."
     }
   ]
 }

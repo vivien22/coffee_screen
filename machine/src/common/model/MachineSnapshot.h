@@ -32,6 +32,11 @@ struct MachineSnapshot {
   bool pressurePresent = false;     // the transducer is read (PRESSURE_SENSOR)
   bool pressureValid = false;       // its value can be trusted
   float bar = 0.0f;                 // filtered; 0 while it cannot be trusted
+  // The phase that runs lets the encoder change its pressure, now (not in a pause): what it aims at (where its setpoint goes, not where it is on
+  // the way), and a count of the turns taken in this phase, 0 before the first one (the screen then shows the target for a moment)
+  bool pressureAdjustable = false;
+  float pressureTargetBar = 0.0f;
+  uint8_t pressureTurns = 0;
 
   // ----- Extraction (also the flush, the warm up, MANUAL and the result of the last one) -----
   ExtractionState state = EXTRACTION_IDLE;

@@ -260,7 +260,7 @@ entries: add the new one and mark the old one superseded.
   NOT done: the profile screen. Its row of dots and its number are laid out for 8 profiles (`PROFILE_NUMBER_ROW_HALF`, 68 px);
   a ninth profile in the menu needs 76 px, 101 px from the middle (within the 104 of the content since 2026-12-23): to settle on the real screen
   with the user when that profile is made (seven profiles are in the menu today).
-- **2026-12-24, asked by the user.** The pressure "Flat 6 bar" holds is a setting, `pressure`: whole bar, 3 to 9, effective for
+- **2026-12-24, asked by the user.** The pressure "Flat 6 bar" holds is a setting, `pressure`: whole bar, 3 to 9 (from 1 since 2026-12-26, below), effective for
   that profile only. Why: the coffee at 6 bar (#255) showed that the scale no longer gets more than In - Out when the pressure does
   not fall, and a coffee at a low constant pressure is wanted next. Decided by the user the same day: it is a value EACH profile
   keeps, its byte right after the flow limit in the record of the profile (9 bytes now, `SETTINGS_MAGIC` 0xAA: the settings are
@@ -1058,6 +1058,16 @@ entries: add the new one and mark the old one superseded.
   pump is regulated every 50 ms. So it is never drawn whole then: a sample draws its own columns, a step draws 8 parts of 24 px, one per pass
   (3 to 4 ms each on the board, an estimate from the 26 ms). By the costs of the simulator (a guess), a part is 1.9 ms, the longest pass of an extraction goes from 46 to 35 ms (its first one:
   one row and no icons in place of two rows with theirs), and the longest one after it does not change (32 ms, the end of the pre-infusion). Not measured on the board yet.
+- **2026-12-26, asked by the user: the encoder changes the pressure while "Flat" holds it.** 0.5 bar per notch, 1 to 9 bar, for the extraction in
+  progress only (nothing is saved, the next coffee starts from the setting). "Flat" only: "Adaptive" and the others stay as they are. A phase says so in
+  its JSON, `"adjustable": true`, refused where the pump does not hold a pressure. The minimum goes from 3 to 1 bar, for the setting too.
+  For 2 s after a turn the row over the graph shows the setpoint in place of the measure. In the normal cream: orange was in the first
+  brief, the user took the change of colour out the same day.
+  Choices made while coding, not asked: the setpoint glides at 2 bar/s from where it is, which replaces what is left of the ramp of the phase (a ramp started again would
+  fall back to its beginning); the row shows the value asked for, not the setpoint on its way; a turn at a limit shows it too, as an answer to the gesture;
+  with a flow limit a turn does nothing, the pressure is only a ceiling there.
+  At 1 bar, on the simulator only (a puck of the model): the filling is slow, the pump settles at 47 to 48 % for about 0.9 ml/s, the coffee of 40 ml is ended by the
+  120 s; no pause for lack of water. That margin is thin (it is told by less than 2 ml in 5 s). Not tried on the machine.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs). D and N, the
   last two, were cut out on 2026-12-23 with the label (O is in PROFILE).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first

@@ -843,7 +843,7 @@ int16_t ScreenController::pressureKeyOf(float bar, bool valid) {
   return tenths > 999 ? 999 : tenths;
 }
 
-void ScreenController::showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid, bool live) {
+void ScreenController::showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid, bool live, bool setpoint) {
   if (present != pressurePresent_) {
     pressurePresent_ = present;
     pressureKey_ = -2;
@@ -859,12 +859,14 @@ void ScreenController::showPressure(uint32_t now, bool present, bool extracting,
   if (!present) {
     return;
   }
+  const bool atOnce = setpoint || setpointShown_;   // (the last one: the measure comes back)
+  setpointShown_ = setpoint;
   const int16_t key = pressureKeyOf(bar, valid);
   if (key == pressureKey_) {
     return;
   }
-  // A change of the number at most every PRESSURE_DISPLAY_MS (the "--" of a fault and the first value at once)
-  if (pressureKey_ >= 0 && key >= 0 && (uint32_t)(now - lastPressureAt_) < PRESSURE_DISPLAY_MS) {
+  // A change of the number at most every PRESSURE_DISPLAY_MS (the "--" of a fault, the first value and a setpoint at once)
+  if (!atOnce && pressureKey_ >= 0 && key >= 0 && (uint32_t)(now - lastPressureAt_) < PRESSURE_DISPLAY_MS) {
     return;
   }
   lastPressureAt_ = now;

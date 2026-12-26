@@ -79,6 +79,25 @@ int main() {
     phase.targets[0].value = 20;
     s.follow(phase, 40); CHECK(near(s.at(phase, 0, 0), 9)); }
 
+  // the target changed by the user (turn(), then the new target): from where the setpoint is, 2 bar/s, never a jump
+  { ProfilePhase phase = phaseOf(PROFILE_PUMP_PRESSURE, 6, 0, PROFILE_TRANSITION_LINEAR, 3, 1);
+    PhaseSetpoint s; s.begin(phase, 0, 0);
+    // held: up by half a bar in 250 ms, down again on the way
+    CHECK(near(s.at(phase, 5000, 0), 6));
+    s.turn(phase, 5000); phase.pump.pressureBar = 6.5f;
+    CHECK(near(s.at(phase, 5000, 0), 6) && near(s.at(phase, 5100, 0), 6.2f) && near(s.at(phase, 5250, 0), 6.5f) && near(s.at(phase, 60000, 0), 6.5f));
+    CHECK(near(s.at(phase, 4990, 0), 6));                   // the time of a pass that began before the turn
+    s.turn(phase, 5100); phase.pump.pressureBar = 6;
+    CHECK(near(s.at(phase, 5100, 0), 6.2f) && near(s.at(phase, 5150, 0), 6.1f) && near(s.at(phase, 5200, 0), 6));
+    // during the ramp: on from the point reached (2 bar after 1 s), not from its start
+    phase.pump.pressureBar = 6;
+    s.begin(phase, 0, 0);                                   // (another phase: the turn is forgotten)
+    CHECK(near(s.at(phase, 1000, 0), 2));
+    s.turn(phase, 1000); phase.pump.pressureBar = 7;
+    CHECK(near(s.at(phase, 1000, 0), 2) && near(s.at(phase, 2000, 0), 4) && near(s.at(phase, 3500, 0), 7));
+    s.turn(phase, 1500); phase.pump.pressureBar = 1;        // under the point reached: straight back down
+    CHECK(near(s.at(phase, 1500, 0), 3) && near(s.at(phase, 2000, 0), 2) && near(s.at(phase, 9000, 0), 1)); }
+
   // a constant flow has no setpoint of its own: the flow the pump measured (0 while it measures)
   { ProfilePhase phase = phaseOf(PROFILE_PUMP_CONSTANT_FLOW, 9, 3, PROFILE_TRANSITION_LINEAR, 4, 0);
     PhaseSetpoint s; s.begin(phase, 5, 5);

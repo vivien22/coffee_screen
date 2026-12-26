@@ -298,6 +298,21 @@ bool ScreenFeed::drawsLive(const MachineSnapshot &s) {
   return s.active && s.pressurePresent && runOf(s.state) == RUN_SHOT;
 }
 
+// The encoder has changed the pressure of the extraction: its setpoint takes the place of the measure for SETPOINT_DISPLAY_MS, again from each
+// turn, also from one at a limit. It ends with the phase, the extraction, or a pause.
+bool ScreenFeed::showsSetpoint(const MachineSnapshot &s) {
+  const bool turned = s.pressureTurns != 0 && s.pressureTurns != pressureTurnsSeen_;
+  pressureTurnsSeen_ = s.pressureTurns;
+  if (turned) {
+    setpointShown_ = true;
+    setpointUntil_ = s.at + SETPOINT_DISPLAY_MS;
+  }
+  if (!s.pressureAdjustable || s.pressureTurns == 0 || (int32_t)(s.at - setpointUntil_) >= 0) {
+    setpointShown_ = false;
+  }
+  return setpointShown_;
+}
+
 // The rest of section 4: the temperature, the heater dot, the settings mode and the pressure, in every mode.
 void ScreenFeed::showStatus(const MachineSnapshot &s) {
   if (s.steaming) {
@@ -318,5 +333,9 @@ void ScreenFeed::showStatus(const MachineSnapshot &s) {
     }
   }
   // The pressure: over its graph during an extraction, the compact top of the screen during a flush or a warm up, under the temperature in the steaming mode
-  screen_.showPressure(s.at, s.pressurePresent, s.active, s.bar, s.pressureValid, drawsLive(s));
+  if (showsSetpoint(s)) {
+    screen_.showPressure(s.at, s.pressurePresent, s.active, s.pressureTargetBar, true, drawsLive(s), true);
+  } else {
+    screen_.showPressure(s.at, s.pressurePresent, s.active, s.bar, s.pressureValid, drawsLive(s));
+  }
 }

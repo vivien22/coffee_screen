@@ -22,7 +22,7 @@ from simulator_client import SIZE, Simulator, raw_pixels, report
 # common/model/ExtractionState.h
 IDLE, PRE, WAIT, RUN, WARMING, FLUSHING, MANUAL, FINISHED, ERROR, NO_WATER = range(10)
 
-ADAPTIVE, BLOOM, CONST_FLOW = 1, 5, 4   # the slots of the profiles (docs/profiles)
+ADAPTIVE, BLOOM, CONST_FLOW, FLAT = 1, 5, 4, 6   # the slots of the profiles (docs/profiles)
 CHOSEN = 40.0                           # ml or g, the volume of a blank data flash
 
 
@@ -493,6 +493,32 @@ def adaptive_holds_the_flow(sim, images):
             check(last < first - 1, "the pressure does not fall: %.1f to %.1f bar" % (first, last))
         said.append("%s %.2f ml/s asked, %.2f in the curve, %.1f to %.1f bar" % (told[0][1], held, mean, first, last))
     return "; ".join(said) + " (pucks of the model)"
+
+
+# "Flat" at its 6 bar, then the encoder while it is held: three notches down. In the curve the setpoint has no jump and the pressure goes with
+# it; the setting and the next coffee keep 6 bar
+def flat_turned(sim, images):
+    fresh(sim, "s @%d volume 60" % FLAT)
+    choose(sim, "Flat")
+    sim.do("puck 2")
+    before = sim.settings(FLAT)
+    sim.do("start short")
+    reach(sim, RUN, 5)
+    sim.go(16000)   # (the puck is full and the pressure held)
+    sim.do("turn -3")
+    check(sim.go_until(lambda now: not running(now), 130, 100), "the coffee does not end")
+    sim.go(3000)
+    curve = {name: [float(v) for v in values] for name, values in journal(sim)[1][0].items() if name in ("pressure", "setpoint")}
+    asked, bar = curve["setpoint"], curve["pressure"]
+    check(asked[30] == 60 and asked[42] == 45, "the setpoint: %s" % asked[:45])
+    # a sample is 0.5 s: 1 bar at most from one to the next at 2 bar/s, half a bar for the rounding and the time of the samples
+    check(all(abs(b - a) <= 15 for a, b in zip(asked[29:42], asked[30:43])), "the setpoint jumps: %s" % asked[29:43])
+    check(abs(bar[30] - 60) < 5 and abs(bar[42] - 45) < 5, "the pressure: %s" % bar[:45])
+    check(sim.settings(FLAT) == before, "a setting changed")
+    coffee(sim)
+    again = [float(v) for v in journal(sim)[1][1]["setpoint"]]
+    check(again[30] == 60 and again[42] == 60, "the next coffee: %s" % again[:45])
+    return "%.1f bar held, %.1f after three notches down, 6 again in the next coffee (a puck of the model)" % (bar[30] / 10, bar[42] / 10)
 
 
 # With the encoder, as the user does, until the console says that this profile is the one in use
@@ -974,6 +1000,7 @@ TRIALS = [
     ("1.1", standby_after_steam), ("1.2", standby), ("1.3", cal_during_calibration), ("1.4", cal), ("1.5", cold_water), ("1.7", dimmer),
     ("1.8", pressure_zero), ("2.1", stopped_in_the_wait), ("2.2", empty_tank), ("2.3", steam_in_a_coffee), ("2.4", adaptive_to_its_end),
     ("new", adaptive_holds_the_flow),
+    ("new", flat_turned),
     ("2.5", curves_kept), ("new", tail_of_the_graph), ("new", settings_end_the_result), ("3.1", quick_turn), ("3.2", quick_exit), ("3.3", recall_with_the_scale), ("3.4", recall_without_the_scale),
     ("new", recall_of_the_complete_coffees),
     ("3.5", err), ("3.6", power_up), ("4.1", right_profile), ("old", auto_preinfusion), ("old", bloom), ("old", first_drop),

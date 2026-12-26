@@ -343,6 +343,9 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.pressurePresent = pressure_.present();
   s.pressureValid = pressure_.valid();
   s.bar = pressure_.bar();
+  s.pressureAdjustable = extraction_.pressureAdjustable();
+  s.pressureTargetBar = s.pressureAdjustable ? extraction_.pressureTargetBar() : 0.0f;
+  s.pressureTurns = extraction_.pressureTurns();
 
   const bool justStopped = s.active && !extraction_.isActive();   // (s: still the one of the last pass)
   const ExtractionState state = extraction_.state();

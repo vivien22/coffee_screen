@@ -23,6 +23,8 @@
     - targets: PUMPED (the water that went into the boiler, In - Out, since the start of the phase), VOLUMETRIC (the volume in the
       cup), PRESSURE (bar, the filtered pressure) and FLOW (ml/s, In - Out), with an operator GTE or LTE. Not GaggiMate: RESISTANCE
     - duration: seconds, 0 = no limit of the phase
+    - adjustable (not GaggiMate): the encoder changes the pressure of the phase while it runs, for this extraction only (asked by the user
+      2026-12-26). Only with a pump that regulates a PRESSURE.
     - temperature: ignored (the temperature is the setting of the machine, decided by the user 2026-12-06)
   The plain structures (no constructor, no default value) keep them aggregates in C++11, so the table can be written as constants.
   The values of the user are put in a copy of the profile when the extraction starts, as GaggiMate adjusts its profile in memory:
@@ -80,6 +82,7 @@ struct ProfilePhase {
   uint8_t transition;         // ProfileTransition
   uint8_t adaptive;           // 1 = the transition starts from the measured value
   uint8_t rampOver;           // ProfileRamp
+  uint8_t adjustable;         // 1 = the encoder changes its pressure while it runs (ExtractionController::turnPressure())
   float transitionSeconds;    // the length of the ramp, in s, or in ml / g when it follows the water; 0 = see PhaseSetpoint::followsWater()
   ProfilePump pump;
   uint8_t targetCount;

@@ -270,9 +270,14 @@
 #define FLOW_LIMIT_MIN_TENTHS             5      // 0.5 ml/s, the lowest limit: the no-flow safety needs 2 ml in 5 s
 #define FLOW_LIMIT_MAX_TENTHS             80     // 8.0 ml/s, the highest limit (the setting goes up in steps of 0.1 ml/s)
 // The pressure a profile holds in its main extraction, when it lets the user choose it (ShotProfile::takesPressure(): "Flat"),
-// in whole bar (asked by the user 2026-12-24). Its default is the pressure of the JSON.
-#define PRESSURE_TARGET_MIN_BAR           3
+// in whole bar (asked by the user 2026-12-24, from 1 bar since 2026-12-26). Its default is the pressure of the JSON.
+#define PRESSURE_TARGET_MIN_BAR           1
 #define PRESSURE_TARGET_MAX_BAR           9
+// The same pressure changed by the encoder while the extraction runs, between the same limits, in a phase that allows it (ProfilePhase::adjustable,
+// asked by the user 2026-12-26): what one notch adds, and how fast the setpoint goes to the new target. That speed is the one of the ramp
+// of "Flat" (6 bar in 3 s): a step would make the regulation overshoot, and a notch still takes a quarter of a second only.
+#define PRESSURE_TURN_STEP_BAR            0.5f
+#define PRESSURE_TURN_BAR_PER_S           2.0f
 #define FLOW_LIMIT_WINDOW_MS              1000UL // the flow In is measured this often, and the level of the pump corrected
 #define FLOW_LIMIT_START_LEVEL            60     // level of the pump (%) at the start of RUNNING, before the first measure (to tune)
 #define FLOW_LIMIT_MIN_LEVEL              PUMP_START_LEVEL // the lowest level the limit uses (%), the one floor of the pump (asked by the user 2026-12-24): measured 2026-12-08, nothing up to 40 %, 0.14 ml/s at 42, 0.93 at 44

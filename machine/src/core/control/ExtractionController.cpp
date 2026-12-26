@@ -668,6 +668,7 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
   state_ = phase;
   phaseStartedAt_ = now;
   waterEnd_.reset();
+  pressureTurns_ = 0;
   phaseStartWaterMl_ = cup_.source().waterMl();   // the "pumped" target of this phase counts from here
   pump_.newPhase();                          // a CONSTANT_FLOW pump measures its flow in each phase (see beginRegulation() for a pause)
 
@@ -751,6 +752,27 @@ float ExtractionController::pumpSetpoint(uint32_t now) const {
 
 float ExtractionController::pressureSetpoint(uint32_t now) const {
   return pumpRegulated() && PhaseSetpoint::holdsPressure(phase()) ? pumpSetpoint(now) : 0.0f;
+}
+
+bool ExtractionController::pressureAdjustable() const {
+  return pumpRegulated() && !paused_ && phase().adjustable && PhaseSetpoint::holdsPressure(phase());
+}
+
+void ExtractionController::turnPressure(int16_t steps, uint32_t now) {
+  if (steps == 0 || !pressureAdjustable()) {
+    return;
+  }
+
+  // A turn never moves the pressure the other way: a profile may hold one that is outside the limits of the user
+  float &target = profile_.phases[phaseIndex_].pump.pressureBar;
+  const float asked = target + steps * PRESSURE_TURN_STEP_BAR;
+  const float wanted = steps > 0 ? max(target, min(asked, (float)PRESSURE_TARGET_MAX_BAR)) : min(target, max(asked, (float)PRESSURE_TARGET_MIN_BAR));
+  if (wanted != target) {
+    setpoint_.turn(phase(), phaseMs(now));   // from where the setpoint is, before the change
+    target = wanted;
+  }
+
+  pressureTurns_ = pressureTurns_ == UINT8_MAX ? 1 : pressureTurns_ + 1;   // (0 says that there was none)
 }
 
 // The transition of a new phase takes its start (PhaseSetpoint.h): the measure, or the last setpoint the pump had. After a pause it

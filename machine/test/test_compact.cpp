@@ -75,6 +75,7 @@ struct State {
   bool live = false;              // what runs draws its graph: an extraction, not a flush
   float bar = 0.0f;
   bool valid = true;
+  float asked = 0.0f;             // the setpoint the user is turning, shown in place of the measure (0 = the measure)
   double celsius = 92.4;
   bool error = false;
   bool heater = true;
@@ -221,7 +222,7 @@ static void feed(ScreenRig &sc, const State &s) {
   sc.showPressureGraph(curveOf(s), s.awaited);
   if (s.error) sc.showTemperatureError(); else sc.showLiveTemperature(t, s.celsius);
   sc.showHeaterState(s.heater);
-  sc.showPressure(t, true, s.extracting, s.bar, s.valid, s.live);
+  sc.showPressure(t, true, s.extracting, s.asked > 0 ? s.asked : s.bar, s.asked > 0 || s.valid, s.live, s.asked > 0);
   sc.showWaterLevel(s.water);
 }
 
@@ -535,6 +536,7 @@ static void liveGraph() {
     while (curve.count < last) {
       if (rand() % 20 == 0) s.bar = (rand() % 130) / 10.0f;
       if (rand() % 20 == 0) s.valid = !s.valid;
+      if (rand() % 20 == 0) s.asked = s.asked > 0 ? 0.0f : (2 + rand() % 17) / 2.0f;   // the pressure is turned, then the measure comes back
       if (rand() % 20 == 0) s.celsius = 85.0 + (rand() % 160) / 10.0;
       if (rand() % 40 == 0) s.error = !s.error;
       if (rand() % 20 == 0) s.heater = !s.heater;
@@ -567,6 +569,7 @@ static void liveGraph() {
 
     s.extracting = s.live = false;
     s.error = false;
+    s.asked = 0.0f;
     curve.total = curve.count + (rand() % 3 ? 10 : max((int)curve.total - (int)curve.count, 0));   // (the width it had already: the row changes all the same)
     for (int i = 0; i < 80; i++) show(sc);
     settle(sc);
@@ -574,6 +577,31 @@ static void liveGraph() {
     CHECK(differences(snapshot(), freshOne()) == 0);
   }
   CHECK(steps > 40 && stoppedInStep > 3);
+}
+
+// The setpoint that the user turns is drawn at once, and so is the measure that comes back: neither waits for PRESSURE_DISPLAY_MS. It looks as a
+// measure of the same value (decided by the user 2026-12-26: no other colour).
+static void setpointAtOnce() {
+  const auto topAfter = [](float bar, float asked, int passes) {
+    static ScreenRig *sc = nullptr;
+    static State s;
+    if (!sc) {
+      sc = new ScreenRig;
+      sc->begin(settings()); sc->finishWelcome(); sc->showExtractionStarted();
+      s.extracting = s.live = true;
+      s.bar = 5.9f;
+      for (int i = 0; i < 80; i++) { feed(*sc, s); run(*sc, 1); }
+    }
+    s.bar = bar; s.asked = asked;
+    for (int i = 0; i < passes; i++) { feed(*sc, s); run(*sc, 1); }
+    return snapshot();
+  };
+  const Picture measured = topAfter(5.9f, 0, 60);
+  CHECK(differences(topAfter(6.0f, 0, 60), measured) != 0);   // (a measure that moved, after its delay...)
+  const Picture six = topAfter(6.0f, 0, 60);
+  CHECK(differences(topAfter(5.9f, 0, 60), measured) == 0);
+  CHECK(differences(topAfter(5.9f, 6.0f, 1), six) == 0);      // ...and the setpoint of the same value, in one pass
+  CHECK(differences(topAfter(5.9f, 0, 1), measured) == 0);    // the measure, in the next one
 }
 
 // While another coffee is being read, then while the arc is still on the screen, the graph waits, and nothing may be written
@@ -734,6 +762,7 @@ int main() {
   tailGrows();
   tipDot();
   liveGraph();
+  setpointAtOnce();
   topOfTheScreen();
   graphWaits();
   graphAndFades();
