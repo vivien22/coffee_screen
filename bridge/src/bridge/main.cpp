@@ -11,6 +11,8 @@
 //   marked by the header X-Journal-Time. The bridge reads it by itself when the R4 connects and on its line NEWSHOT (a line of the
 //   journal was written), so that the copy has the last curves.
 // - The R4 asks for a tare with the console line TARE (at its start button, or a short push of its encoder): the scale is tared.
+// - Fast curves: during an extraction the R4 prints a sample every 100 ms ("S ..." lines). They are taken out of its text (never in
+//   /console nor in an answer) and gathered (PSRAM); a coffee it keeps becomes one file in the flash, the last 10 at most: GET /fast.
 // - R4 update over the Wi-Fi: POST /update with the firmware.bin of coffee_screen (user admin, the OTA password). The bridge restarts
 //   the R4 into its bootloader and writes it by DFU, as the Arduino tools do; /state tells how far it is. An image sent while the
 //   R4 is absent (the machine is off) is kept PENDING (in the PSRAM, and a copy in the flash: a restart of the bridge keeps it) and
@@ -40,10 +42,13 @@
 
 #include "ActionRequest.h"
 #include "CommandKind.h"
+#include "FastCurve.h"
+#include "FastFiles.h"
 #include "HostName.h"
 #include "JournalReads.h"
 #include "ListAnswer.h"
 #include "LoopWatch.h"
+#include "SampleSplit.h"
 #include "page.h"      // the journal page, generated at the build (tools/embed_page.py)
 #include "version.h"   // BRIDGE_VERSION, generated at the build (tools/version.py)
 
@@ -275,6 +280,10 @@ static uint32_t askVersionAtMs = 0;
 
 // ---------------------------------------------------------------- R4
 
+// The line of the R4 being read by onR4Text()
+static char r4Line[8 + VERSION_SIZE];
+static size_t r4LineLength = 0;
+
 // Adds text to the ring of /console. The caller holds consoleLock.
 static void consoleAdd(const char *text, size_t length) {
   if (consoleRing == nullptr) {
@@ -286,8 +295,20 @@ static void consoleAdd(const char *text, size_t length) {
   consoleTotal = consoleTotal + length;
 }
 
-// Runs in the USB task. The text of the R4 is kept while an answer is awaited; every line is looked at for TARE, an answer or not.
-static void onR4Data(const uint8_t *data, size_t length) {
+// The samples of the extraction going on, and of the one to write (FastCurve.h). 120 s at most, about 40 bytes each.
+static const size_t FAST_SIZE = 64 * 1024;
+static FastCurve fastCurve;
+static volatile uint32_t lastSampleMs = 0;
+
+static void onSample(const char *line, size_t length) {
+  lastSampleMs = millis();
+  if (!fastCurve.add(line, length)) {
+    logEvent("Fast curve: a coffee is lost, the one before was not written yet");
+  }
+}
+
+// The text of the R4 without its samples. It is kept while an answer is awaited; every line is looked at for TARE, an answer or not.
+static void onR4Text(const uint8_t *data, size_t length) {
   // Under the lock that askR4() and endAnswer() take: an answer never grows after its end, and no byte is lost or shown twice
   xSemaphoreTake(consoleLock, portMAX_DELAY);
   const bool kept = collecting && answerLength + length <= ANSWER_SIZE;
@@ -301,33 +322,47 @@ static void onR4Data(const uint8_t *data, size_t length) {
   }
   xSemaphoreGive(consoleLock);
 
-  static char line[8 + VERSION_SIZE];
-  static size_t lineLength = 0;
+  for (size_t i = 0; i < length; i++) {
+    const char c = (char)data[i];
+    if (c == '\n' || c == '\r') {
+      if (r4LineLength == 4 && memcmp(r4Line, "TARE", 4) == 0) {
+        tareAsked = true;
+      } else if (r4LineLength == 7 && memcmp(r4Line, "NEWSHOT", 7) == 0) {
+        journalReads.newShot();
+      } else if (r4LineLength < sizeof(r4Line)) {
+        char version[VERSION_SIZE];
+        if (parseVersionLine(r4Line, r4LineLength, version, sizeof(version))) {
+          strcpy(r4Version, version);
+        }
+      }
+      r4LineLength = 0;
+    } else if (r4LineLength < sizeof(r4Line)) {
+      r4Line[r4LineLength++] = c;
+    }   // a longer line is neither TARE nor VERSION: it stays full until its end
+  }
+}
+
+// Runs in the USB task: no flash access here.
+static void onR4Data(const uint8_t *data, size_t length) {
+  static SampleSplit samples;
+  static char text[512 + 1];
 
   // The machine may be switched off in the middle of a line: its start must not be glued to the first line of the next connection
   static uint32_t lineConnection = 0;
   if (lineConnection != r4.connections()) {
     lineConnection = r4.connections();
-    lineLength = 0;
+    r4LineLength = 0;
+    samples.reset();
   }
 
-  for (size_t i = 0; i < length; i++) {
-    const char c = (char)data[i];
-    if (c == '\n' || c == '\r') {
-      if (lineLength == 4 && memcmp(line, "TARE", 4) == 0) {
-        tareAsked = true;
-      } else if (lineLength == 7 && memcmp(line, "NEWSHOT", 7) == 0) {
-        journalReads.newShot();
-      } else if (lineLength < sizeof(line)) {
-        char version[VERSION_SIZE];
-        if (parseVersionLine(line, lineLength, version, sizeof(version))) {
-          strcpy(r4Version, version);
-        }
-      }
-      lineLength = 0;
-    } else if (lineLength < sizeof(line)) {
-      line[lineLength++] = c;
-    }   // a longer line is neither TARE nor VERSION: it stays full until its end
+  while (length > 0) {
+    const size_t piece = min(length, sizeof(text) - 1);
+    const size_t passed = samples.split(reinterpret_cast<const char *>(data), piece, text, onSample);
+    if (passed > 0) {   // a sample is no sign that an answer goes on (lastDataMs)
+      onR4Text(reinterpret_cast<const uint8_t *>(text), passed);
+    }
+    data += piece;
+    length -= piece;
   }
 }
 
@@ -435,13 +470,110 @@ static void onUpdateProgress(size_t done, size_t total, void *) {
   updatePercent = (int)(done * 100 / total);
 }
 
+// ---------------------------------------------------------------- Fast curves in the flash
+// One text file per coffee, the samples as the R4 printed them (FastFiles.h). They give way to the APK and to the pending R4 image.
+
+static const char *FAST_TEMP_FILE = "/fast.tmp";
+static const int FAST_LISTED = FAST_FILES_MAX + 2;
+static bool flashReady = false;
+static uint32_t clockSeconds();
+
+static int listFastFiles(FastFile *files) {
+  int count = 0;
+  File root = flashReady ? LittleFS.open("/") : File();
+  while (root && count < FAST_LISTED) {
+    File file = root.openNextFile();
+    if (!file) {
+      break;
+    }
+    if (parseFastName(file.name(), files[count])) {
+      files[count].size = file.size();
+      count++;
+    }
+    file.close();
+  }
+  return count;
+}
+
+static size_t flashFree() { return LittleFS.totalBytes() - LittleFS.usedBytes(); }
+
+static void removeFastFile(FastFile *files, int &count, int index) {
+  char name[64];
+  fastFileName(name, sizeof(name), files[index]);
+  LittleFS.remove(name);
+  files[index] = files[--count];
+}
+
+// Removes the oldest curves until `needed` bytes are free (or none is left)
+static void makeRoom(size_t needed) {
+  if (!flashReady) {
+    return;
+  }
+  FastFile files[FAST_LISTED];
+  int count = listFastFiles(files);
+  while (count > 0 && flashFree() < needed) {
+    int oldest = 0;
+    for (int i = 1; i < count; i++) {
+      if (files[i].order < files[oldest].order) {
+        oldest = i;
+      }
+    }
+    removeFastFile(files, count, oldest);
+  }
+}
+
+static void writeFastCurve() {
+  FastFile files[FAST_LISTED];
+  int count = listFastFiles(files);
+  FastFile added = {1, fastCurve.number(), clockSeconds(), fastCurve.textLength()};
+  for (int i = 0; i < count; i++) {
+    added.order = max(added.order, files[i].order + 1);
+  }
+  int remove;
+  while ((remove = fastToRemove(files, count, added.number, added.size, flashFree())) >= 0) {
+    removeFastFile(files, count, remove);
+  }
+  if (flashFree() < added.size + FAST_FREE_KEPT) {
+    logEvent("Flash: full, the fast curve of #%d is not kept", added.number);
+    return;
+  }
+  // written aside, then renamed: a restart during the write leaves no half curve
+  File file = LittleFS.open(FAST_TEMP_FILE, "w");
+  bool saved = file && file.write(reinterpret_cast<const uint8_t *>(fastCurve.text()), added.size) == added.size;
+  if (file) {
+    file.close();
+  }
+  // The last bytes go to the flash at the close, which tells no error: the size of the file does
+  if (saved) {
+    file = LittleFS.open(FAST_TEMP_FILE, "r");
+    saved = file && file.size() == added.size;
+    file.close();
+  }
+  char name[64];
+  fastFileName(name, sizeof(name), added);
+  if (!saved || !LittleFS.rename(FAST_TEMP_FILE, name)) {
+    LittleFS.remove(FAST_TEMP_FILE);
+    logEvent("Flash: the fast curve of #%d could not be saved", added.number);
+  }
+}
+
+// Called from the loop: never while samples come in (a flash write holds both cores)
+static void saveFastCurve() {
+  if (!fastCurve.ready() || millis() - lastSampleMs < 500) {
+    return;
+  }
+  if (flashReady) {
+    writeFastCurve();
+  }
+  fastCurve.done();
+}
+
 // ---------------------------------------------------------------- Pending image in the flash
 
 // The image, then a small text: its tries on the first line, its version on the second. The text is written last and removed first:
 // an image without it (a write cut by a restart) is never loaded.
 static const char *PENDING_IMAGE_FILE = "/pending.bin";
 static const char *PENDING_INFO_FILE = "/pending.txt";
-static bool flashReady = false;
 
 static void savePendingInfo() {
   if (!flashReady) {
@@ -468,6 +600,7 @@ static void savePendingImage() {
     return;
   }
   forgetPendingImage();
+  makeRoom(imageLength + 16 * 1024);
   File file = LittleFS.open(PENDING_IMAGE_FILE, "w");
   bool saved = file && file.write(image, imageLength) == imageLength;
   if (file) {
@@ -919,6 +1052,58 @@ static void handleConsole() {
   web.send(200, "text/plain; charset=utf-8", text);
 }
 
+// GET /fast : the fast curves kept, newest first, one line each: number of the coffee, its time (seconds since 1970, 0 if the clock was
+// not set), size. GET /fast?n=6 : the samples of that coffee, as the R4 printed them.
+static void handleFast() {
+  FastFile files[FAST_LISTED];
+  const int count = listFastFiles(files);
+  web.sendHeader("Cache-Control", "no-store");
+  if (!web.hasArg("n")) {
+    String text;
+    uint32_t below = UINT32_MAX;
+    for (int left = count; left > 0; left--) {
+      int next = -1;
+      for (int i = 0; i < count; i++) {
+        if (files[i].order < below && (next < 0 || files[i].order > files[next].order)) {
+          next = i;
+        }
+      }
+      if (next < 0) {
+        break;
+      }
+      below = files[next].order;
+      char line[48];
+      snprintf(line, sizeof(line), "%d %lu %lu\n", files[next].number, (unsigned long)files[next].time, (unsigned long)files[next].size);
+      text += line;
+    }
+    web.send(200, "text/plain", text);
+    return;
+  }
+  const String number = web.arg("n");
+  for (int i = 0; i < count; i++) {
+    if (number != String(files[i].number)) {
+      continue;
+    }
+    char name[64];
+    fastFileName(name, sizeof(name), files[i]);
+    File file = LittleFS.open(name, "r");
+    if (!file) {
+      break;
+    }
+    web.setContentLength(file.size());
+    web.send(200, "text/plain", "");
+    WiFiClient client = web.client();
+    uint8_t piece[1024];
+    size_t length;
+    while ((length = file.read(piece, sizeof(piece))) > 0 && client.write(piece, length) == length) {
+      loopWatch.alive(millis());
+    }
+    file.close();
+    return;
+  }
+  web.send(404, "text/plain", "No fast curve of that coffee.\n");
+}
+
 // The journal page of coffee_screen, with its link to the machine through this bridge (web/bridge_shim.js)
 static void handlePage() {
   web.sendHeader("Content-Encoding", "gzip");
@@ -1211,6 +1396,7 @@ static void handleUpdateCancel() {
 // One APK: the old one is removed before the new one is written (the partition has no room for two). The MD5 is written last and
 // removed first: an APK without it (an upload cut by a restart) is never offered.
 static const char *APP_FILE = "/app.apk";
+static const size_t APP_ROOM = 3 * 1024 * 1024;   // made free for an upload, its size not being known yet
 static const char *APP_MD5_FILE = "/app.md5";
 static char appMd5[33] = "";   // "" = no app kept
 static File appUpload;
@@ -1256,6 +1442,7 @@ static void handleAppUpload() {
     appComplete = false;
     appWrong = nullptr;
     appDigest.begin();
+    makeRoom(APP_ROOM);
     appUpload = LittleFS.open(APP_FILE, "w");
     if (!appUpload) {
       appWrong = "the flash could not be written";
@@ -1799,6 +1986,9 @@ void setup() {
   loadApp();
   journalCopy = static_cast<char *>(psramFound() ? ps_malloc(ANSWER_SIZE + 1) : nullptr);   // no PSRAM: no copy
   loadJournalCopy();
+  if (psramFound()) {   // no PSRAM: no fast curves
+    fastCurve.begin(static_cast<char *>(ps_malloc(FAST_SIZE)), static_cast<char *>(ps_malloc(FAST_SIZE)), FAST_SIZE);
+  }
   logEvent("Bridge version " BRIDGE_VERSION);
 
 #if ARDUINO_USB_CDC_ON_BOOT
@@ -1861,6 +2051,7 @@ void setup() {
   web.on("/command", handleCommand);
   web.on("/send", handleSend);
   web.on("/console", handleConsole);
+  web.on("/fast", HTTP_GET, handleFast);
   web.on("/state", handleState);
   web.on("/log", handleLog);
   web.on("/memory", handleMemory);
@@ -1887,6 +2078,7 @@ void loop() {
   sampleMemory();
   startPendingUpdate();
   askVersion();
+  saveFastCurve();
   refreshJournal();
   if (!updating) {
     ArduinoOTA.handle();   // never an update of the bridge (and its restart) while it writes the R4
