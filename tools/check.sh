@@ -13,6 +13,8 @@
 #                                      A build with uncommitted changes (+dirty) always counts as different. "force", anywhere after
 #                                      deploy, writes what is named even if the version is the same.
 #                                      Machine off: the R4 is written later by the bridge (line WAIT, exit status 2 instead of 0)
+#                                      A failed upload of the bridge is tried a second time; after an upload, the bridge must say it runs
+#                                      the version built (waited for, BRIDGE_UPDATE_S seconds at most)
 #
 # The paths of the PC come from the environment, or from tools/check.local.sh (not committed) if it exists, e.g.:
 #   PIO=/c/Users/me/.platformio/penv/Scripts/pio.exe        (default: pio)
@@ -29,6 +31,7 @@ CHROME=${CHROME:-chrome}
 ADB=${ADB:-adb}
 BRIDGE=${BRIDGE:-coffee-screen.local}
 R4_UPDATE_S=${R4_UPDATE_S:-180}   # how long deploy waits for the end of the update of the R4
+BRIDGE_UPDATE_S=${BRIDGE_UPDATE_S:-60}   # how long deploy waits for the bridge to answer again after an upload, failed or not
 [ -n "$EXTRA_PATH" ] && export PATH="$PATH:$EXTRA_PATH"
 LOG=${TMPDIR:-/tmp}/coffee_check
 mkdir -p "$LOG"
@@ -279,6 +282,22 @@ else
 fi
 
 # 7. the bridge itself (OTA), if it does not run this version: its code or the journal page changed
+upload_bridge() { (cd bridge && "$PIO" run -e esp32s3_bridge_ota -t upload --upload-port "$BRIDGE" >"$LOG/bridge.log" 2>&1); }
+
+# waits until the bridge says it runs that version (any answer will do if none is given), BRIDGE_UPDATE_S at most: just after an
+# upload the old firmware may still answer, then nothing while it restarts. The last answer is left in $now
+wait_bridge() {
+  end=$(($(date +%s) + BRIDGE_UPDATE_S))
+  while :; do
+    now=$(state)
+    if [ -n "$now" ]; then
+      if [ -z "$1" ] || [ "$(echo "$now" | field bridgeVersion)" = "$1" ]; then return 0; fi
+    fi
+    [ "$(date +%s)" -lt $end ] || return 1
+    sleep 2
+  done
+}
+
 version=$(bridge_built)
 running=$(echo "$s" | field bridgeVersion)
 why=; dirty "$version" && why=" (uncommitted changes: always written)"
@@ -287,10 +306,33 @@ if ! wants bridge; then
   echo "skip bridge (not asked)"
 elif [ -z "$force" ] && [ "$running" = "$version" ] && ! dirty "$version"; then
   echo "ok   bridge already runs $version (not updated)"
-elif (cd bridge && "$PIO" run -e esp32s3_bridge_ota -t upload --upload-port "$BRIDGE" >"$LOG/bridge.log" 2>&1); then
-  echo "ok   bridge updated ($running -> $version)$why"
 else
-  fail "bridge OTA (often stops at 97 %: run again)" "$LOG/bridge.log" "Error|error" 5
+  # the upload often stops at 97 %: one second try, once the bridge answers again, and the line says so
+  again=
+  upload_bridge; sent=$?
+  if [ $sent != 0 ]; then
+    cp "$LOG/bridge.log" "$LOG/bridge_first_try.log"   # the second try writes bridge.log anew
+    if wait_bridge; then
+      again=" (second try: the first upload failed, see $LOG/bridge_first_try.log)"
+      upload_bridge; sent=$?
+    fi
+  fi
+  if [ $sent != 0 ] && [ -n "$again" ]; then
+    fail "bridge OTA: two uploads failed$again" "$LOG/bridge.log" "Error|error" 5
+  elif [ $sent != 0 ]; then
+    fail "bridge OTA: the upload failed and the bridge no longer answers, not tried again" "$LOG/bridge.log" "Error|error" 5
+  else
+    version=$(bridge_built)   # the upload has built it anew
+    if wait_bridge "$version"; then
+      # the same version before and after (forced, +dirty): the answer may be the one of the old firmware
+      proof=; [ "$running" = "$version" ] && proof=" (it ran that version before: this does not prove that the new image runs)"
+      echo "ok   bridge updated ($running -> $version)$why$proof$again"
+    else
+      says="it does not answer"
+      [ -n "$now" ] && says="it says it runs '$(echo "$now" | field bridgeVersion)', not '$version'"
+      echo "FAIL bridge OTA: uploaded, but after $BRIDGE_UPDATE_S s $says$again"; status=1
+    fi
+  fi
 fi
 
 # 8. the app: kept by the bridge (the app offers it over the Wi-Fi), and installed at once on a phone on adb
