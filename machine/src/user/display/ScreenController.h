@@ -117,10 +117,10 @@ class ScreenController {
     // live: what runs draws the graph of its pressure (an extraction, not a flush nor a warm up): the graph, with the pressure and the
     // temperature in one row over it, in place of the temperature row and of the name of the profile (asked by the user 2026-12-26).
     // In the steaming mode and its cooldown the pressure is under the temperature. Everywhere else it is not shown: at rest, during a
-    // flush and a warm up (asked by the user 2026-12-26). Call it on every pass; the pressure is drawn again at most every PRESSURE_DISPLAY_MS, only
-    // when its text changes.
-    // setpoint: bar is not the measure but the setpoint the user is turning. It looks the same (decided by the user 2026-12-26); it is drawn at once, and so
-    // is the measure that takes its place back.
+    // flush and a warm up (asked by the user 2026-12-26). Call it on every pass; the pressure is drawn again at most every
+    // PRESSURE_DISPLAY_MS, only when its text changes.
+    // setpoint: bar is not the measure but the setpoint the user is turning. It looks the same (decided by the user 2026-12-26);
+    // it is drawn at once, and so is the measure that takes its place back.
     void showPressure(uint32_t now, bool present, bool live, float bar, bool valid, bool setpoint = false);
 
     // The settings mode (a navigation and an edit, which look the same but for the ring): the ring is the one of the mode and "Time" shows
@@ -149,9 +149,9 @@ class ScreenController {
 
     // The graph of the pressure of the extraction that runs (see showPressure(), live) or that has just ended, in place of the temperature
     // row, with the setpoint it followed in grey; awaited: see PressureGraph::show().
-    // An empty curve: none, the temperature row comes back (it fades in; the graph itself never fades): what the caller gives while a flush or a
-    // warm up runs. While the temperature is selected, on a probe fault ("ERR") and in the steaming mode the row is shown all the same, and the
-    // graph is drawn again after it. Call it on every pass: it only draws a change.
+    // An empty curve: none, the temperature row comes back (it fades in; the graph itself never fades): what the caller gives while
+    // a flush or a warm up runs. While the temperature is selected, on a probe fault ("ERR") and in the steaming mode the row is
+    // shown all the same, and the graph is drawn again after it. Call it on every pass: it only draws a change.
     void showPressureGraph(const PressureCurve &curve, bool awaited = false);
     // How long the graph took to draw since the last call, 0 if it was not drawn (the display does not know the performance trace: the
     // application records it, console command p)
@@ -326,6 +326,8 @@ class ScreenController {
     };
     // A graph that is all the top holds (the live one has values over it and is drawn by parts: it is not one of these)
     static bool isGraph(Top top) { return top == TOP_GRAPH || top == TOP_PAST_COFFEE; }
+    static bool holdsGraph(Top top) { return isGraph(top) || top == TOP_LIVE; }   // live or of a result
+    static bool replacesName(Top top) { return top == TOP_PAST_COFFEE || top == TOP_LIVE; }   // the name of the profile in use
     Top topWanted(ActiveParameter active) const;
     // What is on the screen. It can differ from what is wanted for some passes: a graph waits for the ring, for its curve or for the fade out of
     // the temperature. (Not followed on the other screens: redrawScreen() starts again from the big temperature row.)

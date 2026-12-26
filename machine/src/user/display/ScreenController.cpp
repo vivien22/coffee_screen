@@ -876,7 +876,8 @@ void ScreenController::setLive(bool live) {
   temperatureKey_ = -1;
   pressureKey_ = -2;                 // drawn again at once
   const Top wanted = topWanted(shown_);
-  if (canDraw() && !steamScreen() && !isGraph(wanted)) {   // (the end of an extraction: updateTop() draws the graph of the result over the one in live)
+  // (the end of an extraction: updateTop() draws the graph of the result over the one in live)
+  if (canDraw() && !steamScreen() && !isGraph(wanted)) {
     showTop(wanted);
   }
 }
@@ -935,8 +936,7 @@ void ScreenController::updateTop() {
 // The top goes from what it holds to this: the only place where it changes on a screen that stays. A graph is drawn over what was there; the
 // temperature row comes over an erased place, with its icon, and render() draws its value.
 void ScreenController::showTop(Top top) {
-  const bool nameGone = topShown_ == TOP_PAST_COFFEE || topShown_ == TOP_LIVE;
-  const bool nameComesBack = nameGone && top != TOP_PAST_COFFEE && top != TOP_LIVE;
+  const bool nameComesBack = replacesName(topShown_) && !replacesName(top);
   if (topShown_ == TOP_LIVE && top != TOP_LIVE) {
     eraseLiveRow();
   }
@@ -949,7 +949,7 @@ void ScreenController::showTop(Top top) {
       dirty_ |= DIRTY_PRESSURE;
     }
   } else if (isGraph(top)) {
-    graph_.draw(!isGraph(topShown_) && topShown_ != TOP_LIVE);
+    graph_.draw(!holdsGraph(topShown_));
   } else {
     graph_.erased();
     drawTemperatureTop();
@@ -1170,7 +1170,7 @@ bool ScreenController::animating() const {
     }
   }
   const Top top = topWanted(shown_);
-  if (canDraw() && (isGraph(top) || top == TOP_LIVE) && graph_.pending()) {
+  if (canDraw() && holdsGraph(top) && graph_.pending()) {
     return true;   // the graph of the result is about to be drawn, in one long go: not in a pass that writes too (nor a part of the live one)
   }
   return volumeRoll_.busy() || durationRoll_.busy();

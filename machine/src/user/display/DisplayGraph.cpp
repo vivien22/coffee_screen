@@ -248,7 +248,7 @@ static void drawColumns(const PressureCurve &curve, int16_t start, int16_t end, 
 
 void drawPressureGraph(const PressureCurve &curve, bool eraseAround, uint16_t drawn) {
   if (eraseAround) {
-    // What the place held (either layout of the top of the screen), whole: nothing of it depends on what the graph covers
+    // What the place held (the temperature row), whole: nothing of it depends on what the graph covers
     eraseZone(UNDER_NAME_X, UNDER_NAME_Y, UNDER_NAME_WIDTH, UNDER_NAME_HEIGHT);
   }
 

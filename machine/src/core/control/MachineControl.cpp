@@ -159,8 +159,9 @@ void MachineControl::updateExtraction(uint32_t now, bool consoleFree) {
   // does nothing unless an extraction is being recorded
   const float bar = pressure_.bar();   // 0 while it cannot be trusted
 
-  // "Manual" and "Time" have no measure of the last drops, and no line that would end their curve: it ends with their state. Before the sample of this
-  // pass: a flush may already run since the stop, and after the steaming mode every sample since the stop would be due.
+  // "Manual" and "Time" have no measure of the last drops, and no line that would end their curve: it ends with their state.
+  // Before the sample of this pass: a flush may already run since the stop, and after the steaming mode every sample since the stop
+  // would be due.
   if (extraction_.state() != EXTRACTION_MANUAL) {
     journal_.endUnkept();
   }

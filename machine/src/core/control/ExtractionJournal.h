@@ -35,7 +35,7 @@ class ExtractionJournal : public JournalWrites {
     void startUnkept(uint32_t pressTime);
     // It is over (does nothing if the last extraction is one that is kept: capture() ends that one)
     void endUnkept() {
-      if (!lastIsKept_) recorder_.stop();
+      if (last_ != LAST_KEPT) recorder_.stop();
     }
 
     // Nothing has started after all: no curve, and no line will come
@@ -62,11 +62,12 @@ class ExtractionJournal : public JournalWrites {
       samples_.skip(ms);
     }
 
-    // The pressure of the extraction in progress or of the last one, and its setpoint, for the screen; the one of "Manual" and "Time"
-    // too. Empty after a start that was refused (forget()): the buffer still holds the curve of an OLDER extraction then, which must not pass for this one.
+    // The pressure of the extraction in progress or of the last one, and its setpoint, for the screen; the one of "Manual" and
+    // "Time" too. Empty after a start that was refused (forget()): the buffer still holds the curve of an OLDER extraction then,
+    // which must not pass for this one.
     PressureCurve pressureCurve() const {
       PressureCurve curve;
-      if (curveIsOfLast_) {
+      if (last_ != LAST_NONE) {
         curve.tenths = recorder_.pressures();
         curve.setpoints = recorder_.setpoints();
         curve.count = recorder_.count();
@@ -77,7 +78,7 @@ class ExtractionJournal : public JournalWrites {
     }
 
     // The number of the line of the last extraction, once it is in the journal; -1 otherwise, and after one that is not journalled
-    int16_t lastSequence() const { return lastIsKept_ && !waiting_ && !writePending_ ? sequence_ : -1; }
+    int16_t lastSequence() const { return last_ == LAST_KEPT && !waiting_ && !writePending_ ? sequence_ : -1; }
 
     // The extraction started waits for its line
     bool waiting() const { return waiting_; }
@@ -125,7 +126,12 @@ class ExtractionJournal : public JournalWrites {
     bool writePending_ = false;   // its line is made (entry_) and waits for write()
     bool samplesOpen_ = false;    // the end of the samples of entry_ is not told yet (tellSamplesOver())
     bool changed_ = false;        // the journal changed since takeChanged()
-    bool curveIsOfLast_ = false;  // the recorder holds the curve of the last extraction started (see pressureCurve())
-    bool lastIsKept_ = false;     // the last extraction started is one for the journal: sequence_ is its number once its line is written
+    // What the last extraction started left (see pressureCurve() and lastSequence())
+    enum Last : uint8_t {
+      LAST_NONE,          // nothing has started, or a start that was refused: the recorder holds no curve to show
+      LAST_SCREEN_ONLY,   // "Manual", "Time": the recorder holds its curve, for the screen only
+      LAST_KEPT           // one for the journal: the recorder holds its curve, sequence_ is its number once its line is written
+    };
+    Last last_ = LAST_NONE;
     uint8_t sequence_ = 0;        // of the line written, for its curve
 };

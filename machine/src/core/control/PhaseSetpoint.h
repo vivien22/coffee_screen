@@ -91,7 +91,8 @@ class PhaseSetpoint {
     }
 
   private:
-    // From the setpoint of the last turn to the target, PRESSURE_TURN_BAR_PER_S. The time may be the one of a pass that began before the turn: signed.
+    // From the setpoint of the last turn to the target, PRESSURE_TURN_BAR_PER_S. The time may be the one of a pass that began
+    // before the turn: signed.
     float glide(float target, uint32_t phaseMs) const {
       const int32_t elapsedMs = (int32_t)(phaseMs - turnedAtMs_);
       const float way = elapsedMs > 0 ? elapsedMs * PRESSURE_TURN_BAR_PER_S / 1000.0f : 0.0f;

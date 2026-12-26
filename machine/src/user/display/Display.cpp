@@ -555,8 +555,8 @@ void drawHeaterIndicator(bool visible, bool steaming) {
 }
 
 // ------------------------------------------------------------
-// The pressure transducer: the row over the graph of an extraction and the pressure of the steaming screen (FontMini codes: '0'..'9', ':' point,
-// ';' minus, '<' '=' '>' = b a r, '@' degree sign, 'A' strut)
+// The pressure transducer: the row over the graph of an extraction and the pressure of the steaming screen (FontMini codes:
+// '0'..'9', ':' point, ';' minus, '<' '=' '>' = b a r, '@' degree sign, 'A' strut)
 
 static int16_t steamPressureLeft = 0, steamPressureRight = 0;
 
@@ -602,6 +602,31 @@ static int16_t miniInkRight(int16_t x, const char *codes) {
   return right;
 }
 
+// The text "9.2 bar": the number of pressureNumber(), a gap, then its unit, which has the strut too: the rectangle painted is the
+// height of the row
+static const char PRESSURE_UNIT[] = "A<=>";
+
+// Where the unit starts when the number is drawn from x
+static int16_t pressureUnitX(int16_t x, const char *number) {
+  return x + miniWidth(number) + MINI_UNIT_GAP;
+}
+
+// The right edge of the ink of the whole text drawn from x
+static int16_t pressureRight(int16_t x, const char *number) {
+  return miniInkRight(pressureUnitX(x, number), PRESSURE_UNIT);
+}
+
+// Drawn over what is there, from left to right: the number, the gap (erased), the unit
+static void putPressure(int16_t x, int16_t baseline, const char *number) {
+  const int16_t numberInk = miniInkRight(x, number);
+  const int16_t unitX = pressureUnitX(x, number);
+  putText(FONT_MINI, x, baseline, COLOR_TEXT, reinterpret_cast<Text>(number));
+  if (unitX > numberInk) {
+    eraseZone(numberInk, baseline - MINI_ROW_TOP, unitX - numberInk, MINI_ROW_HEIGHT);
+  }
+  putText(FONT_MINI, unitX, baseline, COLOR_TEXT, reinterpret_cast<Text>(PRESSURE_UNIT));
+}
+
 // Everything under the name of the profile, whatever the top of the screen holds there
 static void eraseTop() {
   eraseZone(UNDER_NAME_X, UNDER_NAME_Y, UNDER_NAME_WIDTH, UNDER_NAME_HEIGHT);
@@ -636,21 +661,14 @@ void drawLiveTop() {
 }
 
 void drawLivePressure(float bar, bool valid) {
-  const int16_t top = LIVE_BASELINE - MINI_ROW_TOP;
-  char number[8], unit[] = "A<=>";   // the strut first in both: the rectangle painted is the height of the row
+  char number[8];
   pressureNumber(bar, valid, number);
-  const int16_t numberInk = miniInkRight(LIVE_PRESSURE_X, number);
-  const int16_t unitX = LIVE_PRESSURE_X + miniWidth(number) + MINI_UNIT_GAP;
-  const int16_t end = miniInkRight(unitX, unit);
+  const int16_t end = pressureRight(LIVE_PRESSURE_X, number);
 
-  // Drawn over what is there: the number, the gap (erased), the unit; then what is left of a longer text is erased
-  putText(FONT_MINI, LIVE_PRESSURE_X, LIVE_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(number));
-  if (unitX > numberInk) {
-    eraseZone(numberInk, top, unitX - numberInk, MINI_ROW_HEIGHT);
-  }
-  putText(FONT_MINI, unitX, LIVE_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(unit));
+  // Drawn over what is there, then what is left of a longer text is erased
+  putPressure(LIVE_PRESSURE_X, LIVE_BASELINE, number);
   if (end < livePressureEnd) {
-    eraseZone(end, top, livePressureEnd - end, MINI_ROW_HEIGHT);
+    eraseZone(end, LIVE_BASELINE - MINI_ROW_TOP, livePressureEnd - end, MINI_ROW_HEIGHT);
   }
   livePressureEnd = end;
 }
@@ -681,24 +699,17 @@ void drawLiveTemperature(double celsius, bool error) {
 
 void drawSteamPressure(float bar, bool valid) {
   const int16_t top = STEAM_PRESSURE_BASELINE - MINI_ROW_TOP;
-  char number[8], unit[6] = {'A', '<', '=', '>', 0};
+  char number[8];
   pressureNumber(bar, valid, number);
-  const int16_t numberWidth = miniWidth(number);
-  const int16_t width = numberWidth + MINI_UNIT_GAP + miniWidth(unit);
+  const int16_t width = pressureUnitX(0, number) + miniWidth(PRESSURE_UNIT);
   const int16_t left = 120 - width / 2;
-  const int16_t unitX = left + numberWidth + MINI_UNIT_GAP;
-  const int16_t right = miniInkRight(unitX, unit);   // the strut of the number is at left: the ink goes from left to there
+  const int16_t right = pressureRight(left, number);   // the strut of the number is at left: the ink goes from left to there
   // the old text is erased where the new one does not paint (its rectangles: the number, then the gap and the unit)
   if (steamPressureRight > steamPressureLeft) {
     if (steamPressureLeft < left) eraseZone(steamPressureLeft, top, left - steamPressureLeft, MINI_ROW_HEIGHT);
     if (steamPressureRight > right) eraseZone(right, top, steamPressureRight - right, MINI_ROW_HEIGHT);
   }
-  putText(FONT_MINI, left, STEAM_PRESSURE_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(number));
-  const int16_t numberInk = miniInkRight(left, number);
-  if (unitX > numberInk) {
-    eraseZone(numberInk, top, unitX - numberInk, MINI_ROW_HEIGHT);
-  }
-  putText(FONT_MINI, unitX, STEAM_PRESSURE_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(unit));
+  putPressure(left, STEAM_PRESSURE_BASELINE, number);
   steamPressureLeft = left;
   steamPressureRight = right;
 }

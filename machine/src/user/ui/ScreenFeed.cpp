@@ -249,8 +249,9 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   }
   // The end, reached or interrupted (extraction, flush, warm up): no arc left on the screen, even while the result stays. Except a
   // weighed extraction stopped in its main phase: its arc goes on filling with the drops, as long as they are measured
-  // (asked by the user 2026-12-05). And not even then when the result has its graph: the arc goes first, the graph of a result never
-  // shares the screen with it (asked by the user 2026-12-23; the one in live does, while the extraction runs). A probe fault shows "ERR" and no graph: the arc stays.
+  // (asked by the user 2026-12-05). And not even then when the result has its graph: the arc goes first, the graph of a result
+  // never shares the screen with it (asked by the user 2026-12-23; the one in live does, while the extraction runs). A probe fault
+  // shows "ERR" and no graph: the arc stays.
   if (justStopped) {
     arcOnDrops_ = s.weighed && s.settlePending && !s.resultHasGraph;
     if (!arcOnDrops_) {
@@ -279,8 +280,9 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   showPressureGraph(s);
 }
 
-// The graph of the pressure in live during an extraction (drawsLive()), then the one of the result. That one goes with the result: the same 30 s, back after a flush, gone with whatever ends it. The snapshot has the
-// curve of the stop, with the room of its tail, then each new sample while the last drops are counted: the graph grows by it.
+// The graph of the pressure in live during an extraction (drawsLive()), then the one of the result. That one goes with the result:
+// the same 30 s, back after a flush, gone with whatever ends it. The snapshot has the curve of the stop, with the room of its tail,
+// then each new sample while the last drops are counted: the graph grows by it.
 void ScreenFeed::showPressureGraph(const MachineSnapshot &s) {
   if (shown_ == SHOWN_PAST_COFFEE) {   // (while another one is read, the graph on the screen stays)
     screen_.showPressureGraph(s.pastCoffee.curve, !s.pastCoffee.ready);
@@ -292,8 +294,9 @@ void ScreenFeed::showPressureGraph(const MachineSnapshot &s) {
   screen_.showPressureGraph(shown ? s.pressureCurve : PressureCurve());
 }
 
-// What runs is an extraction, whose pressure is drawn in live, whatever its profile ("Manual" and "Time" too, asked by the user 2026-12-26). Not a
-// flush nor a warm up: their pressure is not recorded, and the curve of the snapshot is still the one of the last extraction.
+// What runs is an extraction, whose pressure is drawn in live, whatever its profile ("Manual" and "Time" too, asked by the user
+// 2026-12-26). Not a flush nor a warm up: their pressure is not recorded, and the curve of the snapshot is still the one of the
+// last extraction.
 bool ScreenFeed::drawsLive(const MachineSnapshot &s) {
   const Run run = runOf(s.state);
   return s.active && s.pressurePresent && (run == RUN_SHOT || run == RUN_MANUAL);

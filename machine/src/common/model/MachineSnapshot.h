@@ -56,9 +56,9 @@ struct MachineSnapshot {
   // and its wait (ExtractionController::preinfusionProgress, used when weighed), the flush and the warm up (onDemandProgress), the
   // duration of "Time" (timedProgress). The main phase of an extraction has none here: see netVolumeMl and cupGrams.
   float phaseProgress = -1.0f;
-  // The pressure of the extraction in progress or of the last one, for the graph in live and the one of the result; "Manual" and
-  // "Time" too, though the journal does not keep them. Nothing in it without a pressure to trust. While the extraction runs it grows in a width that goes by steps
-  // (LIVE_GRAPH_SECONDS). After the stop it still grows while settlePending, by the pressure
+  // The pressure of the extraction in progress or of the last one, for the graph in live and the one of the result; "Manual"
+  // and "Time" too, though the journal does not keep them. Nothing in it without a pressure to trust. While the extraction runs it
+  // grows in a width that goes by steps (LIVE_GRAPH_SECONDS). After the stop it still grows while settlePending, by the pressure
   // that falls, in a width settled at the stop (MachineControl::takePressureCurve()).
   PressureCurve pressureCurve;
   // That curve is shown as the graph of the result, all that the machine has to say about it: a pressure, enough samples recorded to make a line,

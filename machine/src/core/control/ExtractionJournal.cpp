@@ -21,21 +21,18 @@ void ExtractionJournal::start(uint32_t pressTime, uint8_t tempStart) {
   samples_.begin(pressTime);
   tempStart_ = tempStart;
   waiting_ = true;
-  curveIsOfLast_ = true;
-  lastIsKept_ = true;
+  last_ = LAST_KEPT;
 }
 
 void ExtractionJournal::startUnkept(uint32_t pressTime) {
   recorder_.begin(pressTime);
   waiting_ = false;              // no line will come
-  curveIsOfLast_ = true;
-  lastIsKept_ = false;
+  last_ = LAST_SCREEN_ONLY;
 }
 
 void ExtractionJournal::forget() {
   waiting_ = false;
-  curveIsOfLast_ = false;
-  lastIsKept_ = false;
+  last_ = LAST_NONE;
   recorder_.stop();
 }
 

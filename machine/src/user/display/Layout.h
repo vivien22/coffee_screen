@@ -34,8 +34,8 @@
 #define DROP_WATER_Y                  (ICON_DROP_Y + 10)
 // The name of the profile in use, at the top of the main screen (asked by the user 2026-12-23): FontTopName, 12 px, centred. Its ink is on
 // the rows 27 to 39 (36 without a tail), over everything that the temperature row or the graph draw or erase: it is drawn
-// once with the screen, and again only after the lines of a past coffee, which take its place. What is under it
-// is erased from the next row on (UNDER_NAME_Y): it cannot go lower.
+// once with the screen, and again only after what takes its place: the lines of a past coffee, or the row over the graph in live.
+// What is under it is erased from the next row on (UNDER_NAME_Y): it cannot go lower.
 #define TOP_NAME_BASELINE             37
 #define TOP_NAME_LEVEL                9     // its color: 9/16 of the way from the background to the text (7/16 was a little too dark for the user)
 // The place of the name and of the number of a past coffee (PAST_* below), erased around the one that comes. Down to UNDER_NAME_Y.
@@ -100,8 +100,8 @@
 #define STEAM_ERROR_BASELINE          139
 
 // ---------- Under the name of the profile: the temperature row or a graph (the pressure transducer) ----------
-// The place erased when one replaces the other: the thermometer and the zone of the temperature are in it. A graph is wider (GRAPH_*). It starts
-// under the name of the profile, which is never erased with it.
+// The place erased when one replaces the other: the thermometer and the zone of the temperature are in it. A graph is wider
+// (GRAPH_*). It starts under the name of the profile, which is never erased with it.
 #define UNDER_NAME_X                  50
 #define UNDER_NAME_Y                  40
 #define UNDER_NAME_WIDTH              155
@@ -112,7 +112,8 @@
 #define MINI_ROW_TOP                  17    // from the baseline to the top of the row (the strut glyph of FontMini)
 #define MINI_ROW_HEIGHT               19
 
-// ---------- The graph of the pressure, of an extraction that runs or of a result, in place of the temperature row (asked by the user 2026-12-23) ----------
+// ---------- The graph of the pressure, of an extraction that runs or of a result, in place of the temperature row ----------
+// (asked by the user 2026-12-23)
 // As wide as the round screen allows (asked by the user 2026-12-23): x 28 -> 211, y 55 -> 90, cut by the circle of CONTENT_RADIUS around the
 // middle of the screen: whole at the bottom, where the curve starts and ends near 0 bar; at the top row x 38 -> 201 is left of it. It is
 // at the same place for a result and for a past coffee, whose two lines of text need the room above it. The bottom is 0 bar; the width is the whole extraction with its tail.
@@ -150,7 +151,7 @@
 #define PAST_NUMBER_BASELINE          31
 #define PAST_PROFILE_BASELINE         45
 // They replace the name of the profile in use: the number erases TOP_ZONE down to the line of the profile, which erases its own zone. Under
-// UNDER_NAME_Y that line is erased with the rows of the top of the screen.
+// UNDER_NAME_Y that line is erased with what is under the name (eraseTop(), or the graph drawn over it).
 #define PAST_PROFILE_ZONE_X           70
 #define PAST_PROFILE_ZONE_Y           33
 #define PAST_PROFILE_ZONE_WIDTH       100

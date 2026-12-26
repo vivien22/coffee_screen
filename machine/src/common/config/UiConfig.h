@@ -162,6 +162,7 @@
 #define PROFILE_NAME_DELAY_MS    (FADE_OUT_MS + FADE_IN_MS > 0 ? 100UL : 0UL)
 #endif
 #define PRESSURE_DISPLAY_MS      200UL     // max refresh rate of the pressure (its tenths move fast while the pump regulates)
-#define SETPOINT_DISPLAY_MS      2000UL    // a turn that changes the pressure of an extraction: its setpoint replaces the measure this long (asked by the user 2026-12-26)
+#define SETPOINT_DISPLAY_MS      2000UL    // a turn that changes the pressure of an extraction: its setpoint replaces the measure this
+                                           // long (asked by the user 2026-12-26)
 #define FLUSH_BLINK_MS           600UL     // the "FLUSH" tag is alternately shown and hidden this long during FLUSHING
 #define DROP_BLINK_MS            600UL     // the drop icon is alternately shown and hidden this long after a no-flow error
