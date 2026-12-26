@@ -4,6 +4,7 @@
 #include "src/core/control/ExtractionController.h"
 #include <cstdio>
 #include "TestSupport.h"
+#include "MenuSettings.h"
 
 // One extraction at a constant flow (ml/s), a pass every 50 ms: when it ended and for how long it had been said before (s, 0 = never)
 static float flowing(ExtractionController &e, FlowSensor &f, uint16_t target, float mlPerSec, float &end, int &changes, float maxSeconds = 100) {
@@ -32,16 +33,16 @@ int main() {
 
   float end; int changes;
   // ---- an AUTO extraction: 6 s before its target volume, once
-  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t = 1000; e.start(t, 0, 0);
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t = 1000; e.start(t, menu(0, 0));
     const float before = flowing(e, f, 60, 2.5f, end, changes);
     CHECK(e.state() == EXTRACTION_FINISHED && before > 5.4f && before < 6.6f && changes == 1 && !e.waterEnding()); }
   // ---- in the pre-infusion and its wait never, even with a target already near
-  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t = 1000; e.start(t, 40, 3); bool said = false; int seen = 0;
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t = 1000; e.start(t, menu(40, 3)); bool said = false; int seen = 0;
     for (int i = 0; i < 400 && e.state() != EXTRACTION_RUNNING; i++) { t += 50; if (e.state() == EXTRACTION_PREINFUSION) { f.in += 0.2f; f.rate = 240; } else f.rate = 0;
       e.update(t, 12); if (e.state() != EXTRACTION_RUNNING) { said |= e.waterEnding(); seen++; } }
     CHECK(seen > 100 && !said); }
   // ---- a pause for lack of water: not ending meanwhile, judged afresh after it
-  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t = 1000; e.start(t, 0, 0);
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t = 1000; e.start(t, menu(0, 0));
     while (!e.waterEnding() && e.isActive()) { t += 50; f.in += 0.125f; f.rate = 150; e.update(t, 60); }
     CHECK(e.waterEnding());
     for (int i = 0; i < 200 && !e.paused(); i++) { t += 50; f.rate = 0; e.update(t, 60); }

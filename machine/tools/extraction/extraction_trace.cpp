@@ -6,6 +6,10 @@
 #include <cstdlib>
 #include <cstring>
 #include "TestSupport.h"
+#if __has_include("src/common/model/MenuValues.h")
+#include "src/common/model/MenuValues.h"
+#define MENU_VALUES   // a commit before it (2026-12-26) takes the settings of the menu by setters
+#endif
 
 static uint64_t hashValue;
 static void mix(const void *p, size_t n) { const unsigned char *b = (const unsigned char *)p; for (size_t i = 0; i < n; i++) { hashValue ^= b[i]; hashValue *= 1099511628211ULL; } }
@@ -28,16 +32,24 @@ int main(int argc, char **argv) {
       const uint16_t target = 15 + rnd() % 50;
       uint32_t dryFrom = (rnd() % 3 == 0) ? rnd() % 30000 : 0xFFFFFFFFUL, dryFor = 2000 + rnd() % 12000;
       float bar = 0, tail = 0;
-      e.setFlowLimit(rnd() % 3 == 0 ? frand(1.0f, 4.0f) : 0.0f);
-      e.setPreinfusionPump(rnd() % 3 == 0 ? 30 + rnd() % 70 : 0);
-      e.setPreinfusionTimeout(rnd() % 3 == 0 ? 5 + rnd() % 30 : 0);
+      const float limit = rnd() % 3 == 0 ? frand(1.0f, 4.0f) : 0.0f;
+      const uint8_t pump = rnd() % 3 == 0 ? 30 + rnd() % 70 : 0;
+      const uint16_t timeout = rnd() % 3 == 0 ? 5 + rnd() % 30 : 0;
+      const float hold = rnd() % 3 == 0 ? 2.0f + rnd() % 8 : 0.0f;
       const uint16_t pre = rnd() % 4 == 0 ? 0 : (rnd() % 4 == 0 ? PREINFUSION_AUTO : 1 + rnd() % 15);
       const uint16_t wait = rnd() % 3 == 0 ? 0 : rnd() % 10;
       const ShotProfile &any = profileAt(rnd() % profileCount());
       const int kind = rnd() % 8;
       const uint32_t press = t - rnd() % 300;
+#ifdef MENU_VALUES
+      const MenuValues menu(pre, wait, limit, pump, timeout, hold);
+      if (kind <= 1) e.start(press, menu);
+      else if (kind == 2) e.start(press, menu, &any);
+#else
+      e.setFlowLimit(limit); e.setPreinfusionPump(pump); e.setPreinfusionTimeout(timeout); e.setPressureTarget(hold);
       if (kind <= 1) e.start(press, pre, wait);
       else if (kind == 2) e.start(press, pre, wait, &any);
+#endif
       else if (kind == 3 || kind == 4) e.startProfile(press, any);
       else if (kind == 5) e.startManual(press, any);
       else if (kind == 6) e.startFlush(t, 1 + rnd() % 8);

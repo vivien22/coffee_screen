@@ -11,6 +11,7 @@
 #include <cstdio>
 #include "src/common/model/ShotProfile.h"
 #include "TestSupport.h"
+#include "MenuSettings.h"
 std::vector<std::string> calls;
 static void L(const char*f,double a=0,int b=0,int c=0,int d=0){char s[80];snprintf(s,80,"%s(%g,%d,%d,%d)",f,a,b,c,d);calls.push_back(s);}
 void beginDisplay(){} void showDisplay(){} void setBacklight(uint8_t){} void beginWelcome(){} void endWelcome(){} void showStandbyPicture(){} void drawIcons(){}
@@ -36,7 +37,7 @@ const char* nm[]={"IDLE","PRE","WAIT","RUN","WARM","FLUSHING","FIN","ERR"};
 #define VALVE pins[16]
 int main(){
   // ---- the extraction ends by itself: no flush follows. A flush is asked afterwards and keeps the values of the extraction
-  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0,0,0);
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0, menu(0, 0));
     CHECK(e.state()==EXTRACTION_RUNNING && PUMP==1 && VALVE==1);
     e.startFlush(t,3); CHECK(e.state()==EXTRACTION_RUNNING);                  // ignored during an extraction
     for(t=0;t<30000;t+=50){ f.vol=t/1000.0f*30; e.update(t,40); if(!e.isActive()) break; }
@@ -81,7 +82,7 @@ int main(){
     CHECK(e.state()==EXTRACTION_ERROR_NO_WATER && PUMP==0 && VALVE==0);
     e.startFlush(t,5); e.startWarm(t,60); CHECK(e.state()==EXTRACTION_ERROR_NO_WATER && PUMP==0); }
   // ---- ERROR (duration guard) does not go to flush
-  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0,0,0);
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0, menu(0, 0));
     for(t=0;t<1100000;t+=1000){ f.vol=t*0.0005f; e.update(t,999); if(!e.isActive()) break; }
     CHECK(e.state()==EXTRACTION_ERROR && PUMP==0 && VALVE==0); }
   // ---- settings

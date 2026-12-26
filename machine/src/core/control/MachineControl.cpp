@@ -521,10 +521,6 @@ void MachineControl::startExtraction(uint32_t pressTime) {
   journal_.prepare();  // the same for the line and the curve of the previous extraction, if they still wait
   calOffered_ = false;   // the previous extraction can no longer be used to calibrate (learning_.prepare() below too)
   applyCupSettings();
-  extraction_.setFlowLimit(settings.usedFlowLimit() / 10.0f);
-  extraction_.setPreinfusionPump((uint8_t)settings.preinfusionPump);
-  extraction_.setPreinfusionTimeout((uint16_t)settings.preinfusionTimeout);
-  extraction_.setPressureTarget((float)settings.usedPressure());
   // The profile chosen at rest: the AUTO one (and "Constant Flow") with the pre-infusion, wait and flow limit of the menu, any other as its
   // JSON says (with the target volume of the menu). Each has its own learned stop delay, barloss and first drop: those of the last
   // extraction not written yet are written first (the pump does not run yet), then this profile's are given to the extraction.
@@ -536,8 +532,8 @@ void MachineControl::startExtraction(uint32_t pressTime) {
   } else if (style == PROFILE_STYLE_TIME) {
     extraction_.startManual(pressTime, makeTimeProfile((uint16_t)settings.timeSeconds));
   } else if (profileAt(profile).menu) {
-    // The AUTO profile and those marked "menu" ("Constant Flow", "Bloom"): the pre-infusion, wait and flow limit of the settings
-    extraction_.start(pressTime, settings.usedPreinfusion(), settings.usedWait(), &profileAt(profile));
+    // The AUTO profile and those marked "menu" ("Constant Flow", "Bloom"): with the settings of the menu
+    extraction_.start(pressTime, settings.menuValues(), &profileAt(profile));
   } else {
     extraction_.startProfile(pressTime, profileAt(profile));
   }

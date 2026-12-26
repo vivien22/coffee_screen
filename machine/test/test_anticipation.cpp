@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cmath>
 #include "TestSupport.h"
+#include "MenuSettings.h"
 
 #define PUMP pins[4]
 
@@ -44,7 +45,7 @@ struct Water {
   // One extraction up to the target and the settle after it; returns the volume In at the moment the pump stopped
   float run(uint16_t target) {
     f.in = 0; f.out = 0; tail = 0;
-    e.start(t, 0, 0);
+    e.start(t, menu(0, 0));
     float atStop = -1;
     for (int i = 0; i < 6000 && (e.isActive() || e.settlePending()); i++) {
       const bool was = (PUMP == 1);
@@ -140,7 +141,7 @@ int main() {
   {
     Water w;
     w.f.in = 0; w.f.out = 0; w.tail = 0;
-    w.e.start(t, 0, 0);
+    w.e.start(t, menu(0, 0));
     for (int i = 0; i < 6000 && w.e.state() != EXTRACTION_FINISHED; i++) w.step(100);
     CHECK(w.e.settlePending());
     for (int i = 0; i < 50; i++) w.step(100);               // 0.5 s
@@ -153,11 +154,11 @@ int main() {
   {
     Water w;
     w.f.in = 0; w.f.out = 0; w.tail = 0;
-    w.e.start(t, 0, 0);
+    w.e.start(t, menu(0, 0));
     for (int i = 0; i < 6000 && w.e.state() != EXTRACTION_FINISHED; i++) w.step(100);
     CHECK(w.e.settlePending());
     for (int i = 0; i < 30; i++) w.step(100);
-    w.e.start(t, 0, 0);
+    w.e.start(t, menu(0, 0));
     w.step(100);
     CHECK(!w.e.settlePending() && !w.c.stopDelayLearned());
   }
@@ -166,7 +167,7 @@ int main() {
   {
     Water w;
     w.f.in = 0; w.f.out = 0; w.tail = 0;
-    w.e.start(t, 0, 0);
+    w.e.start(t, menu(0, 0));
     for (int i = 0; i < 400; i++) w.step(100);              // 4 s: 20 ml
     w.e.finish(t);
     for (int i = 0; i < 400; i++) w.step(100);
@@ -175,7 +176,7 @@ int main() {
   {
     Water w;
     w.f.in = 0; w.f.out = 0; w.tail = 0;
-    w.e.start(t, 10, 0);                                 // pre-infusion of 10 ml
+    w.e.start(t, menu(10, 0));                                 // pre-infusion of 10 ml
     for (int i = 0; i < 400; i++) w.step(100);
     CHECK(w.e.state() != EXTRACTION_PREINFUSION);           // it ended on its volume ...
     CHECK(!w.c.stopDelayLearned());                         // ... and nothing was learned from it

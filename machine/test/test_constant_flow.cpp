@@ -9,6 +9,7 @@
 #include "src/common/model/ShotProfile.h"
 #include "src/core/control/ExtractionController.h"
 #include "TestSupport.h"
+#include "MenuSettings.h"
 
 static const uint8_t CONSTANT_FLOW_INDEX = 3;   // its place in the menu (alphabetical: after Adaptive, Ascaso and Bloom)
 
@@ -38,12 +39,12 @@ int main() {
     CHECK(p.phaseCount == 3 && p.phases[2].pump.mode == PROFILE_PUMP_CONSTANT_FLOW && p.phases[2].pump.flowMlPerS == 0.0f);
 
     // The settings of the menu apply to it as to the AUTO profile: pre-infusion, wait; the flow limit caps the measure (its mode stays)
-    const ShotProfile m = makeMenuProfile(p, 20, 0, 1.5f);
+    const ShotProfile m = makeMenuProfile(p, menu(20, 0, 1.5f));
     CHECK(m.phaseCount == 2 && m.phases[0].find(PROFILE_TARGET_PUMPED)->value == 20.0f);
     CHECK(m.phases[1].pump.mode == PROFILE_PUMP_CONSTANT_FLOW && m.phases[1].pump.flowMlPerS == 1.5f);
-    CHECK(makeMenuProfile(p, 0, 5, 0.0f).phaseCount == 1);
+    CHECK(makeMenuProfile(p, menu(0, 5, 0.0f)).phaseCount == 1);
     // The AUTO profile is unchanged: a flow limit still makes it a FLOW pump
-    CHECK(makeAutoProfile(10, 5, 2.0f).phases[2].pump.mode == PROFILE_PUMP_FLOW);
+    CHECK(makeAutoProfile(menu(10, 5, 2.0f)).phases[2].pump.mode == PROFILE_PUMP_FLOW);
   }
 
   // ---- an extraction: full pump, the measure, then the flow In - Out held while the puck gives way
@@ -53,7 +54,7 @@ int main() {
     CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
-    e.start(0, 10, 2, &profileAt(CONSTANT_FLOW_INDEX));
+    e.start(0, menu(10, 2), &profileAt(CONSTANT_FLOW_INDEX));
     CHECK(e.state() == EXTRACTION_PREINFUSION);
 
     uint32_t now = 0;
@@ -125,9 +126,8 @@ int main() {
     machine.puck = 3.0f;
     CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
-    e.setFlowLimit(1.5f);
     t = 0;
-    e.start(0, 0, 0, &profileAt(CONSTANT_FLOW_INDEX));   // no pre-infusion: the extraction at once
+    e.start(0, menu(0, 0, 1.5f), &profileAt(CONSTANT_FLOW_INDEX));   // no pre-infusion: the extraction at once
     CHECK(e.state() == EXTRACTION_RUNNING);
     uint32_t now = 0;
     while (now < CONSTANT_FLOW_SETTLE_MS + CONSTANT_FLOW_MEASURE_MS + 200) {
@@ -145,7 +145,7 @@ int main() {
     CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
-    e.start(0, 0, 0, &profileAt(CONSTANT_FLOW_INDEX));
+    e.start(0, menu(0, 0), &profileAt(CONSTANT_FLOW_INDEX));
     uint32_t now = 0;
     while (now < CONSTANT_FLOW_SETTLE_MS + CONSTANT_FLOW_MEASURE_MS + 200) {
       now += 50;

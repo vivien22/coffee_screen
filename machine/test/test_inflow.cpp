@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cmath>
 #include "TestSupport.h"
+#include "MenuSettings.h"
 
 static bool near(float a, float b) { return fabsf(a - b) < 0.001f; }
 
@@ -18,7 +19,7 @@ int main() {
   CHECK(near(e.inflowMlPerSec(), 0.0f));
 
   t = 1000;
-  e.start(t, 0, 0);          // no pre-infusion: RUNNING, the pump is on
+  e.start(t, menu(0, 0));          // no pre-infusion: RUNNING, the pump is on
   CHECK(e.isActive());
 
   f.rate = 300.0f; f.outRate = 0.0f;

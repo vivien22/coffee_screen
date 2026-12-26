@@ -8,6 +8,7 @@
 
 #pragma once
 #include <Arduino.h>
+#include "MenuValues.h"
 #include "ShotProfile.h"   // profileAt()
 
 // What each profile keeps for itself (asked by the user 2026-12-08), by SLOT. The others settings are those of the machine.
@@ -86,11 +87,14 @@ struct Settings {
   int16_t usedWait() const { return profileAt((uint8_t)profile).menu ? preinfusionWait : 0; }
   int16_t usedPressure() const { return profileAt((uint8_t)profile).takesPressure() ? pressureBar : 0; }   // 0: the profile's own
   int16_t usedFlowLimit() const { return profileAt((uint8_t)profile).takesFlowLimit() ? flowLimit : 0; }
+
+  // All that the menu puts in the profile when an extraction starts: the only place where they are gathered
+  MenuValues menuValues() const;
 };
 
-// Would an extraction of this profile (its place in the menu), with the settings of `view`, use the first drop
+// Would an extraction with these settings (the profile chosen in them) use the first drop
 // (ShotProfile::countsFirstDrop())? The list of the settings shows its two learned values only then.
-bool usesFirstDrop(const Settings &view, uint8_t profile);
+bool usesFirstDrop(const Settings &view);
 
 // The defaults of the profile of a slot: its JSON, and those of the machine for what a JSON does not say
 ProfileValues profileDefaults(uint8_t slot);

@@ -9,6 +9,7 @@
 #include "src/core/control/ExtractionController.h"
 #include "src/user/ui/ParameterEditor.h"
 #include "TestSupport.h"
+#include "MenuSettings.h"
 
 // One pass every 100 ms until `until`: the pump sends inMlPerS through In and outMlPerS through Out
 static void run(ExtractionController &e, FlowSensor &f, uint32_t until, float inMlPerS, float outMlPerS) {
@@ -81,15 +82,15 @@ int main() {
 
   // ---- the profile: "Auto" replaces the pumped volume, its duration is the timeout
   {
-    const ShotProfile p = makeAutoProfile(PREINFUSION_AUTO, 5, 0.0f, 0, 45);
+    const ShotProfile p = makeAutoProfile(menu(PREINFUSION_AUTO, 5, 0.0f, 0, 45));
     CHECK(p.phaseCount == 3 && p.phases[0].pumpRuns());
     CHECK(p.phases[0].find(PROFILE_TARGET_PUMPED) == 0 && p.phases[0].find(PROFILE_TARGET_RESISTANCE) != 0);
     CHECK(p.phases[0].durationSeconds == 45);
     CHECK(p.phases[1].durationSeconds == 5 && p.phases[2].kind == PROFILE_KIND_BREW);
     // 1 ml is a volume, and Off removes the pre-infusion and the wait
-    const ShotProfile one = makeAutoProfile(1, 5, 0.0f);
+    const ShotProfile one = makeAutoProfile(menu(1, 5, 0.0f));
     CHECK(one.phases[0].find(PROFILE_TARGET_PUMPED)->value == 1.0f && one.phases[0].find(PROFILE_TARGET_RESISTANCE) == 0);
-    CHECK(makeAutoProfile(0, 5, 0.0f).phaseCount == 1);
+    CHECK(makeAutoProfile(menu(0, 5, 0.0f)).phaseCount == 1);
   }
 
   // ---- the notches of the encoder: Off, Auto, 1 ml, 2 ml... 50 ml
@@ -114,8 +115,7 @@ int main() {
     CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
-    e.setPreinfusionTimeout(60);
-    e.start(0, PREINFUSION_AUTO, 3);
+    e.start(0, menu(PREINFUSION_AUTO, 3, 0.0f, 0, 60));
     CHECK(e.state() == EXTRACTION_PREINFUSION && e.preinfusionTenths() == 0);
     run(e, f, 8000, 5.0f, 0.0f);                      // 8 s of free flow: the puck takes 40 ml
     CHECK(e.state() == EXTRACTION_PREINFUSION);
@@ -133,8 +133,7 @@ int main() {
     CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
-    e.setPreinfusionTimeout(20);
-    e.start(0, PREINFUSION_AUTO, 3);
+    e.start(0, menu(PREINFUSION_AUTO, 3, 0.0f, 0, 20));
     run(e, f, 25000, 2.0f, 0.0f);
     CHECK(e.state() == EXTRACTION_RUNNING && t >= 20000 && t <= 20100);   // not the wait, not a stop
     CHECK(pins[4] == HIGH && pins[16] == HIGH && e.endReason() == END_NONE);   // pump on, valve open
@@ -151,7 +150,7 @@ int main() {
     CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
-    e.start(0, PREINFUSION_AUTO, 3);
+    e.start(0, menu(PREINFUSION_AUTO, 3));
     e.setPressure(0.2f, 0.0f, true);
     run(e, f, 5000, 5.0f, 0.0f);
     e.setPressure(2.5f, 0.0f, true);            // a spike of 200 ms
@@ -171,8 +170,7 @@ int main() {
     CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
-    e.setPreinfusionTimeout(20);
-    e.start(0, PREINFUSION_AUTO, 3);
+    e.start(0, menu(PREINFUSION_AUTO, 3, 0.0f, 0, 20));
     e.setPressure(1.5f, 0.0f, true);
     run(e, f, 5000, 5.0f, 0.0f);
     run(e, f, 25000, 1.0f, 0.0f);
@@ -185,8 +183,7 @@ int main() {
     CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
-    e.setPreinfusionTimeout(60);
-    e.start(0, kind == 0 ? PREINFUSION_AUTO : PREINFUSION_MAX_ML, 3);
+    e.start(0, menu(kind == 0 ? PREINFUSION_AUTO : PREINFUSION_MAX_ML, 3, 0.0f, 0, 60));
     c.setLossMl(5.0f);
     run(e, f, 60000, 5.0f, 0.0f);
     CHECK(e.state() == EXTRACTION_FINISHED && e.endReason() == END_TARGET && e.endPhase() == EXTRACTION_PREINFUSION);
@@ -207,7 +204,7 @@ int main() {
     CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
-    e.start(0, 30, 20);
+    e.start(0, menu(30, 20));
     c.setLossMl(0.0f);
     run(e, f, 60000, 5.0f, 0.0f);
     CHECK(e.state() == EXTRACTION_PREINFUSION_WAIT);
@@ -219,7 +216,7 @@ int main() {
 
   // ---- which phase ends on the volume: a pre-infusion on the one of the main phase that follows, a main phase on its own only
   {
-    ShotProfile p = makeAutoProfile(PREINFUSION_AUTO, 5, 0.0f);
+    ShotProfile p = makeAutoProfile(menu(PREINFUSION_AUTO, 5, 0.0f));
     ProfileTarget *main = p.phases[2].find(PROFILE_TARGET_VOLUMETRIC);
     CHECK(main && p.volumeTarget(0) == main && p.volumeTarget(1) == main && p.volumeTarget(2) == main);
     p.phases[1].kind = PROFILE_KIND_BREW;
@@ -231,9 +228,9 @@ int main() {
   // ---- one timeout for both: without a setting the 30 s of the profile; the setting replaces it, in volume as in "Auto"
   {
     CHECK(profilePreinfusionTimeoutSeconds() == 30);
-    CHECK(makeAutoProfile(PREINFUSION_AUTO, 5, 0.0f).phases[0].durationSeconds == 30);
-    CHECK(makeAutoProfile(10, 5, 0.0f).phases[0].durationSeconds == 30);
-    CHECK(makeAutoProfile(10, 5, 0.0f, 0, 45).phases[0].durationSeconds == 45);
+    CHECK(makeAutoProfile(menu(PREINFUSION_AUTO, 5, 0.0f)).phases[0].durationSeconds == 30);
+    CHECK(makeAutoProfile(menu(10, 5, 0.0f)).phases[0].durationSeconds == 30);
+    CHECK(makeAutoProfile(menu(10, 5, 0.0f, 0, 45)).phases[0].durationSeconds == 45);
   }
 
   // ---- in volume, the timeout still goes on to the next phase
@@ -242,8 +239,7 @@ int main() {
     CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
-    e.setPreinfusionTimeout(10);
-    e.start(0, 50, 3);                                // 50 ml never reached at 1 ml/s
+    e.start(0, menu(50, 3, 0.0f, 0, 10));             // 50 ml never reached at 1 ml/s
     run(e, f, 15000, 1.0f, 0.0f);
     CHECK(e.state() == EXTRACTION_PREINFUSION_WAIT && t >= 10000 && t <= 10100);
   }
@@ -322,10 +318,10 @@ int main() {
     *end = resistance;
     const ProfileJsonValues values = profileJsonValues(p);
     CHECK(values.preinfusion == PREINFUSION_AUTO && values.timeout == before.timeout && values.wait == before.wait && values.volume == before.volume);
-    const ShotProfile automatic = makeMenuProfile(p, PREINFUSION_AUTO, 5, 0.0f), byVolume = makeMenuProfile(p, 12, 5, 0.0f);
+    const ShotProfile automatic = makeMenuProfile(p, menu(PREINFUSION_AUTO, 5, 0.0f)), byVolume = makeMenuProfile(p, menu(12, 5, 0.0f));
     CHECK(automatic.phases[0].find(PROFILE_TARGET_RESISTANCE) && !automatic.phases[0].find(PROFILE_TARGET_PUMPED));
     CHECK(!byVolume.phases[0].find(PROFILE_TARGET_RESISTANCE) && byVolume.phases[0].find(PROFILE_TARGET_PUMPED)->value == 12.0f);
-    CHECK(makeMenuProfile(p, 0, 5, 0.0f).phaseCount == p.phaseCount - 2);
+    CHECK(makeMenuProfile(p, menu(0, 5, 0.0f)).phaseCount == p.phaseCount - 2);
   }
 
   // ---- the menu of a profile that does not take the settings (Adaptive...) has no pre-infusion and no wait, whatever is stored under it
