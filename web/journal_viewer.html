@@ -393,7 +393,8 @@ function verdict(c, entry) {
   let missing = 0, steady = 0, full = 0;
   for (let i = 0; i <= last; i++) {
     if (pump[i] >= 99 && pressure[i] > FROM_BAR) full += dt;
-    if (i >= back && setpoint[i] >= 2 && Math.abs(setpoint[i] - setpoint[i - back]) < 0.2) { missing += setpoint[i] - pressure[i]; steady++; }
+    // (from FROM_BAR on: "Flat" holds its setpoint while the group and the puck still fill, no pressure is missing yet)
+    if (i >= Math.max(first, back) && setpoint[i] >= 2 && Math.abs(setpoint[i] - setpoint[i - back]) < 0.2) { missing += setpoint[i] - pressure[i]; steady++; }
   }
   const rate = entry.cup / time, words = [];
   if (steady * dt >= 2 && missing / steady > SHORT_BAR && full >= FULL_PUMP_S) words.push("no resistance");
@@ -1794,6 +1795,9 @@ function selfTest() {
   const judged = (cup, bar, level, more) => verdict({ ms: 500, pressure: [0, ...Array(41).fill(bar)], setpoint: Array(42).fill(9), pump: Array(42).fill(level), weight: [1] }, { reason: "TARGET", dur: 21, cup, ...more });
   const said = [judged(30, 9, 60), judged(18, 9, 60), judged(40, 9, 60), judged(40, 4, 100), judged(30, 4, 60), judged(30, 9, 60, { dur: 40.5 })].map((v) => v && v.text).join(" | ");
   if (said !== "normal, 1.50 g/s | slow, 0.90 g/s | fast, 2.00 g/s | no resistance, fast, 2.00 g/s | normal, 1.50 g/s | slow, 0.76 g/s") fails.push("verdict " + said);
+  // "Flat": 13 s of filling with its setpoint already steady, then 9 bar reached and held
+  const filled = { ms: 500, pressure: [...Array(26).fill(0.3), ...Array(40).fill(9)], setpoint: Array(66).fill(9), pump: [...Array(32).fill(100), ...Array(34).fill(70)], weight: [1] };
+  if (/no resistance/.test(verdict(filled, { reason: "TARGET", dur: 33, cup: 30 }).text)) fails.push("verdict of a slow filling");
   if (judged(30, 9, 60, { reason: "USER" }) || judged(5, 9, 60) || judged(30, 0.5, 100) || verdict(trial[5], e[0])) fails.push("verdict without a complete coffee");
   allCurves = trial; show(e);
   if (!$("rows").innerHTML.includes("<td>18.0</td><td>6.0</td>") || !$("from-note").textContent.includes("over 1 weighed extraction:")) fails.push("from 1 bar table");
