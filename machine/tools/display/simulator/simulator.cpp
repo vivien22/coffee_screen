@@ -32,7 +32,6 @@ uint16_t frameBuffer[240 * 240];   // what the stub of the screen draws into
 // What the stubs leave to the program that needs it
 void platformWatchdogPrepare() {}
 bool platformWatchdogStart() { return true; }
-void platformPulsesBegin() {}
 
 static std::unique_ptr<CoffeeMachine> machine;
 

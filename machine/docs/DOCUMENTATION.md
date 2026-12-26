@@ -1666,8 +1666,8 @@ pio run
 pio run -t upload
 ```
 
-What is specific to the board is in `src/hw/platform/` (`Platform.h`, implemented by `PlatformRenesas.cpp`): the external
-interrupts that count the pulses of the flow sensors and the watchdog (`WATCHDOG_MS` in `Config.h`).
+What is specific to the board is in `src/hw/platform/` (`Platform.h`): the external interrupts that count the pulses of the
+flow sensors and note the edges of the encoder (`PinInterrupts.cpp`), and the watchdog (`PlatformRenesas.cpp`, `WATCHDOG_MS` in `Config.h`).
 `src/hw/platform/nano_r4/wiring_private.h` is an empty header that the display library needs and the R4 core lacks. The R4 has
 256 KB of flash and 32 KB of RAM (the firmware uses about 191 KB and 21.5 KB). Upload by the USB port: if the upload cannot find the
 board, put it in its bootloader by a double push on RESET, then upload again.
@@ -1830,7 +1830,7 @@ src/
       PushButton             the start / stop and select buttons: debounce, push and long push
       SteamSwitch            the two position steam switch: debounce, closed and opened
       TemperatureSensor      MAX31865 reading, validity, filter, PT100 polynomial
-      FlowSensor             flow sensors (external interrupts); replaced by a mock or a simulator in the tests
+      FlowSensor             flow sensors (the pulses the board counted, as volumes and rates); replaced by a mock or a simulator in the tests, but in test_flow_sensor
       PressureSensor         the pressure transducer: conversion, faults; PressureFilter, its Kalman filter (pure logic)
       PumpDimmer             the dimmer of the pump (I2C): level written and read back, silence detected
       WaterLevel             the ultrasonic sensor of the tank (I2C): detected at the start, distance and level

@@ -28,7 +28,7 @@ line per include the table does not allow, and refuses a table with a cycle). `t
 |---|---|---|
 | `config/` | The constants: `Pins.h` (wiring), `Tuning.h` (limits, defaults, thresholds, calibrations, safeties, regulations), `UiConfig.h` (gestures, screen durations, animations). `Config.h` includes the three. | nothing |
 | `model/` | Plain data every layer shares, and the interfaces between the sides: `Settings`, `ShotProfile` / `Profiles.h`, `ExtractionState.h`, `MachineSnapshot.h`, `LearnedValues.h`, `MachineRequests.h`, `ConsoleRequests.h`. Knows nobody. | `config` |
-| `platform/` | What is specific to the board: interrupts of the flow pulses, watchdog, trace of where the loop is, ADC timer of the pressure, I2C bus (dimmer, water level sensor), console output and the text of its numbers, performance trace, use of the stack and of the heap. | `config` |
+| `platform/` | What is specific to the board: interrupts of the flow pulses and of the encoder (`PinInterrupts`: the drivers take what they noted), watchdog, trace of where the loop is, ADC timer of the pressure, I2C bus (dimmer, water level sensor), console output and the text of its numbers, performance trace, use of the stack and of the heap. | `config` |
 | `drivers/` | One sensor or actuator each: encoder, buttons, steam switch, probe, flow sensor, pressure sensor and its filter, pump dimmer, water level sensor, and `DigitalOutput` (an on / off output: the heater relay, the pump SSR, the valve relay). The pins are written here and in `platform/`, never in the layers above. | `config platform` |
 | `pump/` | How the pump is driven: SSR, valve, lock, the regulations (flow limit, pressure, constant flow), the calibration of the pressure. Pure logic over the drivers: `PumpController` decides the levels and their order (valve before pump at a start, pump before valve at a stop), its two `drivers/DigitalOutput` write the pins. | `config model platform drivers` |
 | `boiler/` | The heater relay, the model of the boiler that gives its power, the cooldown after the steam. `HeaterController` decides when the relay is on (and writes it only when it changes), its `drivers/DigitalOutput` writes the pin. | `config model platform drivers` |
@@ -315,7 +315,7 @@ Facts about the code as it stands, what the target board changes, then a propose
   row reached (`ScreenController::leftRowFirst_`; the order itself was asked by the user);
 - the times of the ring and of the graph, handed up to `CoffeeMachine` for the line `TASKS` (`takeRingMicros()`, `takeGraphMicros()`);
 - the console budget per pass (`platform/ConsoleOut`), because the USB write of the R4 waits for the host;
-- `platform/` itself: `PlatformRenesas.cpp`, `PressureAdcRenesas.cpp`, `I2cBusRenesas.cpp`, `MemoryUseRenesas.cpp`, `nano_r4/wiring_private.h`.
+- `platform/` itself: `PlatformRenesas.cpp`, `PinInterrupts.cpp`, `PressureAdcRenesas.cpp`, `I2cBusRenesas.cpp`, `MemoryUseRenesas.cpp`, `nano_r4/wiring_private.h`.
 
 **What is already isolated:**
 
@@ -432,9 +432,10 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 2. **Done 2026-12-26: the maker of the journal text has left `SerialConsole`.** `storage/JournalText` gives the text piece by piece to whoever
    sends it (each reader has its own, with the buffer of its curve). All that the console writes, the journal included, goes through
    `ConsoleOut` to a `ConsoleDestination`: the USB, unless `consoleSetDestination()` gives another one.
-3. **"Take" functions in `platform/` for the pulses and the encoder**, like `platformPressureTake()`. `CJMCU111.cpp` calls `attachInterrupt()`
-   and decodes in the interrupt; `CJMCU111` and `FlowSensor` protect the data they share with it by `noInterrupts()`, which masks one
-   core only on a dual-core ESP32.
+3. **Done 2026-12-26: "take" functions in `platform/` for the pulses and the encoder**, like `platformPressureTake()`: `platformPulsesTake()` and
+   `platformEncoderTake()` (`PinInterrupts.cpp`). The interrupt of the encoder only notes each edge, its lines and its time; `CJMCU111` decodes
+   them in the loop. No driver masks the interrupts any more: `noInterrupts()`, which masks one core only on a dual-core ESP32, is in
+   `platform/` alone.
 4. **`PastCoffees` keeps sequence numbers**, not the addresses of the data flash that `Journal::listCoffees()` gives and
    `Journal::readCoffee()` takes back.
 

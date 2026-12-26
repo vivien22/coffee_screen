@@ -1278,6 +1278,13 @@ entries: add the new one and mark the old one superseded.
   goes from 28 windows to 41, about 0.6 ms more (10.9 -> 11.4 ms by the cost model of the simulator, a guess); a new sample of the tail from
   1.7 to 2.3 windows on average, 0.02 ms more, still in one pass. Nothing was tied to 23: the only rule is that the strips make the whole width.
 
+- **2026-12-26, choices of the assistant, to prepare the ESP32: the encoder is decoded in the loop.** The interrupt only notes each edge
+  (the lines and the time) in `platform/PinInterrupts.cpp`; `CJMCU111` takes them all in every pass, in their order, then looks at the
+  lines as before. Same detents, same pushes, same times: compared with the decoder in the interrupt on 6000 random sequences (2.4 million
+  edges, bounces, lost interrupts, late polls), identical. What is new is a limit: 256 edges (768 B of RAM) can wait, 64 detents without a
+  bounce, for a loop that is away 1 s at most. Beyond it the edges are dropped and what was going on is forgotten, as at the start: turns are lost,
+  no push is invented (the rule of the user: a missed push is better than a false one).
+
 - **On the ESP32 the profiles are JSON files kept on the machine** (decided by the user 2026-12-24): it reads them directly to describe
   its profiles, and the editor of the journal page (the tab Profiles) changes them there. On the R4 they stay compiled in (`Profiles.h`),
   and the editor only makes the file. What it asks of the port is in `ARCHITECTURE.md`, section 7.

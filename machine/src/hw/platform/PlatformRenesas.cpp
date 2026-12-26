@@ -62,15 +62,3 @@ void platformTraceCommand(TraceCommand command) {
 uint8_t platformTraceRead() {
   return R_SYSTEM->VBTBKR[TRACE_REGISTER];
 }
-
-// ---------- Pulses of the flow sensors ----------
-// One external interrupt per input, on the falling edge (the inputs have a pull-up). The pins need an interrupt channel:
-// A1 and A2 have one (6 and 7), A0 has none (see PIN_FLOW_IN in Config.h). The pin has to be set as an input BEFORE
-// attachInterrupt() on this core.
-void platformPulsesBegin() {
-  pinMode(PIN_FLOW_IN, INPUT_PULLUP);
-  attachInterrupt(digitalPinToInterrupt(PIN_FLOW_IN), flowPulseIn, FALLING);
-  pinMode(PIN_FLOW_OUT, INPUT_PULLUP);
-  attachInterrupt(digitalPinToInterrupt(PIN_FLOW_OUT), flowPulseOut, FALLING);
-}
-
