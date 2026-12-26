@@ -75,13 +75,13 @@ is lit while the heater is on. The parameter being edited is shown with **large 
 <td align="center"><img src="images/auto-wait.png" width="200"><br><b>Wait</b><br>seconds left of the soak</td>
 </tr>
 <tr>
-<td align="center"><img src="images/auto-running.png" width="200"><br><b>Extraction</b><br>volume in the cup, time</td>
+<td align="center"><img src="images/auto-running.png" width="200"><br><b>Extraction</b><br>volume in the cup, time, and the graph of the pressure drawn in live from the start to the stop</td>
 <td align="center"><img src="images/auto-result.png" width="200"><br><b>Result</b><br>stays 30 s after the extraction, with the graph of its pressure, then the target and the temperature come back</td>
-<td align="center"><img src="images/extraction-live.png" width="200"><br><b>With the pressure transducer</b><br>the graph of the pressure is drawn in live, under the pressure and the temperature</td>
+<td align="center"><img src="images/extraction-live.png" width="200"><br><b>A profile that asks for a pressure</b><br>its setpoint in grey under the line</td>
 </tr>
 <tr>
 <td align="center"><img src="images/auto-flushing.png" width="200"><br><b>Flushing</b><br>the tag blinks, countdown</td>
-<td></td>
+<td align="center"><img src="images/no-transducer.png" width="200"><br><b>Without the pressure transducer</b><br>the temperature stays, no graph</td>
 <td></td>
 </tr>
 </table>

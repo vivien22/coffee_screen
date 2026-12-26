@@ -40,6 +40,13 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
   60 ml (30 to 100) into the cup to warm it.
 - **Manual and Time profiles**: the pump runs until the next push, or for the set duration ("Time"); the screen shows the volume and the time.
 
+### Pressure (with the pressure transducer)
+- **The pressure drawn in live**: during an extraction the screen shows the pressure and its curve, from the pre-infusion to the stop, then the whole
+  curve with the result.
+- **Pressure and flow profiles**: "Flat" holds a pressure, "Adaptive" a ramp to 9 bar and then the flow through the puck. The profiles are JSON
+  files in the GaggiMate format ([profiles](docs/profiles/ARCHITECTURE.md)).
+- **The pressure of "Flat" changed while it brews**: a turn of the knob moves it by 0.5 bar, for that coffee only.
+
 ### Temperature
 - **Boiler control from a model of the boiler** (an LQG regulator: Kalman filter and LQ state feedback) that knows the water flow: when cold water enters the boiler the heater anticipates
   instead of reacting late. PT100 probe on a MAX31865, with an offset to show the temperature of the water, not of the probe.
@@ -50,7 +57,7 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
 
 ### Screen and controls
 - **A round 240 x 240 colour screen** (GC9A01) that only redraws what changed: no flicker, even while a value is edited.
-- **One rotary encoder and a select button**: turn to change the value shown in large digits, hold the knob, turn to pick a setting, push the button to edit it (it blinks) and again to validate. A separate **start / stop button** brews and stops. There is no "save": the settings are stored in the
+- **One rotary encoder and a select button**: turn to change the value shown in large digits, hold the knob, turn to pick a setting, push the button to edit it and again to validate. A separate **start / stop button** brews and stops. There is no "save": the settings are stored in the
   EEPROM a moment (1.5 s) after they are set, never during an extraction.
 - **A welcome picture** at start-up and in standby.
 
@@ -76,9 +83,10 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 | Turn the knob | changes the setting shown in large digits (volume, pre-infusion, warm, flow limit, wait, flush, temperature) |
 | Turn the knob to the right at rest, or while the result of an extraction is shown | opens the profile screen |
 | Turn the knob to the left there | shows the past coffees again, one after the other: weight or volume, duration, pressure graph |
+| Turn the knob while "Flat" holds its pressure | changes that pressure, 0.5 bar per notch, for this coffee only |
 | Push the select button | flushes the grouphead at once (a push stops it) |
 | Hold or double push the select button | warms the cup with water (a push stops it) |
-| Hold the knob | opens the settings mode (an arc fills while you hold): turn to pick a setting, push the select button to edit it (it blinks) and again to validate; the ring around the screen shows where you are in the list, then the value between its limits while you edit it; push the knob or double push the select button (or wait 5 s) to leave |
+| Hold the knob | opens the settings mode (an arc fills while you hold): turn to pick a setting, push the select button to edit it and again to validate; the ring around the screen shows where you are in the list, then the value between its limits while you edit it; push the knob or double push the select button (or wait 5 s) to leave |
 | Press the start button | starts the extraction; during it, ends it; clears the "no water" error |
 | Close / open the steam switch | enters / leaves the steaming mode |
 
@@ -108,6 +116,7 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 | **Input** | CJMCU-111 rotary encoder, a select push button (A5) and a push button to start / stop |
 | **Temperature** | MAX31865 amplifier + PT100 probe |
 | **Water** | pump relay, 3-way valve relay, two flow sensors (In, and Out on the return of the OPV valve) |
+| **Pressure** | transducer 0-12 bar, 0.5-4.5 V (optional: without it no graph, and no "Adaptive" nor "Flat") |
 | **Heating** | boiler relay, driven by a model of the boiler |
 | **Power** | everything is powered by the external 5 V 2 A supply (the Nano, the screen, the sensors, the probe board) |
 

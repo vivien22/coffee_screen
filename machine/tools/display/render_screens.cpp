@@ -102,6 +102,22 @@ static const uint8_t *adaptiveSetpoints() {
   return curveThrough(POINTS, 34, samples).tenths;
 }
 
+// The graph in live that an extraction shows from its start to its stop (the pressure transducer is there), after that many seconds of the
+// first 30, which the width stands for; then the settled screen, the arc at its place too
+static void drawLiveGraph(ScreenRig &sc, float seconds, const uint8_t *setpoints = nullptr) {
+  PressureCurve curve = usualCurve();
+  curve.setpoints = setpoints;
+  curve.count = (uint8_t)(seconds * 1000.0f / CURVE_SAMPLE_MS);
+  curve.total = 60;
+  sc.showPressure(now_, true, true, curve.tenths[curve.count - 1] / 10.0f, true);
+  for (int i = 0; i < 100; i++) {   // (the graph comes by parts, the arc by steps)
+    now_ += 20;
+    sc.showPressureGraph(curve);
+    sc.update(now_);
+  }
+  redraw(sc);
+}
+
 int main(int argc, char **argv) {
   outDir = argc > 1 ? argv[1] : ".";
 
@@ -110,9 +126,13 @@ int main(int argc, char **argv) {
 
   { ScreenRig sc; ready(sc); save("auto-ready"); }
 
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusion(73, 3); sc.showWaterSent(33); redraw(sc); save("auto-preinfusion"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusionWait(3, 4); sc.showWaterSent(40, 1.0f); redraw(sc); save("auto-wait"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f); redraw(sc); save("auto-running"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusion(73, 3); sc.showWaterSent(33); drawLiveGraph(sc, 3); save("auto-preinfusion"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusionWait(3, 4); sc.showWaterSent(40, 1.0f); drawLiveGraph(sc, 5); save("auto-wait"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f); drawLiveGraph(sc, 19); save("auto-running"); }
+  // The same without the pressure transducer: the temperature row stays
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f);
+    for (int i = 0; i < 100; i++) { now_ += 20; sc.update(now_); }
+    redraw(sc); save("no-transducer"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(401, 31);
     PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); sc.showPressureGraph(curve); redraw(sc); save("auto-result"); }
   // The same one 1 s after its stop: the last drops are counted, the tail grows with the dot at its tip
@@ -135,7 +155,7 @@ int main(int argc, char **argv) {
   }
   // Weighed by the scale: the volume is in g
   { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(314, 24); sc.showWeight(314); sc.showWaterSent(70, 5.0f);
-    redraw(sc); save("auto-running-weighed"); }
+    drawLiveGraph(sc, 24); save("auto-running-weighed"); }
   { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showWeight(-1523); redraw(sc); save("scale-negative"); }
 
   // The scale connects: its battery first
@@ -161,10 +181,7 @@ int main(int argc, char **argv) {
 
   // The "Manual" profile: its graph in live as for the others, 14 s of the first 30; no arc, no setpoint
   { ScreenRig sc; ready(sc, true); sc.showExtractionStarted(); sc.showExtractionProgress(184, 14);
-    PressureCurve curve = usualCurve(); curve.count = 28; curve.total = 60;
-    sc.showPressure(now_, true, true, 9.2f, true);
-    for (int i = 0; i < 10; i++) { now_ += 20; sc.showPressureGraph(curve); sc.update(now_); }   // (it comes by parts)
-    redraw(sc); save("manual-running"); }
+    drawLiveGraph(sc, 14); save("manual-running"); }
 
   // Errors
   { ScreenRig sc; ready(sc); sc.showTemperatureError(); redraw(sc); save("error-temperature"); }
@@ -190,13 +207,9 @@ int main(int argc, char **argv) {
     save("profile-ascaso");
   }
 
-  // The pressure transducer (PRESSURE_SENSOR). An extraction: its graph in live, 19 s of the first 30 that the width stands for, under the row
-  // of its values
+  // The pressure transducer (PRESSURE_SENSOR). An extraction whose profile asks for a pressure: its setpoint in grey under the line
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f);
-    PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); curve.count = 38; curve.total = 60;
-    sc.showPressure(now_, true, true, 9.2f, true);
-    for (int i = 0; i < 10; i++) { now_ += 20; sc.showPressureGraph(curve); sc.update(now_); }   // (it comes by parts)
-    redraw(sc); save("extraction-live"); }
+    drawLiveGraph(sc, 19, adaptiveSetpoints()); save("extraction-live"); }
   // A warm up of the cup: the temperature row, as at rest, whatever the pressure
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showWarm(263, 9); sc.showArcProgress(0.44f);
     sc.showPressure(now_, true, false, 1.2f, true); redraw(sc); save("warming"); }
