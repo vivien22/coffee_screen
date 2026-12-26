@@ -421,7 +421,8 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
     kept under it), and gives the next free one to a new profile;
   - a profile is written and removed through `link/`, by routes protected like the other actions, never while an extraction runs, and by
     the task that owns the storage;
-  - `makeMenuProfile()` stays the one layer that applies the settings of the menu to a profile marked `"menu": true`;
+  - `makeMenuProfile()` stays the one layer that applies the settings of the menu (`MenuValues`, filled by
+    `Settings::menuValues()` only) to a profile marked `"menu": true`;
   - a GaggiMate JSON must keep loading, within what the machine can do (`docs/profiles/ARCHITECTURE.md`).
 
 **On the R4, now** (no change of behaviour; each can be tried on the machine in use):

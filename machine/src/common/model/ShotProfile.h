@@ -26,13 +26,14 @@
     - temperature: ignored (the temperature is the setting of the machine, decided by the user 2026-12-06)
   The plain structures (no constructor, no default value) keep them aggregates in C++11, so the table can be written as constants.
   The values of the user are put in a copy of the profile when the extraction starts, as GaggiMate adjusts its profile in memory:
-  the pre-infusion, wait and flow limit of the menu go into the profiles marked "menu" only (makeMenuProfile()); the target volume of the menu
+  those of MenuValues.h go into the profiles marked "menu" only (makeMenuProfile()); the target volume of the menu
   replaces every VOLUMETRIC target of any profile (ExtractionController::update(), the only value of the menu that overrides a JSON).
 */
 
 #pragma once
 #include <stdint.h>
 #include "../config/Config.h"   // PREINFUSION_AUTO
+#include "MenuValues.h"
 
 #define PROFILE_MAX_PHASES   9
 #define PROFILE_MAX_TARGETS  3
@@ -217,28 +218,16 @@ inline bool targetReached(const ProfileTarget &target, float value) {
 // easing curves (quadratic).
 float transitionProgress(uint8_t transition, float fraction);
 
-// NOT generic: this is the layer that applies the settings of the menu of THIS machine (pre-infusion, wait, flow limit) to a profile
+// NOT generic: this is the layer that applies the settings of the menu of THIS machine (MenuValues.h) to a profile
 // marked "menu": true (PROFILE_CURRENT_AUTO of Profiles.h, "Constant Flow" and "Bloom"). It finds the pre-infusion and the wait by their kind
 // and by whether the pump runs, so it expects the layout of current_auto.json. Any other profile (Adaptive, a GaggiMate JSON loaded on the
 // ESP32) does not go through it: it is given as it is to ExtractionController::startProfile().
 //
 // The profile for an extraction, from the template `source` (makeAutoProfile(): docs/profiles/current_auto.json):
-//   preinfusionMl: water of the pre-infusion; 0 = no pre-infusion and no wait (both phases are removed); PREINFUSION_AUTO = "Auto":
-//     the pre-infusion ends when the puck resists (a PROFILE_TARGET_RESISTANCE replaces its pumped volume); at its
-//     timeout without that, the extraction goes on to the main phase, without the wait (the pump keeps running)
-//     A template that ends on the resistance itself has "Auto" as its default: a volume takes the place of that target
-//   waitSeconds: the wait after it; 0 = no wait (the phase is removed)
-//   flowLimitMlPerS: > 0 puts the main extraction in FLOW mode at that flow (a CONSTANT_FLOW pump keeps its mode: the limit caps the
-//     flow it measures); 0 = the template's pump
-// The volume target of the main phase is the one of the settings, given on every pass (see ExtractionController::update()).
-//   preinfusionPump: > 0 replaces the level (%) of the pump in the pre-infusion; 0 = the template's
-//   timeoutSeconds: > 0 replaces the duration of the pre-infusion (in volume as in "Auto"); 0 = the template's
-//   pressureBar: > 0 replaces the pressure a main extraction in PRESSURE mode holds (and so the limit of pressure it keeps under a
-//     flow limit); 0 = the template's
-ShotProfile makeMenuProfile(const ShotProfile &source, uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS,
-                            uint8_t preinfusionPump = 0, uint16_t timeoutSeconds = 0, float pressureBar = 0.0f);
-ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS, uint8_t preinfusionPump = 0,
-                            uint16_t timeoutSeconds = 0);   // makeMenuProfile() of the AUTO profile
+// "values" says what each setting does to it. The volume target of the main phase is the one of the settings, given on every pass (see
+// ExtractionController::update()).
+ShotProfile makeMenuProfile(const ShotProfile &source, const MenuValues &values);
+ShotProfile makeAutoProfile(const MenuValues &values);   // makeMenuProfile() of the AUTO profile
 
 // The values of the AUTO profile that are the defaults of the settings (blank EEPROM): the volume in the cup of the main phase,
 // the pumped volume of the pre-infusion and the duration of the wait. 0 if the profile has no such phase.

@@ -27,7 +27,7 @@ What was set aside:
 
     sh machine/tools/display/simulator.sh
 
-It builds (a few seconds), starts and opens the page; Ctrl+C in the terminal stops it. `PORT=8300` before the command chooses another
+On Windows and on Linux (`g++`, Python with Pillow for the checks). It builds (a few seconds), starts and opens the page; Ctrl+C in the terminal stops it. `PORT=8300` before the command chooses another
 port than 8240, `--build` only builds, `--check` compares it with the pictures of the documentation (below). The settings and the past
 coffees stay from one run to the next, in a file of the temporary folder; "restart, blank flash" forgets them.
 
@@ -68,7 +68,7 @@ The journal comes from:
 
 - the machine: "read from the machine" asks its bridge on the Wi-Fi, by its route `/journal` (which only
   reads), and keeps a copy. `BRIDGE=192.168.1.20` before the command for another address than `coffee-screen.local`. It needs `curl`, that
-  Windows has. With the machine off, the bridge gives the journal it kept; no answer is said after 8 s. Not by USB: the
+  Windows and most Linux have. With the machine off, the bridge gives the journal it kept; no answer is said after 8 s. Not by USB: the
   serial port may be in use, and a saved capture does the same;
 - a copy in the folder `journals/` beside this file, which git ignores (the journal is the data of the user): the page lists them;
 - a file: "a file..." in the page, or its path after the command: `simulator.sh docs/calibration/journal_2026-12-22.txt` (from `machine/`).
@@ -110,7 +110,8 @@ What may differ from that day:
 About 5 s, Python with Pillow (`PYTHON=` chooses it). The machine is paused between two orders and its clock goes as fast as the PC can, as for the
 trials. It reaches seven states by the gestures and compares each pixel inside the
 glass with the pictures of `docs/images`, and checks that two coffees of `docs/calibration` replayed end as they did: 9 lines.
-`tools/check.sh` runs this one.
+`tools/check.sh` runs this one, and so does the CI on Linux, with the trials. The pictures were drawn on Windows; the only function of the
+mathematical library that decides a pixel is the `atan2f` of the ring, and it does so to the last bit only on the diagonals, where its result is exact.
 
 `full` (about 10 s, 11 lines) adds two checks that are left out by default because they say little of the firmware:
 
@@ -130,6 +131,10 @@ the user does, and judges what the firmware shows (the pixels, also in the middl
 and writes in its journal. The clock is the one of the board, as fast as the PC can: 30 minutes of standby take some seconds. One line per trial, `ok` or
 `FAIL` with what was seen instead.
 
+The trial of the quick turn failed now and then until 2026-12-24 (7682f2d): it judged pictures taken in the middle of a drawing, and started at
+another moment each time. Since then: no failure in 350 runs from random moments of the clock, nor in 48 runs of all the trials, on a PC with
+all its threads busy (2026-12-26). A failure is to be looked at, not run again.
+
 What a trial that is `ok` does NOT say: that the hardware does its part. The dimmer, the level sensor, the fault of the probe, the hand on the
 cup and the puck are simulated; the boiler is the very model that its regulator holds, so an overshoot here says nothing of the real one; and
 whether a change of the screen pleases the eye is seen on the machine.
@@ -145,6 +150,7 @@ whether a change of the screen pleases the eye is seen on the machine.
 | `plant` | the water, the boiler, the scale |
 | `replay`, `journal_text`, `journal_files` | a recorded coffee, its text, where the text comes from |
 | `web_server`, `page.html` | the page |
+| `pc` | what Windows and Linux do differently |
 | `trace` | what changed in each pass, for a script |
 | `trials_simulator.py` | the trials |
 | `simulator_client.py` | the simulator driven by a script, step by step |

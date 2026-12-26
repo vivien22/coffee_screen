@@ -80,11 +80,9 @@ class ExtractionController {
     // Start a new extraction: first phase is PREINFUSION (or RUNNING if the pre-infusion time is 0).
     // Ignored if an extraction is already in progress.
     // pressTime: millis() value of the push that started the extraction (timer start).
-    // preinfusionMl: water to send during PREINFUSION (0 = no pre-infusion, the wait is skipped too; PREINFUSION_AUTO = until the
-    // puck resists).
-    // waitSeconds: duration of PREINFUSION_WAIT (0 = skipped).
+    // values: the settings of the menu, read here and nowhere else: a change during the extraction is for the next one.
     // source: a profile marked "menu" (makeMenuProfile()), 0 = the AUTO one
-    void start(uint32_t pressTime, uint16_t preinfusionMl, uint16_t waitSeconds, const ShotProfile *source = 0);
+    void start(uint32_t pressTime, const MenuValues &values, const ShotProfile *source = 0);
 
     // Start an extraction from any profile (the AUTO one of start() is made by makeAutoProfile()): the phases are run in order from the
     // first. The targets are those of the GaggiMate format: "pumped" counts the water (In - Out) since the START OF THE PHASE, as
@@ -117,15 +115,6 @@ class ExtractionController {
 
     // The setpoint of the pressure now (bar): pumpSetpoint() in a phase with a PRESSURE pump, 0 otherwise (the journal records it)
     float pressureSetpoint(uint32_t now) const;
-
-    // Level (%) of the pump during the pre-infusion of the next AUTO extractions, 0 = the level of the profile
-    void setPreinfusionPump(uint8_t level) { preinfusionPump_ = level; }
-
-    // The timeout (s) of the pre-infusion of the next AUTO extractions, in volume as in "Auto" (a setting of the phone), 0 = the
-    // duration of the profile
-    void setPreinfusionTimeout(uint16_t seconds) { preinfusionTimeout_ = seconds; }
-    // The pressure the main extraction holds, for a profile that lets the user choose it (bar; 0 = the profile's own)
-    void setPressureTarget(float bar) { pressureTargetBar_ = bar; }
 
     // A manual extraction from the start (the "Manual" and "Time" profiles): the pump runs until a push, or until the duration of the
     // phase of the profile when it has one
@@ -254,9 +243,6 @@ class ExtractionController {
     // pre-infusion, a pause, an extraction without an end, the flush.
     bool waterEnding() const { return isActive() && !paused_ && waterEnd_.ending(); }
 
-    // Flow limit of the main extraction (RUNNING only), ml/s; 0 = no limit. Given before start(). See pump/FlowLimit.h.
-    void setFlowLimit(float mlPerS) { flowLimitMlPerS_ = mlPerS; }
-
     // The level of the pump (%) the dimmer must apply: 0 when the pump is off (its SSR is off too), the level of the phase in the
     // profile (PUMP_LEVEL_FULL in the flush, the warm up and the cooldown), the level of the flow limit in RUNNING. The machine gives it to the dimmer (drivers/PumpDimmer.h).
     uint8_t pumpLevel() const { return pump_.level(); }
@@ -365,10 +351,6 @@ class ExtractionController {
     PhaseSetpoint setpoint_;
 
     WaterEnd waterEnd_;         // see waterEnding()
-    float flowLimitMlPerS_ = 0.0f;   // the setting; put in the profile at start()
-    uint8_t preinfusionPump_ = 0;   // see setPreinfusionPump()
-    uint16_t preinfusionTimeout_ = 0;   // see setPreinfusionTimeout()
-    float pressureTargetBar_ = 0.0f;    // see setPressureTarget(); put in the profile at start()
     bool paused_ = false;           // no water in an AUTO / profile extraction: waits for resume()
     uint32_t pausedAt_ = 0;
     void pause(uint32_t now);

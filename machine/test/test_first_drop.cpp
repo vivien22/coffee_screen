@@ -13,6 +13,7 @@
 #include "src/core/storage/BootLog.h"
 #include "src/core/storage/Journal.h"
 #include "TestSupport.h"
+#include "MenuSettings.h"
 
 #define PUMP pins[4]
 
@@ -40,7 +41,7 @@ struct Shot {
   float run(uint16_t target, float delaySeconds, float typicalMl) {
     f.in = f.out = 0;
     c.firstDrop().setLearned(delaySeconds, typicalMl);
-    e.start(t, 0, 0);   // no pre-infusion, no wait: the pump runs in every phase, a volume target
+    e.start(t, menu(0, 0));   // no pre-infusion, no wait: the pump runs in every phase, a volume target
     float atStop = -1;
     for (int i = 0; i < 12000 && (e.isActive() || e.settlePending()); i++) {
       const bool was = (PUMP == 1);
@@ -160,11 +161,11 @@ int main() {
     CHECK(!profileWithId("manual")->countsFirstDrop());         // no volume target
     CHECK(!profileWithId("time")->countsFirstDrop());
     const ShotProfile &ascaso = *profileWithId("current_auto");
-    CHECK(!makeMenuProfile(ascaso, 10, 5, 0.0f).countsFirstDrop());   // the wait of the menu: pump off
-    CHECK(makeMenuProfile(ascaso, 10, 0, 0.0f).countsFirstDrop());    // no wait
-    CHECK(makeMenuProfile(ascaso, 0, 5, 0.0f).countsFirstDrop());     // no pre-infusion: no wait either
-    CHECK(!makeMenuProfile(ascaso, PREINFUSION_AUTO, 5, 0.0f).countsFirstDrop());
-    CHECK(makeMenuProfile(*profileWithId("constant_flow"), 0, 0, 0.0f).countsFirstDrop());
+    CHECK(!makeMenuProfile(ascaso, menu(10, 5, 0.0f)).countsFirstDrop());   // the wait of the menu: pump off
+    CHECK(makeMenuProfile(ascaso, menu(10, 0, 0.0f)).countsFirstDrop());    // no wait
+    CHECK(makeMenuProfile(ascaso, menu(0, 5, 0.0f)).countsFirstDrop());     // no pre-infusion: no wait either
+    CHECK(!makeMenuProfile(ascaso, menu(PREINFUSION_AUTO, 5, 0.0f)).countsFirstDrop());
+    CHECK(makeMenuProfile(*profileWithId("constant_flow"), menu(0, 0, 0.0f)).countsFirstDrop());
   }
 
   // ---- whole extractions (as test_bar_loss: full at 50 ml, the pump stops at 50 + 4 + 60 - 2 = 112 without the first drop)

@@ -14,6 +14,9 @@
   too); when the mode is left, what is lit fades out and the rest goes at once (leaveSettings()); the gauge grows from 12 o'clock when
   an edit starts, then glides to each new value (SETTINGS_RING_GLIDE_MS).
 
+  Two states say where it is, apart from each other: which ring is on the SCREEN (OnScreen), and how far the last CHANGE of the settings
+  ring is from being drawn (Change). Neither follows from the other: the parts are told before the mode is drawn.
+
   ScreenController owns it, says what the ring has to show and calls step() on every pass of the usual screen. This class knows nothing
   of the rest of the screen nor of the settings: it is given the settings mode, a count, a place, a fraction. It draws through Display.h.
 */
@@ -64,42 +67,61 @@ class ProgressRing {
     // that pass
     bool changesAtOnce(bool settingsMode) const;
     // A part fades out (settings mode), or what was lit when the mode was left
-    bool fading() const { return settingsShown_ && (leaving_ || !gauge_) && leftLevel_ > 0; }
-    bool leaving() const { return leaving_; }
+    bool fading() const { return left_.level > 0 && (onScreen_ == LEAVING || (onScreen_ == SETTINGS && !gaugeWanted_)); }
+    bool leaving() const { return onScreen_ == LEAVING; }
 
   private:
     friend struct ProgressRingTestAccess;   // the host tests (test/stubs/ScreenControllerTestAccess.h)
 
+    // The ring on the screen
+    enum OnScreen : uint8_t {
+      ARC,        // the progress arc, or nothing
+      SETTINGS,   // the one of the settings mode; the mode is over and no fade of its exit runs (clear()): the next step() erases it
+      LEAVING     // the one of the settings mode, whose lit slices fade out: the mode was left
+    };
+    // What was asked of the settings ring (showParts(), showGauge()) and the screen
+    enum Change : uint8_t {
+      DRAWN,       // the screen has it
+      TO_DRAW,     // the next step() draws it
+      DIM_FIRST    // a click: the next step() dims the part that is left, the one after lights the new part
+    };
+
     void moveGauge(uint8_t most);
     void fadeLeftPart(uint8_t most);
-    void drawChanges(bool settingsMode, bool unlitOnly = false);
+    void drawChanges(bool unlitOnly = false);
+    ArcLook wantedLook(uint8_t slice) const;       // of the ring that is on the screen
     ArcLook settingsLook(uint8_t slice) const;     // what the settings mode wants of a slice
     ArcLook leavingLook(uint8_t slice) const;      // what the fade of leaveSettings() wants of it
-    uint8_t dotWanted(bool settingsMode) const;    // the place of the dot at the tip of the arc or of the gauge, or ARC_NO_DOT
+    uint8_t dotWanted() const;                     // the place of the dot at the tip of the arc or of the gauge, or ARC_NO_DOT
     void forget();                                 // nothing of the ring is on the screen
 
     ArcLook shown_[ARC_SEGMENTS] = {};   // what each slice is on the screen (ARC_OFF at first)
 
+    uint8_t dotShown_ = ARC_NO_DOT;      // where the dot is on the screen
+    OnScreen onScreen_ = ARC;
+
+    // The progress arc
     uint8_t arcTarget_ = 0;
-    uint8_t arcShown_ = 0;
-    uint8_t dotShown_ = ARC_NO_DOT;   // where the dot is on the screen
+    uint8_t arcShown_ = 0;      // (0 while the ring is the one of the settings mode)
     float waterPart_ = 0.0f;    // the part of the circle the water has filled (showWaterSent())...
     float waterShown_ = 0.0f;   // ...and that water, ml
-    bool holdArc_ = false;      // the ring shows the hold of the encoder (see showHold())
+    bool holdArc_ = false;      // the arc wanted is the hold of the encoder (see showHold()): a mark for clearHold(), nothing else looks at it
 
     // The settings mode (see showParts() and showGauge())
-    bool settingsShown_ = false;   // the ring on the screen is the one of the settings mode, not the progress arc
-    bool gauge_ = false;
-    bool changed_ = false;         // other parts, or the gauge in place of the parts: not on the screen yet
+    Change change_ = DRAWN;
+    bool gaugeWanted_ = false;     // the gauge, else the parts
     uint8_t parts_ = 0;            // (0: not told yet)
     uint8_t place_ = 0;
-    uint8_t gaugeSlices_ = 0;      // the slices lit by the gauge now...
-    uint8_t gaugeTarget_ = 0;      // ...and those of the value
-    uint8_t glideFrom_ = 0;        // the glide between the two: where it started, when
-    uint32_t glideStart_ = 0;
-    uint8_t left_ = 0;             // the part that was lit before...
-    uint8_t leftLevel_ = 0;        // ...its brightness, 0 once it is faint...
-    uint32_t leftAt_ = 0;          // ...and when it was left
-    bool dimFirst_ = false;        // it is still lit on the screen: it is dimmed before the new part is lit
-    bool leaving_ = false;         // the mode is left: leftLevel_ and leftAt_ are those of all that was lit (see leaveSettings())
+    struct {
+      uint8_t slices = 0;          // lit now...
+      uint8_t target = 0;          // ...and for the value
+      uint8_t from = 0;            // the glide between the two: where it started, when
+      uint32_t start = 0;
+    } gauge_;
+    // What was lit and fades out: a part left by a click, or all of it when the mode is left (LEAVING)
+    struct {
+      uint8_t part = 0;            // (of the click)
+      uint8_t level = 0;           // its brightness, 0 once it is faint
+      uint32_t at = 0;             // when it was left
+    } left_;
 };

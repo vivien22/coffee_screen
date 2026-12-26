@@ -78,7 +78,8 @@ what the screen and the rest of the machine see.
 ## Settings applied to a profile
 
 - **`"menu": true`** (`current_auto`, `constant_flow`, `bloom`, `flat`): `makeMenuProfile()` puts in a copy of the profile the
-  pre-infusion, the wait, the flow limit, and the pre-infusion pump level and timeout set on the phone. A pre-infusion of 0 removes
+  pre-infusion, the wait, the flow limit, the pressure, and the pre-infusion pump level and timeout set on the phone. They reach
+  it by one structure, `MenuValues` (`src/common/model/MenuValues.h`): `Settings::menuValues()` fills it, and nothing else does. A pre-infusion of 0 removes
   the pre-infusion and the wait; a wait of 0 removes the wait. A `constant-flow` pump takes no flow limit.
 - **Other profiles** run as their JSON says, with the volume of the settings.
 - **Per profile** (`Settings`, `ProfileValues`): temperature, volume, pre-infusion, wait, flow limit, pre-infusion pump level and

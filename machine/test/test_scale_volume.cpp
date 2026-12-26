@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cmath>
 #include "TestSupport.h"
+#include "MenuSettings.h"
 
 #define PUMP pins[4]
 
@@ -79,7 +80,7 @@ struct Shot {
     steps = 0;
     pumpedMs = 0;
     settleScale();
-    e.start(t, preinfusion, 0);
+    e.start(t, menu(preinfusion, 0));
     if (tareAfterMs >= 0) {   // as the machine does at the start button: the tare is asked, the pump is already on
       c.expectTare(t);
       tareAt = t + (unsigned long)tareAfterMs;
@@ -150,7 +151,7 @@ int main() {
     Shot s;
     s.settleScale();
     s.f.in = 0; s.cup = 0;
-    s.e.start(t, 0, 0);
+    s.e.start(t, menu(0, 0));
     for (int i = 0; i < 500; i++) s.step(100);                 // 5 s: about 10 g in the cup, 25 ml of water
     CHECK(s.e.weighed());
     s.scaleOn = false;
@@ -168,7 +169,7 @@ int main() {
     Shot s;
     s.settleScale();
     s.f.in = 0; s.cup = 0;
-    s.e.start(t, 0, 0);
+    s.e.start(t, menu(0, 0));
     for (int i = 0; i < 6000 && s.e.isActive(); i++) s.step(36);
     CHECK(s.e.weighed() && s.e.settlePending());
     for (int i = 0; i < 80; i++) s.step(36);                  // 0.8 s of drops
@@ -186,7 +187,7 @@ int main() {
     Shot s;
     s.settleScale();
     s.f.in = 0; s.cup = 0;
-    s.e.start(t, 0, 0);
+    s.e.start(t, menu(0, 0));
     for (int i = 0; i < 6000 && s.e.isActive(); i++) s.step(36);
     CHECK(s.e.weighed() && s.e.settlePending());
     for (int i = 0; i < 80; i++) s.step(36);                  // 0.8 s of drops
@@ -210,7 +211,7 @@ int main() {
     Shot s;
     s.settleScale();
     s.f.in = 0; s.cup = 0;
-    s.e.start(t, 0, 0);
+    s.e.start(t, menu(0, 0));
     for (int i = 0; i < 6000 && s.e.isActive(); i++) s.step(36);
     for (int i = 0; i < 80; i++) s.step(36);
     const float base = s.offset;
@@ -255,7 +256,7 @@ int main() {
     Shot s;
     s.settleScale();
     s.f.in = 0; s.cup = 0;
-    s.e.start(t, 0, 0);
+    s.e.start(t, menu(0, 0));
     for (int i = 0; i < 300; i++) s.step(100);
     s.offset -= 150.0f + 20.0f;                               // tared with the cup on it: back to about 0
     for (int i = 0; i < 50; i++) s.step(100);
@@ -270,7 +271,7 @@ int main() {
     Shot s;
     s.settleScale();
     s.f.in = 0; s.cup = 0;
-    s.e.start(t, 0, 0);
+    s.e.start(t, menu(0, 0));
     for (int i = 0; i < 500; i++) s.step(36);
     const float base = s.offset;
     if (kind == 0) s.offset = -200.0f;                        // lifted
@@ -292,7 +293,7 @@ int main() {
     Shot s;
     s.settleScale();
     s.f.in = 0; s.cup = 0;
-    s.e.start(t, 0, 0);
+    s.e.start(t, menu(0, 0));
     for (int i = 0; i < 500; i++) s.step(36);
     s.offset += 20.0f;
     for (int i = 0; i < 6000 && (s.e.isActive() || s.e.settlePending()); i++) s.step(36);
@@ -470,7 +471,7 @@ int main() {
     {
       Shot s;
       s.firstDropMs = 3000;
-      s.e.start(t, 0, 0);   // (run() below starts it again: the scale must be asked without ever being tared)
+      s.e.start(t, menu(0, 0));   // (run() below starts it again: the scale must be asked without ever being tared)
       s.e.stop(EXTRACTION_FINISHED);
       s.tareAfterMs = 1 << 30;
       const float atStop = s.run(36);
@@ -530,7 +531,7 @@ int main() {
     s.c.setScaleStopDelaySeconds(3.5f);   // 17.5 g at the 5 ml/s of the free flow: over the target
     s.firstDropMs = 9000;
     s.settleScale();
-    s.e.start(t, kind == 0 ? PREINFUSION_AUTO : kind == 1 ? PREINFUSION_MAX_ML : 0, 0);
+    s.e.start(t, menu(kind == 0 ? PREINFUSION_AUTO : kind == 1 ? PREINFUSION_MAX_ML : 0, 0));
     for (int i = 0; i < 6000 && s.e.isActive(); i++) {
       if (i == 200) s.offset -= 150.0f;
       if (i == 300) s.offset += 150.0f;

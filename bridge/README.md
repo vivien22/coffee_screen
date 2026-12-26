@@ -240,6 +240,12 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
   that says so. No password: any program on the Wi-Fi can send it, but a page of another site opened in a browser cannot (the browser
   would first ask the bridge, which never allows it). The rule is in `src/bridge/ActionRequest.h`; `test/test_action_request.cpp`
   wants a rule for every route. The routes that only read stay plain `GET`; those that write a firmware or the app want the password.
+- **The names it answers to:** `coffee-screen.local`, `coffee-screen`, or any numeric address (so the address always works, also after it has
+  changed), with or without a port. A request whose `Host` header has another name gets 403 and one line with the addresses to use, on every
+  route, those that read too; nothing is kept of an upload. It stops DNS rebinding: a hostile site whose own name leads to the
+  address of the bridge would be taken by the browser for the site itself, and the header above would not stop it. The names a
+  router makes (`coffee-screen.home`...) are refused: use one of those above. Without the header `Host` (no browser does that) the request
+  is accepted. The rule is in `src/bridge/HostName.h` (`test/test_host_name.cpp`).
 - **For the phone app** (`app/` of this repository, used when the R4 is not plugged into the phone; it calls the bridge on the Wi-Fi of the
   phone even when the mobile data is the default network of Android):
   - `POST /command?c=<cmd>`: a console command of the app (`j`, `s`, `s @N`, `s [@N ]name value`, and `p`: the performance line of the R4, `PERF loop max ... ms | screen max ... ms | ...`; it starts the maxima again), answered with the text of the R4

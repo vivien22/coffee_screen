@@ -102,7 +102,7 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
       {"dropdelay", dropDelay < 0.0f ? 0.0f : dropDelay},   // the two of the first drop stay last: left out when not used
       {"dropvolume", dropVolume < 0.0f ? 0.0f : dropVolume},
     };
-    const uint8_t count = sizeof(delays) / sizeof(delays[0]) - (usesFirstDrop(view, profile) ? 0 : 2);
+    const uint8_t count = sizeof(delays) / sizeof(delays[0]) - (usesFirstDrop(view) ? 0 : 2);
     printRemoteSettings(view, delays, count, profileAt(chosen).slot, m_.snapshot.waterSensor);
     return;
   }

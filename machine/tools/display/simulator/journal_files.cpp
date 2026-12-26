@@ -7,8 +7,8 @@
 #include <dirent.h>
 #include <fstream>
 #include <sstream>
-#include <sys/stat.h>
 #include "journal_files.h"
+#include "pc.h"
 
 static std::string folder, bridge;
 
@@ -49,16 +49,7 @@ bool openSavedJournal(const std::string &name, std::string &text) {
 
 // What curl prints: the header of the answer, then its text. curl comes with Windows; tools/check.sh talks to the bridge with it too.
 static std::string askBridge(const std::string &path) {
-  const std::string command = "curl -s -i --connect-timeout 8 -m 40 \"http://" + bridge + path + "\"";
-  std::string answer;
-  if (FILE *curl = _popen(command.c_str(), "rb")) {
-    char part[4096];
-    for (size_t size; (size = fread(part, 1, sizeof(part), curl)) > 0;) {
-      answer.append(part, size);
-    }
-    _pclose(curl);
-  }
-  return answer;
+  return pcOutputOf("curl -s -i --connect-timeout 8 -m 40 \"http://" + bridge + path + "\"");
 }
 
 static bool addressIsPlain(const std::string &address) {   // it goes in a command line
@@ -99,7 +90,7 @@ bool readFromMachine(std::string &name, std::string &message) {
   char date[32];
   strftime(date, sizeof(date), "%Y-%m-%d_%H-%M-%S", localtime(&when));
   name = PREFIX + std::string(date) + SUFFIX;
-  mkdir(folder.c_str());
+  pcMakeFolder(folder);
   std::ofstream file(folder + "/" + name, std::ios::binary);
   file << body;
   file.close();

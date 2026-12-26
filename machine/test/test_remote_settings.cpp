@@ -9,6 +9,7 @@
 #include "src/common/model/ShotProfile.h"
 #include "src/common/config/Config.h"
 #include "TestSupport.h"
+#include "MenuSettings.h"
 
 static bool has(const char *line) { return Serial.out.find(std::string(line) + "\n") != std::string::npos; }
 
@@ -206,7 +207,7 @@ int main() {
   CHECK(store.load().tempOffset == TEMPERATURE_OFFSET);
 
   // the level of the pre-infusion reaches the profile; 0 leaves the one of the profile
-  const ShotProfile asIs = makeAutoProfile(10, 5, 0.0f), low = makeAutoProfile(10, 5, 0.0f, 60);
+  const ShotProfile asIs = makeAutoProfile(menu(10, 5, 0.0f)), low = makeAutoProfile(menu(10, 5, 0.0f, 60));
   CHECK(asIs.phases[0].pump.level == 100 && low.phases[0].pump.level == 60);
   CHECK(low.phases[1].pump.level == 0 && low.phases[2].pump.level == 100);   // the wait and the extraction are not touched
 

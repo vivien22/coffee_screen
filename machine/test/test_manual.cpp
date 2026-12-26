@@ -4,6 +4,7 @@
 #include "src/core/control/ExtractionController.h"
 #include <cstdio>
 #include "TestSupport.h"
+#include "MenuSettings.h"
 #define PUMP pins[4]
 #define VALVE pins[16]
 static void manual(ExtractionController &e, unsigned long at){ e.startManual(at, makeManualProfile()); }
@@ -21,7 +22,7 @@ int main(){
     CHECK(e.state()==EXTRACTION_FINISHED && !e.isActive() && PUMP==0 && VALVE==0);
     CHECK(e.volumeMl()==(uint16_t)(net+0.5f) && e.durationSeconds()==8);
     // finish() has no effect on it, a new normal extraction is back to the normal volume
-    e.start(t,0,0); CHECK(e.state()==EXTRACTION_RUNNING); f.in=50; f.out=0; t+=250; e.update(t,500); CHECK(e.volumeMl()==20); }
+    e.start(t, menu(0, 0)); CHECK(e.state()==EXTRACTION_RUNNING); f.in=50; f.out=0; t+=250; e.update(t,500); CHECK(e.volumeMl()==20); }
   // finish() does not apply to MANUAL
   { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; manual(e,0); e.finish(t);
     CHECK(e.state()==EXTRACTION_MANUAL && PUMP==1); }

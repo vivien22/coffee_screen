@@ -7,6 +7,7 @@
 #include <cmath>
 #include "src/common/model/ShotProfile.h"
 #include "TestSupport.h"
+#include "MenuSettings.h"
 
 #define PUMP pins[4]
 
@@ -36,9 +37,9 @@ struct Water {
     e.update(t, target);
   }
 
-  void run(uint16_t target) {
+  void run(uint16_t target, float flowLimitMlPerS = 0.0f) {
     f.in = 0; f.out = 0; tail = 0;
-    e.start(t, 0, 0);
+    e.start(t, menu(0, 0, flowLimitMlPerS));
     for (int i = 0; i < 9000 && (e.isActive() || e.settlePending()); i++) {
       step(target);
     }
@@ -49,10 +50,9 @@ int main() {
   // ---- the level of the pump: the one of the phase in the profile (pre-infusion, RUNNING without a limit), 0 when off
   {
     Water w;
-    w.e.setFlowLimit(0.0f);
     w.f.in = 0;
-    w.e.start(t, 5, 0);
-    const ShotProfile profile = makeAutoProfile(5, 5, 0.0f);   // 3 phases: pre-infusion, wait, extraction
+    w.e.start(t, menu(5, 0));
+    const ShotProfile profile = makeAutoProfile(menu(5, 5, 0.0f));   // 3 phases: pre-infusion, wait, extraction
     CHECK(w.e.state() == EXTRACTION_PREINFUSION && w.e.pumpLevel() == profile.phases[0].pump.level && PUMP == 1);
     for (int i = 0; i < 2000 && w.e.state() == EXTRACTION_PREINFUSION; i++) w.step(100);
     CHECK(w.e.state() == EXTRACTION_RUNNING && w.e.pumpLevel() == profile.phases[2].pump.level);
@@ -64,14 +64,12 @@ int main() {
   float learned[2];
   for (const bool limited : {false, true}) {
     Water w;
-    w.e.setFlowLimit(limited ? 2.0f : 0.0f);
-    w.run(30);
+    w.run(30, limited ? 2.0f : 0.0f);
     CHECK(w.e.state() == EXTRACTION_FINISHED && w.c.stopDelayLearned());
     learned[limited] = w.c.stopDelaySeconds();
     CHECK(learned[limited] != STOP_DELAY_DEFAULT_S);
 
-    w.e.setFlowLimit(limited ? 0.0f : 2.0f);
-    w.run(30);
+    w.run(30, limited ? 0.0f : 2.0f);
     CHECK(w.c.stopDelayLearned() && fabsf(w.c.stopDelaySeconds() - 0.54f) < fabsf(learned[limited] - 0.54f));   // (2.7 ml at 5 ml/s)
   }
   CHECK(learned[0] == learned[1]);
@@ -80,8 +78,7 @@ int main() {
   for (const float limit : {0.0f, 1.5f}) {
     Water w;
     w.mlPerS = STOP_LEARN_MIN_ML_PER_S - 0.5f;
-    w.e.setFlowLimit(limit);
-    w.run(30);
+    w.run(30, limit);
     CHECK(w.e.state() == EXTRACTION_FINISHED && !w.c.stopDelayLearned() && w.c.stopDelaySeconds() == STOP_DELAY_DEFAULT_S);
   }
 

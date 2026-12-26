@@ -10,6 +10,7 @@
 #include "src/core/control/ExtractionController.h"
 #include "src/core/control/PhaseProgress.h"
 #include "TestSupport.h"
+#include "MenuSettings.h"
 
 // One pass of the machine: the pressure, then the extraction
 static void pass(ExtractionController &e, uint32_t now, float bar, bool valid = true, uint16_t target = 36) {
@@ -75,14 +76,14 @@ int main() {
     CHECK(flat.phases[2].transition == PROFILE_TRANSITION_LINEAR && flat.phases[2].transitionSeconds == 3.0f && flat.phases[2].adaptive);
     CHECK(profileJsonValues(flat).preinfusion == 0 && profileJsonValues(flat).wait == 5);
 
-    const ShotProfile direct = makeMenuProfile(flat, 0, 5, 0.0f, 0, 0);   // no pre-infusion: straight to 6 bar, the first drop counted
+    const ShotProfile direct = makeMenuProfile(flat, menu(0, 5, 0.0f, 0, 0));   // no pre-infusion: straight to 6 bar, the first drop counted
     CHECK(direct.phaseCount == 1 && direct.phases[0].pump.mode == PROFILE_PUMP_PRESSURE && direct.countsFirstDrop());
 
-    const ShotProfile soaked = makeMenuProfile(flat, 12, 5, 0.0f, 0, 0);   // a pre-infusion of the menu, by volume, and its wait
+    const ShotProfile soaked = makeMenuProfile(flat, menu(12, 5, 0.0f, 0, 0));   // a pre-infusion of the menu, by volume, and its wait
     CHECK(soaked.phaseCount == 3 && soaked.phases[0].find(PROFILE_TARGET_PUMPED)->value == 12.0f && soaked.phases[1].durationSeconds == 5);
     CHECK(soaked.phases[2].pump.pressureBar == 6.0f && !soaked.countsFirstDrop());
 
-    const ShotProfile automatic = makeMenuProfile(flat, PREINFUSION_AUTO, 0, 0.0f, 0, 0);   // "Auto", no wait
+    const ShotProfile automatic = makeMenuProfile(flat, menu(PREINFUSION_AUTO, 0, 0.0f, 0, 0));   // "Auto", no wait
     CHECK(automatic.phaseCount == 2 && automatic.phases[0].find(PROFILE_TARGET_RESISTANCE) != 0);
 
     // The pressure it holds is a setting (3 to 9 bar), for this profile only: its JSON gives the default
@@ -90,14 +91,14 @@ int main() {
     CHECK(!adaptive.takesPressure() && !bloom.takesPressure() && !profileAt(1).takesPressure() && !profileAt(3).takesPressure());
     CHECK(!profileAt(5).takesPressure() && !profileAt(6).takesPressure());
 
-    const ShotProfile low = makeMenuProfile(flat, 12, 5, 0.0f, 0, 0, 3.0f);
+    const ShotProfile low = makeMenuProfile(flat, menu(12, 5, 0.0f, 0, 0, 3.0f));
     CHECK(low.phaseCount == 3 && low.phases[2].pump.mode == PROFILE_PUMP_PRESSURE && low.phases[2].pump.pressureBar == 3.0f);
     CHECK(low.phases[0].pump.pressureBar == 0.0f);   // the pre-infusion is left alone
 
-    const ShotProfile limited = makeMenuProfile(flat, 0, 0, 2.0f, 0, 0, 9.0f);   // under a flow limit, it is the limit of pressure
+    const ShotProfile limited = makeMenuProfile(flat, menu(0, 0, 2.0f, 0, 0, 9.0f));   // under a flow limit, it is the limit of pressure
     CHECK(limited.phases[0].pump.mode == PROFILE_PUMP_FLOW && limited.phases[0].pump.flowMlPerS == 2.0f && limited.phases[0].pump.pressureBar == 9.0f);
 
-    const ShotProfile ascaso = makeMenuProfile(profileAt(1), 0, 0, 0.0f, 0, 0, 3.0f);   // a profile that holds no pressure: nothing changes
+    const ShotProfile ascaso = makeMenuProfile(profileAt(1), menu(0, 0, 0.0f, 0, 0, 3.0f));   // a profile that holds no pressure: nothing changes
     CHECK(ascaso.phaseCount == 1 && ascaso.phases[0].pump.mode == PROFILE_PUMP_LEVEL && ascaso.phases[0].pump.pressureBar == 0.0f);
 
     Settings chosen = {};
@@ -244,7 +245,7 @@ int main() {
     CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
-    e.start(0, 10, 5);
+    e.start(0, menu(10, 5));
     CHECK(e.state() == EXTRACTION_PREINFUSION && e.pumpLevel() == profileAt(1).phases[0].pump.level);
     CHECK(e.pumpSetpoint(0) == 0.0f);
   }
@@ -381,7 +382,7 @@ int main() {
       CHECK(nine.volumeTarget(i) == &nine.phases[8].targets[0]);
     }
     CHECK(waitSecondsOf(nine) == 4.0f);   // the last phase with the pump off
-    const ShotProfile copy = makeMenuProfile(nine, 4, 4, 0.0f);
+    const ShotProfile copy = makeMenuProfile(nine, menu(4, 4, 0.0f));
     CHECK(copy.phaseCount == 9 && copy.phases[8].pump.level == 90);
 
     FlowSensor f;

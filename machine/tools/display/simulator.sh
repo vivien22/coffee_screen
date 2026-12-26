@@ -22,6 +22,12 @@ fi
 PORT=${PORT:-8240}
 mkdir -p "$B"
 
+# What Windows and Linux do differently (in the program: simulator/pc.cpp)
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) PROGRAM=$B/simulator.exe; LIBRARIES="-lws2_32 -lwinmm"; BROWSER=start; PYTHON=${PYTHON:-python} ;;
+  *) PROGRAM=$B/simulator; LIBRARIES=-pthread; BROWSER=xdg-open; PYTHON=${PYTHON:-python3} ;;
+esac
+
 # With ccache (if it is installed) only what changed is built again
 CXX=g++
 if command -v ccache >/dev/null 2>&1; then CXX="ccache g++"; fi
@@ -42,14 +48,14 @@ for s in $SOURCES test/stubs/ArduinoStubs.cpp $S/*.cpp; do
 done
 wait
 if [ -f "$B/failed" ]; then echo "these did not build:"; cat "$B/failed"; exit 1; fi
-g++ $OBJECTS -o "$B/simulator" -lws2_32 -lwinmm
+g++ $OBJECTS -o "$PROGRAM" $LIBRARIES
 [ "$1" = --build ] && exit 0
-[ "$1" = --check ] && exec "${PYTHON:-python}" $S/check_simulator.py "$B/simulator.exe" $S/page.html docs/images docs/calibration/journal_2026-12-22.txt $2
+[ "$1" = --check ] && exec "$PYTHON" $S/check_simulator.py "$PROGRAM" $S/page.html docs/images docs/calibration/journal_2026-12-22.txt $2
 if [ "$1" = --trials ]; then
   shift
-  exec "${PYTHON:-python}" $S/trials_simulator.py "$B/simulator.exe" $S/page.html docs/images "$@"
+  exec "$PYTHON" $S/trials_simulator.py "$PROGRAM" $S/page.html docs/images "$@"
 fi
 
 echo "http://127.0.0.1:$PORT (Ctrl+C to stop)"
-( sleep 1; start "http://127.0.0.1:$PORT" ) &   # (start: the browser of Windows)
-exec "$B/simulator" "$PORT" $S/page.html "$B/flash.bin" ${1:+"$1"}   # (its settings and its past coffees stay for the next time)
+( sleep 1; "$BROWSER" "http://127.0.0.1:$PORT" ) &
+exec "$PROGRAM" "$PORT" $S/page.html "$B/flash.bin" ${1:+"$1"}   # (its settings and its past coffees stay for the next time)

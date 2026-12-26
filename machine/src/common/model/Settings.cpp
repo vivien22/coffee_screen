@@ -13,11 +13,17 @@ ProfileValues profileDefaults(uint8_t slot) {
           (int16_t)(profile.heldPressureBar() + 0.5f), 0, (int16_t)json.timeout, DEFAULT_LOSS_ML};
 }
 
-bool usesFirstDrop(const Settings &view, uint8_t profile) {
-  if (profileStyle(profile) != PROFILE_STYLE_VOLUME) {
+// (not in the class: kept out of the frames of its callers, which hold a whole profile)
+MenuValues Settings::menuValues() const {
+  return MenuValues((uint16_t)usedPreinfusion(), (uint16_t)usedWait(), usedFlowLimit() / 10.0f, (uint8_t)preinfusionPump,
+                    (uint16_t)preinfusionTimeout, (float)usedPressure());
+}
+
+bool usesFirstDrop(const Settings &view) {
+  if (profileStyle((uint8_t)view.profile) != PROFILE_STYLE_VOLUME) {
     return false;
   }
-  const ShotProfile &source = profileAt(profile);
-  return source.menu ? makeMenuProfile(source, view.preinfusion, view.preinfusionWait, 0.0f).countsFirstDrop()
-                     : source.countsFirstDrop();
+  const MenuValues values = view.menuValues();
+  const ShotProfile &source = profileAt((uint8_t)view.profile);
+  return source.menu ? makeMenuProfile(source, values).countsFirstDrop() : source.countsFirstDrop();
 }

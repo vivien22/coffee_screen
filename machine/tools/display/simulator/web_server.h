@@ -1,5 +1,4 @@
-// web_server: the few lines of HTTP that the page of the simulator needs, on 127.0.0.1 only. Windows sockets: the simulator is a tool of the
-// PC of the machine. Apart from the rest because windows.h and the Arduino stub cannot be included together (INPUT, min, max).
+// web_server: the few lines of HTTP that the page of the simulator needs, on 127.0.0.1 only (the sockets themselves: pc.h).
 
 #pragma once
 #include <string>

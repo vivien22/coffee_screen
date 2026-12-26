@@ -5,11 +5,12 @@
 #include "src/common/model/ShotProfile.h"
 #include "src/core/control/ExtractionController.h"
 #include "TestSupport.h"
+#include "MenuSettings.h"
 
 int main() {
   // ---- the AUTO profile with the usual settings: pre-infusion, wait, main extraction (in this order)
   {
-    const ShotProfile p = makeAutoProfile(10, 5, 0.0f);
+    const ShotProfile p = makeAutoProfile(menu(10, 5, 0.0f));
     CHECK(p.phaseCount == 3);
 
     CHECK(p.phases[0].kind == PROFILE_KIND_PREINFUSION && p.phases[0].pumpRuns() && p.phases[0].valve == 1);
@@ -30,13 +31,13 @@ int main() {
 
   // ---- pre-infusion 0: neither the pre-infusion nor the wait, whatever the wait
   {
-    const ShotProfile p = makeAutoProfile(0, 5, 0.0f);
+    const ShotProfile p = makeAutoProfile(menu(0, 5, 0.0f));
     CHECK(p.phaseCount == 1 && p.phases[0].kind == PROFILE_KIND_BREW);
   }
 
   // ---- wait 0: only the wait is skipped
   {
-    const ShotProfile p = makeAutoProfile(20, 0, 0.0f);
+    const ShotProfile p = makeAutoProfile(menu(20, 0, 0.0f));
     CHECK(p.phaseCount == 2);
     CHECK(p.phases[0].pumpRuns() && p.phases[0].find(PROFILE_TARGET_PUMPED)->value == 20.0f);
     CHECK(p.phases[1].kind == PROFILE_KIND_BREW);
@@ -44,7 +45,7 @@ int main() {
 
   // ---- a flow limit puts the main extraction in flow mode, nothing else
   {
-    const ShotProfile p = makeAutoProfile(10, 5, 2.5f);
+    const ShotProfile p = makeAutoProfile(menu(10, 5, 2.5f));
     CHECK(p.phaseCount == 3);
     CHECK(p.phases[0].pump.mode == PROFILE_PUMP_LEVEL && p.phases[1].pump.mode == PROFILE_PUMP_LEVEL);
     CHECK(p.phases[2].pump.mode == PROFILE_PUMP_FLOW && p.phases[2].pump.flowMlPerS == 2.5f && p.phases[2].pumpRuns());
@@ -52,9 +53,9 @@ int main() {
 
   // ---- the profile of one extraction is a copy: the next one starts from the template again
   {
-    ShotProfile a = makeAutoProfile(30, 7, 1.0f);
+    ShotProfile a = makeAutoProfile(menu(30, 7, 1.0f));
     a.phases[2].find(PROFILE_TARGET_VOLUMETRIC)->value = 99.0f;
-    const ShotProfile b = makeAutoProfile(10, 5, 0.0f);
+    const ShotProfile b = makeAutoProfile(menu(10, 5, 0.0f));
     CHECK(b.phases[0].find(PROFILE_TARGET_PUMPED)->value == 10.0f && b.phases[1].durationSeconds == 5);
     CHECK(b.phases[2].pump.mode == PROFILE_PUMP_LEVEL && b.phases[2].find(PROFILE_TARGET_VOLUMETRIC)->value != 99.0f);
   }
@@ -85,7 +86,7 @@ int main() {
   // ---- "pumped" counts from the start of the phase (GaggiMate), not from the start of the extraction
   {
     // Two pre-infusion phases that end on 10 ml, then 5 ml pumped each (the second one starts with 10 ml already in), then a brew phase
-    ShotProfile custom = makeAutoProfile(10, 5, 0.0f);
+    ShotProfile custom = makeAutoProfile(menu(10, 5, 0.0f));
     ProfilePhase second = custom.phases[0];
     second.find(PROFILE_TARGET_PUMPED)->value = 5.0f;
     second.name = "Second";
@@ -116,7 +117,7 @@ int main() {
     FlowSensor f;
     CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
-    ShotProfile empty = makeAutoProfile(10, 5, 0.0f);
+    ShotProfile empty = makeAutoProfile(menu(10, 5, 0.0f));
     empty.phaseCount = 0;
     e.startProfile(0, empty);
     CHECK(!e.isActive());

@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cmath>
 #include "TestSupport.h"
+#include "MenuSettings.h"
 
 #define PUMP pins[4]
 
@@ -24,7 +25,7 @@ struct Shot {
   // Returns the water (In - Out) when the pump stopped
   float run(uint16_t target) {
     f.in = f.out = 0;
-    e.start(t, 0, 0);
+    e.start(t, menu(0, 0));
     int shown = 0;
     float atStop = -1;
     for (int i = 0; i < 12000 && (e.isActive() || e.settlePending()); i++) {

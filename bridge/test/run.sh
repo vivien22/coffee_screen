@@ -14,6 +14,8 @@ g++ -std=c++11 -Wall -Wextra -Ilib/EventLog/src test/test_eventlog.cpp lib/Event
 "$B/test_eventlog"
 g++ -std=c++11 -Wall -Wextra -Isrc/bridge test/test_action_request.cpp -o "$B/test_action_request"
 "$B/test_action_request"
+g++ -std=c++11 -Wall -Wextra -Isrc/bridge test/test_host_name.cpp -o "$B/test_host_name"
+"$B/test_host_name"
 g++ -std=c++11 -Wall -Wextra -Isrc/bridge test/test_command_kind.cpp -o "$B/test_command_kind"
 "$B/test_command_kind"
 g++ -std=c++11 -Wall -Wextra -Isrc/bridge test/test_journal_reads.cpp -o "$B/test_journal_reads"
