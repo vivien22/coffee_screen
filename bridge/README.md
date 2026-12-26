@@ -257,6 +257,17 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
   - `GET /state`: JSON `{"r4":true,"scale":"connected","grams":36.4,"battery":80,"weightsSent":..,"weightsFailed":..,"rssi":-84}`,
     `grams` null without a weight, `battery` -1 without the scale;
   - `POST /tare`; `GET /journal` (the same text as the command `j`).
+- **Fast curves:** during an extraction the R4 prints a sample every 100 ms, `S <ms> <in> <out> <bar> <g> <pump> <setpoint>
+  <celsius> <heat>` (volumes since the start in hundredths of ml, `-` for no value; `S 0 ...` = the first one), then `S END <n>` (keep it:
+  the coffee `n` of the journal) or `S DROP`. The lines that start with `S ` are taken out of the text of the R4: they are **not** in
+  `/console`, nor in the answer of a command, nor in the copy of the journal. A coffee kept becomes one text file in the flash (LittleFS),
+  `/fast-<order>-<n>-<time>.txt`, its samples as printed (`src/bridge/SampleSplit.h`, `FastCurve.h`, `FastFiles.h` and their tests).
+  - `GET /fast`: one line per file, newest first: number of the coffee, its time (seconds since 1970, 0 if the clock was not set), size;
+  - `GET /fast?n=<number>`: the samples of that coffee; 404 if there is none.
+  - 10 files at most and 250 KB together, the oldest replaced (a coffee of 40 s is about 16 KB). Of the flash (3.4 MB) they leave 256 KB
+    free for the pending R4 image and the copy of the journal, and give way (oldest first) to these and to an APK sent.
+  - The journal page served by the bridge draws the coffee selected with its fast curve when there is one (not the page of the phone
+    app, nor the one opened from a file).
 - **Event log:** `GET /log` (text, also linked from `/status`): the last 90 events, oldest first, each with its boot number and uptime:
   Wi-Fi association, IP, disconnections (with the reason, repeats counted), weak signal (< -82 dBm), scale Bluetooth messages (state
   changes, failed connections), USB state of the R4, failed weights, R4 update steps, low memory, and at each boot the reset reason
@@ -302,7 +313,7 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
     100 ms and writes 0x05FA0004 (SYSRESETREQ) to the AIRCR register. No state is read on the way.
   - Not proven without the board: that the R4 comes back on the USB of this bridge after it. That is step 1 of the trial below.
 - **The phone app over the Wi-Fi:** `POST /app` (user `admin`, the OTA password) keeps one APK in the flash (LittleFS,
-  `/app.apk`, 3 MB at most with the other files), `GET /app.apk` gives it back and `/state` tells its MD5 (`appMd5`, empty without
+  `/app.apk`, 3 MB at most with the other files; the fast curves give way to it), `GET /app.apk` gives it back and `/state` tells its MD5 (`appMd5`, empty without
   one). `tools/check.sh deploy app` sends it; the app offers to install it when it is not the one it runs. The web server answers
   nothing else during the two transfers. The first time, Android asks to allow the app to install apps (on Samsung the "Auto
   Blocker" may also have to be off), and it only takes an APK signed with the same key (the same PC).
