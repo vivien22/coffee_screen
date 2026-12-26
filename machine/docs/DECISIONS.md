@@ -1237,7 +1237,7 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, after the third review of the architecture.** The values of a curve beside In and Out are described in one place, `Journal.h`:
   their order in a record (`CurveSeries`) and the flag of each (`CURVE_SERIES_FLAG`). The functions take the flags byte of the record; five
   booleans went through eight of them, and the recorder, the journal and the console each knew the order. A new curve is a flag, a
-  series, its label in `SerialConsole.cpp` and its sample in `FlowRecorder::update()`. Neither the bytes in the data flash nor the text of `j`
+  series, its label in `SerialConsole.cpp` (since 2026-12-26: `storage/JournalText.cpp`) and its sample in `FlowRecorder::update()`. Neither the bytes in the data flash nor the text of `j`
   change: compared byte for byte with the code before, for every combination of the values and every length from 0 to `CURVE_SAMPLES`.
 - **2026-12-24, after a review of the whole architecture.** The control decides the zero of the transducer: `c zero` is ONE request
   (`MachineControl::zeroPressure()`), which answers what the console prints. The console used to compute the ratio and apply its range

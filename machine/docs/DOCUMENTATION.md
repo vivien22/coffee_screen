@@ -1792,6 +1792,7 @@ src/
       StorageScheduler       the writes to the data flash that can wait, their order: one block operation at most per pass, none unless quiet
       Journal                the last extractions and their flow curves (EEPROM ring)
       JournalFormat          a line of the journal as the console prints it
+      JournalText            the whole text of the journal (the answer to j), made piece by piece for whoever sends it
       BootLog                why the board restarted, for the last starts
       Flash                  the only door to the EEPROM (reads and writes), one block operation per block touched
   user/                    the user's side: the gestures and the screen
@@ -1836,7 +1837,7 @@ src/
       DigitalOutput          an on / off output, active high: the heater relay, the pump SSR, the valve relay (owned by HeaterController and PumpController)
     platform/
       Platform, I2cBus       what is specific to the board (watchdog, interrupts, ADC timer of the pressure, I2C of the dimmer and of the water level sensor)
-      ConsoleOut             console text that never blocks the loop
+      ConsoleOut             console text that never blocks the loop; where it goes (the USB, or another destination)
       FormatFixed            a number as text for the console lines, without the float printing of printf
       Perf                   the performance trace (longest loop pass, drawing, flash operation), printed by the console command p
   common/                  what every layer may include

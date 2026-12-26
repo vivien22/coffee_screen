@@ -27,6 +27,19 @@
 #pragma once
 #include <Arduino.h>
 
+// Where the text goes: the USB serial line, unless another destination is given (on the ESP32: the answer of the web server). The rules
+// above are the same for any of them.
+class ConsoleDestination {
+  public:
+    virtual int room() = 0;                                      // how many bytes it takes at once, without waiting
+    virtual void write(const uint8_t *text, size_t size) = 0;    // never more than room()
+    virtual void flush() = 0;                                    // sends what it holds, does not wait
+
+  protected:
+    ~ConsoleDestination() {}
+};
+void consoleSetDestination(ConsoleDestination *destination);   // nullptr: the USB serial line again
+
 // How long ONE pass of the main loop may wait for the reader in all (see above)
 static const uint32_t CONSOLE_PASS_IDLE_MS = 1000UL;
 static const uint32_t CONSOLE_PASS_BUSY_MS = 100UL;
@@ -47,3 +60,8 @@ bool consoleDropped();
 
 void consolePrint(const char *text);
 void consolePrintln(const char *text);
+
+// For a text sent over many passes (the journal): what the destination takes at once. It never waits, so it neither draws on the budget
+// of the pass nor is dropped when that one is spent. Returns the bytes written, 0 when there is no room now. consoleFlush() sends them, does not wait.
+size_t consoleWriteNow(const char *text, size_t size);
+void consoleFlush();

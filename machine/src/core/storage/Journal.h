@@ -100,7 +100,7 @@ static const uint8_t CURVE_FLAG_HEAT = 0x10;                   // temperature an
 static const uint8_t CURVE_FLAGS_KNOWN = 0x1F;                 // a record with another one is not read
 
 // These values, one byte per sample each, in their order in a record (after In and Out), and the flag that says a record has them. This
-// order is known here only: the recorder, the journal and the console go through curveSeriesStart() (the console adds a label to each).
+// order is known here only: the recorder, the journal and the console go through curveSeriesStart() (JournalText.cpp adds a label to each).
 enum CurveSeries : uint8_t { SERIES_PRESSURE, SERIES_WEIGHT, SERIES_PUMP, SERIES_SETPOINT, SERIES_TEMPERATURE, SERIES_HEATER, CURVE_SERIES };
 static const uint8_t CURVE_SERIES_FLAG[] = {CURVE_FLAG_PRESSURE, CURVE_FLAG_WEIGHED, CURVE_FLAG_PUMP, CURVE_FLAG_SETPOINT, CURVE_FLAG_HEAT, CURVE_FLAG_HEAT};
 static_assert(sizeof(CURVE_SERIES_FLAG) == CURVE_SERIES, "a flag for every series");

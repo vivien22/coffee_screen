@@ -95,7 +95,7 @@ never calls the interface. Its public members are the only way in: the requests 
 It decides what each gesture does (`userEvent()`), reads ONLY the snapshot and its draft, and asks the control through
 `MachineRequests`. It never looks at the snapshot to know what a request it has just sent did.
 
-**`console/`**: `SerialConsole` reads the letters and the lines and sends the journal; `ConsoleCommands` answers what needs the
+**`console/`**: `SerialConsole` reads the letters and the lines and sends the journal, whose text `storage/JournalText` makes; `ConsoleCommands` answers what needs the
 machine. It holds six references and no module: the console, the settings in force (read only), the snapshot, the learned values
 (`model/LearnedValues.h`, read only), `ConsoleRequests`
 (the control) and `ConsoleHost` (the application). `RemoteSettings` is the table of the names and limits of the line `s`. The
@@ -408,7 +408,7 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 - **`link/`** may include `config model platform storage console`, never `control` or `ui` (a new line of `tools/check_layers.sh`). The scale
   (`TimemoreDot`) hands stamped weights and its battery in and takes the tare, through a small interface of `model/`
   (`scaleWeight()` and `scaleBatteryArrived()` are members of `MachineControl` today, in no interface). The web server uses
-  `ConsoleRequests`, `ConsoleHost` for the settings, the snapshot, the learned values and the text of the journal.
+  `ConsoleRequests`, `ConsoleHost` for the settings, the snapshot, the learned values and the text of the journal (`storage/JournalText`).
 - **The event log of the bridge** (`bridge/lib/EventLog`) goes to `platform/` and absorbs `storage/BootLog`. It is in RTC memory, which a power
   cut clears, where `BootLog` is in the data flash. **OPEN 7:** must the causes of the last starts survive a power cut?
 - **What goes with the R4:** the USB host, the DFU, the console gateway and the pending image of the bridge.
@@ -429,8 +429,9 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 1. **Done 2026-12-26: the result of a write is returned.** `flashWrite()` gives a `FlashResult`, and what writes (`Journal`, `SettingsStore`,
    `BootLog`, `ExtractionJournal`, `ShotLearning`, up to `ConsoleRequests` and `ConsoleHost`) returns whether all of it is in the flash. It
    was read afterwards in two globals, correct only with synchronous writes in one loop.
-2. **The maker of the journal text leaves `SerialConsole`.** `nextJournalPiece()` is private, and `continueJournal()` writes to `Serial`
-   itself, beside `ConsoleOut`, which gets a destination.
+2. **Done 2026-12-26: the maker of the journal text has left `SerialConsole`.** `storage/JournalText` gives the text piece by piece to whoever
+   sends it (each reader has its own, with the buffer of its curve). All that the console writes, the journal included, goes through
+   `ConsoleOut` to a `ConsoleDestination`: the USB, unless `consoleSetDestination()` gives another one.
 3. **"Take" functions in `platform/` for the pulses and the encoder**, like `platformPressureTake()`. `CJMCU111.cpp` calls `attachInterrupt()`
    and decodes in the interrupt; `CJMCU111` and `FlowSensor` protect the data they share with it by `noInterrupts()`, which masks one
    core only on a dual-core ESP32.
