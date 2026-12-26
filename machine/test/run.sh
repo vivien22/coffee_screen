@@ -206,13 +206,15 @@ EOS
 if [ -n "$names" ]; then
   xargs -0 -x -n 4 -P "$JOBS" sh "$B/one.sh" <"$B/tests.queue" || status=1
 fi
+set --   # (the outputs, shown by one cat: a process per test takes a second in all on Windows)
 for n in $names; do
   [ -f "$B/$n.out" ] || echo "$n: BUILD FAILED (its job did not run)" >"$B/$n.out"
-  cat "$B/$n.out"
+  set -- "$@" "$B/$n.out"
   rc=1; [ -f "$B/$n.rc" ] && read rc <"$B/$n.rc"
   [ "$rc" = 0 ] && continue
   status=1
   # a test that crashes prints no line that says it failed
-  grep -q FAIL "$B/$n.out" || echo "$n: FAIL (exit $rc)"
+  grep -q FAIL "$B/$n.out" || echo "$n: FAIL (exit $rc)" >>"$B/$n.out"
 done
+[ $# = 0 ] || cat "$@"
 exit $status
