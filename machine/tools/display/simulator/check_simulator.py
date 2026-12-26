@@ -5,8 +5,7 @@
 #   sh tools/display/simulator.sh --check [full]
 #
 # The machine is paused between two orders and its clock goes as fast as the PC can (simulator_client.py): the limits are in the time of the
-# machine, and the result does not depend on the speed of the PC. Two exceptions: the welcome picture is only there at the power-up, where the
-# clock still goes at its own speed, and the real time of "full" lets the machine run by itself.
+# machine, and the result does not depend on the speed of the PC. One exception: the real time of "full" lets the machine run by itself.
 #
 # usage: check_simulator.py <simulator.exe> <page.html> <docs/images> <journal> [full]
 import os
@@ -42,13 +41,14 @@ def pause_at(simulator, ms):
     simulator.go(max(1, ms - simulator.state()["ms"]))
 
 
-# The screen becomes that picture, to the pixel, within a few seconds of the machine (the heater dot blinks, a fade ends)
-def expect_picture(simulator, folder, name, seconds=8):
+# The screen becomes that picture, to the pixel, within a few seconds of the machine (the heater dot blinks, a fade ends).
+# starting: during the start of the machine, where only step() can stop: go() stops at the end of a pass, and there is none before the first screen
+def expect_picture(simulator, folder, name, seconds=8, starting=False):
     wanted = picture(folder, name)
     differ = {}   # by frame: most are the same as the one before, and comparing one takes longer than a step of the machine
     for step in range(seconds * 1000 // STEP_MS + 1):
         if step:
-            simulator.go(STEP_MS)
+            (simulator.step if starting else simulator.go)(STEP_MS)
         frame = simulator.raw_frame()
         if frame not in differ:
             colors = colors_of(frame)
@@ -105,9 +105,9 @@ def main():
     full = sys.argv[5:] == ["full"]
     simulator = Simulator(program, page, journal)
     try:
-        simulator.do("pause")
-        expect_picture(simulator, folder, "welcome")
-        simulator.do("speed 0", "pause")   # (in this order: "speed" lets it run)
+        # The welcome picture is only there while the machine starts: it starts again, step by step (the first start may be over, or not begun)
+        simulator.do("speed 0", "pause", "restart")   # (in this order: "speed" lets it run, and the start waits for the first step)
+        expect_picture(simulator, folder, "welcome", starting=True)
         pause_at(simulator, FIRST_ORDER_MS)
 
         # The settings of render_screens.cpp, by the console
