@@ -19,17 +19,6 @@ void flashGet(int address, void *data, uint16_t size) {
   }
 }
 
-static bool lastWriteFailed = false;   // a block of the last flashWrite() could not be written
-static uint16_t failures = 0;          // the blocks that could not be written since the start
-
-bool flashWriteFailed() {
-  return lastWriteFailed;
-}
-
-uint16_t flashFailures() {
-  return failures;
-}
-
 // Is a byte of the block different from what is wanted?
 static bool blockChanges(const FlashRange *ranges, uint8_t count, int block) {
   const int blockStart = block * FLASH_BLOCK_BYTES;
@@ -65,7 +54,7 @@ static bool writeBlock(const FlashRange *ranges, uint8_t count, int block) {
   veeprom &flash = veeprom::getInstance();   // what EEPROM.put() does, for the whole block at once
   uint32_t bytesToEnd = 0;
   if (flash.read_block(blockStart, bytesToEnd) != ReadStatus::ALLOCATED) {
-    return false;   // no memory for the page: nothing written (flashWriteFailed(): whoever asked keeps it and asks again)
+    return false;   // no memory for the page: nothing written (FlashResult: whoever asked keeps it and asks again)
   }
 #endif
 
@@ -94,7 +83,7 @@ static bool writeBlock(const FlashRange *ranges, uint8_t count, int block) {
 #endif
 }
 
-uint8_t flashWrite(const FlashRange *ranges, uint8_t count) {
+FlashResult flashWrite(const FlashRange *ranges, uint8_t count) {
   int first = -1;
   int last = -1;
   for (uint8_t r = 0; r < count; r++) {
@@ -107,18 +96,16 @@ uint8_t flashWrite(const FlashRange *ranges, uint8_t count) {
     last = (end > last) ? end : last;
   }
 
-  uint8_t operations = 0;
-  lastWriteFailed = false;
+  FlashResult result = {0, true};
   for (int block = first; first >= 0 && block <= last; block++) {
     if (!blockChanges(ranges, count, block)) {
       continue;
     }
     if (writeBlock(ranges, count, block)) {
-      operations++;
+      result.operations++;
     } else {
-      lastWriteFailed = true;
-      failures++;
+      result.written = false;   // the blocks after it are written all the same
     }
   }
-  return operations;
+  return result;
 }

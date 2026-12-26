@@ -82,12 +82,12 @@ static double groupheadMlS() {
 }
 
 // The pulses of a sensor, for a flow it reads
-static void countPulses(double &waiting, double readMlS, double pulsesPerMl, void (*pulse)()) {
+static void countPulses(double &waiting, double readMlS, double pulsesPerMl, uint8_t pin) {
   if (readMlS > 0) {
     waiting += readMlS * pulsesPerMl * STEP_S;
   }
   for (; waiting >= 1; waiting--) {
-    pulse();
+    stubInterrupt(pin);   // (nothing before the machine has started its sensors)
   }
 }
 
@@ -139,8 +139,8 @@ static void stepWater() {
   // In reads the flow wrong, and the firmware corrects it (drivers/FlowInCorrection.h): here the same line the other way round
   static double inWaiting = 0, outWaiting = 0;
   const double pressureTerm = FLOW_IN_PRESSURE_ML_S_PER_BAR * fmax(0.0, bar - FLOW_IN_PRESSURE_FROM_BAR);
-  countPulses(inWaiting, (inMlS - FLOW_IN_OFFSET_ML_S - pressureTerm) / FLOW_IN_GAIN, FLOW_K_FACTOR_IN, flowPulseIn);
-  countPulses(outWaiting, outMlS, FLOW_K_FACTOR_OUT, flowPulseOut);
+  countPulses(inWaiting, (inMlS - FLOW_IN_OFFSET_ML_S - pressureTerm) / FLOW_IN_GAIN, FLOW_K_FACTOR_IN, PIN_FLOW_IN);
+  countPulses(outWaiting, outMlS, FLOW_K_FACTOR_OUT, PIN_FLOW_OUT);
 }
 
 // The transducer: a window of readings every PRESSURE_WINDOW_SAMPLES ms, in the queue of the stub (lost when nobody took the others)

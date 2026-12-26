@@ -30,8 +30,8 @@ class ConsoleHost {
     // from them
     virtual const Settings &settingsForChange() = 0;
     // The settings built from those are applied and written (the entry of the journal that waits is written first). A CAL weight being set
-    // is withdrawn, its estimate was made with the old values.
-    virtual void applyRemoteSettings(const Settings &settings, bool boilerSwitched) = 0;
+    // is withdrawn, its estimate was made with the old values. false: they apply, but a block of the data flash could not be written.
+    virtual bool applyRemoteSettings(const Settings &settings, bool boilerSwitched) = 0;
 
   protected:
     ~ConsoleHost() {}

@@ -3,6 +3,7 @@
 // All the times are differences of unsigned numbers: they stay right when millis() goes back to 0, after 49 days.
 
 #include "CJMCU111.h"
+#include "../platform/Platform.h"
 
 // The step from the lines before (row) to the lines now (column), each written Ga Gb: -1 to the left, +1 to the right
 const int8_t CJMCU111::kStepTable[4][4] = {
@@ -13,41 +14,38 @@ const int8_t CJMCU111::kStepTable[4][4] = {
   /* 11 */ { kMissedEdge,          -1,          +1,           0 },
 };
 
-uint8_t CJMCU111::gaPin_;
-uint8_t CJMCU111::gbPin_;
+uint8_t CJMCU111::lines_ = CJMCU111::kLinesRest;
+int8_t CJMCU111::steps_ = 0;
+bool CJMCU111::edgeMissed_ = false;
+byte CJMCU111::left_ = 0;
+byte CJMCU111::right_ = 0;
+unsigned long CJMCU111::detentMs_ = 0;
+unsigned long CJMCU111::gbMovedMs_ = 0;
 
-volatile uint8_t CJMCU111::lines_ = CJMCU111::kLinesRest;
-volatile int8_t CJMCU111::steps_ = 0;
-volatile bool CJMCU111::edgeMissed_ = false;
-volatile byte CJMCU111::left_ = 0;
-volatile byte CJMCU111::right_ = 0;
-volatile unsigned long CJMCU111::detentMs_ = 0;
-volatile unsigned long CJMCU111::gbMovedMs_ = 0;
+CJMCU111::PressState CJMCU111::press_ = CJMCU111::NOT_PRESSED;
+bool CJMCU111::confirmed_ = false;
+bool CJMCU111::seenDown_ = false;
+bool CJMCU111::longGiven_ = false;
+bool CJMCU111::afterTurn_ = false;
+bool CJMCU111::holdRefused_ = false;
+unsigned long CJMCU111::pressMs_ = 0;
+unsigned long CJMCU111::releaseMs_ = 0;
 
-volatile CJMCU111::PressState CJMCU111::press_ = CJMCU111::NOT_PRESSED;
-volatile bool CJMCU111::confirmed_ = false;
-volatile bool CJMCU111::seenDown_ = false;
-volatile bool CJMCU111::longGiven_ = false;
-volatile bool CJMCU111::afterTurn_ = false;
-volatile bool CJMCU111::holdRefused_ = false;
-volatile unsigned long CJMCU111::pressMs_ = 0;
-volatile unsigned long CJMCU111::releaseMs_ = 0;
+bool CJMCU111::quietWait_ = false;
+bool CJMCU111::quietAfterTurn_ = false;
+unsigned long CJMCU111::quietPressMs_ = 0;
+unsigned long CJMCU111::quietReleaseMs_ = 0;
 
-volatile bool CJMCU111::quietWait_ = false;
-volatile bool CJMCU111::quietAfterTurn_ = false;
-volatile unsigned long CJMCU111::quietPressMs_ = 0;
-volatile unsigned long CJMCU111::quietReleaseMs_ = 0;
+uint8_t CJMCU111::queueFirst_ = 0;
+uint8_t CJMCU111::queueCount_ = 0;
+unsigned long CJMCU111::queuePressMs_[CJMCU111::kQueueSize] = {};
+unsigned long CJMCU111::queueReleaseMs_[CJMCU111::kQueueSize] = {};
+bool CJMCU111::queueAfterTurn_[CJMCU111::kQueueSize] = {};
 
-volatile uint8_t CJMCU111::queueFirst_ = 0;
-volatile uint8_t CJMCU111::queueCount_ = 0;
-volatile unsigned long CJMCU111::queuePressMs_[CJMCU111::kQueueSize] = {};
-volatile unsigned long CJMCU111::queueReleaseMs_[CJMCU111::kQueueSize] = {};
-volatile bool CJMCU111::queueAfterTurn_[CJMCU111::kQueueSize] = {};
-
-volatile unsigned long CJMCU111::accepted_ = 0;
-volatile unsigned long CJMCU111::rejectedAfterTurn_ = 0;
-volatile unsigned long CJMCU111::rejectedGb_ = 0;
-volatile unsigned long CJMCU111::holdsRefused_ = 0;
+unsigned long CJMCU111::accepted_ = 0;
+unsigned long CJMCU111::rejectedAfterTurn_ = 0;
+unsigned long CJMCU111::rejectedGb_ = 0;
+unsigned long CJMCU111::holdsRefused_ = 0;
 
 CJMCU111::CJMCU111(byte pinGa, byte pinGb, unsigned int longPushMs, unsigned int doublePushMs) :
   pinGa_(pinGa),
@@ -58,39 +56,48 @@ CJMCU111::CJMCU111(byte pinGa, byte pinGb, unsigned int longPushMs, unsigned int
 }
 
 void CJMCU111::begin() {
-  pinMode(pinGa_, INPUT_PULLUP);
-  pinMode(pinGb_, INPUT_PULLUP);
-
-  noInterrupts();
-  gaPin_ = pinGa_;
-  gbPin_ = pinGb_;
+  platformEncoderBegin(pinGa_, pinGb_);
 
   // The lines may not be at rest (a button held at power-up, a knob between two detents): what is going on then is not the start of
   // anything, and nothing counts before both lines have been up.
-  lines_ = (uint8_t)((digitalRead(gaPin_) == HIGH ? 0b10 : 0) | (digitalRead(gbPin_) == HIGH ? kGbBit : 0));
-  steps_ = 0;
-  edgeMissed_ = lines_ != kLinesRest;
+  EncoderLook look;
+  while (platformEncoderTake(look)) {
+  }
+  startFrom(look.lines);
   left_ = 0;
   right_ = 0;
   detentMs_ = millis() - ENCODER_PUSH_AFTER_TURN_MS;   // no turn before the first push
   gbMovedMs_ = millis() - ENCODER_PUSH_GB_QUIET_MS;
+  queueCount_ = 0;
+}
 
+void CJMCU111::startFrom(uint8_t lines) {
+  lines_ = lines;
+  steps_ = 0;
+  edgeMissed_ = lines != kLinesRest;
   press_ = NOT_PRESSED;
   quietWait_ = false;
-  queueCount_ = 0;
-  interrupts();
-
-  attachInterrupt(digitalPinToInterrupt(pinGa_), onEdge, CHANGE);
-  attachInterrupt(digitalPinToInterrupt(pinGb_), onEdge, CHANGE);
 }
 
 // ---------- The decoder ----------
 
-void CJMCU111::onEdge() {
-  observe(BY_INTERRUPT, millis());
+unsigned long CJMCU111::follow() {
+  EncoderLook look;
+  while (platformEncoderTake(look)) {
+    observe(BY_INTERRUPT, look.lines, look.ms);
+  }
+
+  if (look.edgesLost) {
+    // What was going on cannot be trusted. The knob may have turned until now: a press that starts right after is judged so.
+    startFrom(look.lines);
+    detentMs_ = look.ms;
+    gbMovedMs_ = look.ms;
+  }
+  observe(BY_POLL, look.lines, look.ms);
+  return look.ms;
 }
 
-void CJMCU111::observe(Observer observer, unsigned long now) {
+void CJMCU111::observe(Observer observer, uint8_t lines, unsigned long now) {
   // An interrupt comes at the edge itself: a delay that had passed before it is over, whatever this edge is. The poll does not know
   // when the lines changed, maybe within the delay: for it the change goes first, and may cancel the push.
   if (observer == BY_INTERRUPT) {
@@ -98,7 +105,6 @@ void CJMCU111::observe(Observer observer, unsigned long now) {
   }
 
   const uint8_t before = lines_;
-  const uint8_t lines = (uint8_t)((digitalRead(gaPin_) == HIGH ? 0b10 : 0) | (digitalRead(gbPin_) == HIGH ? kGbBit : 0));
 
   if (lines != before) {
     lines_ = lines;
@@ -264,7 +270,6 @@ void CJMCU111::takeDetents(byte &left, byte &right) {
 }
 
 bool CJMCU111::takePush(Push &push) {
-  noInterrupts();
   const bool any = queueCount_ > 0;
 
   if (any) {
@@ -276,7 +281,6 @@ bool CJMCU111::takePush(Push &push) {
     queueFirst_ = (uint8_t)((place + 1) % kQueueSize);
     queueCount_ = (uint8_t)(queueCount_ - 1);
   }
-  interrupts();
 
   return any;
 }
@@ -302,13 +306,11 @@ bool CJMCU111::accept(const Push &push, bool isLong) {
     return !push.afterTurn;   // (the counters are those of the short pushes)
   }
 
-  noInterrupts();
   if (push.afterTurn) {
     rejectedAfterTurn_ = rejectedAfterTurn_ + 1;
   } else {
     accepted_ = accepted_ + 1;
   }
-  interrupts();
 
   return !push.afterTurn;
 }
@@ -316,15 +318,9 @@ bool CJMCU111::accept(const Push &push, bool isLong) {
 // ---------- The usual reading ----------
 
 bool CJMCU111::update(byte &left, byte &right, PushEvent &event) {
-  // The time is read once the interrupts are masked: read before, it could be older than a press that an interrupt notes meanwhile,
-  // and the difference would be huge
-  noInterrupts();
-  const unsigned long now = millis();
-
-  observe(BY_POLL, now);
+  const unsigned long now = follow();
   takeDetents(left, right);
   const Hold hold = lookAtHold(now);
-  interrupts();
 
   event = nextEvent(now, hold);
 
@@ -385,7 +381,7 @@ PushEvent CJMCU111::nextEvent(unsigned long now, const Hold &hold) {
   }
 
   if (hold.longDue) {
-    longGiven_ = true;   // (one byte, and cleared by a new press only: no need to mask the interrupts)
+    longGiven_ = true;
     eventPressMs_ = hold.pressMs;
     return PUSH_LONG;
   }
@@ -400,10 +396,8 @@ bool CJMCU111::read(byte &left, byte &right, byte &push) {
 }
 
 bool CJMCU111::read(byte &left, byte &right, byte &push, unsigned long &pushDurationMs) {
-  noInterrupts();
-  observe(BY_POLL, millis());
+  follow();
   takeDetents(left, right);
-  interrupts();
 
   push = 0;
   Push one;
@@ -423,7 +417,6 @@ bool CJMCU111::read(byte &left, byte &right, byte &push, unsigned long &pushDura
 // ---------- The counters of the filters ----------
 
 void CJMCU111::takeStats(unsigned long &accepted, unsigned long &rejectedAfterTurn, unsigned long &rejectedGb) {
-  noInterrupts();
   accepted = accepted_;
   rejectedAfterTurn = rejectedAfterTurn_;
   rejectedGb = rejectedGb_;
@@ -431,7 +424,6 @@ void CJMCU111::takeStats(unsigned long &accepted, unsigned long &rejectedAfterTu
   accepted_ = 0;
   rejectedAfterTurn_ = 0;
   rejectedGb_ = 0;
-  interrupts();
 }
 
 size_t CJMCU111::takeStatusLine(char *line, size_t size) {
@@ -440,10 +432,8 @@ size_t CJMCU111::takeStatusLine(char *line, size_t size) {
   unsigned long rejectedGb;
   takeStats(accepted, rejectedAfterTurn, rejectedGb);
 
-  noInterrupts();
   const unsigned long holdsRefused = holdsRefused_;
   holdsRefused_ = 0;
-  interrupts();
 
   return (size_t)snprintf(line, size, "ENCODER pushes %lu | rejected after turn %lu | rejected gb %lu | holds refused %lu", accepted,
                           rejectedAfterTurn, rejectedGb, holdsRefused);

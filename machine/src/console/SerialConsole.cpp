@@ -1,7 +1,6 @@
 // SerialConsole.cpp: see SerialConsole.h
 
 #include "SerialConsole.h"
-#include "../core/storage/JournalFormat.h"
 #include "../hw/platform/MemoryUse.h"
 #include "../hw/platform/Perf.h"
 #include "../hw/platform/Platform.h"
@@ -35,73 +34,6 @@ struct Pieces {
   }
 };
 
-#ifdef ARDUINO_STUB
-static const char NEWLINE[] = "\n";     // as consolePrintln()
-#else
-static const char NEWLINE[] = "\r\n";
-#endif
-
-// The lists of a CURVE line, in their order: In, Out, then the series the record has, in its order (storage/Journal.h)
-enum CurveColumn : uint8_t { COLUMN_HEADER, COLUMN_IN, COLUMN_OUT, COLUMN_SERIES, COLUMNS_END = COLUMN_SERIES + CURVE_SERIES };
-static const char *const SERIES_LABELS[] = {" | pressure ", " | weight ", " | pump ", " | setpoint ", " | temp ", " | heat "};
-static_assert(sizeof(SERIES_LABELS) / sizeof(SERIES_LABELS[0]) == CURVE_SERIES, "a label for every series");
-
-void CurveText::begin(uint8_t sequence, uint16_t count, const uint8_t *samples, uint8_t flags) {
-  sequence_ = sequence;
-  count_ = count;
-  samples_ = samples;
-  flags_ = flags;
-  column_ = COLUMN_HEADER;
-  index_ = 0;
-}
-
-// "CURVE #12 500 ms 5 | in 0,32,... | out 0,4,... [| pressure ...] [| weight ...] [| pump ...] [| setpoint ...] [| temp ... | heat ...]" and the newline. The numbers: In and
-// Out in tenths of ml, the pressure at the end of each sample in tenths of bar, the change of the weight during each sample in tenths
-// of g, the level of the pump at the end of each sample in %, the setpoint of the pressure at the end of each sample in tenths of bar, the
-// temperature at the end of each sample in TENTHS of C (0 = no reading), the power asked of the heater in %.
-bool CurveText::next(char *piece, size_t size) {
-  if (column_ == COLUMNS_END) {
-    return false;
-  }
-  if (column_ == COLUMN_HEADER) {
-    snprintf(piece, size, "CURVE #%u %lu ms %u | in ", (unsigned)sequence_, (unsigned long)CURVE_SAMPLE_MS, (unsigned)count_);
-    column_ = COLUMN_IN;
-    return true;
-  }
-
-  // The next number of the list
-  if (index_ < count_) {
-    int value;
-    if (column_ < COLUMN_SERIES) {
-      value = samples_[2 * index_ + (column_ - COLUMN_IN)];
-    } else {
-      const uint8_t series = (uint8_t)(column_ - COLUMN_SERIES);
-      value = samples_[curveSeriesStart(count_, flags_, series) + index_];
-      if (series == SERIES_WEIGHT) {
-        value = (int8_t)value;   // it goes down too
-      } else if (series == SERIES_TEMPERATURE && value != 0) {
-        value = CURVE_TEMPERATURE_ZERO_C * 10 + value * 5;   // half degrees from 20 C, printed in tenths
-      }
-    }
-    snprintf(piece, size, "%s%d", index_ > 0 ? "," : "", value);
-    index_++;
-    return true;
-  }
-
-  // The list is over: the label of the next one the record has, or the newline
-  index_ = 0;
-  column_++;
-  if (column_ == COLUMN_OUT) {
-    snprintf(piece, size, " | out ");
-    return true;
-  }
-  while (column_ < COLUMNS_END && !(flags_ & CURVE_SERIES_FLAG[column_ - COLUMN_SERIES])) {
-    column_++;
-  }
-  snprintf(piece, size, "%s", column_ < COLUMNS_END ? SERIES_LABELS[column_ - COLUMN_SERIES] : NEWLINE);
-  return true;
-}
-
 void SerialConsole::printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples, uint8_t flags) {
   CurveText curve;
   curve.begin(sequence, count, samples, flags);
@@ -116,7 +48,7 @@ void SerialConsole::printCurve(uint8_t sequence, uint16_t count, const uint8_t *
 // ---------------------------------------------------------------- The journal, piece by piece
 // The answer to j is about 40 KB: written in one go it kept the loop ~700 ms (the host reads it at its pace), far too long while the
 // pump runs (the regulation every 50 ms, the weights of the scale). It is written a little in each pass instead: at most
-// JOURNAL_SLICE_US, and only what the USB buffer takes at once (the loop never waits for the host). The text is the same.
+// JOURNAL_SLICE_US, and only what the USB buffer takes at once (the loop never waits for the host). The text itself: storage/JournalText.h.
 static const uint32_t JOURNAL_SLICE_US = 2000;   // per pass
 // A line far too long is dropped to its newline (its tail must not be read as commands: an "o 1" in it would open the valve). Noise
 // may have no newline at all, and the bridge sends j, p and v without one: nothing received for this long ends the drop too.
@@ -124,91 +56,7 @@ static const char LINE_DROPPED = '!';
 static const uint32_t LINE_DROP_MS = 500;
 
 static const uint32_t JOURNAL_STALL_MS = 2000;   // nothing read by the host for this long: the rest of the journal is dropped
-static uint8_t curveSamples[CURVE_BYTES];        // the curve being written (not on the stack: 900 bytes)
 static SerialConsole *journalConsole = nullptr;  // the console whose journal finishJournalLine() ends
-
-// The next piece of the journal: "JOURNAL", each entry, the curves piece by piece, "END" (each line with its newline); false at the end
-// The entry that had this age when the journal was asked. The journal is sent over many passes, and an extraction that ends meanwhile
-// adds its line: every age then moves by one, and reading by the age of now would send an extraction twice and skip another. The line
-// added is not sent: NEWSHOT follows it, and the host asks for the journal again.
-bool SerialConsole::readAsAsked(uint8_t age, JournalEntry &entry) const {
-  JournalEntry newest;
-  if (!journalHadEntries_ || !journal_->read(0, newest)) {
-    return false;
-  }
-  const uint16_t now = (uint16_t)(age + (uint8_t)(newest.sequence - journalNewest_));   // (the numbers wrap around: the difference does not)
-  return now < JOURNAL_COUNT && journal_->read((uint8_t)now, entry);
-}
-
-bool SerialConsole::nextJournalPiece(char *piece, size_t size) {
-  for (;;) {
-    switch (journalPhase_) {
-      case JOURNAL_HEADER:
-        snprintf(piece, size, "JOURNAL%s", NEWLINE);
-        journalPhase_ = JOURNAL_ENTRIES;
-        journalAge_ = 0;
-        journalCount_ = 0;
-        {
-          JournalEntry newest;
-          journalHadEntries_ = journal_->read(0, newest);
-          journalNewest_ = newest.sequence;
-        }
-        return true;
-      case JOURNAL_ENTRIES:
-        while (journalAge_ < JOURNAL_COUNT) {
-          JournalEntry entry;
-          platformTrace(TRACE_JOURNAL_READ);
-          if (readAsAsked(journalAge_++, entry)) {   // (an empty slot: skipped)
-            journalCount_++;
-            formatJournalEntry(entry, piece, size - sizeof(NEWLINE));
-            strcat(piece, NEWLINE);
-            return true;
-          }
-        }
-        journalPhase_ = JOURNAL_CURVES;
-        journalAge_ = 0;
-        curveActive_ = false;
-        if (journalCount_ == 0) {
-          snprintf(piece, size, "(no extraction in the journal)%s", NEWLINE);
-          return true;
-        }
-        break;
-      case JOURNAL_CURVES:
-        // The curves of the last extractions, the last one first: the chain keeps as many as fit. Each one comes with its own flags
-        // (weighed, pressure, pump), stored in its record.
-        if (curveActive_ && curve_.next(piece, size)) {
-          return true;
-        }
-        curveActive_ = false;
-        if (journalAge_ < JOURNAL_COUNT) {
-          // ONE search of the chain per piece: an entry without a curve walks the whole chain in the data flash, and 30 of them in
-          // one pass kept the loop 225 ms. Such an entry gives an empty piece, the next pass goes on (fillJournalOut() counts the time).
-          JournalEntry entry;
-          uint16_t count = 0;
-          uint8_t flags = 0;
-          platformTrace(TRACE_JOURNAL_READ);
-          if (readAsAsked(journalAge_, entry) && journal_->readCurve(entry.sequence, curveSamples, count, &flags)) {
-            curve_.begin(entry.sequence, count, curveSamples, flags);
-            curveActive_ = true;
-          }
-          journalAge_++;
-          if (!curveActive_) {
-            piece[0] = '\0';
-            return true;
-          }
-          break;
-        }
-        journalPhase_ = JOURNAL_END;
-        break;
-      case JOURNAL_END:
-        snprintf(piece, size, "END%s", NEWLINE);
-        journalPhase_ = JOURNAL_DONE;
-        return true;
-      default:
-        return false;
-    }
-  }
-}
 
 // The pieces gathered into journalOut_ (a piece that does not fit waits for the next time)
 // within JOURNAL_SLICE_US: it can come back empty with the journal not over (entries without a curve), journalDone() tells
@@ -221,7 +69,7 @@ void SerialConsole::fillJournalOut() {
       return;   // the rest in the next pass
     }
     if (!piecePending_) {
-      if (!nextJournalPiece(piece_, sizeof(piece_))) {
+      if (!journalText_.next(piece_, sizeof(piece_))) {
         return;
       }
       piecePending_ = true;
@@ -237,9 +85,8 @@ void SerialConsole::fillJournalOut() {
 }
 
 void SerialConsole::stopJournal() {
-  journalPhase_ = JOURNAL_DONE;
+  journalText_.stop();
   journalOutLength_ = journalOutSent_ = 0;
-  curveActive_ = false;
   piecePending_ = false;
   journalAtLineStart_ = true;
 }
@@ -261,15 +108,10 @@ void SerialConsole::continueJournal() {
         break;   // all of it written, or the rest in the next pass
       }
     }
-    platformTrace(TRACE_USB_ROOM);
-    const int room = Serial.availableForWrite();
-    if (room <= 0) {
+    const size_t size = consoleWriteNow(journalOut_ + journalOutSent_, (size_t)(journalOutLength_ - journalOutSent_));
+    if (size == 0) {
       break;   // the host has not read yet: the rest in a later pass
     }
-    const size_t left = (size_t)(journalOutLength_ - journalOutSent_);
-    const size_t size = (size_t)room < left ? (size_t)room : left;
-    platformTrace(TRACE_USB_WRITE);
-    Serial.write((const uint8_t *)journalOut_ + journalOutSent_, size);
     journalOutSent_ = (uint16_t)(journalOutSent_ + size);
     journalAtLineStart_ = journalOut_[journalOutSent_ - 1] == '\n';
     journalProgressAt_ = millis();
@@ -279,8 +121,7 @@ void SerialConsole::continueJournal() {
     }
   }
   if (wrote) {
-    platformTrace(TRACE_USB_FLUSH);
-    Serial.flush();   // sends what is in the buffer, does not wait
+    consoleFlush();
   } else if (sendingJournal() && (uint32_t)(millis() - journalProgressAt_) >= JOURNAL_STALL_MS) {
     stopJournal();   // the host stopped reading: the rest is dropped
   }
@@ -445,10 +286,9 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
     } else if (command == 'j' || command == 'J') {
       platformTraceCommand(TRACE_COMMAND_JOURNAL);
       if (!sendingJournal()) {   // (a j while one is being sent: that one goes on)
-        journal_ = &journal;
+        journalText_.begin(journal);
         journalConsole = this;
         consoleSetBeforeAnswer(&SerialConsole::finishJournalLine);
-        journalPhase_ = JOURNAL_HEADER;
         journalAtLineStart_ = true;
         piecePending_ = false;
         journalOutLength_ = journalOutSent_ = 0;

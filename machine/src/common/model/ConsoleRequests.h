@@ -39,8 +39,9 @@ class ConsoleRequests {
 
     // ----- The values the machine learned: READ in model/LearnedValues.h, which the control publishes, not asked here -----
     // A learned value is set (the entry of the journal that waits is written first: it was made with the old one); it is published
-    // before this returns, so that a list asked in the same pass shows it
-    virtual void setLearnedValue(const char *name, uint8_t profile, float seconds) = 0;
+    // before this returns, so that a list asked in the same pass shows it. false: it applies, but a block of the data flash could not be
+    // written (its own, or the one of what was written first)
+    virtual bool setLearnedValue(const char *name, uint8_t profile, float seconds) = 0;
 
     // ----- The pump and the valve: checked again on the real state, accepted or refused -----
     // value: the number of the line (the pump level, or the number of measurements of "c opv"), 0 = the default of the step

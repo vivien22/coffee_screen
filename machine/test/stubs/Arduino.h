@@ -13,6 +13,7 @@ typedef uint8_t byte;
 #define INPUT_PULLUP 2
 #define OUTPUT 1
 #define CHANGE 1
+#define FALLING 2
 #define HEX 16
 #define A0 14
 #define A1 15
@@ -33,6 +34,7 @@ unsigned long millis(); unsigned long micros(); void delay(unsigned long);
 void pinMode(uint8_t,uint8_t); void digitalWrite(uint8_t,uint8_t); int digitalRead(uint8_t);
 void analogWrite(uint8_t pin, int value);   // keeps the value in stubPins and calls stubAnalogHook
 void noInterrupts(); void interrupts();
+extern void (*stubUnmaskedHook)();   // called by interrupts(), if set: an interrupt that came while they were masked runs then
 struct SerialT {
   template<class T> void print(T){} template<class T,class U> void print(T,U){} template<class T> void println(T){} template<class T,class U> void println(T,U){} void begin(long){}
   // Text sent with print / println of a "const char *" is kept in out, and what a test puts in "in" is what read() gives (the serial console)

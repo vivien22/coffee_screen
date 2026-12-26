@@ -36,6 +36,73 @@ static Seen watch(CJMCU111 &encoder, int ms){
   }
   return seen;
 }
+// The loop is away (a block of the data flash, a drawing): what the user did meanwhile comes out whole, with the times of the edges and not
+// those of the poll
+static void loopAway(){
+  byte l,r; PushEvent ev;
+  CJMCU111 e(2,3,800,350); watch(e,2000);
+  for(int i=0;i<12;i++) leftDetent();                                  // 480 ms of turns, one way then the other
+  for(int i=0;i<3;i++){ set(1,0); set(0,0); set(0,1); set(1,1); }
+  CHECK(e.update(l,r,ev) && l==12 && r==3 && ev==PUSH_NONE);
+  CHECK(!e.update(l,r,ev) && l==0 && r==0);                            // given once
+  // a push of 40 ms seen 500 ms after its release: a push, pressed when it was
+  watch(e,2000); t+=10; const unsigned long pressed=t; set(0,1); t+=30; set(1,1); t+=490;
+  e.update(l,r,ev); CHECK(ev==PUSH_SHORT && e.eventPressTime()==pressed+10);
+  // a glitch of 20 ms, as late: nothing, whatever the time since
+  watch(e,2000); set(0,1); t+=10; set(1,1); t+=490; Seen seen=watch(e,1000); CHECK(seen.shorts==0 && seen.longs==0);
+  // a double push while the loop is away
+  watch(e,2000); set(0,1); t+=40; set(1,1); t+=140; set(0,1); t+=40; set(1,1); t+=300; e.update(l,r,ev); CHECK(ev==PUSH_DOUBLE);
+  // held for 900 ms, let go before any poll: too late for a long push, and not a short one
+  watch(e,2000); set(0,1); t+=890; set(1,1); t+=300; seen=watch(e,1000); CHECK(seen.shorts==0 && seen.longs==0);
+  // the low 16 bits of the clock go back to 0 between the edges and the poll, and the whole clock too, after 49 days (where it has 32 bits,
+  // as on the board)
+  for(unsigned long at : {0x0004FFFFUL-45, 0xFFFFFFFFUL-45}){
+    if(at>0x00FFFFFFUL && sizeof(unsigned long)!=4) continue;
+    t=at-2900; e.begin(); watch(e,2900); set(0,1); const unsigned long down=t; t+=30; set(1,1); t+=400;
+    e.update(l,r,ev); CHECK(t-at==450 && ev==PUSH_SHORT && e.eventPressTime()==down); watch(e,2000); }
+}
+
+// An edge that comes while the interrupts are masked is raised as soon as they are not: between two edges the loop takes, or right after
+// its look at the lines. None is lost nor seen twice: the detents are those that were turned.
+static int turning=0;   // the edges of the turn still to come
+static void nextEdge(){
+  if(turning==0) return;
+  static const int GA[4]={1,1,0,0}, GB[4]={1,0,0,1};   // (indexed by the edges left, modulo 4: a turn to the left ends at rest)
+  turning--; pins[2]=GA[turning%4]; pins[3]=GB[turning%4]; interrupt();
+}
+static void edgesWhileMasked(){
+  byte l,r; PushEvent ev; int lefts=0, rights=0, events=0;
+  CJMCU111 e(2,3,800,350); watch(e,2000);
+  turning=4*200; stubUnmaskedHook=nextEdge;
+  for(int i=0;i<2000 && turning>0;i++){ t+=1; e.update(l,r,ev); lefts+=l; rights+=r; events+=ev!=PUSH_NONE; }
+  stubUnmaskedHook=nullptr;
+  for(int i=0;i<200;i++){ t+=10; e.update(l,r,ev); lefts+=l; rights+=r; events+=ev!=PUSH_NONE; }
+  CHECK(turning==0 && lefts==200 && rights==0 && events==0 && decoderAtRest());
+}
+
+// The loop is away for so long that the edges no longer fit: what fitted counts, the rest is forgotten without inventing a push or a hold
+static void tooManyEdges(){
+  byte l,r; PushEvent ev;
+  CJMCU111 e(2,3,800,350); watch(e,2000);
+  for(int i=0;i<64;i++) leftDetent();                                  // 256 edges: they fit
+  e.update(l,r,ev); CHECK(l==64 && r==0 && ev==PUSH_NONE);
+  Seen seen=watch(e,2000); CHECK(seen.lefts==0 && seen.shorts==0);
+  // 256 edges, then Ga goes down and stays down: that press was not seen, it is no push at its release and no hold before
+  for(int i=0;i<64;i++) leftDetent();
+  t+=1000; set(0,1);
+  e.update(l,r,ev); CHECK(l==64 && ev==PUSH_NONE);
+  seen=watch(e,1500); CHECK(seen.longs==0 && seen.shorts==0 && seen.progressMs==0);
+  set(1,1); seen=watch(e,1000); CHECK(seen.shorts==0 && seen.lefts==0 && decoderAtRest());
+  // a press whose release was dropped (the last edge that fitted): not a push that lasts
+  for(int i=0;i<63;i++) leftDetent();
+  set(1,0); set(1,1); t+=1000; set(1,1); set(0,1); set(1,1);           // (the 256th edge is the press)
+  e.update(l,r,ev); CHECK(l==63 && ev==PUSH_NONE && decoderAtRest());
+  seen=watch(e,2000); CHECK(seen.shorts==0 && seen.longs==0 && seen.progressMs==0);
+  // all works again
+  leftDetent(); seen=watch(e,1000); CHECK(seen.lefts==1);
+  set(0,1); t+=40; set(1,1); seen=watch(e,1000); CHECK(seen.shorts==1);
+}
+
 int main(){
   CJMCU111 enc(2,3,800,350); pins[2]=1; pins[3]=1; enc.begin();
   byte l,r,p;
@@ -155,5 +222,8 @@ int main(){
     // a short push is judged as before: Gb is looked at from the press on
     t+=1000; set(0,1); set(0,0); set(0,1); set(1,1); t+=40; set(0,1); watch(e, 60); set(1,1);
     seen = watch(e, 600); CHECK(seen.shorts==1); }
+  loopAway();
+  edgesWhileMasked();
+  tooManyEdges();
   printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0;
 }

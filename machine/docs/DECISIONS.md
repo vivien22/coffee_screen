@@ -555,7 +555,8 @@ entries: add the new one and mark the old one superseded.
   cleared its pending flag). `flashWriteFailed()` / `flashFailures()` say it: the line of the journal, the learned values, the
   settings, the pieces of the curve and the cause of the start stay pending and the scheduler asks again every `FLASH_RETRY_MS`
   (1 s); `s <name> <value>` answers `ERR not saved` instead of `OK`. Not retried: what must be written just before a start or a
-  change of profile (one try, the pump does not wait), the CAL weight of a line already written, the zero of `c zero`.
+  change of profile (one try, the pump does not wait), the CAL weight of a line already written, the zero of `c zero`. (Since 2026-12-26
+  each write returns its result, in place of those two globals; the same retries.)
 
 - **2026-12-22, asked by the user ("not ugly, optimised, as long as the values are kept").** New map of the data flash
   (`storage/FlashMap.h`). Before: the settings at 0..21 and at 8000..8191 with the learned values in the holes between them, 2 free
@@ -1236,7 +1237,7 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, after the third review of the architecture.** The values of a curve beside In and Out are described in one place, `Journal.h`:
   their order in a record (`CurveSeries`) and the flag of each (`CURVE_SERIES_FLAG`). The functions take the flags byte of the record; five
   booleans went through eight of them, and the recorder, the journal and the console each knew the order. A new curve is a flag, a
-  series, its label in `SerialConsole.cpp` and its sample in `FlowRecorder::update()`. Neither the bytes in the data flash nor the text of `j`
+  series, its label in `SerialConsole.cpp` (since 2026-12-26: `storage/JournalText.cpp`) and its sample in `FlowRecorder::update()`. Neither the bytes in the data flash nor the text of `j`
   change: compared byte for byte with the code before, for every combination of the values and every length from 0 to `CURVE_SAMPLES`.
 - **2026-12-24, after a review of the whole architecture.** The control decides the zero of the transducer: `c zero` is ONE request
   (`MachineControl::zeroPressure()`), which answers what the console prints. The console used to compute the ratio and apply its range
@@ -1276,6 +1277,13 @@ entries: add the new one and mark the old one superseded.
   is now `putText()`, 672 B. Same picture, pixel for pixel (4000 random curves, with and without a tail, and the images of `docs/`). A whole graph
   goes from 28 windows to 41, about 0.6 ms more (10.9 -> 11.4 ms by the cost model of the simulator, a guess); a new sample of the tail from
   1.7 to 2.3 windows on average, 0.02 ms more, still in one pass. Nothing was tied to 23: the only rule is that the strips make the whole width.
+
+- **2026-12-26, choices of the assistant, to prepare the ESP32: the encoder is decoded in the loop.** The interrupt only notes each edge
+  (the lines and the time) in `platform/PinInterrupts.cpp`; `CJMCU111` takes them all in every pass, in their order, then looks at the
+  lines as before. Same detents, same pushes, same times: compared with the decoder in the interrupt on 6000 random sequences (2.4 million
+  edges, bounces, lost interrupts, late polls), identical. What is new is a limit: 256 edges (768 B of RAM) can wait, 64 detents without a
+  bounce, for a loop that is away 1 s at most. Beyond it the edges are dropped and what was going on is forgotten, as at the start: turns are lost,
+  no push is invented (the rule of the user: a missed push is better than a false one).
 
 - **On the ESP32 the profiles are JSON files kept on the machine** (decided by the user 2026-12-24): it reads them directly to describe
   its profiles, and the editor of the journal page (the tab Profiles) changes them there. On the R4 they stay compiled in (`Profiles.h`),

@@ -30,11 +30,15 @@
   there, and would become a long push if the time started to count later. What no filter can tell from a push is a FIRST detent to the
   left, from rest, that stops half way: only the move of Gb that follows says so, and ends the hold.
 
-  INTERRUPTS AND POLL. The interrupt routine follows the edges with their exact time, so that a turn is not missed while the loop is
-  busy. update() and read() also look at the lines at each call, because an interrupt can be lost. What only the poll has seen is
+  INTERRUPTS AND POLL. The board notes each edge in its interrupt, with the lines and the exact time (platform/Platform.h), so that a turn
+  is not missed while the loop is busy; update() and read() take them all, in their order, as if the decoder had been there at each one.
+  Then they look at the lines as they are now (the poll), because an interrupt can be lost. What only the poll has seen is
   trusted less. When the interrupt of a release is lost, a poll finds the lines up with nobody having said so: the press counts only if
   an earlier poll had seen it still down at least 20 ms after its start, and if 30 ms have passed since that start. Otherwise it is
   forgotten, as a glitch whose end was lost. The long push and the progress of the hold wait for a press seen down for 30 ms.
+
+  EDGES DROPPED. If the loop is away for so long that the board has no more room for them, what was going on is forgotten, and nothing
+  counts before both lines have been up, as at the start: a missed push is better than a false one.
 
   There is one encoder in the firmware: the decoder is static, and shared by the objects of this class.
 */
@@ -96,7 +100,7 @@ class CJMCU111 {
   private:
     friend struct CJMCU111TestAccess;   // test/test_encoder.cpp
 
-    // Who looks at the lines: the interrupt knows when they changed, the poll only that they did since the last look
+    // Who saw the lines: the interrupt knows when they changed, the poll only that they did since the last look
     enum Observer : uint8_t { BY_INTERRUPT, BY_POLL };
 
     // The button, as far as Ga tells
@@ -113,7 +117,7 @@ class CJMCU111 {
       bool afterTurn;    // it started too soon after a detent
     };
 
-    // What update() needs to know of the push in progress, copied while the interrupts are masked
+    // What update() needs to know of the push in progress
     struct Hold {
       bool possible;            // a press is in progress, or a push waits for the quiet time of Gb: a push may still come
       unsigned long pressMs;    // when that one was pressed
@@ -141,8 +145,9 @@ class CJMCU111 {
     // The pushes that wait for the loop. One takes 130 ms at least: 8 of them are more than a second without a single call.
     static constexpr uint8_t kQueueSize = 8;
 
-    static void onEdge();                                          // the interrupt routine of both pins
-    static void observe(Observer observer, unsigned long now);     // look at the lines, follow what changed
+    static unsigned long follow();                                 // the edges since the last call, then the lines now; returns that time
+    static void startFrom(uint8_t lines);                          // nothing is going on, and nothing counts before the lines are at rest
+    static void observe(Observer observer, uint8_t lines, unsigned long now);   // the lines seen at that time: follow what changed
     static void followRotation(uint8_t before, uint8_t lines, unsigned long now);
     static void followGa(uint8_t lines, Observer observer, unsigned long now);
     static void startPress(unsigned long now);                     // (here it is decided whether it may become a hold)
@@ -150,53 +155,50 @@ class CJMCU111 {
     static void settle(unsigned long now);                         // the delays after a release
     static void queuePush(unsigned long pressMs, unsigned long releaseMs, bool afterTurn);
 
-    static void takeDetents(byte &left, byte &right);              // (interrupts masked)
+    static void takeDetents(byte &left, byte &right);
     static bool takePush(Push &push);                              // the oldest push of the queue, false when it is empty
 
-    Hold lookAtHold(unsigned long now) const;                      // (interrupts masked)
+    Hold lookAtHold(unsigned long now) const;
     static bool accept(const Push &push, bool isLong);             // the filter "after a turn", and the counters
     PushEvent nextEvent(unsigned long now, const Hold &hold);
 
-    // ---------- The decoder: written by the interrupt routine, touched by the loop with the interrupts masked only ----------
-    static uint8_t gaPin_;                        // (the pins of the constructor, copied by begin() before the interrupts)
-    static uint8_t gbPin_;
+    // ---------- The decoder: shared by the objects of this class ----------
+    static uint8_t lines_;               // the lines at the last look
+    static int8_t steps_;                // the steps since rest: negative to the left
+    static bool edgeMissed_;             // this cycle is not trusted
+    static byte left_;                   // the detents that the loop has not read
+    static byte right_;
+    static unsigned long detentMs_;      // the last detent
+    static unsigned long gbMovedMs_;     // the last move of Gb: a turn, even one that gives no detent
 
-    static volatile uint8_t lines_;               // the lines at the last look
-    static volatile int8_t steps_;                // the steps since rest: negative to the left
-    static volatile bool edgeMissed_;             // this cycle is not trusted
-    static volatile byte left_;                   // the detents that the loop has not read
-    static volatile byte right_;
-    static volatile unsigned long detentMs_;      // the last detent
-    static volatile unsigned long gbMovedMs_;     // the last move of Gb: a turn, even one that gives no detent
-
-    static volatile PressState press_;
-    static volatile bool confirmed_;              // the press has been seen to last kPressStableMs
-    static volatile bool seenDown_;               // a poll has seen the press still down after kSeenDownMs
-    static volatile bool longGiven_;              // its long push was given: the release gives nothing
-    static volatile bool afterTurn_;
-    static volatile bool holdRefused_;            // the knob was turning just before: no progress and no long push until the release
-    static volatile unsigned long pressMs_;
-    static volatile unsigned long releaseMs_;
+    static PressState press_;
+    static bool confirmed_;              // the press has been seen to last kPressStableMs
+    static bool seenDown_;               // a poll has seen the press still down after kSeenDownMs
+    static bool longGiven_;              // its long push was given: the release gives nothing
+    static bool afterTurn_;
+    static bool holdRefused_;            // the knob was turning just before: no progress and no long push until the release
+    static unsigned long pressMs_;
+    static unsigned long releaseMs_;
 
     // A push that is over and waits for the quiet time of Gb. It is kept apart from press_ because the second press of a quick double
     // push may start before the end of that time.
-    static volatile bool quietWait_;
-    static volatile bool quietAfterTurn_;
-    static volatile unsigned long quietPressMs_;
-    static volatile unsigned long quietReleaseMs_;
+    static bool quietWait_;
+    static bool quietAfterTurn_;
+    static unsigned long quietPressMs_;
+    static unsigned long quietReleaseMs_;
 
-    static volatile uint8_t queueFirst_;
-    static volatile uint8_t queueCount_;
-    static volatile unsigned long queuePressMs_[kQueueSize];
-    static volatile unsigned long queueReleaseMs_[kQueueSize];
-    static volatile bool queueAfterTurn_[kQueueSize];
+    static uint8_t queueFirst_;
+    static uint8_t queueCount_;
+    static unsigned long queuePressMs_[kQueueSize];
+    static unsigned long queueReleaseMs_[kQueueSize];
+    static bool queueAfterTurn_[kQueueSize];
 
-    static volatile unsigned long accepted_;
-    static volatile unsigned long rejectedAfterTurn_;
-    static volatile unsigned long rejectedGb_;
-    static volatile unsigned long holdsRefused_;
+    static unsigned long accepted_;
+    static unsigned long rejectedAfterTurn_;
+    static unsigned long rejectedGb_;
+    static unsigned long holdsRefused_;
 
-    // ---------- The loop only ----------
+    // ---------- Of each object ----------
     const uint8_t pinGa_;
     const uint8_t pinGb_;
     const unsigned long longPushMs_;

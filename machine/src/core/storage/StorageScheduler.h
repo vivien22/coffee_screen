@@ -15,7 +15,7 @@
   The settings are the machine's, those in force (a reference): what is being edited is not in them. The writes that cannot wait (before an extraction starts, CAL validated) are done by
   their owners; only saveSettingsNow() is here, to forget what was waiting.
 
-  A block that could not be written (storage/Flash.h, flashWriteFailed()) is not lost: its owner keeps it pending, and run() asks
+  A block that could not be written (storage/Flash.h, FlashResult) is not lost: its owner keeps it pending, and run() asks
   again FLASH_RETRY_MS later, as long as it takes.
 
   On the ESP32 it stays a step of the control, not a task of its own: a write of the flash stalls both cores there, so the same quiet
@@ -30,9 +30,9 @@
 class JournalWrites {
   public:
     virtual bool writePending() const = 0;   // a line waits for write()
-    virtual void write() = 0;
+    virtual bool write() = 0;                // (the three writes below return false when a block could not be written)
     virtual bool curvePending() const = 0;   // pieces of a curve wait for stepCurve()
-    virtual void stepCurve() = 0;
+    virtual bool stepCurve() = 0;
     virtual bool takeChanged() = 0;          // true once after the journal changed
   protected:
     ~JournalWrites() {}
@@ -42,7 +42,7 @@ class JournalWrites {
 class LearnedWrites {
   public:
     virtual bool writePending() const = 0;
-    virtual void writeNext() = 0;            // ONE block operation
+    virtual bool writeNext() = 0;            // ONE block operation; false: it could not be written
   protected:
     ~LearnedWrites() {}
 };
@@ -56,8 +56,9 @@ class StorageScheduler {
     // The settings are to be written, once they have not changed for SETTINGS_SAVE_DELAY_MS
     void saveSettings();
 
-    // The same, written at once (nothing is written if nothing changed): the extraction that starts must not be delayed by a write
-    void saveSettingsNow();
+    // The same, written at once (nothing is written if nothing changed): the extraction that starts must not be delayed by a write.
+    // false: a block could not be written, they wait for run()
+    bool saveSettingsNow();
 
     // The pressure of the OPV just measured (bar) is to be written
     void saveOpvPressure(float bar);

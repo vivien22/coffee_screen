@@ -28,7 +28,7 @@ line per include the table does not allow, and refuses a table with a cycle). `t
 |---|---|---|
 | `config/` | The constants: `Pins.h` (wiring), `Tuning.h` (limits, defaults, thresholds, calibrations, safeties, regulations), `UiConfig.h` (gestures, screen durations, animations). `Config.h` includes the three. | nothing |
 | `model/` | Plain data every layer shares, and the interfaces between the sides: `Settings`, `ShotProfile` / `Profiles.h`, `ExtractionState.h`, `MachineSnapshot.h`, `LearnedValues.h`, `MachineRequests.h`, `ConsoleRequests.h`. Knows nobody. | `config` |
-| `platform/` | What is specific to the board: interrupts of the flow pulses, watchdog, trace of where the loop is, ADC timer of the pressure, I2C bus (dimmer, water level sensor), console output and the text of its numbers, performance trace, use of the stack and of the heap. | `config` |
+| `platform/` | What is specific to the board: interrupts of the flow pulses and of the encoder (`PinInterrupts`: the drivers take what they noted), watchdog, trace of where the loop is, ADC timer of the pressure, I2C bus (dimmer, water level sensor), console output and the text of its numbers, performance trace, use of the stack and of the heap. | `config` |
 | `drivers/` | One sensor or actuator each: encoder, buttons, steam switch, probe, flow sensor, pressure sensor and its filter, pump dimmer, water level sensor, and `DigitalOutput` (an on / off output: the heater relay, the pump SSR, the valve relay). The pins are written here and in `platform/`, never in the layers above. | `config platform` |
 | `pump/` | How the pump is driven: SSR, valve, lock, the regulations (flow limit, pressure, constant flow), the calibration of the pressure. Pure logic over the drivers: `PumpController` decides the levels and their order (valve before pump at a start, pump before valve at a stop), its two `drivers/DigitalOutput` write the pins. | `config model platform drivers` |
 | `boiler/` | The heater relay, the model of the boiler that gives its power, the cooldown after the steam. `HeaterController` decides when the relay is on (and writes it only when it changes), its `drivers/DigitalOutput` writes the pin. | `config model platform drivers` |
@@ -95,7 +95,7 @@ never calls the interface. Its public members are the only way in: the requests 
 It decides what each gesture does (`userEvent()`), reads ONLY the snapshot and its draft, and asks the control through
 `MachineRequests`. It never looks at the snapshot to know what a request it has just sent did.
 
-**`console/`**: `SerialConsole` reads the letters and the lines and sends the journal; `ConsoleCommands` answers what needs the
+**`console/`**: `SerialConsole` reads the letters and the lines and sends the journal, whose text `storage/JournalText` makes; `ConsoleCommands` answers what needs the
 machine. It holds six references and no module: the console, the settings in force (read only), the snapshot, the learned values
 (`model/LearnedValues.h`, read only), `ConsoleRequests`
 (the control) and `ConsoleHost` (the application). `RemoteSettings` is the table of the names and limits of the line `s`. The
@@ -254,7 +254,7 @@ the sensors started under it (ending with the first snapshot), the first screen.
   `tools/profile_to_header.py`, and the slot added to `test_profile_slots`.
 - **A new delayed write to the data flash**: an entry of `StorageScheduler::run()` at its priority, ONE block operation per call,
   seen through a small interface declared in `storage/` (as `JournalWrites`, `LearnedWrites`) if its owner is in `control/`. Bytes
-  go through `flashWrite()` of `storage/Flash` (build the ranges, one call), never `EEPROM.put/update`.
+  go through `flashWrite()` of `storage/Flash` (build the ranges, one call; what it returns decides whether the write still waits), never `EEPROM.put/update`.
 - **A new dependency between two folders**: change the table of `tools/check_layers.sh` and say why on its line.
 - **A new mode, or anything new that runs**: every function of the table below asks "does something run?" for its own purpose. Go through
   them one by one.
@@ -315,7 +315,7 @@ Facts about the code as it stands, what the target board changes, then a propose
   row reached (`ScreenController::leftRowFirst_`; the order itself was asked by the user);
 - the times of the ring and of the graph, handed up to `CoffeeMachine` for the line `TASKS` (`takeRingMicros()`, `takeGraphMicros()`);
 - the console budget per pass (`platform/ConsoleOut`), because the USB write of the R4 waits for the host;
-- `platform/` itself: `PlatformRenesas.cpp`, `PressureAdcRenesas.cpp`, `I2cBusRenesas.cpp`, `MemoryUseRenesas.cpp`, `nano_r4/wiring_private.h`.
+- `platform/` itself: `PlatformRenesas.cpp`, `PinInterrupts.cpp`, `PressureAdcRenesas.cpp`, `I2cBusRenesas.cpp`, `MemoryUseRenesas.cpp`, `nano_r4/wiring_private.h`.
 
 **What is already isolated:**
 
@@ -330,13 +330,13 @@ Facts about the code as it stands, what the target board changes, then a propose
   but its two curves (`pressureCurve`, `pastCoffee.curve`) are POINTERS into buffers the control moves or overwrites
   (`model/PressureCurve.h`): their samples must be copied with it. Their version (`PressureCurve::version`) already says when the samples
   are others, and stays valid for a copy;
-- `MachineRequests` and `ConsoleRequests`: calls that return nothing, or only accepted / refused, in an order that a queue keeps;
+- `MachineRequests` and `ConsoleRequests`: calls that return nothing, or only accepted / refused and saved / not saved, in an order that a queue keeps;
 - the weight and the battery of the scale, handed by the console step to the control (`scaleWeight()`,
   `scaleBatteryArrived()`).
 
 **What is still a direct call across the sides**, all in `CoffeeMachine`: the steps of the pass themselves; `ui_.animating()` (the
 flash waits for the screen); `ui_.validateDraft()` and `ui_.settingsReplaced()` (`ConsoleHost`); and the values `ConsoleRequests`
-returns at once (accepted / refused, the zero of the transducer, status lines; the learned values are published, see section 3).
+returns at once (accepted / refused, saved / not saved, the zero of the transducer, status lines; the learned values are published, see section 3).
 
 **What the target board changes.** The board is a Seeed XIAO ESP32-S3 Plus (the one the bridge runs on) on the carrier described in
 `hardware/board/docs/carrier_spec.md` of the repository esp32_coffee_screen ("the spec" below). **OPEN** = to be decided by the owner.
@@ -408,7 +408,7 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 - **`link/`** may include `config model platform storage console`, never `control` or `ui` (a new line of `tools/check_layers.sh`). The scale
   (`TimemoreDot`) hands stamped weights and its battery in and takes the tare, through a small interface of `model/`
   (`scaleWeight()` and `scaleBatteryArrived()` are members of `MachineControl` today, in no interface). The web server uses
-  `ConsoleRequests`, `ConsoleHost` for the settings, the snapshot, the learned values and the text of the journal.
+  `ConsoleRequests`, `ConsoleHost` for the settings, the snapshot, the learned values and the text of the journal (`storage/JournalText`).
 - **The event log of the bridge** (`bridge/lib/EventLog`) goes to `platform/` and absorbs `storage/BootLog`. It is in RTC memory, which a power
   cut clears, where `BootLog` is in the data flash. **OPEN 7:** must the causes of the last starts survive a power cut?
 - **What goes with the R4:** the USB host, the DFU, the console gateway and the pending image of the bridge.
@@ -426,16 +426,18 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 
 **On the R4, now** (no change of behaviour; each can be tried on the machine in use):
 
-1. **The result of a write is returned.** `flashWriteFailed()` is read after the write in `ExtractionJournal.cpp` and
-   `ShotLearning.cpp` (and inside `storage/`: `Journal.cpp`, `BootLog.cpp`, `StorageScheduler.cpp`); `flashFailures()` is compared before and
-   after in `ConsoleCommands.cpp` (and `StorageScheduler.cpp`). Globals are correct only with synchronous writes in one loop.
-2. **The maker of the journal text leaves `SerialConsole`.** `nextJournalPiece()` is private, and `continueJournal()` writes to `Serial`
-   itself, beside `ConsoleOut`, which gets a destination.
-3. **"Take" functions in `platform/` for the pulses and the encoder**, like `platformPressureTake()`. `CJMCU111.cpp` calls `attachInterrupt()`
-   and decodes in the interrupt; `CJMCU111` and `FlowSensor` protect the data they share with it by `noInterrupts()`, which masks one
-   core only on a dual-core ESP32.
-4. **`PastCoffees` keeps sequence numbers**, not the addresses of the data flash that `Journal::listCoffees()` gives and
-   `Journal::readCoffee()` takes back.
+1. **Done 2026-12-26: the result of a write is returned.** `flashWrite()` gives a `FlashResult`, and what writes (`Journal`, `SettingsStore`,
+   `BootLog`, `ExtractionJournal`, `ShotLearning`, up to `ConsoleRequests` and `ConsoleHost`) returns whether all of it is in the flash. It
+   was read afterwards in two globals, correct only with synchronous writes in one loop.
+2. **Done 2026-12-26: the maker of the journal text has left `SerialConsole`.** `storage/JournalText` gives the text piece by piece to whoever
+   sends it (each reader has its own, with the buffer of its curve). All that the console writes, the journal included, goes through
+   `ConsoleOut` to a `ConsoleDestination`: the USB, unless `consoleSetDestination()` gives another one.
+3. **Done 2026-12-26: "take" functions in `platform/` for the pulses and the encoder**, like `platformPressureTake()`: `platformPulsesTake()` and
+   `platformEncoderTake()` (`PinInterrupts.cpp`). The interrupt of the encoder only notes each edge, its lines and its time; `CJMCU111` decodes
+   them in the loop. No driver masks the interrupts any more: `noInterrupts()`, which masks one core only on a dual-core ESP32, is in
+   `platform/` alone.
+4. **Done 2026-12-26: `PastCoffees` keeps sequence numbers**, no longer addresses of the data flash: `Journal::listCoffees()` gives them,
+   `Journal::readCoffee()` looks for the number in the chain and refuses one whose line or curve has been overwritten since.
 
 **On the board:**
 

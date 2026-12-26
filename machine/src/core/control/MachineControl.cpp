@@ -672,18 +672,20 @@ void MachineControl::applyCupSettings() {
 
 // Settings changed from the console: applied and WRITTEN at once. boilerSwitched: the change was the one of the boiler. The draft of
 // the interface is replaced by the application, which asked (CoffeeMachine::applyRemoteSettings()).
-void MachineControl::replaceSettings(const Settings &settings, bool boilerSwitched) {
-  writeJournalEntry();   // the entry first: it was made with the old values
+// false: a block could not be written, the entry that waited included.
+bool MachineControl::replaceSettings(const Settings &settings, bool boilerSwitched) {
+  bool written = writeJournalEntry();   // the entry first: it was made with the old values
   calOffered_ = false;   // its estimate was made with the old values
   settings_ = settings;
   applyCupSettings();
-  saveSettingsNow();           // applies the setpoint (and its offset) too
-  store_.saveRemote(settings_);
+  written = saveSettingsNow() && written;   // applies the setpoint (and its offset) too
+  written = store_.saveRemote(settings_) && written;
   settingsReplaced_++;         // published in the snapshot: an event is a count
   if (boilerSwitched && settings_.boiler) {
     modes_.noteActivity(millis());   // the boiler switched on again is an action: it wakes the machine, else nothing would heat
     modes_.wakeUp();
   }
+  return written;
 }
 
 // The settings in force are to be written to the EEPROM once the user has stopped changing things for SETTINGS_SAVE_DELAY_MS (storage_: a
@@ -695,9 +697,10 @@ void MachineControl::saveSettings() {
 }
 
 // The same, written at once: the extraction that starts must not be delayed by a write, and does not allow one.
-void MachineControl::saveSettingsNow() {
-  storage_.saveSettingsNow();
+bool MachineControl::saveSettingsNow() {
+  const bool written = storage_.saveSettingsNow();
   applySetpoint();
+  return written;
 }
 
 void MachineControl::applySetpoint() {
@@ -809,19 +812,16 @@ void MachineControl::pressureStatus(char *text, size_t size) {
 }
 
 // The entry of the journal that waits is written before a value it was made with is changed by the console
-void MachineControl::writeJournalEntry() {
-  if (journal_.writePending()) {
-    journal_.write();
-  }
+bool MachineControl::writeJournalEntry() {
+  return !journal_.writePending() || journal_.write();
 }
 
-void MachineControl::setLearnedValue(const char *name, uint8_t profile, float seconds) {
-  writeJournalEntry();   // the entry first: it was made with the old delay
+bool MachineControl::setLearnedValue(const char *name, uint8_t profile, float seconds) {
+  const bool entryWritten = writeJournalEntry();   // the entry first: it was made with the old delay
   if (strcmp(name, "opv") == 0) {
-    store_.saveOpvPressure(seconds);   // the pressure of the OPV, only shown (console line b): not a value of the learning
-    return;
+    return store_.saveOpvPressure(seconds) && entryWritten;   // the pressure of the OPV, only shown (console line b): not a value of the learning
   }
-  learning_.setLearnedValue(name, profile, seconds);
+  return learning_.setLearnedValue(name, profile, seconds) && entryWritten;
 }
 
 // The valve held open by hand is taken back when something starts (it sets the valve for itself) or after an overpressure. The steaming

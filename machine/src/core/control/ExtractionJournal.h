@@ -69,8 +69,9 @@ class ExtractionJournal : public JournalWrites {
 
     bool writePending() const override { return writePending_; }
 
-    // The line goes to the journal (one block operation of the data flash); its curve is written by the next stepCurve()
-    void write() override;
+    // The line goes to the journal (one block operation of the data flash); its curve is written by the next stepCurve().
+    // false: it could not be written, it still waits
+    bool write() override;
 
     // The cup weight entered in CAL, in the line of the last extraction (written first if it was not)
     void setLastCal(uint8_t weight);
@@ -89,7 +90,7 @@ class ExtractionJournal : public JournalWrites {
     }
 
     bool curvePending() const override { return journal_.curvePending(); }
-    void stepCurve() override { journal_.stepCurve(); }
+    bool stepCurve() override { return journal_.stepCurve() != Journal::CURVE_REFUSED; }
 
   private:
     Journal journal_;

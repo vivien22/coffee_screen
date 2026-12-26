@@ -27,14 +27,14 @@ bool Journal::read(uint8_t age, JournalEntry &entry) const {
 
 // The entry and the position of the ring are in the same block of the data flash: ONE block operation (the next slot after the entry
 // in the same operation: a power cut during it can lose the block, which no order of the bytes changes)
-uint8_t Journal::add(JournalEntry entry) const {
+Journal::Added Journal::add(JournalEntry entry) const {
   JournalEntry last;
   entry.sequence = read(0, last) ? (uint8_t)(last.sequence + 1) : 0;
   const uint8_t slot = nextSlot();
   const uint8_t next = (uint8_t)((slot + 1) % JOURNAL_COUNT);
   const FlashRange ranges[] = {{slotAddress(slot), &entry, (uint16_t)ENTRY_SIZE}, {JOURNAL_ADDRESS, &next, 1}};
-  flashWrite(ranges, 2);
-  return entry.sequence;
+  const bool written = flashWrite(ranges, 2).written;
+  return {entry.sequence, written};
 }
 
 void Journal::setLastCal(uint8_t cal) const {
@@ -126,14 +126,17 @@ static uint16_t readHead() {
 //   - after the wrap, it starts at or after the end of the newest record (what is before was overwritten by the newer ones);
 //   - its sequence is older than that of the newer one (the distance to the newest grows: a newer record that overwrote this place, or
 //     an old one of before 256 extractions, does not match).
+//
+// The newest record is read whole first (its checksum), unless wholeNewest is false: for a visit that looks for one record and checks it
+// against its line, and does not wait for the bytes of another one.
 template <typename Visit>
-static void walkCurves(Visit visit) {
+static void walkCurves(Visit visit, bool wholeNewest = true) {
   if (!curvesFit()) {
     return;
   }
   int address = readHead();
   CurveHeader header;
-  if (!recordValid(address, header)) {
+  if (!(wholeNewest ? recordValid(address, header) : readHeader(address, header))) {
     return;   // no curve yet, erased, or the newest was damaged: the whole chain is lost (accepted by the user)
   }
   const uint8_t newestSequence = header.sequence;
@@ -221,7 +224,7 @@ void Journal::beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t coun
 
 // The bytes of the record (header, then data) that are at the addresses from..to-1, all in one block, and the head when asked (it must
 // be in the same block): ONE block operation
-void Journal::writePart(int from, int to, bool withHead) const {
+bool Journal::writePart(int from, int to, bool withHead) const {
   FlashRange ranges[3];
   uint8_t used = 0;
 
@@ -243,37 +246,37 @@ void Journal::writePart(int from, int to, bool withHead) const {
     ranges[used++] = {CURVE_HEAD_ADDRESS, head_, 2};
   }
 
-  flashWrite(ranges, used);
+  return flashWrite(ranges, used).written;
 }
 
-bool Journal::stepCurve() {
+Journal::CurveStep Journal::stepCurve() {
   const int end = address_ + CURVE_HEADER_SIZE + (int)bytes_;
   const bool headInHeaderBlock = address_ / FLASH_BLOCK_BYTES == CURVE_HEAD_ADDRESS / FLASH_BLOCK_BYTES;
   switch (stage_) {
     // (a part that could not be written stays the next one: the stage does not move)
     case STAGE_NEXT_BLOCKS: {
       const int partEnd = nextPart_ + FLASH_BLOCK_BYTES;   // never past the block: a part that spans two would be two operations
-      writePart(nextPart_, end < partEnd ? end : partEnd, false);
-      if (!flashWriteFailed()) {
-        nextPart_ = partEnd;
-        stage_ = (nextPart_ < end) ? STAGE_NEXT_BLOCKS : STAGE_FIRST_BLOCK;
+      if (!writePart(nextPart_, end < partEnd ? end : partEnd, false)) {
+        return CURVE_REFUSED;
       }
-      return true;
+      nextPart_ = partEnd;
+      stage_ = (nextPart_ < end) ? STAGE_NEXT_BLOCKS : STAGE_FIRST_BLOCK;
+      return CURVE_MORE;
     }
     case STAGE_FIRST_BLOCK:
-      writePart(address_, end < boundary_ ? end : boundary_, headInHeaderBlock);
-      if (!flashWriteFailed()) {
-        stage_ = headInHeaderBlock ? STAGE_NONE : STAGE_HEAD;
+      if (!writePart(address_, end < boundary_ ? end : boundary_, headInHeaderBlock)) {
+        return CURVE_REFUSED;
       }
-      return stage_ != STAGE_NONE;
+      stage_ = headInHeaderBlock ? STAGE_NONE : STAGE_HEAD;
+      return headInHeaderBlock ? CURVE_WRITTEN : CURVE_MORE;
     case STAGE_HEAD:
-      flashWrite(CURVE_HEAD_ADDRESS, head_, 2);
-      if (!flashWriteFailed()) {
-        stage_ = STAGE_NONE;
+      if (!flashWrite(CURVE_HEAD_ADDRESS, head_, 2).written) {
+        return CURVE_REFUSED;
       }
-      return stage_ != STAGE_NONE;
+      stage_ = STAGE_NONE;
+      return CURVE_WRITTEN;
     default:
-      return false;
+      return CURVE_WRITTEN;
   }
 }
 
@@ -314,29 +317,40 @@ static bool readSeries(int address, const CurveHeader &header, CurveSeries serie
   return some;
 }
 
-uint8_t Journal::listCoffees(uint8_t minSeconds, uint16_t *addresses, uint8_t &newestSequence) const {
+uint8_t Journal::listCoffees(uint8_t minSeconds, uint8_t *sequences) const {
   JournalEntry newest;
   uint8_t coffees = 0;
   if (!read(0, newest)) {
     return 0;
   }
-  walkCurves([&](int address, const CurveHeader &header) {
+  walkCurves([&](int, const CurveHeader &header) {
     JournalEntry line;
     if (coffeeLine(*this, newest.sequence, header, minSeconds, line) && wentToItsEnd(line)) {
-      if (coffees == 0) {
-        newestSequence = header.sequence;
-      }
-      addresses[coffees++] = (uint16_t)address;
+      sequences[coffees++] = header.sequence;
     }
     return coffees >= JOURNAL_COUNT;   // (never more: each has its line)
   });
   return coffees;
 }
 
-bool Journal::readCoffee(uint16_t address, JournalEntry &line, uint8_t *tenths, uint8_t *setpoints, uint16_t &count) const {
+bool Journal::readCoffee(uint8_t sequence, JournalEntry &line, uint8_t *tenths, uint8_t *setpoints, uint16_t &count) const {
   JournalEntry newest;
+  if (!read(0, newest)) {
+    return false;
+  }
+  int address = 0;
   CurveHeader header;
-  if (!read(0, newest) || !recordValid(address, header) || !coffeeLine(*this, newest.sequence, header, 0, line)) {
+  bool found = false;
+  walkCurves([&](int at, const CurveHeader &older) {
+    if (older.sequence != sequence) {
+      return false;
+    }
+    address = at;
+    header = older;
+    found = true;
+    return true;
+  }, false);
+  if (!found || !coffeeLine(*this, newest.sequence, header, 0, line) || recordChecksum(address, header, nullptr) != header.checksum) {
     return false;
   }
   count = header.count;

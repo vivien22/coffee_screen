@@ -1,7 +1,6 @@
 // ShotLearning.cpp: the values learned from the extractions (stop delays, barloss, first drop), kept, given and written.
 
 #include "ShotLearning.h"
-#include "../storage/Flash.h"
 #include "../volume/LossCalibration.h"
 #include "../../common/model/ShotProfile.h"
 #include <string.h>
@@ -81,26 +80,28 @@ void ShotLearning::keepBarLoss(float before) {
 
 // Everything that waits, in ONE block operation of the data flash (the learned values are in the same block, storage/FlashMap.h).
 // What could not be written (storage/Flash.h) still waits: the scheduler asks again.
-void ShotLearning::writeNext() {
-  writeWaiting(true);
-  if (flashWriteFailed()) {
-    return;
+bool ShotLearning::writeNext() {
+  if (!writeWaiting(true)) {
+    return false;
   }
   stopDelayPending_ = barLossPending_ = firstDropPending_ = scaleStopDelayPending_ = false;
   publish();   // what was written is read back from the data flash, which rounds it
+  return true;
 }
 
 // The values of the last extraction that were not written yet: before another profile's are read or written (nothing runs: the pump is
 // off). One try: a value that cannot be written here is dropped, since what waits belongs to profile_, which is about to change.
-void ShotLearning::flushProfile() {
+bool ShotLearning::flushProfile() {
+  bool written = true;
   if (stopDelayPending_ || barLossPending_ || firstDropPending_) {
-    writeWaiting(false);
+    written = writeWaiting(false);
     stopDelayPending_ = barLossPending_ = firstDropPending_ = false;
   }
+  return written;
 }
 
 // What waits for profile_ (and the stop delay of the scale, withScale), given to the store in one call
-void ShotLearning::writeWaiting(bool withScale) {
+bool ShotLearning::writeWaiting(bool withScale) {
   LearnedUpdate update = {};
   update.stopDelay = stopDelayPending_;
   update.stopDelaySeconds = cup_.flowStopDelaySeconds();   // each profile has its own
@@ -111,7 +112,7 @@ void ShotLearning::writeWaiting(bool withScale) {
   update.dropTypicalMl = cup_.firstDrop().typicalMl();
   update.scaleStopDelay = withScale && scaleStopDelayPending_;
   update.scaleStopDelaySeconds = cup_.scaleStopDelaySeconds();
-  store_.saveLearned(profile_, update);
+  return store_.saveLearned(profile_, update);
 }
 
 // The first drop learned for the profile of the extraction (volume/FirstDrop.h): given to the extraction, written once learned
@@ -168,35 +169,37 @@ void ShotLearning::firstDropValues(uint8_t profile, float &delaySeconds, float &
 }
 
 // A learned value set from the console: given to the extraction and written to its own place (one block operation).
-void ShotLearning::setLearnedValue(const char *name, uint8_t profile, float value) {
+bool ShotLearning::setLearnedValue(const char *name, uint8_t profile, float value) {
+  bool written = true;   // the values that waited too: what is lost of them is not "saved" either
   if (strcmp(name, "barloss") == 0) {
     // The loss counted from 1 bar of that profile (the one of the last extraction is not written over it)
-    flushProfile();
+    written = flushProfile();
     if (profile == profile_) {
       barLoss_ = value;
       cup_.setBarLossMl(value);
     }
-    store_.saveBarLoss(profile, value);
+    written = store_.saveBarLoss(profile, value) && written;
   } else if (strncmp(name, "drop", 4) == 0) {
     // One of the two values of the first drop of that profile; 0 forgets it
-    flushProfile();
+    written = flushProfile();
     float delaySeconds, typicalMl;
     store_.loadFirstDrop(profile, delaySeconds, typicalMl);
     (strcmp(name, "dropdelay") == 0 ? delaySeconds : typicalMl) = value > 0.0f ? value : -1.0f;
-    store_.saveFirstDrop(profile, delaySeconds, typicalMl);
+    written = store_.saveFirstDrop(profile, delaySeconds, typicalMl) && written;
     if (profile == profile_) {
       cup_.firstDrop().setLearned(delaySeconds, typicalMl);
     }
   } else if (strcmp(name, "flowstop") == 0) {
     // The delay of that profile; the last extraction's is not written over it
-    flushProfile();
+    written = flushProfile();
     if (profile == profile_) {
       cup_.setStopDelaySeconds(value);
     }
-    store_.saveProfileStopDelay(profile, value);
+    written = store_.saveProfileStopDelay(profile, value) && written;
   } else {
     cup_.setScaleStopDelaySeconds(value);
-    store_.saveScaleStopDelay(value);
+    written = store_.saveScaleStopDelay(value);
   }
   publish();
+  return written;
 }

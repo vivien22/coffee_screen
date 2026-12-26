@@ -51,7 +51,8 @@ static void (*stubInterruptRoutines[32])();   // the routine attached to each pi
 void attachInterrupt(uint8_t pin, void (*routine)(), int) { stubInterruptRoutines[pin] = routine; }
 void stubInterrupt(uint8_t pin) { if (stubInterruptRoutines[pin]) stubInterruptRoutines[pin](); }
 void noInterrupts() {}
-void interrupts() {}
+void (*stubUnmaskedHook)() = nullptr;
+void interrupts() { if (stubUnmaskedHook) stubUnmaskedHook(); }
 char *itoa(int value, char *text, int) { sprintf(text, "%d", value); return text; }
 
 SerialT Serial;

@@ -8,6 +8,7 @@
 #include "EEPROM.h"
 #include "src/core/storage/Journal.h"
 #include "src/core/storage/JournalFormat.h"
+#include "src/core/storage/JournalText.h"
 #include "src/core/control/ExtractionController.h"   // the phases of an entry
 #include "src/console/SerialConsole.h"
 #include "src/hw/platform/Perf.h"
@@ -324,6 +325,55 @@ int main() {
     Serial.out.clear(); Serial.in = "j";
     console.update(j);
     CHECK(watchdogKicks == kicks && Serial.out == whole);
+  }
+
+  // ---- the maker of the text alone (storage/JournalText.h), without a console: the same text; two readers, each at its own pace, do not
+  // disturb each other; a piece holds the longest line of an entry
+  {
+    Serial.out.clear(); Serial.in = "j";
+    console.update(j);
+    const std::string whole = Serial.out;
+    JournalText fast, slow;
+    char piece[JournalText::PIECE_SIZE];
+    std::string fromFast, fromSlow;
+    CHECK(fast.over() && !fast.next(piece, sizeof(piece)));   // nothing before begin()
+    fast.begin(j); slow.begin(j);
+    CHECK(!fast.over());
+    size_t longest = 0;
+    bool more = true;
+    for (int turn = 0; more; turn++) {
+      if (fast.next(piece, sizeof(piece))) { fromFast += piece; if (strlen(piece) > longest) longest = strlen(piece); }
+      if (turn % 3 == 0) { more = slow.next(piece, sizeof(piece)); if (more) fromSlow += piece; }
+    }
+    CHECK(fromFast == whole && fromSlow == whole && fast.over() && slow.over() && longest < sizeof(piece) - 1);
+    fast.begin(j); fast.next(piece, sizeof(piece)); fast.stop();
+    CHECK(fast.over() && !fast.next(piece, sizeof(piece)));
+    fast.begin(j); CHECK(fast.next(piece, sizeof(piece)) && std::string(piece) == "JOURNAL\n");   // from the start again
+  }
+
+  // ---- another destination than the USB (platform/ConsoleOut.h): the journal and the answers go there, a little per pass too
+  {
+    struct Kept : ConsoleDestination {
+      std::string text; int flushes = 0;
+      int room() override { return 5; }
+      void write(const uint8_t *bytes, size_t size) override { CHECK(size <= 5); text.append((const char *)bytes, size); }
+      void flush() override { flushes++; }
+    } kept;
+    Serial.out.clear(); Serial.in = "j";
+    console.update(j);
+    const std::string whole = Serial.out;
+    Serial.out.clear();
+    consoleSetDestination(&kept);
+    consoleStart(true); consolePrintln("TARE");
+    CHECK(kept.text == "TARE\n");
+    Serial.in = "j"; stubMillisStep = 1;
+    size_t passes = 0;
+    do { console.update(j); passes++; } while (console.sendingJournal() && passes < 100000);
+    stubMillisStep = 0;
+    CHECK(kept.text == "TARE\n" + whole && passes > 100 && kept.flushes > 0 && Serial.out.empty());
+    consoleSetDestination(nullptr);
+    consoleStart(true); consolePrintln("TARE");
+    CHECK(Serial.out == "TARE\n" && kept.text == "TARE\n" + whole);
   }
 
   // ---- the wait for a reader that stalls is a budget of the PASS (platform/ConsoleOut.h): the answers of one pass share it

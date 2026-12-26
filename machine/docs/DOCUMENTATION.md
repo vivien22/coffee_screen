@@ -1666,8 +1666,8 @@ pio run
 pio run -t upload
 ```
 
-What is specific to the board is in `src/hw/platform/` (`Platform.h`, implemented by `PlatformRenesas.cpp`): the external
-interrupts that count the pulses of the flow sensors and the watchdog (`WATCHDOG_MS` in `Config.h`).
+What is specific to the board is in `src/hw/platform/` (`Platform.h`): the external interrupts that count the pulses of the
+flow sensors and note the edges of the encoder (`PinInterrupts.cpp`), and the watchdog (`PlatformRenesas.cpp`, `WATCHDOG_MS` in `Config.h`).
 `src/hw/platform/nano_r4/wiring_private.h` is an empty header that the display library needs and the R4 core lacks. The R4 has
 256 KB of flash and 32 KB of RAM (the firmware uses about 191 KB and 21.5 KB). Upload by the USB port: if the upload cannot find the
 board, put it in its bootloader by a double push on RESET, then upload again.
@@ -1792,6 +1792,7 @@ src/
       StorageScheduler       the writes to the data flash that can wait, their order: one block operation at most per pass, none unless quiet
       Journal                the last extractions and their flow curves (EEPROM ring)
       JournalFormat          a line of the journal as the console prints it
+      JournalText            the whole text of the journal (the answer to j), made piece by piece for whoever sends it
       BootLog                why the board restarted, for the last starts
       Flash                  the only door to the EEPROM (reads and writes), one block operation per block touched
   user/                    the user's side: the gestures and the screen
@@ -1829,14 +1830,14 @@ src/
       PushButton             the start / stop and select buttons: debounce, push and long push
       SteamSwitch            the two position steam switch: debounce, closed and opened
       TemperatureSensor      MAX31865 reading, validity, filter, PT100 polynomial
-      FlowSensor             flow sensors (external interrupts); replaced by a mock or a simulator in the tests
+      FlowSensor             flow sensors (the pulses the board counted, as volumes and rates); replaced by a mock or a simulator in the tests, but in test_flow_sensor
       PressureSensor         the pressure transducer: conversion, faults; PressureFilter, its Kalman filter (pure logic)
       PumpDimmer             the dimmer of the pump (I2C): level written and read back, silence detected
       WaterLevel             the ultrasonic sensor of the tank (I2C): detected at the start, distance and level
       DigitalOutput          an on / off output, active high: the heater relay, the pump SSR, the valve relay (owned by HeaterController and PumpController)
     platform/
       Platform, I2cBus       what is specific to the board (watchdog, interrupts, ADC timer of the pressure, I2C of the dimmer and of the water level sensor)
-      ConsoleOut             console text that never blocks the loop
+      ConsoleOut             console text that never blocks the loop; where it goes (the USB, or another destination)
       FormatFixed            a number as text for the console lines, without the float printing of printf
       Perf                   the performance trace (longest loop pass, drawing, flash operation), printed by the console command p
   common/                  what every layer may include

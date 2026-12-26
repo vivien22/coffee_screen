@@ -59,23 +59,7 @@
 #pragma once
 #include <Arduino.h>
 #include "../core/storage/Journal.h"
-
-// The text of one CURVE line, given piece by piece (a label, or one number with its comma): the journal is sent by pieces over several
-// passes, and printCurve() uses it too, so both give the same text
-class CurveText {
-  public:
-    void begin(uint8_t sequence, uint16_t count, const uint8_t *samples, uint8_t flags);
-    // The next piece of the line, its newline the last one; false once the line is over
-    bool next(char *piece, size_t size);
-
-  private:
-    uint8_t sequence_ = 0;
-    uint16_t count_ = 0;
-    const uint8_t *samples_ = nullptr;
-    uint8_t flags_ = 0;       // CURVE_FLAG_...
-    uint8_t column_ = 0;      // the list being written (CurveColumn), and its next sample
-    uint16_t index_ = 0;
-};
+#include "../core/storage/JournalText.h"
 
 class SerialConsole {
   public:
@@ -176,27 +160,17 @@ class SerialConsole {
     bool batteryReady_ = false;
 
     // ----- The journal, sent piece by piece (asked by the user 2026-12-09: in one go it kept the loop ~700 ms) -----
-    enum JournalPhase : uint8_t { JOURNAL_DONE, JOURNAL_HEADER, JOURNAL_ENTRIES, JOURNAL_CURVES, JOURNAL_END };
     void continueJournal();
-    bool nextJournalPiece(char *piece, size_t size);
-    bool readAsAsked(uint8_t age, JournalEntry &entry) const;
     void fillJournalOut();
-    bool journalDone() const { return journalPhase_ == JOURNAL_DONE && !piecePending_; }   // every piece made and taken
+    bool journalDone() const { return journalText_.over() && !piecePending_; }   // every piece made and taken
     void stopJournal();
     static void finishJournalLine();   // the hook of ConsoleOut: the line of the journal being written ends before another answer
 
-    const Journal *journal_ = nullptr;
-    JournalPhase journalPhase_ = JOURNAL_DONE;
-    uint8_t journalAge_ = 0;
-    uint8_t journalCount_ = 0;
-    bool journalHadEntries_ = false;   // the journal held an extraction when it was asked...
-    uint8_t journalNewest_ = 0;        // ...and the number of the last one then: what is sent is the journal of that moment
-    CurveText curve_;
-    bool curveActive_ = false;
+    JournalText journalText_;     // makes the text (storage/JournalText.h), a piece at a time
     char journalOut_[257] = {};   // the text gathered for the USB (one write per packet, not one per number), and its end
     uint16_t journalOutLength_ = 0;
     uint16_t journalOutSent_ = 0;
-    char piece_[200] = {};        // the next piece, when it did not fit in journalOut_
+    char piece_[JournalText::PIECE_SIZE] = {};   // the next piece, when it did not fit in journalOut_
     bool piecePending_ = false;
     bool journalAtLineStart_ = true;
     uint32_t journalProgressAt_ = 0;

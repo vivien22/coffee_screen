@@ -8,8 +8,8 @@
 #include "journal_text.h"
 #include "src/common/model/ExtractionState.h"
 #include "src/common/model/ShotProfile.h"
-#include "src/console/SerialConsole.h"
 #include "src/core/storage/JournalFormat.h"
+#include "src/core/storage/JournalText.h"
 
 // ---------- "#237 TARGET  ended in RUN  tgt 50 pre 0 wait 0 | 44 s | in 136.2 out 41.0 net 95.2 loss 47.0 cup 50.0 cal 50 | delay 1.23 | 89 -> 88 C | profile Adaptive"
 

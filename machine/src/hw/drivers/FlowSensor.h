@@ -3,15 +3,15 @@
 
 #include <Arduino.h>
 
-// Two pulse flow sensors. The pulses are counted in an interrupt (platform/Platform.h: one external interrupt per input on the
-// Nano R4), which calls flowPulseIn() / flowPulseOut().
+// Two pulse flow sensors. The pulses are counted by the board (platform/Platform.h: one external interrupt per input on the
+// Nano R4) and taken here.
 // The inputs (PIN_FLOW_IN, PIN_FLOW_OUT), the calibration (FLOW_K_FACTOR_IN / OUT, pulses per millilitre) and
-// FLOW_UPDATE_MS are in Config.h. The water of In is corrected for its flow and for the pressure (FlowInCorrection.h). Only one instance is supported (the interrupt handlers use a single instance).
+// FLOW_UPDATE_MS are in Config.h. The water of In is corrected for its flow and for the pressure (FlowInCorrection.h). Only one instance is supported (it takes the pulses of the board).
 class FlowSensor {
 public:
     FlowSensor();
 
-    // Configure the pins and attach their external interrupts (attachInterrupt(), on both edges).
+    // The board starts to count the pulses.
     void begin();
 
     // Call on every loop pass, in every mode, from ONE place (MachineControl::updatePressure()): In is corrected with the time since
@@ -44,19 +44,7 @@ public:
     // FLOW_UPDATE_MS). Used to stop the pump at the right volume.
     float getNetVolumeLive();
 
-    // Called by flowPulseIn() / flowPulseOut() from the interrupt; do not call from application code.
-    void countPulseIn()  { ++pulsesIn_; }
-    void countPulseOut() { ++pulsesOut_; }
-
-    // Used by the interrupt handler to access the single active instance.
-    static FlowSensor* instance_;
-
 private:
-    // Modified by the ISR and copied/reset atomically in update().
-    // 16 bits are enough: the counters are emptied every FLOW_UPDATE_MS.
-    volatile uint16_t pulsesIn_;
-    volatile uint16_t pulsesOut_;
-
     uint32_t lastUpdateAt_;
     float bar_;   // the pressure given by setPressureBar()
 

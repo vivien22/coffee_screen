@@ -2767,7 +2767,7 @@ static void journalCoffee(uint8_t seconds,uint16_t samplesOf,uint8_t bar0,uint16
   e.reason=reason; e.phase=EXTRACTION_RUNNING; e.duration=seconds; e.cupTenths=cupTenths; e.weighed=weighed; e.pressure=1; e.profile=slot;
   memset(samples,3,sizeof(samples)); for(uint16_t i=0;i<samplesOf;i++) samples[2*samplesOf+i]=(uint8_t)(bar0+i%50);
   for(uint16_t i=0;i<samplesOf;i++) samples[(3+weighed)*samplesOf+i]=(uint8_t)((cupTenths+5)/10);   // its setpoint: another one for each coffee
-  const uint8_t sequence=j.add(e); j.beginCurve(sequence, samples, samplesOf, curveFlags(weighed, true, false, true)); j.flushCurve();
+  const uint8_t sequence=j.add(e).sequence; j.beginCurve(sequence, samples, samplesOf, curveFlags(weighed, true, false, true)); j.flushCurve();
 }
 
 // The coffees of the journal shown again by a turn to the left at rest: the gestures, what is shown, and the passes of what is long
@@ -2981,6 +2981,16 @@ static void onlyCompleteRecalled(){
     stoppedByHand(m); turned(m,-1); CHECK(resultShown(m) && !m.snapshot().pastCoffee.open);
     pause(m,(int)EXTRACTION_RESULT_DISPLAY_MS+1000); CHECK(atRest(m));
     turned(m,1); CHECK(screenOf(m).profileScreen()); }
+
+  // ---- the number of the lines goes from 255 back to 0: the coffees follow each other, by their numbers
+  blank(); for(int i=0;i<258;i++) journalCoffee(25,50,20,300);
+  { CoffeeMachine m; t+=1000; m.begin(); pause(m,3000);
+    for(const int number:{1,0,255,254}){ char line[24]; snprintf(line,sizeof(line),"past(#%d Ascaso)",number); turned(m,-1); CHECK(recalled(m,number,line)); }
+    turned(m,1); CHECK(recalled(m,255,"past(#255 Ascaso)")); turned(m,1); CHECK(recalled(m,0,"past(#0 Ascaso)"));
+    // the lines of the list overwritten while it is open (nothing of the machine does it): none is shown in their place, the recall ends
+    for(int i=0;i<JOURNAL_COUNT;i++) journalCoffee(30,60,30,400,false,1);
+    calls.clear(); turned(m,-1); pause(m,2000); CHECK(!m.snapshot().pastCoffee.open && pastLines()=="");
+    pause(m,1000); turned(m,-1); CHECK(recalled(m,50,"past(#50 Adaptive)")); }
   stubPressureCount=0; Serial.in.clear(); Serial.out.clear();
   printf("only the coffees that went to their end are recalled: ok\n");
 }
@@ -3596,6 +3606,35 @@ static void flashFailureRetried(){
   printf("flash failure retried: ok\n");
 }
 
+// The console says "saved" for ALL that its line wrote, what was waiting included: a line of the journal or a learned value of the last
+// extraction that could not be written makes an ERR, even though the value asked is in the flash. And the tries are one a second.
+static void flashFailureOfWhatWaited(){
+  blankSettings(); CoffeeMachine m; t=1000; m.begin(); settle(m);
+  Journal jj; JournalEntry e; SettingsStore st;
+  const auto say=[&](const char*line){ Serial.out.clear(); Serial.in=line; step(m,20); return Serial.out; };
+  // one block refused, the first the line writes: the entry that waits; the value asked is written all the same
+  const auto entryWaits=[&](uint8_t cup){ EEPROM.refuses=true; JournalEntry line={}; line.reason=END_TARGET; line.cupTenths=cup; journalOf(m).start(t,90); journalOf(m).capture(line);
+    step(m,20); EEPROM.refuses=false; EEPROM.failOps=1; CHECK(journalOf(m).writePending()); };
+  entryWaits(11); CHECK(say("s scalestop 1.10\n")=="ERR not saved\n" && EEPROM.failOps==0 && st.loadScaleStopDelay()==1.10f && journalOf(m).writePending());
+  CHECK(say("s scalestop 1.10\n")=="OK scalestop 1.10\n" && !journalOf(m).writePending() && jj.read(0,e) && e.cupTenths==11);
+  entryWaits(12); CHECK(say("s opv 9.00\n")=="ERR not saved\n" && EEPROM.failOps==0 && st.loadOpvPressure()==9.0f && journalOf(m).writePending());
+  CHECK(say("s opv 9.00\n")=="OK opv 9.00\n" && jj.read(0,e) && e.cupTenths==12);
+  entryWaits(13); CHECK(say("s temp 95\n")=="ERR not saved\n" && EEPROM.failOps==0 && st.load().temperature==95 && journalOf(m).writePending());
+  CHECK(say("s temp 95\n")=="OK temp 95\n" && jj.read(0,e) && e.cupTenths==13);
+  // the stop delay learned that waits, written before the value asked
+  setStopDelayPending(m);
+  EEPROM.failOps=1; CHECK(say("s barloss 7.0\n")=="ERR not saved\n" && EEPROM.failOps==0 && st.loadBarLoss(profileIndexOfSlot(0))==7.0f);
+  CHECK(say("s barloss 7.0\n").find("OK barloss 7")==0);
+  // the settings that wait: a try, then none for FLASH_RETRY_MS
+  settle(m); step(m,2*FLASH_RETRY_MS);
+  mutableInForce(m).temperature=91; EEPROM.failOps=100; storageOf(m).saveSettings(); settingsChangedAt(m)=t-SETTINGS_SAVE_DELAY_MS;
+  for(int i=0;i<300;i++) step(m,10);                                      // 3 s: the first try, and those of 1 and 2 s later
+  CHECK(EEPROM.failOps==97); EEPROM.failOps=0;
+  for(int i=0;i<110;i++) step(m,10); CHECK(st.load().temperature==91);
+  Serial.out.clear();
+  printf("flash failure of what waited: ok\n");
+}
+
 // The settings that could not be written at once, long after the last change, are still written: the stamp of that change, too old for the
 // signed comparison of the clock, would read as ahead
 static void flashFailureLongAfterChange(){
@@ -3759,7 +3798,7 @@ static void waterLevel(){
   printf("water level: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); targetInPreinfusion(); puckNeverFull(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); settingsDuringTheDrops(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyCompleteRecalled(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32);
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureOfWhatWaited(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); targetInPreinfusion(); puckNeverFull(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); settingsDuringTheDrops(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyCompleteRecalled(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32);
   heldFlowTold(9.0f,0.8f,"HELD FLOW 0.80 ml/s In - Out | measured 0.80 ml/s at 9.0 bar, 8.5 needed\n");
   heldFlowTold(9.0f,0.2f,"HELD FLOW 0.50 ml/s In - Out | measured 0.20 ml/s at 9.0 bar, 8.5 needed\n");
   heldFlowTold(7.0f,2.4f,"HELD FLOW 2.20 ml/s In (default) | measured 2.40 ml/s at 7.0 bar, 8.5 needed\n");

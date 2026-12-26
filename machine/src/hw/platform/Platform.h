@@ -1,5 +1,5 @@
-// Platform.h: what is specific to the board (Nano R4 = RA4M1, Renesas core): the watchdog and the interrupts of the flow
-// sensors. GPIO, SPI, EEPROM and millis() come from the Arduino core. PlatformRenesas.cpp implements the functions below.
+// Platform.h: what is specific to the board (Nano R4 = RA4M1, Renesas core): the watchdog, the interrupts of the flow
+// sensors and of the encoder, the ADC of the pressure. GPIO, SPI, EEPROM and millis() come from the Arduino core. PlatformRenesas.cpp, PinInterrupts.cpp and PressureAdcRenesas.cpp implement the functions below.
 // (The Nano R3 had its own PlatformAvr.cpp: it is on the branch r3.) Keep the board specific code (WDT, attachInterrupt...)
 // in this folder. (ConsoleOut and Perf are here too: small services that every layer may use.)
 
@@ -32,12 +32,28 @@ void platformTraceCommand(TraceCommand command);
 uint8_t platformTraceRead();
 
 // ---------- Pulses of the flow sensors ----------
-// platformPulsesBegin() sets the inputs PIN_FLOW_IN and PIN_FLOW_OUT as inputs with a pull-up and enables the interrupt that
-// calls flowPulseIn() / flowPulseOut() on each falling edge. The two functions are defined by FlowSensor.cpp and called
-// from the interrupt: they must be short.
+// platformPulsesBegin() sets the inputs PIN_FLOW_IN and PIN_FLOW_OUT as inputs with a pull-up and counts their falling edges from then on.
+// platformPulsesTake() gives the pulses since the last take and starts again from 0; platformPulsesWaiting() gives them and leaves
+// them for the next take. Both counts are of the same instant, and no pulse is lost nor given twice.
+struct FlowPulses {
+  uint16_t in;
+  uint16_t out;
+};
 void platformPulsesBegin();
-void flowPulseIn();
-void flowPulseOut();
+FlowPulses platformPulsesTake();
+FlowPulses platformPulsesWaiting();
+
+// ---------- The two lines of the encoder (drivers/CJMCU111.h decodes them) ----------
+// platformEncoderBegin() sets the two pins as inputs with a pull-up; from then on each of their edges is noted, with the lines and the
+// time (millis()) at that moment. platformEncoderTake() gives the oldest edge not taken yet and returns true; with none left it returns false and gives
+// the lines as they are now: no edge came between the last one given and that look. Take until false, in every pass.
+struct EncoderLook {
+  uint8_t lines;       // 2 bits, HIGH = 1: Ga then Gb
+  unsigned long ms;
+  bool edgesLost;      // only with false: the loop was away so long that edges after the last one given were dropped
+};
+void platformEncoderBegin(uint8_t pinGa, uint8_t pinGb);
+bool platformEncoderTake(EncoderLook &look);
 
 // ---------- The ADC of the pressure transducer (PressureAdcRenesas.cpp) ----------
 // platformPressureBegin() starts a timer whose interrupt reads PIN_PRESSURE PRESSURE_SAMPLE_HZ times a second. Every

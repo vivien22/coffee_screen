@@ -56,7 +56,7 @@ class CoffeeMachine : private ConsoleHost {
 
     // A setting changed from the console (ConsoleHost, console/ConsoleCommands.h): the control and the interface, in the right order
     const Settings &settingsForChange() override;   // the draft is validated, then the settings in force are given
-    void applyRemoteSettings(const Settings &settings, bool boilerSwitched) override;   // in force and written, then the draft replaced
+    bool applyRemoteSettings(const Settings &settings, bool boilerSwitched) override;   // in force and written, then the draft replaced
 
     MachineControl control_;   // everything that measures, decides and drives (before ui_ and commands_, which refer to it)
     SerialConsole console_;    // the commands of the USB serial line (j = the journal, p = the performance trace)
