@@ -219,6 +219,7 @@ button.icon { border: 0; background: none; padding: 4px 9px; color: var(--muted)
       <label>Extraction <select id="curve-pick"></select></label>
       <label class="filter" title="Keep the coffees that went to their end: the target reached, or the last phase of the profile over (timer). Hide those stopped by the button, the lack of water, the maximum time, the dimmer or an overpressure"><input type="checkbox" id="only-target" checked> only complete coffees</label>
       <label><input type="checkbox" id="curve-smooth" checked> smooth over 1.5 s</label>
+      <span id="curve-verdict"></span>
     </div>
     <div class="legend"><span><i style="background:var(--flowin)"></i>flow In (ml/s)</span><span><i style="background:var(--out)"></i>flow Out (ml/s)</span><span><i style="background:var(--cup)"></i>flow to the cup, In − Out (ml/s)</span><span id="pump-key" hidden><i style="background:var(--pump)"></i>pump (%)</span><span id="pressure-key" hidden><i style="background:var(--pressure)"></i>pressure (bar, right scale; dashed: setpoint)</span><span><i id="low-key" style="background:var(--out);height:3px;vertical-align:middle"></i><span id="low-name">volume Out (ml, lower chart)</span></span></div>
     <div class="scroll"><div id="flow"></div></div>
@@ -232,7 +233,7 @@ button.icon { border: 0; background: none; padding: 4px 9px; color: var(--muted)
   <section class="card" id="table-card" hidden>
     <h2>Every extraction</h2>
     <div class="scroll"><table><thead><tr>
-      <th>#</th><th>End</th><th>Target</th><th>Pre</th><th>Wait</th><th>Duration</th><th>In</th><th>Out</th><th>Net</th><th title="In - Out counted from the moment the pressure passes 1 bar (a trial: nothing stops on it)">From 1 bar</th><th title="From 1 bar, less the weight of the scale">1 bar - g</th><th>Loss</th><th>Cup</th><th>CAL</th><th>Delay</th><th>Heat</th>
+      <th>#</th><th>End</th><th title="Compared with the coffees of December 2026, not with a good espresso. No resistance: more than 3 bar under the pressure asked with the pump at 100 %. Slow, fast: under 1.0 g/s, over 1.9 g/s in the cup since 1 bar">Verdict</th><th>Target</th><th>Pre</th><th>Wait</th><th>Duration</th><th>In</th><th>Out</th><th>Net</th><th title="In - Out counted from the moment the pressure passes 1 bar (a trial: nothing stops on it)">From 1 bar</th><th title="From 1 bar, less the weight of the scale">1 bar - g</th><th>Loss</th><th>Cup</th><th>CAL</th><th>Delay</th><th>Heat</th>
     </tr></thead><tbody id="rows"></tbody></table></div>
     <p class="note" id="from-note"></p>
   </section>
@@ -372,6 +373,34 @@ function fromPressureNote(entries, found) {
   return `Water above the weight, over ${list.length} weighed extraction${list.length === 1 ? "" : "s"}: counted from ${FROM_BAR} bar ` +
     `${range(list.map((w) => w.water - w.grams))}, from the start ${range(list.map((w) => w.total - w.grams))}.`;
 }
+
+// The verdict on a coffee that went to its end, from its curve of 500 ms (never the fast one: the limits were chosen on these samples, on the
+// 14 coffees of 2026-12-23 to 26, and compare a coffee with those, not with a good espresso; the same for every profile and target).
+// No resistance: the pressure asked, steady for 2 s, is missed by more than 3 bar on average although the pump gave all it can for 3 s.
+// Slow, fast: the cup over the time since FROM_BAR. null: not a complete coffee, under 10 g (a rinse), or a curve without what it needs.
+const SHORT_BAR = 3, FULL_PUMP_S = 3, SLOW = 1.0, FAST = 1.9;   // SLOW and FAST in g/s (ml/s without the scale)
+function verdict(c, entry) {
+  if (!c || !entry || !wentToItsEnd(entry) || entry.cup < 10 || !c.pressure || !c.setpoint || !c.pump) return null;
+  const dt = c.ms / 1000, { pressure, setpoint, pump } = c;
+  const count = Math.min(pressure.length, setpoint.length, pump.length), back = Math.round(2 / dt);
+  const first = pressure.findIndex((v) => v >= FROM_BAR);
+  let last = count - 1;
+  while (last > 0 && pump[last] <= 5) last--;
+  // a curve that is full stops before the coffee: its duration is then the one of the journal
+  const time = entry.dur > count * dt ? entry.dur - (first + 1) * dt : (last - first) * dt;
+  if (first < 0 || time <= 0) return null;
+  let missing = 0, steady = 0, full = 0;
+  for (let i = 0; i <= last; i++) {
+    if (pump[i] >= 99 && pressure[i] > FROM_BAR) full += dt;
+    if (i >= back && setpoint[i] >= 2 && Math.abs(setpoint[i] - setpoint[i - back]) < 0.2) { missing += setpoint[i] - pressure[i]; steady++; }
+  }
+  const rate = entry.cup / time, words = [];
+  if (steady * dt >= 2 && missing / steady > SHORT_BAR && full >= FULL_PUMP_S) words.push("no resistance");
+  if (rate < SLOW) words.push("slow");
+  else if (rate > FAST) words.push("fast");
+  return { rate, normal: !words.length, text: `${words.join(", ") || "normal"}, ${rate.toFixed(2)} ${c.weight ? "g/s" : "ml/s"}` };
+}
+const verdictHtml = (v) => (v ? `<span${v.normal ? "" : ' class="msg"'}>${v.text}</span>` : "");
 
 // ---- drawing
 const f1 = (v) => v.toFixed(1);
@@ -562,6 +591,7 @@ function showCurve() {
   const c = sameCoffee(fast.curves[n], coarse, entry) ? fast.curves[n] : coarse;
   const out = flowChart(c, entry, $("curve-smooth").checked);
   $("flow").innerHTML = out.svg + '<div id="tip" hidden></div>';
+  $("curve-verdict").innerHTML = verdictHtml(verdict(coarse, entry));   // as in the table, whatever is drawn
   $("low-key").style.background = out.d.weight ? "var(--cup)" : "var(--out)";
   $("pressure-key").hidden = !out.d.pressure;
   $("pump-key").hidden = !out.d.pump;
@@ -631,7 +661,7 @@ function show(entries) {
     const w = fromPressure(allCurves[e.n]);
     return `<td>${w ? f1(w.water) : ""}</td><td>${w && w.grams !== null ? f1(w.water - w.grams) : ""}</td>`;
   };
-  $("rows").innerHTML = entries.map((e) => `<tr><td>#${e.n}</td><td>${e.profile ? e.profile + ": " : ""}${END_LABEL[e.reason] || e.reason}, ${PHASE_LABEL[e.phase] || e.phase}</td><td>${e.target}</td><td>${e.pre === 0 ? "Off" : (e.pre === 51 ? "Auto" : e.pre)}</td><td>${e.wait}</td>` +
+  $("rows").innerHTML = entries.map((e) => `<tr><td>#${e.n}</td><td>${e.profile ? e.profile + ": " : ""}${END_LABEL[e.reason] || e.reason}, ${PHASE_LABEL[e.phase] || e.phase}</td><td>${verdictHtml(verdict(allCurves[e.n], e))}</td><td>${e.target}</td><td>${e.pre === 0 ? "Off" : (e.pre === 51 ? "Auto" : e.pre)}</td><td>${e.wait}</td>` +
     `<td>${e.dur} s</td><td>${f1(e.inn)}</td><td>${f1(e.out)}</td><td>${f1(e.net)}</td>${fromCells(e)}<td>${f1(e.loss)}</td><td><b>${f1(e.cup)}</b></td><td>${e.cal || ""}</td><td>${e.delay.toFixed(2)}</td><td>${e.t0} → ${e.t1} °C</td></tr>`).join("");
 }
 
@@ -1750,6 +1780,11 @@ function selfTest() {
   const trial = parseCurves("CURVE #5 500 ms 4 | in 50,50,100,100 | out 0,0,0,20 | pressure 0,10,30,90 | weight 0,0,120,-100\nCURVE #4 500 ms 2 | in 10,20 | out 0,0 | pressure 0,9\n");
   const from = fromPressure(trial[5]);
   if (!from || Math.abs(from.water - 18) > 1e-9 || Math.abs(from.total - 28) > 1e-9 || from.grams !== 12 || fromPressure(trial[4]) !== null) fails.push("from 1 bar " + JSON.stringify(from));
+  // the verdict: 20 s from 1 bar, the pressure asked reached or not, the pump at its most or not
+  const judged = (cup, bar, level, more) => verdict({ ms: 500, pressure: [0, ...Array(41).fill(bar)], setpoint: Array(42).fill(9), pump: Array(42).fill(level), weight: [1] }, { reason: "TARGET", dur: 21, cup, ...more });
+  const said = [judged(30, 9, 60), judged(18, 9, 60), judged(40, 9, 60), judged(40, 4, 100), judged(30, 4, 60), judged(30, 9, 60, { dur: 40.5 })].map((v) => v && v.text).join(" | ");
+  if (said !== "normal, 1.50 g/s | slow, 0.90 g/s | fast, 2.00 g/s | no resistance, fast, 2.00 g/s | normal, 1.50 g/s | slow, 0.76 g/s") fails.push("verdict " + said);
+  if (judged(30, 9, 60, { reason: "USER" }) || judged(5, 9, 60) || judged(30, 0.5, 100) || verdict(trial[5], e[0])) fails.push("verdict without a complete coffee");
   allCurves = trial; show(e);
   if (!$("rows").innerHTML.includes("<td>18.0</td><td>6.0</td>") || !$("from-note").textContent.includes("over 1 weighed extraction:")) fails.push("from 1 bar table");
   const flow = curveSeries(found[2], false);
