@@ -89,6 +89,10 @@
 #ifndef GRAPH_DOT_SIZE
 #define GRAPH_DOT_SIZE           5
 #endif
+// The graph of an extraction that runs (asked by the user 2026-12-26): its whole width stands for the first of these times (s), then for the
+// next one when the curve reaches the right edge, because nobody knows how long the extraction will last. A step draws the whole graph
+// again. The last one is the longest curve there is (CURVE_SAMPLES).
+#define LIVE_GRAPH_SECONDS       {30, 45, 60, 90}
 // The same ring in the settings mode (decided by the user 2026-12-23): one part per parameter in the navigation, a gauge of the value between
 // its limits (ParameterEditor) in the edit, given as a part of SETTINGS_GAUGE_FULL
 #define SETTINGS_GAUGE_FULL              1000

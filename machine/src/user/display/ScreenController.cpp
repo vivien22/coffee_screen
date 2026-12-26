@@ -144,6 +144,9 @@ void ScreenController::redrawScreen() {
     fade_[row] = Fade();            // nor fade
   }
   updateTop();
+  if (topShown_ == TOP_LIVE && graph_.ready()) {
+    graph_.draw(false);             // whole, in the dark with the rest: this pass is long anyway
+  }
   render(lastNow_);
   if (!steam) {
     stepRing(255);
@@ -751,7 +754,15 @@ void ScreenController::render(uint32_t now) {
   }
 
   const Top wanted = topWanted(shown_);
-  if (wanted == TOP_COMPACT) {   // the pressure and the temperature in small rows (the volume and the duration as usual, below)
+  if (wanted == TOP_LIVE) {   // the pressure and the temperature in one row, over the graph (drawn by updateTop())
+    if (dirty & DIRTY_PRESSURE) {
+      drawLivePressure(pressureShown_, pressureValidShown_);
+    }
+    if (dirty & DIRTY_TEMPERATURE) {
+      drawLiveTemperature(temperatureShown_, temperatureError_ && shown_ != PARAMETER_TEMPERATURE);
+    }
+    dirty &= ~(DIRTY_TEMPERATURE | DIRTY_HEATER);
+  } else if (wanted == TOP_COMPACT) {   // the pressure and the temperature in small rows (the volume and the duration as usual, below)
     if (dirty & DIRTY_PRESSURE) {
       drawCompactPressure(pressureShown_, pressureValidShown_);
     }
@@ -832,7 +843,7 @@ int16_t ScreenController::pressureKeyOf(float bar, bool valid) {
   return tenths > 999 ? 999 : tenths;
 }
 
-void ScreenController::showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid) {
+void ScreenController::showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid, bool live) {
   if (present != pressurePresent_) {
     pressurePresent_ = present;
     pressureKey_ = -2;
@@ -842,7 +853,8 @@ void ScreenController::showPressure(uint32_t now, bool present, bool extracting,
   }
 
   // The layout of the top of the screen (not on the steaming screen, which has its own)
-  setCompact(present && extracting && !steamScreen());
+  const bool compact = present && extracting && !steamScreen();
+  setCompact(compact, compact && live);
 
   if (!present) {
     return;
@@ -864,11 +876,13 @@ void ScreenController::showPressure(uint32_t now, bool present, bool extracting,
 
 // The top of the screen changes layout: its zone is erased and its icons drawn, the temperature and the dot drawn again in the new layout.
 // On a screen about to be replaced (canDraw() false) only the state changes: redrawScreen() will draw it.
-void ScreenController::setCompact(bool compact) {
-  if (compact == compact_) {
+void ScreenController::setCompact(bool compact, bool live) {
+  if (compact == compact_ && live == live_) {
     return;
   }
   compact_ = compact;
+  live_ = live;
+  graph_.drawAgain();                // the graph of what ran becomes the one of the result: its row goes, the name comes back
   fade_[ROW_TEMPERATURE] = Fade();   // a fade of the big temperature does not go on in the small row (nor the other way)
   temperatureKey_ = -1;
   pressureKey_ = -2;                 // drawn again at once
@@ -879,7 +893,7 @@ void ScreenController::setCompact(bool compact) {
 }
 
 // ------------------------------------------------------------
-// The top of the main screen: the temperature row, the compact rows or a graph
+// The top of the main screen: the temperature row, the compact rows, the graph of what runs or the one of a result
 
 void ScreenController::showPressureGraph(const PressureCurve &curve, bool awaited) {
   const RowLook before = lookOf(ROW_TEMPERATURE, shown_);
@@ -901,7 +915,7 @@ ScreenController::Top ScreenController::topWanted(ActiveParameter active) const 
     return TOP_TEMPERATURE;
   }
   if (compact_) {
-    return TOP_COMPACT;
+    return live_ ? TOP_LIVE : TOP_COMPACT;
   }
   if (!graph_.wanted() || temperatureError_ || active == PARAMETER_TEMPERATURE) {
     return TOP_TEMPERATURE;
@@ -909,11 +923,17 @@ ScreenController::Top ScreenController::topWanted(ActiveParameter active) const 
   return graph_.ofPastCoffee() ? TOP_PAST_COFFEE : TOP_GRAPH;
 }
 
-// Called before the rows are drawn. A graph is drawn without a fade (the pump is off), once per change: whole, or the end that its
-// tail has just gained.
+// Called before the rows are drawn. The graph of a result is drawn without a fade (the pump is off), once per change: whole, or the end
+// that its tail has just gained. The one of an extraction that runs goes on by parts, one per pass: the pump is on.
 void ScreenController::updateTop() {
   const Top wanted = topWanted(shown_);
-  if (isGraph(wanted)) {
+  if (wanted == TOP_LIVE) {
+    if (topShown_ != TOP_LIVE || graph_.leftOver()) {   // (an extraction started in the pass that another one ended)
+      showTop(TOP_LIVE);
+    } else if (graph_.ready()) {
+      graph_.drawPart();
+    }
+  } else if (isGraph(wanted)) {
     // (the row that fades out first is still on the screen; the graph does not come next to the ring of a mode that is left)
     if (graph_.ready() && !fade_[ROW_TEMPERATURE].active && !ring_.leaving()) {
       showTop(wanted);
@@ -926,10 +946,21 @@ void ScreenController::updateTop() {
 // The top goes from what it holds to this: the only place where it changes on a screen that stays. A graph is drawn over what was there; the
 // rows come over an erased place, with their icons, and render() draws their values.
 void ScreenController::showTop(Top top) {
-  const bool nameComesBack = topShown_ == TOP_PAST_COFFEE && top != TOP_PAST_COFFEE;
+  const bool nameGone = topShown_ == TOP_PAST_COFFEE || topShown_ == TOP_LIVE;
+  const bool nameComesBack = nameGone && top != TOP_PAST_COFFEE && top != TOP_LIVE;
+  if (topShown_ == TOP_LIVE && top != TOP_LIVE) {
+    eraseLiveRow();
+  }
 
-  if (isGraph(top)) {
-    graph_.draw(!isGraph(topShown_));
+  if (top == TOP_LIVE) {
+    graph_.erased();
+    drawLiveTop();
+    dirty_ |= DIRTY_TEMPERATURE;
+    if (pressureKey_ > -2) {   // (none yet: showPressure() gives it in this pass)
+      dirty_ |= DIRTY_PRESSURE;
+    }
+  } else if (isGraph(top)) {
+    graph_.draw(!isGraph(topShown_) && topShown_ != TOP_LIVE);
   } else {
     graph_.erased();
     drawCompactIcons(top == TOP_COMPACT);
@@ -948,7 +979,7 @@ void ScreenController::makeRoomFor(Row row, const RowLook &look) {
   if (row != ROW_TEMPERATURE || look.kind == LOOK_GRAPH || steamScreen()) {
     return;
   }
-  const Top rows = compact_ ? TOP_COMPACT : TOP_TEMPERATURE;
+  const Top rows = compact_ ? (live_ ? TOP_LIVE : TOP_COMPACT) : TOP_TEMPERATURE;
   if (topShown_ != rows && topShown_ != TOP_TEMPERATURE) {   // (the big row where the small ones are wanted: a screen about to be replaced)
     showTop(rows);
   }
@@ -1149,8 +1180,9 @@ bool ScreenController::animating() const {
       return true;
     }
   }
-  if (canDraw() && isGraph(topWanted(shown_)) && graph_.pending()) {
-    return true;   // the graph of the result is about to be drawn, in one long go: not in a pass that writes too
+  const Top top = topWanted(shown_);
+  if (canDraw() && (isGraph(top) || top == TOP_LIVE) && graph_.pending()) {
+    return true;   // the graph of the result is about to be drawn, in one long go: not in a pass that writes too (nor a part of the live one)
   }
   return volumeRoll_.busy() || durationRoll_.busy();
 }

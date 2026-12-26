@@ -195,6 +195,8 @@ struct ModelControl : MachineRequests {
   private:
     unsigned long phaseAt = 0, sampleAt = 0, settledAt = 0, readAt = 0;
     int place = 0;   // among the past coffees
+    int samplesToCome = 0;
+    static const int LIVE_TOTAL = 60;
 
     void startPhase(ExtractionState state) {
       s.active = true;
@@ -223,7 +225,9 @@ struct ModelControl : MachineRequests {
       if (transducer) {
         s.pressureCurve.tenths = curve;
         s.pressureCurve.setpoints = regulated ? setpoints : nullptr;
-        s.pressureCurve.count = s.pressureCurve.total = samples;
+        s.pressureCurve.total = LIVE_TOTAL;   // (its samples come one by one: runPhase())
+        samplesToCome = samples;
+        sampleAt = t + 500;
         s.pressureCurve.version = s.pressureCurve.recording = newCurveVersion();
       }
       startPhase(below(3) ? EXTRACTION_PREINFUSION : EXTRACTION_RUNNING);
@@ -233,6 +237,15 @@ struct ModelControl : MachineRequests {
       if (!s.active || s.noWaterError) {
         return;
       }
+      // The curve grows while the shot runs, in a width that goes by steps
+      PressureCurve &c = s.pressureCurve;
+      if (s.state <= EXTRACTION_RUNNING && c.tenths && c.count < samplesToCome && (long)(t - sampleAt) >= 0) {
+        c.count++;
+        c.version = newCurveVersion();
+        c.total = c.count < LIVE_TOTAL ? LIVE_TOTAL : 2 * LIVE_TOTAL;
+        sampleAt += 500;
+      }
+
       const float seconds = (t - phaseAt) / 1000.0f;
       switch (s.state) {
         case EXTRACTION_PREINFUSION:
@@ -448,7 +461,7 @@ struct Walk {
       return;   // another screen, or the usual one drawn whole in the dark
     }
     expect(!sent.beyond, "something but the ring beyond CONTENT_RADIUS");
-    expect(!(sent.graph && control.s.active), "a graph while something runs");
+    expect(!(sent.graph && control.s.active && control.s.state > EXTRACTION_RUNNING), "a graph while a flush or a warm up runs");
     expect(!(sent.graph && ringLeaving()), "a graph next to the ring that fades out");
     if (control.s.settlePending) {   // the drops of an extraction are counted
       expect(!holdArcShown(screen), "the arc of the held encoder over the one of the drops");

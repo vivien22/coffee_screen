@@ -2567,6 +2567,55 @@ static void resultGraph(){
   printf("graph of the result: ok\n");
 }
 
+// The graph in live while an extraction runs (asked by the user 2026-12-26): its samples one by one, its width by steps (LIVE_GRAPH_SECONDS), never
+// more than one drawing of it in a pass, nor a whole graph; none during a flush; after the stop the graph of the result takes its place.
+static int livesDrawn(){ int n=0; for(auto&c:calls) if(startsWith(c,"live(")) n++; return n; }
+static void liveGraph(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,40);
+  CoffeeMachine m; t+=1000; m.begin(); for(int i=0;i<300;i++) passWithPressure(m,0);
+
+  // Slow enough to go through the first step (30 s) and over the second one (45 s)
+  pressStart(m); calls.clear();
+  const uint16_t first=30000/CURVE_SAMPLE_MS, second=45000/CURVE_SAMPLE_MS, third=60000/CURVE_SAMPLE_MS;
+  int inPass=0, parts=0, grown=0, partsOfStep=0; uint16_t total=0; bool rowOver=false; std::vector<uint16_t> totals;
+  for(int i=0;i<52*50;i++){
+    calls.clear(); flowOf(m).in+=0.01f; flowOf(m).rate=50; passWithPressure(m,min(i*0.04f,9.0f));
+    CHECK(m.snapshot().active && graphsDrawn()==0 && !rowDrawn() && !has("compact(1)"));
+    const PressureCurve&c=m.snapshot().pressureCurve;
+    CHECK(c.total>=c.count);
+    if(c.total!=total){ if(total) CHECK(partsOfStep==8); total=c.total; totals.push_back(total); partsOfStep=0; }
+
+    inPass=livesDrawn(); CHECK(inPass<=1);
+    for(auto&call:calls){
+      rowOver|=startsWith(call,"lpres(9.0,1)");
+      int count,width,from,to; if(sscanf(call.c_str(),"live(%d,%d) %d..%d",&count,&width,&from,&to)!=4) continue;
+      CHECK(width==total);
+      if(from<0){ grown++; CHECK(count==c.count && partsOfStep==8); }   // the end of the curve: only over a graph that is whole
+      else { parts++; CHECK(from==24*partsOfStep && to<=from+24); partsOfStep++; }
+    }
+  }
+  CHECK(totals==(std::vector<uint16_t>{first,second,third}));
+  CHECK(parts==3*8 && grown>=100-3 && rowOver && screenOf(m).compact());
+
+  // The stop: the row over the graph goes and the result comes, in one drawing
+  calls.clear(); fillCup(m,[&]{ passWithPressure(m,9); }); for(int i=0;i<3;i++) passWithPressure(m,9);
+  CHECK(has("liverow gone") && graphsDrawn()==1 && resultShown(m) && !screenOf(m).compact());
+  flowOf(m).rate=0; for(int i=0;i<300;i++) passWithPressure(m,0);
+
+  // A flush, over the result: its compact rows, no graph in live
+  calls.clear(); startFlush(m); for(int i=0;i<100;i++) passWithPressure(m,1);
+  CHECK(m.snapshot().active && has("compact(1)") && !has("livetop") && livesDrawn()==0);
+  for(int i=0;i<3000 && m.snapshot().active;i++) passWithPressure(m,1);
+
+  // The next extraction starts with an empty graph: nothing of the curve of the last one
+  for(int i=0;i<10;i++) passWithPressure(m,1);
+  calls.clear(); pressStart(m); for(int i=0;i<20;i++) passWithPressure(m,1);
+  CHECK(has("livetop") && livesDrawn()==0);
+  for(int i=0;i<60;i++) passWithPressure(m,1); CHECK(livesDrawn()>=8);
+  stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0;
+  printf("graph in live: ok\n");
+}
+
 // The settings mode entered 1 s after the stop ends the result on the screen only: the last drops are counted, the journal line, the curve,
 // what is learned and the offer of CAL are those of the same coffee left alone. A turn to the left after it starts from this last coffee.
 struct AfterCoffee { JournalEntry line; uint8_t curve[CURVE_BYTES]; uint16_t samples; float loss, barLoss, delay; int cal; };
@@ -3798,7 +3847,7 @@ static void waterLevel(){
   printf("water level: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureOfWhatWaited(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); targetInPreinfusion(); puckNeverFull(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); settingsDuringTheDrops(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyCompleteRecalled(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32);
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureOfWhatWaited(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); targetInPreinfusion(); puckNeverFull(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); liveGraph(); settingsDuringTheDrops(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyCompleteRecalled(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32);
   heldFlowTold(9.0f,0.8f,"HELD FLOW 0.80 ml/s In - Out | measured 0.80 ml/s at 9.0 bar, 8.5 needed\n");
   heldFlowTold(9.0f,0.2f,"HELD FLOW 0.50 ml/s In - Out | measured 0.20 ml/s at 9.0 bar, 8.5 needed\n");
   heldFlowTold(7.0f,2.4f,"HELD FLOW 2.20 ml/s In (default) | measured 2.40 ml/s at 7.0 bar, 8.5 needed\n");

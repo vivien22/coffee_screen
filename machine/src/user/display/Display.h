@@ -165,7 +165,7 @@ void drawDuration(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, u
 void drawPhaseTag(PhaseTag tag, bool visible);
 
 // ----- The pressure transducer -----
-// The layout of the top of the screen during an extraction: compact = the gauge and the small thermometer (the zone of the thermometer and
+// The layout of the top of the screen during a flush or a warm up: compact = the gauge and the small thermometer (the zone of the thermometer and
 // of the temperature is erased first), the rows are drawn by the next two; false = the zone erased and the big thermometer drawn again
 // (the temperature is drawn again by drawTemperature(), its field forgotten).
 void drawCompactIcons(bool compact);
@@ -174,6 +174,12 @@ void drawCompactPressure(float bar, bool valid);
 // The temperature row: "92.4 C" (one decimal under 100 degrees), "-- C" for a probe fault
 void drawCompactTemperature(double celsius, bool error);
 void drawCompactHeaterIndicator(bool visible);
+// The top of the screen while an extraction draws its graph in live: the place of the graph and of the name of the profile erased, then one row
+// over the graph, the pressure ("9.2 bar") and the temperature in whole degrees, dim ("92 C"); "--" for a fault of either.
+void drawLiveTop();
+void drawLivePressure(float bar, bool valid);
+void drawLiveTemperature(double celsius, bool error);
+void eraseLiveRow();   // the row alone: the graph under it stays
 // The graph of the pressure of an extraction (GRAPH_* in Layout.h), in one go: a line through its samples, softened on its edges, over
 // the dotted line of 9 bar, over the grey area of its setpoint (filled down to 0 bar; none where it is 0). While the curve has
 // fewer samples than its total, the rest stays empty on the right. Nothing is drawn beyond CONTENT_RADIUS. eraseAround: what the top of the screen held around it is erased first (not over another graph).
@@ -181,6 +187,9 @@ void drawCompactHeaterIndicator(bool visible);
 // drawn, and the result is the graph drawn in one go. 0: the whole graph.
 // Such a curve, whose end is still to come, has a dot on its last sample (GRAPH_DOT_SIZE): it moves with it, and the last sample takes it away.
 void drawPressureGraph(const PressureCurve &curve, bool eraseAround, uint16_t drawn = 0);
+// Some columns of the whole graph, from 'first' up to 'end' (not included): the whole graph in several goes gives the same picture. The
+// rows under 0 bar are drawn too, whatever dot was there.
+void drawPressureGraphColumns(const PressureCurve &curve, int16_t first, int16_t end);
 // The part of that dot that may be under the graph: to erase before ANOTHER graph (or the same in another width) is drawn over it.
 void eraseUnderGraph();
 // The two lines over the graph of a past coffee, small and dim: its number in the journal ("#245"), the short name of the profile it ran

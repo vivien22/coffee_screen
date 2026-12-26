@@ -67,7 +67,8 @@ class ScreenFeed {
     bool volumeTaken(const MachineSnapshot &s) const;
     void showWeighedArc(const MachineSnapshot &s);   // the progress arc of an extraction weighed by the scale
     void showWeightArc(const MachineSnapshot &s);    // its main phase: the weight in the cup against the target
-    void showPressureGraph(const MachineSnapshot &s);   // the graph of the result or of a past coffee, in place of the temperature
+    static bool drawsLive(const MachineSnapshot &s);
+    void showPressureGraph(const MachineSnapshot &s);   // the graph of what runs, of the result or of a past coffee, in place of the temperature
 
     ScreenController &screen_;
     const ParameterEditor &editor_;

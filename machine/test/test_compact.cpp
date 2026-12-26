@@ -72,6 +72,7 @@ static int litOutside() {
 
 struct State {
   bool extracting = false;
+  bool live = false;              // what runs draws its graph: an extraction, not a flush
   float bar = 0.0f;
   bool valid = true;
   double celsius = 92.4;
@@ -220,7 +221,7 @@ static void feed(ScreenRig &sc, const State &s) {
   sc.showPressureGraph(curveOf(s), s.awaited);
   if (s.error) sc.showTemperatureError(); else sc.showLiveTemperature(t, s.celsius);
   sc.showHeaterState(s.heater);
-  sc.showPressure(t, true, s.extracting, s.bar, s.valid);
+  sc.showPressure(t, true, s.extracting, s.bar, s.valid, s.live);
   sc.showWaterLevel(s.water);
 }
 
@@ -390,14 +391,15 @@ static long pixelsSent;
 static void countPixel(int16_t, int16_t, uint16_t) { pixelsSent++; }
 
 // The cream pixels of the graph are all in a disc on the last sample, and there are enough of them; or there is none
-static bool creamOnlyAtTip(const PressureCurve &curve) {
+// fromRow: the first row where cream is looked for (during an extraction the pressure is written in cream over the graph)
+static bool creamOnlyAtTip(const PressureCurve &curve, int fromRow = COMPACT_ZONE_Y) {
   const double x0 = GRAPH_X + GRAPH_WIDTH * (curve.count - 1.0) / (curve.total - 1), y0 = BOTTOM - 0.3 * min((int)curve.tenths[curve.count - 1], 120);
   int cream = 0, away = 0;   // (away: also anything beyond the circle of the content, where the ring is not)
   for (int y = COMPACT_ZONE_Y; y < COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT; y++)
     for (int x = 0; x < 240; x++) {
       const double r = hypot(x - 119.5, y - 119.5);
       if (r > CONTENT_RADIUS && r < 111) away += pixel(x, y) != COLOR_BG;
-      if (pixel(x, y) != COLOR_TEXT) continue;
+      if (y < fromRow || pixel(x, y) != COLOR_TEXT) continue;
       cream++;
       away += hypot(x + 0.5 - x0, y + 0.5 - y0) > GRAPH_DOT_SIZE / 2.0;
     }
@@ -476,6 +478,102 @@ static void tipDot() {
     const Picture left = snapshot();           // (before fresh() draws over it)
     CHECK(differences(left, fresh(s)) == 0);
   }
+}
+
+// ---- The graph in live: an extraction from its first sample to its result
+
+static int widest;          // the columns of the graph sent in one pass, from the first to the last
+static int liveLeft, liveRight;
+static void watchGraph(int16_t x, int16_t y, uint16_t) {
+  if (y < GRAPH_Y || y >= BOTTOM) return;
+  liveLeft = min(liveLeft, (int)x); liveRight = max(liveRight, (int)x);
+}
+
+// At each sample the picture is, once the graph has caught up, the one of a fresh screen; no pass draws more than a part of the graph, also when
+// its width goes by a step; the row over it stays inside the circle and its numbers change under the eyes. Then the stop, at any moment
+// (also in the middle of a step): the result is the one of a fresh screen, the name of the profile is back.
+static int liveRowBeyondCircle() {   // the row of the values is higher than the zone creamOnlyAtTip() looks at (no ring in these screens)
+  int lit = 0;
+  for (int y = LIVE_ZONE_Y; y < GRAPH_Y; y++)
+    for (int x = 0; x < 240; x++) lit += hypot(x - 119.5, y - 119.5) > CONTENT_RADIUS && pixel(x, y) != COLOR_BG;
+  return lit;
+}
+
+static void liveGraph() {
+  static const uint16_t STEPS[] = {60, 90, 120, 180};
+  static uint8_t tenths[CURVE_SAMPLES], setpoints[CURVE_SAMPLES];
+  int steps = 0, stoppedInStep = 0;
+  for (int round = 0; round < 60; round++) {
+    for (int i = 0; i < CURVE_SAMPLES; i++) { tenths[i] = rand() % 125; setpoints[i] = rand() % 3 ? 90 : 0; }
+    PressureCurve curve;
+    curve.tenths = tenths; curve.setpoints = rand() % 3 ? setpoints : nullptr;
+    curve.version = curve.recording = newCurveVersion();
+    curve.total = STEPS[0];
+
+    State s;
+    s.extracting = s.live = true;
+    const auto show = [&](ScreenRig &sc) { feed(sc, s); sc.showPressureGraph(curve); run(sc, 1); };
+    const auto freshOne = [&]() {
+      const Picture shown(frameBuffer, frameBuffer + 240 * 240);
+      ScreenRig sc;
+      sc.begin(settings()); sc.finishWelcome(); sc.showExtractionStarted();
+      for (int i = 0; i < 80; i++) show(sc);
+      settle(sc);
+      const Picture drawn = snapshot();
+      std::copy(shown.begin(), shown.end(), frameBuffer);
+      return drawn;
+    };
+
+    ScreenRig sc;
+    sc.begin(settings()); sc.finishWelcome();
+    if (round % 2) { s.live = false; for (int i = 0; i < 30; i++) show(sc); s.live = true; }   // from the rows of a flush, or from the rest screen
+    sc.showExtractionStarted();
+    show(sc);
+    CHECK(sc.compact());
+
+    const int last = rand() % 4 ? 2 + rand() % (CURVE_SAMPLES - 2) : (int)STEPS[rand() % 3];
+    while (curve.count < last) {
+      if (rand() % 20 == 0) s.bar = (rand() % 130) / 10.0f;
+      if (rand() % 20 == 0) s.valid = !s.valid;
+      if (rand() % 20 == 0) s.celsius = 85.0 + (rand() % 160) / 10.0;
+      if (rand() % 40 == 0) s.error = !s.error;
+      if (rand() % 20 == 0) s.heater = !s.heater;
+      curve.count++;
+      curve.version = newCurveVersion();
+      const uint16_t before = curve.total;
+      int step = 0;
+      while (step < 3 && curve.count >= STEPS[step]) step++;
+      curve.total = STEPS[step];
+      const bool wider = curve.total != before;
+      steps += wider;
+
+      const int passes = curve.count == last ? 1 + rand() % 12 : 50;
+      for (int i = 0; i < passes; i++) {
+        liveLeft = 240; liveRight = -1;
+        pixelSent() = watchGraph;
+        feed(sc, s); sc.showPressureGraph(curve);
+        run(sc, 1);
+        pixelSent() = nullptr;
+        widest = liveRight < 0 ? 0 : liveRight - liveLeft + 1;
+        CHECK(widest <= 24);          // an eighth of the graph
+      }
+      if (passes == 50 && (wider || rand() % 12 == 0)) {
+        CHECK(!sc.animating() && liveRowBeyondCircle() == 0);
+        CHECK(!curve.makesLine() || creamOnlyAtTip(curve, GRAPH_Y));   // (a single sample is no graph yet)
+        CHECK(differences(snapshot(), freshOne()) == 0);
+      }
+      if (passes < 50) stoppedInStep += wider && sc.animating();
+    }
+
+    s.extracting = s.live = false;
+    s.error = false;
+    curve.total = curve.count + (rand() % 3 ? 10 : max((int)curve.total - (int)curve.count, 0));   // (the width it had already: the row changes all the same)
+    for (int i = 0; i < 80; i++) show(sc);
+    settle(sc);
+    CHECK(creamOnlyAtTip(curve));
+    CHECK(differences(snapshot(), freshOne()) == 0);
+  }
+  CHECK(steps > 40 && stoppedInStep > 3);
 }
 
 // While another coffee is being read, then while the arc is still on the screen, the graph waits, and nothing may be written
@@ -635,6 +733,7 @@ int main() {
   graphPixels();
   tailGrows();
   tipDot();
+  liveGraph();
   topOfTheScreen();
   graphWaits();
   graphAndFades();
@@ -718,6 +817,7 @@ int main() {
           if (s.temperatureSet) sc.selectVolume();
           s.temperatureSet = false;
           s.extracting = !s.extracting;
+          s.live = s.extracting && rand() % 2;   // an extraction (its curve comes with cases 5 to 9), or a flush
           break;
         case 1: s.bar = (rand() % 130) / 10.0f; s.awaited = false; s.water = (int8_t)(rand() % 102 - 1); break;
         case 2: s.celsius = 85.0 + (rand() % 300) / 10.0; s.error = false; break;
@@ -813,10 +913,10 @@ int main() {
           break;
         case 7:   // an extraction, over it or not; or its end, with its result
           if (!s.extracting) {
-            close(); s.extracting = true; s.ready = false;
+            close(); s.extracting = true; s.live = rand() % 2; s.ready = false;
             sc.showExtractionStarted();
           } else {
-            s.extracting = false; s.graph = rand() % 4; s.samples = s.total = 60; s.setpoint = rand() % 5 - 1;
+            s.extracting = s.live = false; s.graph = rand() % 4; s.samples = s.total = 60; s.setpoint = rand() % 5 - 1;
           }
           break;
         case 8:   // the profile screen, which closes it, and back

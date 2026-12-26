@@ -99,8 +99,9 @@
 #define STEAM_ERROR_X                 67    // "ERR" (sensor fault), 40 px capitals, centered
 #define STEAM_ERROR_BASELINE          139
 
-// ---------- The pressure transducer: the top of the screen during an extraction, and a row of the steaming screen ----------
-// During an extraction (the mockup validated by the user): two small rows in the font FontMini, "9.2 bar" with a gauge, then "92.4 C"
+// ---------- The pressure transducer: the top of the screen while something runs, and a row of the steaming screen ----------
+// During a flush, a warm up, "Manual" and "Time" (the mockup validated by the user): two small rows in the font FontMini, "9.2 bar" with a
+// gauge, then "92.4 C"
 // with a small thermometer and its heater dot, in place of the thermometer and the temperature. The icons are on the vertical axis of
 // the clock, the values start at the x of the duration. 8 empty rows under the name of
 // the profile (asked by the user 2026-12-23). At rest the usual temperature row comes back.
@@ -126,7 +127,7 @@
 #define COMPACT_ROW_HEIGHT            19
 #define COMPACT_ROW_RIGHT             200
 
-// ---------- The graph of the pressure, on the result screen, in place of the temperature row (asked by the user 2026-12-23) ----------
+// ---------- The graph of the pressure, of an extraction that runs or of a result, in place of the temperature row (asked by the user 2026-12-23) ----------
 // As wide as the round screen allows (asked by the user 2026-12-23): x 28 -> 211, y 55 -> 90, cut by the circle of CONTENT_RADIUS around the
 // middle of the screen: whole at the bottom, where the curve starts and ends near 0 bar; at the top row x 38 -> 201 is left of it. It is
 // at the same place for a result and for a past coffee, whose two lines of text need the room above it. The bottom is 0 bar; the width is the whole extraction with its tail.
@@ -142,6 +143,22 @@
 // How far the dot at the tip (GRAPH_DOT_SIZE) reaches from the pixel that holds its middle, its smooth edge included. Near 0 bar it goes as
 // many rows under the graph, which nothing else uses: whoever erases the graph erases them too.
 #define GRAPH_DOT_REACH               (GRAPH_DOT_SIZE > 0 ? GRAPH_DOT_SIZE / 2 + 1 : 0)
+
+// ---------- The same graph while the extraction runs, in live, with one row of values over it (asked by the user 2026-12-26, variant C of the
+// animations) ----------
+// "9.2 bar" in the font of the small rows, then "92 C" smaller and dim (the font and the colour of the name of the profile), in place of
+// that name. Fixed left edges: a number that changes width moves its unit alone. The upper corners of the zone are cut by the circle of
+// CONTENT_RADIUS, no ink goes there (test_compact).
+#define LIVE_BASELINE                 47
+#define LIVE_PRESSURE_X               67
+#define LIVE_TEMPERATURE_X            144   // the widest pressure, "12.8 bar", ends at 139
+#define LIVE_DEGREE_DX                4     // the degree sign (centered on the cursor) after the number
+#define LIVE_DEGREE_LIFT              8     // its height over the baseline
+#define LIVE_CELSIUS_DX               8     // the C after the number
+#define LIVE_ZONE_X                   64    // erased when the row comes or goes: y 30 -> 49, x 64 -> 181 ("100 C")
+#define LIVE_ZONE_Y                   30
+#define LIVE_ZONE_WIDTH               118
+#define LIVE_ZONE_HEIGHT              20
 
 // ---------- A past coffee: its number in the journal, then the profile it ran, over the graph (asked by the user 2026-12-23) ----------
 // FontTopName, 12 px, centred, on two lines: the ink is on the rows 21 to 30, then 35 to 47.

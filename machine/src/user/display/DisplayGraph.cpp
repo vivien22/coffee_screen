@@ -1,4 +1,4 @@
-// DisplayGraph.cpp: the graph of the pressure on the result screen (see drawPressureGraph() in Display.h).
+// DisplayGraph.cpp: the graph of the pressure, of an extraction that runs or of a result (see drawPressureGraph() in Display.h).
 //
 // Integers only: a drawing with the floating point of a distance per pixel took 32 ms on the board (measured 2026-12-23). The line is
 // what a round pen of 1 px of radius leaves. Each column of pixels is cut into SUBCOLUMNS; in each of these the pen covers ONE
@@ -170,12 +170,8 @@ void eraseUnderGraph() {
   eraseZone(GRAPH_X, GRAPH_Y + GRAPH_HEIGHT, GRAPH_WIDTH, GRAPH_DOT_REACH);
 }
 
-void drawPressureGraph(const PressureCurve &curve, bool eraseAround, uint16_t drawn) {
-  if (eraseAround) {
-    // What the place held (either layout of the top of the screen), whole: nothing of it depends on what the graph covers
-    eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, COMPACT_ZONE_HEIGHT);
-  }
-
+// The columns from 'start' up to 'end' (not included). under: the rows under 0 bar too, where a dot is or was
+static void drawColumns(const PressureCurve &curve, int16_t start, int16_t end, bool under) {
   static const uint8_t LEVELS = 16;   // of mixColors()
   const uint16_t areaColor = mixColors(COLOR_BG, COLOR_TEXT, GRAPH_AREA_LEVEL);
   uint16_t lineColors[LEVELS + 1];    // the line over the background...
@@ -189,20 +185,11 @@ void drawPressureGraph(const PressureCurve &curve, bool eraseAround, uint16_t dr
 
   // The rows under 0 bar are drawn only where there is a dot, or where there was one
   const TipDot tip = tipDot(curve);
-  const int16_t rows = GRAPH_HEIGHT + (tip.shown || drawn > 0 ? GRAPH_DOT_REACH : 0);
+  const int16_t rows = GRAPH_HEIGHT + (tip.shown || under ? GRAPH_DOT_REACH : 0);
 
   int16_t cuts[GRAPH_HEIGHT + GRAPH_DOT_REACH];   // from the top
   for (int16_t i = 0; i < rows; i++) {
     cuts[i] = cutByCircle(GRAPH_Y + i);
-  }
-
-  // The columns to draw: all of them, or from the last sample drawn to the last one there is. The round end of the line reaches 1 px
-  // further on each side, the dot more: the one of before is drawn over with what was under it, in the same windows as the new one.
-  int16_t start = 0, end = GRAPH_WIDTH;
-  if (drawn > 0) {
-    const int16_t reach = max(GRAPH_DOT_REACH, 1);
-    start = max((int16_t)(columnOf(drawn - 1, curve.total) - reach), (int16_t)0);
-    end = min((int16_t)(columnOf(curve.count - 1, curve.total) + reach + 1), (int16_t)GRAPH_WIDTH);
   }
 
   screen().startWrite();
@@ -257,4 +244,25 @@ void drawPressureGraph(const PressureCurve &curve, bool eraseAround, uint16_t dr
     }
   }
   screen().endWrite();
+}
+
+void drawPressureGraph(const PressureCurve &curve, bool eraseAround, uint16_t drawn) {
+  if (eraseAround) {
+    // What the place held (either layout of the top of the screen), whole: nothing of it depends on what the graph covers
+    eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, COMPACT_ZONE_HEIGHT);
+  }
+
+  // The columns to draw: all of them, or from the last sample drawn to the last one there is. The round end of the line reaches 1 px
+  // further on each side, the dot more: the one of before is drawn over with what was under it, in the same windows as the new one.
+  int16_t start = 0, end = GRAPH_WIDTH;
+  if (drawn > 0) {
+    const int16_t reach = max(GRAPH_DOT_REACH, 1);
+    start = max((int16_t)(columnOf(drawn - 1, curve.total) - reach), (int16_t)0);
+    end = min((int16_t)(columnOf(curve.count - 1, curve.total) + reach + 1), (int16_t)GRAPH_WIDTH);
+  }
+  drawColumns(curve, start, end, drawn > 0);
+}
+
+void drawPressureGraphColumns(const PressureCurve &curve, int16_t first, int16_t end) {
+  drawColumns(curve, first, min(end, (int16_t)GRAPH_WIDTH), true);
 }

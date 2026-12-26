@@ -1,5 +1,5 @@
 /*
-  PressureCurve: the pressure of an extraction, sample by sample, as the screen draws it (the graph of the result,
+  PressureCurve: the pressure of an extraction, sample by sample, as the screen draws it (the graph in live and the one of the result,
   display/PressureGraph): what was measured, and what the profile asked for.
 
   Plain data that points into the buffer of the recorder (control/FlowRecorder) or of a past coffee (control/PastCoffees),
@@ -21,7 +21,7 @@ struct PressureCurve {
                                      // pressure; nullptr: none in the whole extraction
   uint16_t count = 0;                // the samples to show: those taken so far
   uint16_t total = 0;                // the samples the whole width of the graph stands for: count, or more while the end is still to come
-                                     // (the pressure that falls while the last drops are counted)
+                                     // (the extraction runs, or its pressure falls while the last drops are counted)
   uint16_t version = 0;              // of these samples (see above); 0: no curve yet
   uint16_t recording = 0;            // the version its first sample came after: two curves with the same one are the same curve, the longer
                                      // of the two with more samples at its end (the screen then draws only those). 0: not known, the

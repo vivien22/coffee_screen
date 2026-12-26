@@ -77,7 +77,7 @@ is lit while the heater is on. The parameter being edited is shown with **large 
 <tr>
 <td align="center"><img src="images/auto-running.png" width="200"><br><b>Extraction</b><br>volume in the cup, time</td>
 <td align="center"><img src="images/auto-result.png" width="200"><br><b>Result</b><br>stays 30 s after the extraction, with the graph of its pressure, then the target and the temperature come back</td>
-<td></td>
+<td align="center"><img src="images/extraction-live.png" width="200"><br><b>With the pressure transducer</b><br>the graph of the pressure is drawn in live, under the pressure and the temperature</td>
 </tr>
 <tr>
 <td align="center"><img src="images/auto-flushing.png" width="200"><br><b>Flushing</b><br>the tag blinks, countdown</td>
@@ -505,9 +505,9 @@ need a pass every few milliseconds). It writes nothing. The pass that switches t
 with the pump off). The next line gives the longest time of each task of the loop, all passes and, in brackets, with the pump on:
 `TASKS max ms (pump on) | console 3.4 (0.0) | inputs 0.1 (0.0) | pressure 0.0 (0.0) | extraction 0.1 (0.0) | dimmer 0.3 (0.3) | recall 0.0 (0.0) | flash 51.0 (0.0) | probe 0.1 (0.1) | heater 0.1 (0.1) | show 0.2 (0.2) | screen 143.0 (18.0) | graph 0.0 (0.0) | ring 2.1 (2.1)`
 (`TaskScope` in `Perf.h` around each step of `CoffeeMachine::update()`; it shows which task makes a long pass). `graph` is the drawing of
-the graph of the result alone, a part of `screen` (without the erasing of the ring, nor the other rows); `ring` is the ring around the screen alone, in the same way (progress arc, settings mode). To read it after a coffee: `p`
+the pressure alone (in live, of the result or of a past coffee), a part of `screen` (without the erasing of the ring, nor the other rows); `ring` is the ring around the screen alone, in the same way (progress arc, settings mode). To read it after a coffee: `p`
 once before the coffee (it starts the maxima again), the coffee, then `p` ONCE when the last drops are counted (2 s after the stop, 5 s
-with the scale): `graph` is the longest of its drawings, the whole graph at the stop (the steps of its tail are short). `recall` is the longest reading of the data flash for the [past coffees](#the-past-coffees)
+with the scale): `graph` is the longest of its drawings, the whole graph at the stop (the steps of its tail are short); its second number is the longest one with the pump on, a part of the graph in live. `recall` is the longest reading of the data flash for the [past coffees](#the-past-coffees)
 (its second number stays 0.0: never with the pump on), and their drawings count in `graph`: `p`, one turn to the left, `p` gives those of a recall. Through the bridge: `POST /command?c=p` may end at the line `PERF`; the line `TASKS`
 is then in `/console?since=0`, the last one. The line after it says what the stack and the heap have used of the RAM since the start
 (`src/hw/platform/MemoryUse.h`; `p` does not start it again, only a reboot does):
@@ -1448,12 +1448,24 @@ reaches it), output on **A7**.
 
 #### The screen with the pressure
 
-While something runs (extraction, flush, warm up, MANUAL) and the transducer is fitted, the top of the screen is **compact**: a gauge
+**During an extraction** with the transducer, the [graph of the result](#after-an-extraction) is already there and is drawn **in live** (asked by the user
+2026-12-26): the line of the pressure with its cream dot, the grey area of its setpoint, the dotted line of 9 bar. Over it one row, "9.2 bar" and,
+small and dim, "92 °C" in whole degrees, takes the place of the name of the profile; there is no thermometer and no heater dot. The progress arc goes
+on around it. Nobody knows how long the extraction will last, so the width of the graph goes by steps: it stands for 30 s, then 45, 60 and
+90 s (`LIVE_GRAPH_SECONDS`), the next one when the line reaches the right edge. After 90 s the curve is full and stays as it is. At the stop the graph takes its final width, the name
+comes back and the arc goes. The line starts 1 s after the start (two samples).
+
+![extraction with its graph in live](images/extraction-live.png)
+
+A whole graph is long to draw (about 26 ms on the board) while the pump is regulated every 50 ms: a new sample draws only its own columns, and a step
+draws the graph again in 8 parts of 24 px, one per pass, from the left (`PressureGraph::drawPart()`).
+
+While anything else runs (flush, warm up, "Manual", "Time": their curve is not recorded), the top of the screen is **compact**: a gauge
 and "9.2 bar", then a small thermometer, the heater dot and "92.4 °C", in the font `FontMini`, icons on the axis of the clock and values
 at the x of the duration; the volume and the duration rows do not change. At rest the usual screen comes back. In the steaming mode
 and its cooldown the pressure is under the temperature (nothing there without a transducer). "--" when the pressure cannot be trusted. Redrawn at most every `PRESSURE_DISPLAY_MS` (200 ms).
 
-![extraction with the pressure](images/pressure-running.png) ![pressure fault](images/pressure-fault.png) ![steaming with the pressure](images/steaming-pressure.png) ![cooldown with the pressure](images/cooldown-pressure.png)
+!["Manual" with the pressure](images/pressure-running.png) ![pressure fault](images/pressure-fault.png) ![steaming with the pressure](images/steaming-pressure.png) ![cooldown with the pressure](images/cooldown-pressure.png)
 
 #### The journal with the pressure
 
@@ -1653,7 +1665,8 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `ARC_WAIT_ML_PER_S` | 4.0 | How fast the progress arc goes on during the wait of the pre-infusion (ml of water counted per second of wait) |
 | `ARC_SEGMENTS` / `ARC_SEGMENTS_PER_UPDATE` | 240 / 12 | Steps of the progress arc, and how many are drawn by one `update()` (see [Icons and progress arc](#icons-and-progress-arc)) |
 | `ARC_DOT_SIZE` | 7 | Diameter of the dot at the tip of the progress arc and of the gauge of the settings mode, px (8 at most, the width of the ring; 0 = no dot) |
-| `GRAPH_DOT_SIZE` | 5 | Diameter of the dot at the tip of the graph of a result while its tail grows, px (0 = no dot) |
+| `GRAPH_DOT_SIZE` | 5 | Diameter of the dot at the tip of the graph of the pressure while it grows (in live, then the tail of the result), px (0 = no dot) |
+| `LIVE_GRAPH_SECONDS` | 30, 45, 60, 90 | What the width of the graph in live stands for, step by step (s) |
 | `ROLL_DURATION_MS` / `FADE_OUT_MS` / `FADE_IN_MS` | 260 / 60 / 550 | Rolling seconds, fade out and fade in of a change of parameter or of mode (0 = instant, see [Fonts and transitions](#fonts-and-transitions)) |
 | `HEATER_WINDOW_MS` | 1000 | The relay of the heater is on for a part of each window (the gains are in `boiler/BoilerModel.h`, generated: see [The regulation of the boiler](#the-regulation-of-the-boiler)) |
 | `HEATER_OVERHEAT_C` | 10 | No heat with the probe this many °C over the setpoint |
@@ -1837,7 +1850,7 @@ src/
       BacklightFade            fade of the backlight at a big change of the screen
       ProfileScreen          the profile screen: its dots, the roll of its number, the fade of its name
       ProgressRing           the ring around the screen: the progress arc, the parts and the gauge of the settings mode
-      PressureGraph          the graph of the pressure on the result screen: which curve is wanted, what the screen holds
+      PressureGraph          the graph of the pressure, in live or of a result: which curve is wanted, what the screen holds
       Display                drawing of the fields of the screen
       DisplayText            the text engine: anti-aliased glyphs, numbers that roll
       DisplayIcons           the icons and the pictures

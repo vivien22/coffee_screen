@@ -1050,6 +1050,14 @@ entries: add the new one and mark the old one superseded.
   pass (rare), left a roll awaited that nobody drew: the screen said it was animated until the end of the result (30 s), and the journal and the
   settings waited for it. And in standby, `animating()` is false whatever was asked behind the picture (never reached on the machine: the standby
   comes at least 1 min after an extraction, its drops are counted in a few seconds).
+- **2026-12-26, asked by the user: the graph of the pressure is drawn in live during an extraction.** Chosen on animations, variant C of three: the
+  graph at the place and in the look of the one of the result, under one row, "9.2 bar" in cream and "92 °C" small and dim, in place of the name of
+  the profile and of the two compact rows. The arc stays on the screen with it: the rule "the graph never shares the screen with the arc"
+  (2026-12-23) is the one of the result only. The time scale goes by steps, 30, 45, 60 and 90 s, then the final width at the stop. A flush, a
+  warm up, "Manual" and "Time" keep the compact rows, as their curve is not recorded. The user worried about the time of a drawing with the pump on: a whole graph is about 26 ms on the board, and the
+  pump is regulated every 50 ms. So it is never drawn whole then: a sample draws its own columns, a step draws 8 parts of 24 px, one per pass
+  (3 to 4 ms each on the board, an estimate from the 26 ms). By the costs of the simulator (a guess), a part is 1.9 ms, the longest pass of an extraction goes from 46 to 35 ms (its first one:
+  one row and no icons in place of two rows with theirs), and the longest one after it does not change (32 ms, the end of the pre-infusion). Not measured on the board yet.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs). D and N, the
   last two, were cut out on 2026-12-23 with the label (O is in PROFILE).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first

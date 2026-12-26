@@ -606,11 +606,11 @@ static int16_t miniInkRight(int16_t x, const char *codes) {
 }
 
 // A row: the number from x (drawn over what is there, its rectangle painted), then its unit; what is left of a longer row is erased
-static void drawMiniRow(int16_t baseline, const char *number, const char *unit, int16_t unitDx, int16_t &rowEnd) {
+static void drawMiniRow(int16_t x, int16_t baseline, const char *number, const char *unit, int16_t unitDx, int16_t &rowEnd) {
   const int16_t top = baseline - COMPACT_ROW_TOP;
-  const int16_t numberEnd = COMPACT_VALUE_X + miniWidth(number);
-  const int16_t numberInk = miniInkRight(COMPACT_VALUE_X, number);
-  putText(FONT_MINI, COMPACT_VALUE_X, baseline, COLOR_TEXT, reinterpret_cast<Text>(number));
+  const int16_t numberEnd = x + miniWidth(number);
+  const int16_t numberInk = miniInkRight(x, number);
+  putText(FONT_MINI, x, baseline, COLOR_TEXT, reinterpret_cast<Text>(number));
   int16_t end;
   if (unitDx == 0) {   // "bar": after a gap (erased), the strut first so that its rectangle is the height of the row
     char text[6] = {'A', 0};
@@ -634,12 +634,17 @@ static void drawMiniRow(int16_t baseline, const char *number, const char *unit, 
   rowEnd = end;
 }
 
-void drawCompactIcons(bool compact) {
+// Everything under the name of the profile, whatever the top of the screen holds there
+static void eraseTop() {
   eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, COMPACT_ZONE_HEIGHT);
   // The graph of the result, wider than the rows (the place may hold it)
   eraseZone(GRAPH_X, GRAPH_Y, COMPACT_ZONE_X - GRAPH_X, GRAPH_HEIGHT + GRAPH_DOT_REACH);
   eraseZone(COMPACT_ZONE_X + COMPACT_ZONE_WIDTH, GRAPH_Y, GRAPH_X + GRAPH_WIDTH - COMPACT_ZONE_X - COMPACT_ZONE_WIDTH,
             GRAPH_HEIGHT + GRAPH_DOT_REACH);
+}
+
+void drawCompactIcons(bool compact) {
+  eraseTop();
   temperatureField.valid = false;   // the temperature is drawn again in full (big or small)
   pressureRowEnd = temperatureRowEnd = COMPACT_VALUE_X;
   drawTopIcons(compact);
@@ -648,7 +653,7 @@ void drawCompactIcons(bool compact) {
 void drawCompactPressure(float bar, bool valid) {
   char number[8];
   pressureNumber(bar, valid, number);
-  drawMiniRow(COMPACT_PRESSURE_BASELINE, number, "<=>", 0, pressureRowEnd);
+  drawMiniRow(COMPACT_VALUE_X, COMPACT_PRESSURE_BASELINE, number, "<=>", 0, pressureRowEnd);
 }
 
 void drawCompactTemperature(double celsius, bool error) {
@@ -667,11 +672,58 @@ void drawCompactTemperature(double celsius, bool error) {
       itoa((tenths + 5) / 10, number + 1, 10);
     }
   }
-  drawMiniRow(COMPACT_TEMPERATURE_BASELINE, number, 0, COMPACT_CELSIUS_DX, temperatureRowEnd);
+  drawMiniRow(COMPACT_VALUE_X, COMPACT_TEMPERATURE_BASELINE, number, 0, COMPACT_CELSIUS_DX, temperatureRowEnd);
 }
 
 void drawCompactHeaterIndicator(bool visible) {
   putText(FONT_UNIT, COMPACT_DOT_X, COMPACT_DOT_Y, visible ? COLOR_TEXT : COLOR_BG, F("5"));   // the dot of FontUnit (see drawHeaterIndicator)
+}
+
+// The row over the graph of an extraction that runs. What the temperature shows, in whole degrees: the caller gives each tenth, the text is
+// drawn when it changes
+static const int16_t LIVE_NOTHING = -2, LIVE_FAULT = -1;
+static int16_t liveDegrees = LIVE_NOTHING;
+
+void eraseLiveRow() {
+  eraseZone(LIVE_ZONE_X, LIVE_ZONE_Y, LIVE_ZONE_WIDTH, LIVE_ZONE_HEIGHT);
+}
+
+void drawLiveTop() {
+  eraseTop();
+  eraseZone(TOP_ZONE_X, TOP_ZONE_Y, TOP_ZONE_WIDTH, COMPACT_ZONE_Y - TOP_ZONE_Y);   // the name of the profile
+  eraseLiveRow();
+  pressureRowEnd = LIVE_PRESSURE_X;
+  liveDegrees = LIVE_NOTHING;
+}
+
+void drawLivePressure(float bar, bool valid) {
+  char number[8];
+  pressureNumber(bar, valid, number);
+  drawMiniRow(LIVE_PRESSURE_X, LIVE_BASELINE, number, "<=>", 0, pressureRowEnd);
+}
+
+void drawLiveTemperature(double celsius, bool error) {
+  const int16_t degrees = error ? LIVE_FAULT : (int16_t)((celsius < 0.0 ? 0.0 : celsius) + 0.5);
+  if (degrees == liveDegrees) {
+    return;
+  }
+  liveDegrees = degrees;
+
+  const uint16_t color = mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL);
+  char number[7];
+  int16_t end = LIVE_TEMPERATURE_X;
+  eraseZone(LIVE_TEMPERATURE_X, LIVE_ZONE_Y, LIVE_ZONE_X + LIVE_ZONE_WIDTH - LIVE_TEMPERATURE_X, LIVE_ZONE_HEIGHT);
+  if (error) {
+    strcpy(number, ";;");   // (FontTopName has no minus)
+    putText(FONT_MINI, end, LIVE_BASELINE, color, reinterpret_cast<Text>(number));
+    end += miniWidth(number);
+  } else {
+    itoa(degrees, number, 10);
+    putText(FONT_TOP_NAME, end, LIVE_BASELINE, color, reinterpret_cast<Text>(number));
+    end += widthOf(FONT_TOP_NAME, number);
+  }
+  putText(FONT_MINI, end + LIVE_DEGREE_DX, LIVE_BASELINE - LIVE_DEGREE_LIFT, color, F("@"));
+  putText(FONT_TOP_NAME, end + LIVE_CELSIUS_DX, LIVE_BASELINE, color, F("C"));
 }
 
 void drawSteamPressure(float bar, bool valid) {

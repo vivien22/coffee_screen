@@ -313,6 +313,7 @@ Facts about the code as it stands, what the target board changes, then a propose
   the two cases of `snapshotStale()` that go with long drawings: what ran has just stopped with a curve, a past coffee read or closed;
 - the drawings kept in separate passes: the whole ring alone in its pass (`ProgressRing::changesAtOnce()`), the row that is left before the
   row reached (`ScreenController::leftRowFirst_`; the order itself was asked by the user);
+- the graph in live drawn by parts, one per pass (`PressureGraph::drawPart()`), so that the regulation of the pump does not wait for a whole one;
 - the times of the ring and of the graph, handed up to `CoffeeMachine` for the line `TASKS` (`takeRingMicros()`, `takeGraphMicros()`);
 - the console budget per pass (`platform/ConsoleOut`), because the USB write of the R4 waits for the host;
 - `platform/` itself: `PlatformRenesas.cpp`, `PinInterrupts.cpp`, `PressureAdcRenesas.cpp`, `I2cBusRenesas.cpp`, `MemoryUseRenesas.cpp`, `nano_r4/wiring_private.h`.

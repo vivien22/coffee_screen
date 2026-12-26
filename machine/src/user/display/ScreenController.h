@@ -118,7 +118,9 @@ class ScreenController {
     // thermometer and the temperature (the mockup validated by the user, 2026-12-06); at rest the usual screen comes back. In the steaming
     // mode and its cooldown the pressure is under the temperature when the transducer is present. valid false:
     // "--" (fault, not filtered yet). Call it on every pass; the pressure is drawn again at most every PRESSURE_DISPLAY_MS, only when its text changes.
-    void showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid);
+    // live: what runs draws the graph of its pressure (an extraction, not a flush nor a warm up): the graph, with the pressure and the
+    // temperature in one row over it, in place of the two rows and of the name of the profile (asked by the user 2026-12-26).
+    void showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid, bool live = false);
 
     // The settings mode (a navigation and an edit, which look the same but for the ring): the ring is the one of the mode and "Time" shows
     // its duration large. Call it on every pass.
@@ -144,9 +146,9 @@ class ScreenController {
     void startFlushArc();
     void clearArc() { ring_.clear(); }   // the end of an extraction, a flush or a warm up
 
-    // The graph of the pressure of the extraction that has just ended, in place of the temperature row, with the setpoint it
-    // followed in grey; awaited: see PressureGraph::show().
-    // An empty curve: none, the temperature row comes back (it fades in; the graph itself never fades). While something runs, while the
+    // The graph of the pressure of the extraction that runs (see showPressure(), live) or that has just ended, in place of the temperature
+    // row, with the setpoint it followed in grey; awaited: see PressureGraph::show().
+    // An empty curve: none, the temperature row comes back (it fades in; the graph itself never fades). While a flush or a warm up runs, while the
     // temperature is selected, on a probe fault ("ERR") and in the steaming mode the row is shown all the same, and the graph is drawn
     // again after it. Call it on every pass: it only draws a change.
     void showPressureGraph(const PressureCurve &curve, bool awaited = false);
@@ -300,6 +302,7 @@ class ScreenController {
 
     bool settingsMode_ = false;         // see setSettingsMode()
     // The pressure (see showPressure())
+    bool live_ = false;                 // ...and draws its graph (compact_ is true too)
     bool compact_ = false;              // something runs, with a transducer: the top of the screen is to be compact (see topWanted())
     bool pressurePresent_ = false;
     float pressureShown_ = 0.0f;
@@ -307,7 +310,7 @@ class ScreenController {
     int16_t pressureKey_ = -2;          // the text shown: tenths of bar, -1 = "--", -2 = none
     uint32_t lastPressureAt_ = 0;
     static int16_t pressureKeyOf(float bar, bool valid);
-    void setCompact(bool compact);
+    void setCompact(bool compact, bool live);
 
     PressureGraph graph_;
 
@@ -317,9 +320,11 @@ class ScreenController {
     enum Top : uint8_t {
       TOP_TEMPERATURE,    // the big temperature row, under the name of the profile in use
       TOP_COMPACT,        // the pressure and the temperature in small rows, under that name
+      TOP_LIVE,           // the graph of the extraction that runs, under one row: the pressure and the temperature replace the name
       TOP_GRAPH,          // the graph of a result, under that name
       TOP_PAST_COFFEE     // the graph of a past coffee, under its two lines: they replace the name
     };
+    // A graph that is all the top holds (the live one has values over it and is drawn by parts: it is not one of these)
     static bool isGraph(Top top) { return top == TOP_GRAPH || top == TOP_PAST_COFFEE; }
     Top topWanted(ActiveParameter active) const;
     // What is on the screen. It can differ from what is wanted for some passes: a graph waits for the ring, for its curve or for the fade out of

@@ -186,7 +186,14 @@ int main(int argc, char **argv) {
     save("profile-ascaso");
   }
 
-  // The pressure transducer (PRESSURE_SENSOR): the compact top during an extraction, the pressure of the steaming screen
+  // The pressure transducer (PRESSURE_SENSOR). An extraction: its graph in live, 19 s of the first 30 that the width stands for, under the row
+  // of its values
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f);
+    PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); curve.count = 38; curve.total = 60;
+    sc.showPressure(now_, true, true, 9.2f, true, true);
+    for (int i = 0; i < 10; i++) { now_ += 20; sc.showPressureGraph(curve); sc.update(now_); }   // (it comes by parts)
+    redraw(sc); save("extraction-live"); }
+  // The compact top (a flush, a warm up, "Manual", "Time"), the pressure of the steaming screen
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f);
     sc.showPressure(now_, true, true, 9.2f, true); redraw(sc); save("pressure-running"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(31, 2);

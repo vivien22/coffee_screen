@@ -299,13 +299,27 @@ void MachineControl::calibrateByWeight() {
 
 // The curve of the extraction in progress or of the last one. Its places are taken again in every pass: the samples move when the journal
 // takes them. After the stop the recorder goes on while the last drops are counted: the width of the graph is settled at the stop, with the
-// room of the samples that this measure will bring, and does not change while they come, so that nothing already drawn moves.
+// room of the samples that this measure will bring, and does not change while they come, so that nothing already drawn moves. While the
+// extraction runs its length is not known: the width goes by steps (LIVE_GRAPH_SECONDS), each one drawn before the curve is out of the last.
+static uint16_t liveTotal(uint16_t count) {
+  static const uint16_t SECONDS[] = LIVE_GRAPH_SECONDS;
+  for (uint16_t seconds : SECONDS) {
+    const uint16_t total = (uint16_t)(seconds * 1000UL / CURVE_SAMPLE_MS);
+    if (count < total) {
+      return total;
+    }
+  }
+  return CURVE_SAMPLES;
+}
+
 void MachineControl::takePressureCurve(bool justStopped) {
   MachineSnapshot &s = snapshot_;
   PressureCurve curve = journal_.pressureCurve();
   s.resultHasGraph = curve.makesLine() && s.temperatureValid;
 
-  if (!s.settlePending) {
+  if (s.active) {
+    curve.total = liveTotal(curve.count);
+  } else if (!s.settlePending) {
     curve.total = curve.count;   // whole, also when the measure ended before its time (the cup taken away)
   } else if (justStopped) {
     const uint16_t tail = (uint16_t)(extraction_.settleMs() / CURVE_SAMPLE_MS);

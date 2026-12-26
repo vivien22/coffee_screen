@@ -62,7 +62,14 @@ void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,u
 static unsigned long graphMs=0;  // how long a graph takes (0: no time, as the rest of the screen)
 static int graphsOverArc=0;   // graphs drawn while the ring was lit
 static int graphKept=0;       // the samples the last drawing left as they were on the screen (0: a whole graph)
-void eraseUnderGraph(){} void drawPressureGraph(const PressureCurve&c,bool,uint16_t drawn){graphKept=drawn; if(arcOnScreen)graphsOverArc++; stubNow+=graphMs; char s[64];
+// The graph of the extraction that runs is logged as "live", with the part of it that is drawn: a sample more, or some columns
+static bool liveTop=false;   // the top of the screen is the one of a graph in live
+static void logLive(const PressureCurve&c,int first,int end){char s[64]; snprintf(s,sizeof s,"live(%d,%d) %d..%d",c.count,c.total,first,end); calls.push_back(s);}
+void drawLiveTop(){liveTop=true; calls.push_back("livetop");} void eraseLiveRow(){liveTop=false; calls.push_back("liverow gone");}
+void drawLivePressure(float b,bool v){char s[32];snprintf(s,sizeof s,"lpres(%.1f,%d)",b,v);calls.push_back(s);}
+void drawLiveTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ltemp(%.0f,%d)",c,e);calls.push_back(s);}
+void drawPressureGraphColumns(const PressureCurve&c,int16_t first,int16_t end){logLive(c,first,end);}
+void eraseUnderGraph(){} void drawPressureGraph(const PressureCurve&c,bool,uint16_t drawn){if(liveTop){logLive(c,-1,-1); return;} graphKept=drawn; if(arcOnScreen)graphsOverArc++; stubNow+=graphMs; char s[64];
   int top=0; for(int i=0;c.setpoints && i<c.count;i++) top=max(top,(int)c.setpoints[i]);
   if(top) snprintf(s,sizeof s,"graph(%d,%d,%d) asked(%d)",c.count,c.total,c.tenths[c.count-1],top); else snprintf(s,sizeof s,"graph(%d,%d,%d)",c.count,c.total,c.tenths[c.count-1]);
   calls.push_back(s);}
