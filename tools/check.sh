@@ -1,6 +1,7 @@
 #!/bin/sh
 # Every check of the repository (the machine and the bridge) in one run, with a SHORT report: one line per step, the details only of
-# what fails. Made to be run by Claude on the PC of the machine: a few lines to read instead of whole logs.
+# what fails. Made to be run by Claude on the PC of the machine: a few lines to read instead of whole logs. After a failure the logs
+# are copied to a folder of their own, coffee_check_last_failure, which only the next failure replaces.
 #   sh tools/check.sh                  machine: host tests, layers, firmware build, stack frames, tool builds, cppcheck, self-test of the journal page,
 #                                      its profile editor against profile_to_header.py (needs node);
 #                                      bridge: host tests and build
@@ -38,6 +39,14 @@ mkdir -p "$LOG"
 status=0
 pending=0
 fail() { echo "FAIL $1"; [ -n "$2" ] && grep -E "$3" "$2" | head -${4:-15}; status=1; }
+
+# A failure that does not come back the next time is only known by its logs, and the next run writes over them
+keep_failure() {
+  [ $status != 0 ] || return
+  rm -rf "${LOG}_last_failure"; mkdir -p "${LOG}_last_failure"
+  cp -p "$LOG"/*.log "$LOG"/*.out "${LOG}_last_failure" 2>/dev/null
+  echo "logs of this failure: ${LOG}_last_failure"
+}
 
 # ---- versions: the one a part has just built here (its generated header), the one this tree would build (from git: a header may be
 #      older than the tree) and the one it runs (the /state of the bridge)
@@ -81,6 +90,7 @@ versions() {
 }
 
 if [ "$1" = versions ]; then versions; exit 0; fi
+trap keep_failure EXIT
 
 # the words after "deploy", read before the checks: a typo would deploy nothing, and the app is only built if it is wanted
 # "force": write even what runs the same version, because what a firmware is built from can change without moving the version
@@ -155,12 +165,23 @@ step_cppcheck() {
   # 3. cppcheck as the CI runs it, its exit status included (not installed = a failure too), but
   #    - without uninitMemberVarNoCtor, a check of recent versions that the one of the CI does not have;
   #    - on every processor thread (the CI uses one): the same findings, 4 s -> 1 s
-  if cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=1 --suppress=missingInclude \
-    --suppress=unusedFunction --suppress=uninitMemberVarNoCtor -DPROGMEM= -I src src -q -j "$(nproc 2>/dev/null || echo 4)" \
-    >"$LOG/cppcheck.log" 2>&1; then
-    echo "ok   cppcheck"
+  run_cppcheck() {
+    cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=1 --suppress=missingInclude \
+      --suppress=unusedFunction --suppress=uninitMemberVarNoCtor -DPROGMEM= -I src src -q -j "$(nproc 2>/dev/null || echo 4)" \
+      >"$LOG/cppcheck.log" 2>&1
+  }
+  run_cppcheck; code=$?
+  # On the PC of the machine it ends about 1 run in 100 with status 127 and no output at all: that case only is run once more
+  # (findings are in the log, and so is the message of the shell when cppcheck is not installed)
+  again=
+  if [ $code != 0 ] && [ ! -s "$LOG/cppcheck.log" ] && command -v cppcheck >/dev/null 2>&1; then
+    again=" (second try: the first one ended with $code and no output)"
+    run_cppcheck; code=$?
+  fi
+  if [ $code = 0 ]; then
+    echo "ok   cppcheck$again"
   else
-    fail "cppcheck" "$LOG/cppcheck.log" "error|warning|performance|portability|not found"
+    fail "cppcheck$again" "$LOG/cppcheck.log" "error|warning|performance|portability|not found"
   fi
 }
 
