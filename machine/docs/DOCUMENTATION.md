@@ -583,7 +583,7 @@ remembers the choice. It is checked until unchecked, and the chart of the water 
 most recent extraction on the left (2026-12-08).
 
 **Verdict** (2026-12-26). Next to each complete coffee whose curve is still in the journal, and over its chart, with the figure it comes from:
-"no resistance" (the steady pressure setpoint is missed by more than 3 bar on average, with the pump at 100 % for 3 s at least), "slow"
+"no resistance" (from 1 bar on, the steady pressure setpoint is missed by more than 3 bar on average, with the pump at 100 % for 3 s at least), "slow"
 (the cup over the time since 1 bar is under 1.0 g/s), "fast" (over 1.9 g/s), else "normal". The limits come from the 14 coffees of
 2026-12-23 to 26 and are the same for every profile and target: they compare a coffee with those, they do not say if it is good. Without
 the scale the figure is in ml/s and rests on the estimated cup. No verdict under 10 g (a rinse) or without the pressure. Channeling is
