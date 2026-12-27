@@ -256,7 +256,11 @@ void ScreenController::update(uint32_t now) {
     rowDrawn = true;
     settleNavigation();   // the turning paused: the parameter reached is drawn
   }
+  const Top topBefore = topShown_;
   updateTop();   // before the rows: what they draw finds its place
+  if (topShown_ != topBefore) {
+    rowDrawn = true;   // (at a stop the whole graph of the result, 26 ms: a ring that still has steps to draw goes on in the next pass)
+  }
   if (leftRowFirst_) {
     leftRowFirst_ = false;   // render() draws the row that is left: the fades wait for the next pass
     rowDrawn = true;

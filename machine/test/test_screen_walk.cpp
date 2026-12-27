@@ -614,6 +614,11 @@ int main(int argc, char **argv) {
     walk.settle();
     endings[walk.ending()]++;
   }
+  if (argc == 1) {   // one in 40000: the arc still has steps to draw in the very pass of a stop, which draws the graph of the result
+    Walk walk(903841);
+    walk.walk();
+    walk.settle();
+  }
   pixelSent() = nullptr;
 
   CHECK(unfinishedWindows() == 0);

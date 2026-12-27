@@ -166,7 +166,6 @@ int main(int argc, char **argv) {
   // Weighed by the scale: the volume is in g
   { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(314, 24); sc.showWeight(314);
     sc.showWaterSent(50); sc.showCupWeight(0); sc.showCupWeight(314);   // (the first drops after 50 ml)
-   
     drawLiveGraph(sc, 24); save("auto-running-weighed"); }
   { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showWeight(-1523); redraw(sc); save("scale-negative"); }
 
