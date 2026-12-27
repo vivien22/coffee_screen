@@ -320,7 +320,7 @@ void ConsoleCommands::handleGestureLine(const char *line) {
     gesture = REMOTE_TURN;
   }
   if (gesture == REMOTE_NONE) {
-    char error[80];
+    char error[96];
     snprintf(error, sizeof(error), "ERR syntax: g start|stop|flush|warm|push|long|turn <1 to %d, - = left>|steam 1|0", GESTURE_TURN_MAX);
     consolePrintln((const char *)error);
     return;

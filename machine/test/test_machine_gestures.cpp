@@ -472,7 +472,7 @@ static void garbage() {
                            "g turn", "g turn ", "g turn 0", "g turn 21", "g turn -21", "g turn 100", "g turn 1x", "g turn --1", "g turn 1 ",
                            "g steam", "g steam 2", "g steam 10", "xg start", "x g start", " g start", "7g flush", "g startg start", "g stag start"}) {
     const std::string text = r.now(line);
-    if (text.find("ERR syntax: g start|") != 0) { printf("FAIL: \"%s\" answered \"%s\"\n", line, text.c_str()); fails++; }
+    if (text.find("ERR syntax: g start|") != 0 || text.find("|steam 1|0") == std::string::npos) { printf("FAIL: \"%s\" answered \"%s\"\n", line, text.c_str()); fails++; }
     CHECK(silentMachine());
   }
   // far too long: dropped with its tail
