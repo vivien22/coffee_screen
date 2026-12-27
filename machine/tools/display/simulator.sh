@@ -11,7 +11,9 @@
 #                                             (test/test_settings_ring.cpp bounds what a pass draws). Run it after a change of the simulator:
 #                                             its clock, its costs
 #   sh tools/display/simulator.sh --trials [word...]   builds it, then makes the trials of trials_simulator.py (all, or those with a word in their name)
+#   sh tools/display/simulator.sh --help      shows these lines
 set -e
+case "$1" in -h|--help) sed -n -e '1d' -e '/^#/!q' -e 's/^#  *//p' "$0"; exit 0 ;; esac
 cd "$(dirname "$0")/../.."
 S=tools/display/simulator
 # Built in a folder per worktree (two of them may share $TMPDIR), and another one for --check, --trials and --record: a simulator that is running keeps
@@ -20,10 +22,18 @@ TREE=$(pwd -P | cksum); TREE=${TREE%% *}
 case "$1" in --check|--trials|--record) B=${TMPDIR:-/tmp}/coffee_simulator_check_$TREE ;; *) B=${TMPDIR:-/tmp}/coffee_simulator_$TREE ;; esac
 KEPT=${TMPDIR:-/tmp}/coffee_simulator
 export PYTHONDONTWRITEBYTECODE=1   # (no folder of compiled Python among the sources)
-if [ "$1" = --check ] && { [ $# -gt 2 ] || { [ -n "$2" ] && [ "$2" != full ]; }; }; then
-  echo "FAIL: after --check, only the word full: simulator.sh --check [full]"
-  exit 1
-fi
+
+# Anything it does not know is refused before the build: a simulator started by mistake would write in the settings and the past coffees it keeps
+refuse() { echo "FAIL: $1 (simulator.sh --help)" >&2; exit 1; }
+case "$1" in
+  --trials) ;;   # (then any words)
+  --check) if [ $# -gt 2 ] || { [ -n "$2" ] && [ "$2" != full ]; }; then refuse "after --check, only the word full"; fi ;;
+  -*) case "$1" in --build|--record) ;; *) refuse "unknown option $1" ;; esac
+      if [ $# -gt 1 ]; then refuse "nothing goes after $1"; fi ;;
+  *) if [ $# -gt 1 ]; then refuse "one journal at a time"; fi
+     if [ -n "$1" ] && [ ! -f "$1" ]; then refuse "no journal file $1"; fi ;;
+esac
+
 PORT=${PORT:-8240}
 mkdir -p "$B" "$KEPT"
 
