@@ -359,6 +359,19 @@ int main() {
   CHECK(steamErr.x0 >= STEAM_ERROR_X && steamErr.x1 <= 240 - STEAM_ERROR_X + 1 && steamErr.y1 - steamErr.y0 >= 39 && steamErr.y1 - steamErr.y0 <= 42);
   drawSteamTemperature(135.0, false); CHECK(inkIn().count == steam135.count);           // and the number again, ERR is gone
   clearScreen(); CHECK(count(COLOR_BG) == 240 * 240);
+  // the clear skips the corners of the round screen, but no pixel of which a part is within 120 px of the middle
+  for (int i = 0; i < 240 * 240; i++) frameBuffer[i] = COLOR_TEXT;
+  screenTraffic() = {0, 0, 0};
+  clearScreen();
+  int left = 0;
+  for (int y = 0; y < 240; y++) {
+    for (int x = 0; x < 240; x++) {
+      const int dx = x < 120 ? 119 - x : x - 120, dy = y < 120 ? 119 - y : y - 120;   // to the nearest corner of the pixel
+      left += dx * dx + dy * dy < 120 * 120 && frameBuffer[y * 240 + x] != COLOR_BG;
+    }
+  }
+  CHECK(left == 0 && screenTraffic().pixels < 48000);
+  for (int i = 0; i < 240 * 240; i++) frameBuffer[i] = COLOR_BG;   // the corners painted above are the test's, not the firmware's
   // the pressure of that screen: its ink is centered on x 120 for every number, on y 168, under the temperature; far
   // from the ring; a narrower number leaves nothing of the one before
   {

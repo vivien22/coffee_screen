@@ -3,6 +3,7 @@
   and the pictures in DisplayIcons.cpp; this file draws the fields of the screen.
 */
 
+#include <math.h>
 #include <string.h>
 #include "Display.h"
 #include "DisplayText.h"
@@ -92,9 +93,17 @@ void drawTemperature(double value, TextSize size) {
   }
 }
 
-// The whole screen cleared (steaming mode, standby): the number fields are not valid any more.
+// The whole screen cleared before another one is drawn: the number fields are not valid any more. The screen is round, so its corners
+// (a fifth of the pixels of the square) are never seen and are not sent: horizontal bands, each as wide as the circle at its widest row.
+// A short band follows the circle closer but costs one more window; CLEAR_BAND must divide 120, so that no band straddles the middle.
+// For the R4 only: a plain fillScreen() again at the ESP32 port (decided by the user 2026-12-27).
 void clearScreen() {
-  screen().fillScreen(COLOR_BG);
+  static const int16_t CLEAR_BAND = 8, RADIUS = 120;
+  for (int16_t y = 0; y < 2 * RADIUS; y += CLEAR_BAND) {
+    const int16_t dy = y < RADIUS ? RADIUS - y - CLEAR_BAND : y - RADIUS;   // from the middle to the nearest edge of the band
+    const int16_t half = (int16_t)ceilf(sqrtf((float)(RADIUS * RADIUS - dy * dy)));
+    screen().fillRect(RADIUS - half, y, 2 * half, CLEAR_BAND, COLOR_BG);
+  }
   temperatureField.valid = volumeField.valid = durationField.valid = false;
 }
 

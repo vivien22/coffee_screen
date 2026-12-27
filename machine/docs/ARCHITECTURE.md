@@ -322,7 +322,9 @@ Facts about the code as it stands, what the target board changes, then a propose
 - the graph in live drawn by parts, one per pass (`PressureGraph::drawPart()`), so that the regulation of the pump does not wait for a whole one;
 - the times of the ring and of the graph, handed up to `CoffeeMachine` for the line `TASKS` (`takeRingMicros()`, `takeGraphMicros()`);
 - the console budget per pass (`platform/ConsoleOut`), because the USB write of the R4 waits for the host;
-- `platform/` itself: `PlatformRenesas.cpp`, `PinInterrupts.cpp`, `PressureAdcRenesas.cpp`, `I2cBusRenesas.cpp`, `MemoryUseRenesas.cpp`, `nano_r4/wiring_private.h`.
+- `platform/` itself: `PlatformRenesas.cpp`, `PinInterrupts.cpp`, `PressureAdcRenesas.cpp`, `I2cBusRenesas.cpp`, `MemoryUseRenesas.cpp`, `nano_r4/wiring_private.h`;
+- the two shortcuts of the screen, undone at the port, a plain `fillScreen()` again (decided by the user 2026-12-27): `clearScreen()` fills
+  the visible disc only, in bands, and `Screen::pushColor()` refills its buffer by 32-bit words.
 
 **What is already isolated:**
 

@@ -1120,6 +1120,10 @@ entries: add the new one and mark the old one superseded.
 - **Limits that keep the layout valid.** Volume <= 99, pre-infusion <= 50; from 10 s on a tagged duration is drawn in small digits.
 - **Standby.** After 30 min without action: heater off, the welcome picture replaces the screen, the first action only wakes the
   machine, nothing is saved across a reboot.
+- **2026-12-27, asked by the user (the profile screen opens in 76 ms and closes in 147 ms: quicker, without complexity).** A clear between two screens
+  fills the disc only, in bands (`clearScreen()`): the corners of the round screen are a fifth of the pixels and are never seen. The clear of the start
+  (`beginDisplay()`) stays whole, so the corners hold the background from then on. This clear and the fill by 32-bit words of
+  `Screen::pushColor()` are for the R4 only, to be undone at the ESP32 port (plain `fillScreen()` again): decided by the user 2026-12-27.
 
 ## 12. Hardware and measurements
 
