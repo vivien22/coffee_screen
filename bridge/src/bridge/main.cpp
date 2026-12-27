@@ -36,11 +36,13 @@
 #include <esp_flash.h>
 #include <esp_heap_caps.h>
 #include <esp_system.h>
+#include <esp_timer.h>
 #include <time.h>
 
 #include <EventLog.h>
 
 #include "ActionRequest.h"
+#include "BootHistory.h"
 #include "CommandKind.h"
 #include "FastCurve.h"
 #include "FastFiles.h"
@@ -78,9 +80,15 @@ static SemaphoreHandle_t r4WriteLock;   // the web page and the weight task both
 // The last events (Wi-Fi lost and back, Bluetooth errors, USB device gone, restarts), at /log. Kept in the RTC memory that survives a
 // software reset, a crash or the watchdog (not a power loss): what happened just before a restart is still there after it.
 static const size_t EVENT_STORAGE_SIZE = 7216;   // 90 events (the RTC memory of the ESP32-S3 is 8 KB)
+// (declared before eventStorage, so that this one stays where the older firmware had it and its events are still there after the update)
+RTC_NOINIT_ATTR static RunTrace runTrace;
 RTC_NOINIT_ATTR static uint32_t eventStorage[EVENT_STORAGE_SIZE / 4];
 static EventLog events;
 static SemaphoreHandle_t eventLock;
+
+// The causes of the last 20 starts, at the top of /log (BootHistory.h): in NVS and not in LittleFS, because NVS replaces a value in one
+// piece and needs no file system, which may fail to mount and is then formatted
+static BootHistory bootHistory;   // written by setup() only, before the web server
 
 static void logEvent(const char *format, ...) __attribute__((format(printf, 1, 2)));
 static void logEvent(const char *format, ...) {
@@ -1674,10 +1682,58 @@ static void watchEvents() {
   first = false;
 }
 
-// /log : the events, oldest first, with the number of their boot and the uptime of it
+// Adds this start to the list and writes it: one write of the flash per start
+static void recordStart() {
+  const esp_reset_reason_t reason = esp_reset_reason();
+  BootHistory::Entry entry = {};
+  bool frozen;
+  runTrace.take(reason != ESP_RST_POWERON, entry.previousSeconds, frozen);
+  entry.reason = (uint8_t)reason;
+  entry.frozen = reason == ESP_RST_SW && frozen;
+  entry.date = clockSeconds();   // the clock goes on through a software reset or a crash; after a power cut it is not known yet
+  Preferences store;
+  const bool opened = store.begin("boots", false);
+  if (opened) {
+    uint8_t block[sizeof(BootHistory)];   // 1.2 KB of the 8 KB of stack
+    const size_t length = store.getBytesLength("history");
+    if (length == sizeof(block) && store.getBytes("history", block, length) == length) {
+      bootHistory.load(block, length);
+    }
+  }
+  bootHistory.add(entry, BRIDGE_VERSION);
+  if (!opened || store.putBytes("history", &bootHistory, sizeof(bootHistory)) != sizeof(bootHistory)) {
+    logEvent("Flash: the list of the starts could not be saved");
+  }
+  if (opened) {
+    store.end();
+  }
+}
+
+// The list, oldest first
+static void addStarts(String &text) {
+  text += "Last starts (kept in flash, also through a power cut):\n";
+  for (size_t i = 0; i < bootHistory.size(); i++) {
+    const BootHistory::Entry &entry = bootHistory.get(i);
+    char date[24] = "";
+    if (entry.date != 0) {
+      const time_t at = entry.date;
+      struct tm utc;
+      gmtime_r(&at, &utc);
+      strftime(date, sizeof(date), "%Y-%m-%d %H:%M UTC", &utc);
+    }
+    char line[BootHistory::LINE_SIZE];
+    BootHistory::format(line, sizeof(line), entry, resetReasonName((esp_reset_reason_t)entry.reason), date);
+    text += line;
+    text += '\n';
+  }
+  text += '\n';
+}
+
+// /log : the starts, then the events, oldest first, with the number of their boot and the uptime of it
 static void handleLog() {
   String text;
-  text.reserve(7000);
+  text.reserve(10000);
+  addStarts(text);
   xSemaphoreTake(eventLock, portMAX_DELAY);
   char head[112];
   snprintf(head, sizeof(head), "Boot %u, uptime %lu s, %lu events since the log was cleared (%u kept)\n", (unsigned)events.boot(),
@@ -1968,10 +2024,12 @@ static void keepWifi() {
 static void loopWatchTask(void *) {
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(1000));
+    runTrace.running((uint32_t)(esp_timer_get_time() / 1000000));   // not millis(): it goes back to 0 after 49 days
     if (updating || bridgeOtaRunning) {
       loopWatch.alive(millis());
     } else if (loopWatch.frozen(millis())) {
       logEvent("Loop frozen for 60 s (an upload cut?): the bridge restarts");
+      runTrace.frozen = RunTrace::FROZEN;
       ESP.restart();
     }
   }
@@ -1986,6 +2044,7 @@ void setup() {
   consoleRing = static_cast<char *>(psramFound() ? ps_malloc(CONSOLE_SIZE) : malloc(CONSOLE_SIZE));
   const bool kept = events.begin(eventStorage, sizeof(eventStorage));
   logEvent("Boot %u: %s%s", (unsigned)events.boot(), resetReasonName(esp_reset_reason()), kept ? "" : " (log was empty)");
+  recordStart();   // early: a crash later in setup() is then in the list too
   answer = static_cast<char *>(psramFound() ? ps_malloc(ANSWER_SIZE + 1) : malloc(ANSWER_SIZE + 1));
   image = static_cast<uint8_t *>(psramFound() ? ps_malloc(IMAGE_SIZE) : nullptr);   // no PSRAM: no update (too big for the RAM)
   received = static_cast<uint8_t *>(psramFound() ? ps_malloc(IMAGE_SIZE) : nullptr);

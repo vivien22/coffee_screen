@@ -272,7 +272,12 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
     free for the pending R4 image and the copy of the journal, and give way (oldest first) to these and to an APK sent.
   - The journal page served by the bridge draws the coffee selected with its fast curve when there is one (not the page of the phone
     app, nor the one opened from a file).
-- **Event log:** `GET /log` (text, also linked from `/status`): the last 90 events, oldest first, each with its boot number and uptime:
+- **Last starts:** at the top of `GET /log`, the last 20 starts, oldest first, one line each: a start number that goes on counting, the
+  reset reason (a restart of the bridge because its loop was frozen is told apart from an update), how long the run before lasted
+  (`unknown` after a power cut), the date if the clock was still set (after a software restart or a crash), the bridge version. Kept in
+  NVS, apart from the event log: it survives a power cut and no event can push it out. One write per start
+  (`src/bridge/BootHistory.h`, `test/test_boot_history.cpp`).
+- **Event log:** then, in the same page, the last 90 events, oldest first, each with its boot number and uptime:
   Wi-Fi association, IP, disconnections (with the reason, repeats counted), weak signal (< -82 dBm), scale Bluetooth messages (state
   changes, failed connections), USB state of the R4, failed weights, R4 update steps, low memory, and at each boot the reset reason
   (power on, CRASH, watchdog, BROWNOUT...). Kept in RTC memory: it survives a crash or software restart, not a power loss.
