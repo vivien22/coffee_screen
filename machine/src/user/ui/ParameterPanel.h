@@ -32,6 +32,13 @@ class ParameterPanel {
     // The volume (the main parameter) is selected again, from whichever parameter was being set (the values stay as they are)
     void selectVolume();
 
+    // The first parameter of the cycle: the volume, or the one after it with "Manual", which has none
+    void selectFirstParameter();
+
+    // The settings of the profile take their defaults; the parameter selected stays, unless the profile no longer has it (the wait goes
+    // with the pre-infusion)
+    void resetProfile();
+
     // Navigation of the settings mode: `steps` notches (negative: back) from the selected parameter, wrapping around
     // (ParameterEditor::moved()). The selection changes at once, the screen draws it when the turns pause (ScreenController::selectionMoved()).
     void moveSelection(int16_t steps);

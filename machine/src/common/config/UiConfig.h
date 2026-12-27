@@ -28,6 +28,10 @@
 // drawn: its row starts to fade in once the turning has paused this long (ms). 0 or no fades: every parameter is drawn at once.
 #define NAVIGATION_SETTLE_MS       70
 #define SETTINGS_MODE_TIMEOUT_MS 5000UL    // the settings mode is left after this long without any action
+// In that navigation the select button held this long puts the settings of the chosen profile back to their defaults (asked by the user
+// 2026-12-27). The ring fills meanwhile; once it has begun to, letting go does nothing at all: no edit starts.
+#define SETTINGS_RESET_HOLD_MS      3000UL
+#define SETTINGS_RESET_ARC_AFTER_MS ENCODER_HOLD_ARC_AFTER_MS
 
 // ---------- Start / stop button ----------
 // A push button between PIN_START_BUTTON and GND (the internal pull-up is used: no resistor) that only starts and stops the

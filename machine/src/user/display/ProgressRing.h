@@ -53,7 +53,8 @@ class ProgressRing {
     // brightness: the first step of the fade has its pass, and the new part is lit in the next one.
     void showParts(uint8_t count, uint8_t place);
     // The edit: the whole circle faint, lit from 12 o'clock up to the value: "part" of SETTINGS_GAUGE_FULL. From 0 when the edit starts.
-    void showGauge(uint16_t part);
+    // glide false: it is at "part" at once (the hold of the select button, which moves by itself)
+    void showGauge(uint16_t part, bool glide = true);
 
     // The settings mode is left: what is lit (a part, or the gauge) fades out, as the part that is left by a click but down to the background; the
     // faint circle and the dot go at once, with its first step. Whatever wants the ring meanwhile ends the fade: clear(), an arc.

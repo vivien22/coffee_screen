@@ -1226,6 +1226,7 @@ static void handleStatus() {
             "<tr><td><code>g stop</code><td>ends what runs (extraction, flush, warm up, cooldown, calibration); never starts anything"
             "<tr><td><code>g flush</code><td>flush; in the settings mode: edit / validate the value - <b>runs the pump</b>"
             "<tr><td><code>g warm</code><td>warm up of the cup - <b>runs the pump</b>"
+            "<tr><td><code>g defaults</code><td>select button held in the settings mode: the profile takes its default settings"
             "<tr><td><code>g turn 1</code><td>encoder to the right, 1 to 20 detents (<code>g turn -1</code>: to the left)"
             "<tr><td><code>g push</code><td>encoder, short push: tare, choice of the profile"
             "<tr><td><code>g long</code><td>encoder, long push: into the settings mode and out of it"

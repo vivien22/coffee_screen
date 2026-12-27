@@ -448,6 +448,11 @@ void MachineControl::settingsValidated(const Settings &settings) {
   }
 }
 
+void MachineControl::lossReset() {
+  settings_.loss = profileDefaults(settings_.slot()).loss;
+  cup_.setLossMl(settings_.loss);
+}
+
 // A push of the select button outside the settings mode (a double or a long one: warm). Short = flush (or stops the flush / warm up), warm =
 // warm up of the cup. Nothing in the steaming mode and its cooldown.
 void MachineControl::selectPushed(bool warm) {

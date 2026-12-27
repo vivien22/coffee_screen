@@ -3,6 +3,8 @@
 #include "UserInput.h"
 #include "../../common/config/Config.h"
 
+static_assert(SETTINGS_RESET_HOLD_MS < SETTINGS_MODE_TIMEOUT_MS, "the settings mode is not left during the hold (its push is an action)");
+
 UserInput::UserInput() :
   encoder_(PIN_ENCODER_GA, PIN_ENCODER_GB, LONG_PUSH_MS, 0),   // 0: no double push to wait for, a short push is reported at once
   selectButton_(PIN_SELECT_BUTTON),
@@ -32,6 +34,7 @@ void UserInput::poll(UserInputHost &host) {
   pollEncoder(host);
   send(host, USER_ENCODER_HOLD, millis(), (int32_t)encoder_.holdProgressMs());   // (LONG_PUSH_MS at most: 0 once the long push fired)
   pollSelectButton(host);
+  pollResetHold(host);
   pollStartButton(host);
   pollSteamSwitch(host);
 }
@@ -93,7 +96,8 @@ void UserInput::encoderMoved(UserInputHost &host, byte leftSteps, byte rightStep
 //           DOUBLE_PUSH_MS of the release, the flush turns into a warm up (the pump keeps running). A push during a flush or a warm
 //           up stops it, and does nothing else.
 //   settings mode (long push of the encoder): a push starts the edit of the parameter shown, or validates it, at its release. A
-//           second push within DOUBLE_PUSH_MS of that release leaves the mode, like a push of the encoder.
+//           second push within DOUBLE_PUSH_MS of that release leaves the mode, like a push of the encoder. Held in the
+//           navigation: see pollResetHold().
 void UserInput::pollSelectButton(UserInputHost &host) {
   const uint32_t now = millis();
   const ButtonEvent event = selectButton_.update(now);
@@ -113,6 +117,7 @@ void UserInput::pollSelectButton(UserInputHost &host) {
         send(host, USER_SETTINGS_LEAVE, now);   // double push: out of the mode at once, nothing else (no flush)
       } else {
         selectHold_ = SELECT_SETTINGS;
+        selectPushedAt_ = now;
       }
     } else if (second && host.flushRunning()) {
       send(host, USER_SELECT_WARM, now);
@@ -133,7 +138,9 @@ void UserInput::pollSelectButton(UserInputHost &host) {
     }
   } else if (selectHold_ == SELECT_SETTINGS) {   // the release of a short push in the settings mode
     selectHold_ = SELECT_NOTHING;
-    if (settingsMode_) {
+    if (resetPart_ > 0) {
+      send(host, USER_ACTIVITY, now);   // the hold was given up: neither the defaults nor an edit
+    } else if (settingsMode_) {
       send(host, USER_SELECT_SHORT, now);
       selectClicked_ = true;   // a second push may follow
       selectReleasedAt_ = now;
@@ -144,6 +151,23 @@ void UserInput::pollSelectButton(UserInputHost &host) {
     selectHold_ = SELECT_NOTHING;
     selectClicked_ = true;
     selectReleasedAt_ = now;
+  }
+}
+
+// The select button held in the navigation of the settings mode. Whatever ends the mode (start button, steam switch) ends it too.
+void UserInput::pollResetHold(UserInputHost &host) {
+  resetPart_ = 0;
+  if (selectHold_ != SELECT_SETTINGS || !settingsMode_ || settingsEditing_) {
+    return;
+  }
+
+  const uint32_t now = millis();
+  const uint32_t held = now - selectPushedAt_;
+  if (held >= SETTINGS_RESET_HOLD_MS) {
+    selectHold_ = SELECT_NOTHING;   // its release does nothing
+    send(host, USER_SETTINGS_RESET, now);
+  } else if (held >= SETTINGS_RESET_ARC_AFTER_MS) {
+    resetPart_ = 1 + (held - SETTINGS_RESET_ARC_AFTER_MS) * (SETTINGS_GAUGE_FULL - 1) / (SETTINGS_RESET_HOLD_MS - SETTINGS_RESET_ARC_AFTER_MS);
   }
 }
 
@@ -201,6 +225,7 @@ void UserInput::pollRemote(UserInputHost &host) {
     case REMOTE_STOP:      send(host, USER_STOP, millis());                  break;
     case REMOTE_FLUSH:     selectPushed(host, USER_SELECT_SHORT);            break;
     case REMOTE_WARM:      selectPushed(host, USER_SELECT_WARM);             break;
+    case REMOTE_DEFAULTS:  selectPushed(host, settingsMode_ && !settingsEditing_ ? USER_SETTINGS_RESET : USER_ACTIVITY); break;
     case REMOTE_PUSH:      encoderMoved(host, 0, 0, PUSH_SHORT);             break;
     case REMOTE_LONG:      encoderMoved(host, 0, 0, PUSH_LONG);              break;
     case REMOTE_STEAM_ON:  send(host, USER_STEAM_ON, millis());              break;

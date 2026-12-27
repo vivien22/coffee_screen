@@ -332,7 +332,9 @@ void ScreenFeed::showStatus(const MachineSnapshot &s) {
   screen_.showHeaterState(s.heaterOn);
   screen_.setSettingsMode(input_.settingsMode());
   if (input_.settingsMode()) {   // the ring: where the parameter is among those of the mode, or its value while it is set
-    if (input_.editing()) {
+    if (input_.resetPart() > 0 && !s.settlePending) {   // the hold that gives the defaults back (UserInterface::resetProfile())
+      screen_.showSettingsGauge(input_.resetPart(), false);
+    } else if (input_.editing()) {
       screen_.showSettingsGauge(editor_.gaugePart());
     } else {
       screen_.showSettingsParts(editor_.cycleCount(), editor_.cyclePlace());

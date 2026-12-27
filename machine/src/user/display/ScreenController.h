@@ -105,6 +105,8 @@ class ScreenController {
     // the row being set is shown), parameterAdjusted(adjusted) after it when the value changed (its field shows the new value at once).
     void prepareAdjust();
     void parameterAdjusted(ActiveParameter adjusted);
+    // All the values of the profile changed in the editor (after prepareAdjust()): the new ones at once, on every row
+    void profileReset();
 
 
     // ----- Machine state to show -----
@@ -129,7 +131,7 @@ class ScreenController {
     // What the ring shows in the mode, one or the other on every pass (see ProgressRing). The navigation: "count" parameters, the one
     // reached at "place" (from 0). The edit: where the value is between its limits, a part of SETTINGS_GAUGE_FULL. The gauge glides.
     void showSettingsParts(uint8_t count, uint8_t place) { ring_.showParts(count, place); }
-    void showSettingsGauge(uint16_t part) { ring_.showGauge(part); }
+    void showSettingsGauge(uint16_t part, bool glide = true) { ring_.showGauge(part, glide); }
     bool live() const { return live_; }   // read by the tests only
     void showExtractionStarted(bool keepArc = false);   // keepArc: a warm up that goes on from a flush
     // What an extraction, a wait or a warm up has counted is in tenths, "36.5 ml" (or "36.4 g", see showVolumeInGrams()); its final value too

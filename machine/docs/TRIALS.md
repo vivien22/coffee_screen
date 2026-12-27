@@ -23,7 +23,7 @@ Longest pass of the loop with the pump on: 44 ms in the extraction (5 passes of 
 
 ## On the simulator
 
-The 32 scripted trials pass (`--trials`). Tried besides, by hand:
+The 33 scripted trials pass (`--trials`). Tried besides, by hand:
 
 - the progress arc never goes back, stands still in WAIT and closes to the top (Ascaso and Adaptive with and without the scale, Bloom with it);
 - Flat follows the encoder from 1 to 9 bar and stops at both limits; Adaptive ignores it;
@@ -40,6 +40,8 @@ The 32 scripted trials pass (`--trials`). Tried besides, by hand:
 - A flush with the blind basket still in place: at 100 % the pump may reach the 12 bar of the overpressure safety, which only a restart clears.
 - The cleaning program, with the blind basket: the time to reach 9 bar, the pressure held and the water that goes through the OPV, the release by the valve; then
   without the basket ("No basket" expected after 10 s: the pressure of the open grouphead must stay under the 5 bar of `UTILITY_PRESSURE_BAR`); then with the tank empty.
+- The select button held 3 s in the settings mode (defaults of the profile): the look of the ring that fills, and whether an ordinary push is sometimes long enough
+  (150 ms after its debounce) to show it, which starts no edit. The values can be put back from the console.
 - By hand and by eye: the encoder itself (the line `g` does not go through it), the edge of the screen when it changes.
 
 A script that sends these lines must read each answer: in standby the first gesture only wakes, so the next line is judged on a machine at rest. That day a

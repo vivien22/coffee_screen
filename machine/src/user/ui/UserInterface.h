@@ -86,6 +86,7 @@ class UserInterface : private UserInputHost {
     void leaveSettingsMode();         // long push of the encoder, or timeout
     void endSettingsMode();           // the mode ends, for the gestures and on the screen
     void navigateSettings(int16_t steps);   // settings mode, navigation: a turn goes to the next / previous parameter (wraps around)
+    void resetProfile();              // settings mode, navigation, select button held: the defaults of the profile
     void toggleEdit();                // settings mode, push of the select button: navigation -> edit of the parameter shown -> validated, navigation
     bool validateParameter();         // the parameter edited is validated (CAL applied, settings saved); false: CAL went back to the volume
     void adjustActiveParameter(int16_t delta);   // a turn anywhere but in the navigation

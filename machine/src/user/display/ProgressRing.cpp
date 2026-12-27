@@ -188,7 +188,7 @@ void ProgressRing::showParts(uint8_t count, uint8_t place) {
   place_ = place;
 }
 
-void ProgressRing::showGauge(uint16_t part) {
+void ProgressRing::showGauge(uint16_t part, bool glide) {
   const uint8_t slices = ((uint32_t)part * ARC_SEGMENTS + SETTINGS_GAUGE_FULL / 2) / SETTINGS_GAUGE_FULL;
   if (!gaugeWanted_) {
     gaugeWanted_ = true;
@@ -198,7 +198,7 @@ void ProgressRing::showGauge(uint16_t part) {
   if (slices != gauge_.target) {
     gauge_.target = slices;
     gauge_.from = gauge_.slices;
-    gauge_.start = millis();
+    gauge_.start = millis() - (glide ? 0 : SETTINGS_RING_GLIDE_MS);
   }
 }
 

@@ -134,6 +134,7 @@ struct ModelControl : MachineRequests {
   void wake() override { s.standby = false; }
   void tareAsked() override {}
   void settingsValidated(const Settings &) override {}
+  void lossReset() override { s.settingsLossMl = DEFAULT_LOSS_ML; }
   void cupWeightEntered(uint8_t, bool) override { s.calOffered = false; }
 
   void startPushed() override {
@@ -535,7 +536,7 @@ struct Walk {
     } else if (what < 5) {
       push(PIN_SELECT_BUTTON, 60);
     } else if (what < 6) {
-      push(PIN_SELECT_BUTTON, 900);          // warm up
+      push(PIN_SELECT_BUTTON, settingsModeOn(screen) && below(2) ? SETTINGS_RESET_HOLD_MS + 200 : 900);   // the defaults; warm up, or a hold given up
     } else if (what < 10) {
       // In or out of the settings mode, or both; sometimes with a turn right behind, during the fade of the ring
       const unsigned long held = LONG_PUSH_MS + 20 + below(80);

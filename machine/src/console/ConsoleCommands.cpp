@@ -280,6 +280,7 @@ static const GestureLine GESTURE_LINES[] = {
   {" stop",    REMOTE_STOP},
   {" flush",   REMOTE_FLUSH},
   {" warm",    REMOTE_WARM},
+  {" defaults", REMOTE_DEFAULTS},
   {" push",    REMOTE_PUSH},
   {" long",    REMOTE_LONG},
   {" steam 1", REMOTE_STEAM_ON},
@@ -320,8 +321,8 @@ void ConsoleCommands::handleGestureLine(const char *line) {
     gesture = REMOTE_TURN;
   }
   if (gesture == REMOTE_NONE) {
-    char error[96];
-    snprintf(error, sizeof(error), "ERR syntax: g start|stop|flush|warm|push|long|turn <1 to %d, - = left>|steam 1|0", GESTURE_TURN_MAX);
+    char error[104];
+    snprintf(error, sizeof(error), "ERR syntax: g start|stop|flush|warm|defaults|push|long|turn <1 to %d, - = left>|steam 1|0", GESTURE_TURN_MAX);
     consolePrintln((const char *)error);
     return;
   }
@@ -401,6 +402,13 @@ void ConsoleCommands::sayGesture() {
         return;
       }
       break;   // the select button in the settings mode: an edit starts or is validated
+
+    case REMOTE_DEFAULTS:
+      if (before_ == DOING_SETTINGS) {
+        answer(m_.snapshot.settlePending ? "ERR last drops counted: " : "OK defaults: ", text);
+        return;
+      }
+      break;
 
     default:
       break;

@@ -71,6 +71,9 @@ void UserInterface::userEvent(const UserEvent &event) {
     case USER_SELECT_SHORT:
       handlePush(PUSH_SHORT);
       break;
+    case USER_SETTINGS_RESET:
+      resetProfile();
+      break;
     case USER_SELECT_WARM:
       handlePush(PUSH_LONG);   // (a double push does the same)
       break;
@@ -185,10 +188,7 @@ void UserInterface::toggleSettingsMode() {
     leaveSettingsMode();
   } else if (atRest() && !editor_.utility()) {
     input_.enterSettingsMode();   // the navigation: the volume is shown
-    panel_.selectVolume();
-    if (!editor_.volumeAvailable()) {
-      panel_.selectNextParameter();   // "Manual" has no volume to set: the first parameter it has
-    }
+    panel_.selectFirstParameter();
     feed_.endResult(snapshot_);   // the mode looks the same over a result as from the rest screen (asked by the user 2026-12-24)
   }
 }
@@ -310,6 +310,19 @@ void UserInterface::toggleEdit() {
   if (validateParameter() && editor_.active() == PARAMETER_CALIBRATION) {
     panel_.selectVolume();   // the weight was not changed: CAL has left the list, the volume is shown
   }
+}
+
+// Settings mode, navigation: all the settings of the chosen profile take their defaults (asked by the user 2026-12-27). Validated at once, as
+// at the push that ends an edit: the loss is the control's, the draft would take the old one back from the snapshot. Not while the last
+// drops are counted (ScreenFeed shows no hold then): that cup is counted with the loss it began with.
+void UserInterface::resetProfile() {
+  if (!atRest() || snapshot_.settlePending) {
+    return;
+  }
+  withdrawCalibration();   // its estimate was made with the old loss
+  panel_.resetProfile();
+  requests_.lossReset();
+  validateDraft();
 }
 
 // The parameter being edited is validated: written (only if it changed) and applied; the weight entered in CAL corrects the loss, used by the

@@ -24,6 +24,23 @@ void ParameterPanel::selectVolume() {
   }
 }
 
+void ParameterPanel::selectFirstParameter() {
+  selectVolume();
+  if (!editor_.volumeAvailable()) {
+    selectNextParameter();
+  }
+}
+
+void ParameterPanel::resetProfile() {
+  screen_.settleNavigation();
+  screen_.prepareAdjust();
+  editor_.resetProfile();
+  screen_.profileReset();
+  if (!editor_.activeAvailable()) {
+    selectFirstParameter();
+  }
+}
+
 void ParameterPanel::moveSelection(int16_t steps) {
   const ActiveParameter target = editor_.moved(editor_.active(), steps);
   if (target == editor_.active()) {

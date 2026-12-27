@@ -106,6 +106,7 @@ class Queue : public MachineRequests {
     void pressureTurned(int16_t steps) override { send([=] { control_.pressureTurned(steps); }); }
     void steamSwitched(bool closed) override { send([=] { control_.steamSwitched(closed); }); }
     void settingsValidated(const Settings &settings) override { const Settings copy = settings; send([=] { control_.settingsValidated(copy); }); }
+    void lossReset() override { send([=] { control_.lossReset(); }); }
     void cupWeightEntered(uint8_t grams, bool changed) override { send([=] { control_.cupWeightEntered(grams, changed); }); }
 
   private:

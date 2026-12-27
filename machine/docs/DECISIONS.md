@@ -177,6 +177,13 @@ entries: add the new one and mark the old one superseded.
   parameter had been selected. Accepted with it: a flush after the mode does not bring the result back, and a turn to the left starts from
   the last coffee. Only the screen changes: the count of the last drops, the journal, the learning and CAL go on.
 
+- **2026-12-27, asked by the user: the select button held 3 s in the navigation of the settings mode puts the settings of the chosen profile back to their
+  defaults.** All of them (with the loss, and the duration of "Time"), from the same source as a blank record (`profileDefaults()`); not the other profiles, warm, flush, the
+  settings of the machine, what is learned nor the journal. The ring fills during the hold; once it shows, letting go changes nothing and starts no edit. In the edit the button keeps its behaviour.
+- **2026-12-27, choices of the assistant for that hold.** It is validated at once, as the push that ends an edit, not at the exit of the mode: the loss belongs to the
+  control, which gives it back to the draft at every pass (`MachineRequests::lossReset()`). Every exit validates anyway: there was no way to cancel. CAL is withdrawn, its estimate being
+  made with the old loss. Nothing while the last drops are counted: that cup keeps the loss it began with. The ring is the gauge of the edit, without its glide.
+
 ## 2. Profiles and the profile screen
 
 - **2026-12-06, decided by the user.** Profiles in the GaggiMate JSON format are built in (`docs/profiles/*.json`, converted by

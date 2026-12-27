@@ -143,6 +143,13 @@ bool ParameterEditor::adjust(int16_t delta, bool steaming) {
   return true;
 }
 
+void ParameterEditor::resetProfile() {
+  settings_.apply(profileDefaults(settings_.slot()));
+  if (timed()) {
+    settings_.timeSeconds = profileTimeSeconds();
+  }
+}
+
 void ParameterEditor::offerCalibration(uint16_t estimateMl) {
   calibrationAvailable_ = true;
   calibrationValue_ = calibrationStart_ = estimateMl;

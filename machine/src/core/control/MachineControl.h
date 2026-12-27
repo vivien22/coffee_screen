@@ -86,6 +86,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void pressureTurned(int16_t steps) override { extraction_.turnPressure(steps, millis()); }
     void steamSwitched(bool closed) override;
     void settingsValidated(const Settings &settings) override;   // the draft becomes the settings in force (but their losses)
+    void lossReset() override;
     void cupWeightEntered(uint8_t grams, bool changed) override;   // CAL: the weight goes to the journal (if changed), the loss (or barloss: learning_) is corrected
 
     // ----- What the serial console asks (ConsoleRequests, sent by console/ConsoleCommands) -----

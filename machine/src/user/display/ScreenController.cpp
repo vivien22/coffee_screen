@@ -515,6 +515,15 @@ void ScreenController::parameterAdjusted(ActiveParameter active) {
   dirty_ |= dirtyOfSetting(active);
 }
 
+void ScreenController::profileReset() {
+  setVolume(draft_->readyVolume());
+  durationShown_ = draft_->readyDuration();
+  if (shown_ == PARAMETER_TEMPERATURE) {
+    temperatureShown_ = settings().temperature;
+  }
+  dirty_ |= DIRTY_ALL_VALUES;
+}
+
 int16_t ScreenController::profileTurn(int16_t delta) {
   if (!profile_.turned(delta)) {
     return NO_PROFILE;

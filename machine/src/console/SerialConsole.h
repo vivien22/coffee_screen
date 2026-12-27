@@ -43,7 +43,7 @@
         "open": the valve OPEN instead, no portafilter, the container on the scale under the grouphead.
         The console only collects the line, the machine answers with lines "CAL ..."
 
-    g   a gesture of the user (ConsoleCommands.h), a LINE: "g start", "g stop", "g flush", "g warm", "g turn <-20..20>", "g push", "g long",
+    g   a gesture of the user (ConsoleCommands.h), a LINE: "g start", "g stop", "g flush", "g warm", "g defaults", "g turn <-20..20>", "g push", "g long",
         "g steam 1|0". It RUNS THE PUMP: only an exact line acts, that began at the start of a line and did not stay unfinished for
         GESTURE_LINE_MS. The console only collects it (takeGestureLine()), the machine answers "OK ..." or "ERR ..."
 

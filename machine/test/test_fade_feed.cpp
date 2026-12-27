@@ -86,6 +86,7 @@ struct FedInterface : MachineRequests {
   void pressureTurned(int16_t) override {}
   void steamSwitched(bool) override {}
   void settingsValidated(const Settings &) override {}
+  void lossReset() override {}
   void cupWeightEntered(uint8_t, bool) override {}
 };
 

@@ -244,6 +244,8 @@ In the settings mode the same ring says where the user is (2026-12-23), and it a
   goes from 85 to 100 °C. The cream dot of the progress arc sits at the tip of the gauge and follows its glide, up and down; at the lowest
   value the gauge is empty and has no dot, at the highest one the dot is at 12 o'clock.
 
+- **The hold of the select button** (3 s, navigation only): the same faint circle and lit arc as the gauge, filled by the time held.
+
 The parts appear **at once**: at the entry, over the ring filled by the hold of the encoder, at each click of the navigation (two parts
 change) and when an edit ends. The part that is left **fades out**, from lit to faint in `SETTINGS_RING_FADE_MS` (300 ms, fast
 first, slow at the end; the last steps, too small to be seen, are left out: it is over at 180 ms). Its first step is drawn first, and the part reached is lit in
@@ -273,6 +275,7 @@ draws only those that change.
 | **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs, and not with ["Clean"](#the-cleaning-program), which has no settings) in **navigation**, on the volume: its parameter is shown in large digits. While the encoder is held, the progress arc appears after 150 ms, empty, and is full at the 800 ms (gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. The filled ring then turns into the [ring of the settings mode](#the-ring-of-the-settings-mode), which says that the mode is on (the navigation otherwise looks like the ready screen) |
 | **Turn** in the settings mode (navigation) | Goes to the next / previous parameter, wrapping around (one notch back from the volume is the temperature); same list and availability as below (CAL only after an extraction, "Time" and "Manual" have their own lists). A quick turn selects at once but only the parameter finally reached is drawn: `NAVIGATION_SETTLE_MS` (70 ms) after the last notch the row that is left goes small, then the row reached fades in |
 | **Push** of the select button in the settings mode (navigation) | Starts the **edit** of the parameter shown, at the release: the ring becomes the gauge of its value, its row stays as it is, large and steady (it does not blink), and a turn changes the value; no flush, no warm up |
+| **Select button held 3 s** in the settings mode (navigation) | Puts **all the settings of the chosen profile back to their defaults**: temperature, volume, pre-infusion (volume, wait, pump, timeout), flow limit, pressure, loss, and the duration of "Time". After 150 ms the ring fills, with its dot, and is full at 3 s. Let go before: nothing changes, no edit starts, the ring of the navigation comes back. After it the mode stays open on the same parameter (on the first one if the profile no longer has it: the wait goes with the pre-infusion), CAL is withdrawn, and the release does nothing. Not touched: the other profiles, warm, flush, the settings of the machine, what is learned (stop delay, loss from 1 bar, first drop), the journal. The start button, the steam switch or the end of the mode cancels the hold. While the last drops of a coffee are counted it does nothing and shows nothing |
 | **Push** of the select button in the edit | Validates the parameter (saved and applied as always; CAL is applied and goes back to the volume) and goes back to the navigation, on the same parameter |
 | **Push** of the encoder in the settings mode (short or long), **double push** of the select button (second push within 350 ms of the release; the first one starts or validates an edit as usual), 5 s without any action (a hold counts as an action), the start button or the steam switch | Back to the normal mode, volume selected; what was being edited is kept (CAL validated) |
 
@@ -307,6 +310,7 @@ OK extraction
 | `g stop` | the same button | ends what runs: extraction, paused extraction (the button would resume it), flush, warm up, cooldown, calibration. It can start nothing: sent twice or just after the end, it does nothing |
 | `g flush` | select button, short push | starts a flush. Refused when something runs (`g stop` stops it). In the settings mode: starts the edit of the parameter, or validates it |
 | `g warm` | select button, long push | starts a warm up; a flush that runs becomes one. Refused when anything else runs, in the settings mode, and with "Clean" |
+| `g defaults` | select button held 3 s in the settings mode | the settings of the chosen profile take their defaults, at once: `OK defaults: settings volume 40`. Only in the navigation of the settings mode (after `g long`); elsewhere nothing: `ERR nothing changed: ...` |
 | `g turn <n>` | encoder, 1 to 20 detents | to the right, `-` to the left; one detent per pass, so that each sees what the one before did, as by hand. The first one to the right at rest opens the profile screen without changing the profile |
 | `g push` | encoder, short push | tare, choice of the profile, end of the settings mode or of the past coffees |
 | `g long` | encoder, long push | into the settings mode and out of it; nothing on the profile screen |
@@ -1868,6 +1872,7 @@ and its dot `test_arc_progress` (at the tip at every step, the ring drawn step b
 overpressure) and `test_machine_arc_bare` is the same without the pressure transducer;
 `test_machine_clean` runs the cleaning program on the whole machine (its five cycles, what it must not keep, the basket forgotten, the tank empty, the choice that goes);
 `test_machine_flush` follows the water of a flush on the screen (from rest, over a result, into a warm up, with the scale);
+`test_machine_reset` holds the select button in the settings mode (given up, to its end, cut by a start or by the steam; what goes back to the defaults and what stays);
 `test_machine_gestures` makes the gestures of the console line `g` in every state of the machine, and sends it noise;
 the whole interface in random walks `test_screen_walk` (the ring, the graph, the settings mode and what runs, mixed), and the ring of the settings mode `test_settings_ring` (the parts and the gap for every count, the gauge of every parameter, the time of
 its glide, the fade out of the part that is left, the whole ring never in the same pass as the rows, and the ring drawn step by step equal to a fresh one).

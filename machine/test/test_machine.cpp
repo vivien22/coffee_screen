@@ -3331,6 +3331,7 @@ struct RequestLog : MachineRequests {
   void pressureTurned(int16_t steps) override { char s[24]; snprintf(s,24,"bar%+d ",steps); log+=s; }
   void steamSwitched(bool closed) override { log+=closed?"steam ":"steamoff "; }
   void settingsValidated(const Settings &settings) override { log+="settings "; last=settings; }
+  void lossReset() override { log+="loss "; }
   void cupWeightEntered(uint8_t grams, bool changed) override { char s[24]; snprintf(s,24,"cup%d%s ",grams,changed?"!":""); log+=s; }
   std::string take(){ std::string r=log; log.clear(); return r; }
 };

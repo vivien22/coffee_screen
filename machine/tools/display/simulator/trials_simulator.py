@@ -905,6 +905,45 @@ def flush_shows_its_water(sim, images):
     return "the number moves (%d and %d pictures of it), always in ml; the target is back after it" % tuple(seen_ml)
 
 
+# The select button held in the settings mode gives the defaults of the profile back, and of this one only; let go before, it does nothing
+def held_for_the_defaults(sim, images):
+    fresh(sim, "s @%d volume 33" % BLOOM)
+    slots = [int(slot) for slot in re.findall(r"^PROFILE (\d)", sim.ask("s"), re.M)]
+    standard = sim.settings()
+    others = {slot: sim.settings(slot) for slot in slots if slot != 0}
+    changed = {"temp": 90, "volume": 55, "preml": 7, "prewait": 4, "loss": 12}
+    for name, value in changed.items():
+        sim.ask("s %s %d" % (name, value))
+    check(all(sim.settings()[name] == value != standard[name] for name, value in changed.items()), "the settings are not changed")
+
+    sim.do("encoder long")
+    sim.go(2500)
+    parts = lit_parts(raw_pixels(sim.raw_frame()))
+    check(len(parts) == 1, "the ring of the navigation: %s" % parts)
+    sim.do("select down")
+    sim.go(1600)
+    half = lit_parts(raw_pixels(sim.raw_frame()))
+    sim.do("select up")
+    sim.go(1000)
+    check(PARTS // 2 - 1 <= len(half) <= PARTS // 2 + 1, "half way the ring has %s" % half)
+    check(lit_parts(raw_pixels(sim.raw_frame())) == parts, "the ring of the navigation is not back")
+    sim.ask("g push")
+    check(sim.settings()["volume"] == 55, "a hold given up has changed something")
+
+    sim.do("encoder long")
+    sim.go(1500)
+    sim.do("select down")
+    sim.go(3000 + 300)
+    now = sim.settings()
+    sim.do("select up")
+    sim.go(1000)
+    check(now == standard, "not the defaults: %s" % {name: now[name] for name in now if now[name] != standard[name]})
+    check("settings mode" in sim.ask("g warm"), "the mode is left")
+    check({slot: sim.settings(slot) for slot in others} == others, "another profile has changed")
+    check(not sim.go(0)["pump"], "the pump runs")
+    return "half way the ring has %d parts of %d and nothing changes; at 3 s the settings of the profile are the defaults, those of the others stay" % (len(half), PARTS)
+
+
 # The programme "Clean" as the user runs it: with detergent, then with clear water; then the blind basket forgotten. A puck that lets nothing through
 # is the blind basket (its first 40 ml fill it: more than the real one takes)
 def clean_twice(sim, images):
@@ -1091,7 +1130,7 @@ TRIALS = [
     ("new", adaptive_holds_the_flow),
     ("new", flat_turned),
     ("2.5", curves_kept), ("new", tail_of_the_graph), ("new", settings_end_the_result), ("3.1", quick_turn), ("3.2", quick_exit), ("3.3", recall_with_the_scale), ("3.4", recall_without_the_scale),
-    ("new", recall_of_the_complete_coffees), ("new", clean_twice), ("new", flush_shows_its_water),
+    ("new", recall_of_the_complete_coffees), ("new", clean_twice), ("new", flush_shows_its_water), ("new", held_for_the_defaults),
     ("3.5", err), ("3.6", power_up), ("4.1", right_profile), ("old", auto_preinfusion), ("old", bloom), ("old", first_drop),
     ("old", cup_moved), ("old", cup_lifted_after_the_stop), ("old", level_sensor),
 ]

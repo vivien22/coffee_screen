@@ -40,6 +40,7 @@ enum UserEventType : uint8_t {
   USER_NAVIGATE,           // a turn in the settings mode, navigation: value = steps to the next / previous parameter
   USER_PARAMETER_STEP,     // a turn anywhere else (edit, profile choice, the temperature...): value = the change
   USER_SELECT_SHORT,       // push of the select button: flush (or its stop); in the settings mode, at the release: edit / validate
+  USER_SETTINGS_RESET,     // the select button held SETTINGS_RESET_HOLD_MS in the navigation: the profile takes its defaults
   USER_SELECT_WARM,        // double or long push of the select button over a flush: it becomes a warm up
   USER_START,              // push of the start / stop button
   USER_STOP,               // the console only: ends what runs, never starts anything (the button is a toggle)
@@ -83,9 +84,11 @@ class UserInput {
     // The settings mode (no flush, no warm up in it): a turn navigates, the select button edits (editing())
     bool settingsMode() const { return settingsMode_; }
     bool editing() const { return settingsEditing_; }   // the parameter shown is being edited (the ring is its gauge, a turn changes it)
-    void enterSettingsMode() { settingsMode_ = true; settingsEditing_ = false; }   // in navigation
+    void enterSettingsMode() { settingsMode_ = true; settingsEditing_ = false; selectHold_ = SELECT_NOTHING; }   // in navigation
     void endSettingsMode() { settingsMode_ = false; settingsEditing_ = false; }
     void setEditing(bool editing) { settingsEditing_ = editing; }
+    // The hold that puts the profile back to its defaults, as a part of SETTINGS_GAUGE_FULL: 0 = nothing to show
+    uint16_t resetPart() const { return resetPart_; }
     // SETTINGS_MODE_TIMEOUT_MS without any action: the mode is to be left
     bool settingsTimedOut(uint32_t now, uint32_t lastActivityAt) const;
 
@@ -96,6 +99,7 @@ class UserInput {
     void selectPushed(UserInputHost &host, UserEventType event);
     void pollRemote(UserInputHost &host);         // the gesture of the console
     void pollSelectButton(UserInputHost &host);   // flush, warm up, edit / validate in the settings mode (see the .cpp)
+    void pollResetHold(UserInputHost &host);
     void pollStartButton(UserInputHost &host);
     void pollSteamSwitch(UserInputHost &host);
     static void send(UserInputHost &host, UserEventType type, uint32_t at, int32_t value = 0);
@@ -107,6 +111,8 @@ class UserInput {
     // What the push of the select button that is going on may still do (at LONG_PUSH_MS or at its release)
     enum SelectHold : uint8_t { SELECT_NOTHING, SELECT_FLUSH, SELECT_SETTINGS };
     SelectHold selectHold_ = SELECT_NOTHING;
+    uint32_t selectPushedAt_ = 0;       // (of SELECT_SETTINGS)
+    uint16_t resetPart_ = 0;
     bool selectClicked_ = false;        // a push that a second one may follow (flush, settings mode) was released at selectReleasedAt_
     uint32_t selectReleasedAt_ = 0;
     RemoteGesture remote_ = REMOTE_NONE;   // the gesture of the console that is to be made...

@@ -33,6 +33,7 @@ class ParameterEditor final : public DraftView {
     void replace(const Settings &settings) { settings_ = settings; }
     void select(ActiveParameter parameter) { active_ = parameter; }
     const char *activeName() const;   // the parameter selected, by its name on the console (RemoteSettings.cpp; "cal" is not in that list)
+    bool activeAvailable() const { return available(active_); }
     bool volumeAvailable() const { return available(PARAMETER_VOLUME); }   // not with "Manual"
 
     // The parameter after the selected one in the cycle of the parameters, skipping CAL when there is none:
@@ -57,6 +58,9 @@ class ParameterEditor final : public DraftView {
     // PREINFUSION_WAIT_MAX_SECONDS, FLUSH_MAX_SECONDS, BREWING_TEMPERATURE_MAX...). steaming: the temperature is the
     // steaming one. Returns true if the value changed. With the "Manual" profile the volume is not a target: it does not change.
     bool adjust(int16_t delta, bool steaming);
+
+    // The settings of the profile chosen take their defaults, those of a profile never written (and the duration of "Time", kept apart)
+    void resetProfile();
 
     // The profile chosen at rest (ParameterPanel::selectProfile): a coffee, or a utility OVER a coffee, which stays the one of the settings
     void setProfile(int16_t profile) {

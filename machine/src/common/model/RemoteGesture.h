@@ -17,6 +17,7 @@ enum RemoteGesture : uint8_t {
   REMOTE_STOP,        // ...and to stop only: it can start nothing, whatever the machine does when it arrives
   REMOTE_FLUSH,       // short push of the select button
   REMOTE_WARM,        // long push of the select button
+  REMOTE_DEFAULTS,    // the select button held in the settings mode: the profile takes its defaults
   REMOTE_TURN,        // detents of the encoder
   REMOTE_PUSH,        // short push of the encoder
   REMOTE_LONG,        // long push of the encoder
