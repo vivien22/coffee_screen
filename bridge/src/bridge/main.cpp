@@ -1189,7 +1189,7 @@ static void handleStatus() {
             "<p><a href=/journal>The journal as text</a> | <a href=/log>The event log of the bridge</a> | <a href=/memory>Its memory</a></p></section>");
 
   // The console of the R4 (at the bottom): one line to /send, the answer under it (the last lines stay, the up arrow gives back the previous line)
-  page += F("<section><h2>Console of the Nano R4</h2><form id=cf><input id=ci size=30 maxlength=39 autocomplete=off placeholder='b, d, e, p, c zero...'> "
+  page += F("<section><h2>Console of the Nano R4</h2><form id=cf><input id=ci size=30 maxlength=39 autocomplete=off placeholder='b, p, c zero, g stop...'> "
             "<button>Send</button> <button type=button onclick=\"co.textContent=''\">Clear</button></form>"
             "<pre id=co style='background:#111;color:#ddd;padding:6px;max-height:50vh;overflow:auto;white-space:pre-wrap'></pre><script>"
             "var cf=document.getElementById('cf'),ci=document.getElementById('ci'),co=document.getElementById('co'),h=[],k=0,next=null,busy=false;"
@@ -1222,6 +1222,15 @@ static void handleStatus() {
             "<tr><td><code>c stop</code><td>stops the calibration"
             "<tr><td><code>d</code><td>pump dimmer: I2C, frequency, level, errors"
             "<tr><td><code>e</code><td>encoder push counters (then reset)"
+            "<tr><td><code>g start</code><td>start button: starts an extraction, or resumes a paused one; never stops - <b>runs the pump</b>"
+            "<tr><td><code>g stop</code><td>ends what runs (extraction, flush, warm up, cooldown, calibration); never starts anything"
+            "<tr><td><code>g flush</code><td>flush; in the settings mode: edit / validate the value - <b>runs the pump</b>"
+            "<tr><td><code>g warm</code><td>warm up of the cup - <b>runs the pump</b>"
+            "<tr><td><code>g turn 1</code><td>encoder to the right, 1 to 20 detents (<code>g turn -1</code>: to the left)"
+            "<tr><td><code>g push</code><td>encoder, short push: tare, choice of the profile"
+            "<tr><td><code>g long</code><td>encoder, long push: into the settings mode and out of it"
+            "<tr><td><code>g steam 1</code><td>steam switch closed: the steaming mode - <b>heats the boiler</b>"
+            "<tr><td><code>g steam 0</code><td>steam switch open: out of it, through the cooldown - <b>runs the pump</b>"
             "<tr><td><code>j</code><td>the journal with its curves (long), until END"
             "<tr><td><code>l</code><td>water level of the tank: sensor, level, distance"
             "<tr><td><code>o 0</code><td>close the valve"
