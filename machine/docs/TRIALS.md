@@ -1,0 +1,43 @@
+# Trials of 2026-12-27
+
+What was tried of the functions added since 2026-12-24, and what is left. Firmware of the machine: R4 `5ecbea7`, bridge `b1b7366`.
+
+- **Machine:** the real one, driven by the console line `g` through the bridge. Boiler off, no coffee, no scale.
+- **Simulator:** the real firmware on a PC (`tools/display/simulator.sh`). The logic is proved; the hardware, the real puck and the look on the glass are not.
+
+## On the machine
+
+| Trial | Result |
+|---|---|
+| `g start`, Adaptive without coffee | ok: stopped by itself on the target after 28 s, 98 ml in; journal and `/fast` complete (303 samples, 88 to 112 ms apart, none missing) |
+| `g flush` to its end | ok: pump at 100 %, stopped by itself (set to 5 s) |
+| `g warm`, 80 ml | **not finished:** no-water error after about 30 s. The In sensor counted less than 2 ml in 5 s: the safety did its part. Most likely an empty tank, to be checked, then tried again |
+| `g flush` during a warm up | ok: refused, `ERR busy: warm up` |
+| `g stop` during an extraction | ok: pump at 0 % at the next reading |
+| `g flush` in standby | ok: only wakes, `ERR standby: woken, nothing else done` |
+| `g turn`, `g push`, `g long`, wrong forms | ok: profiles, past coffees and settings mode; wrong forms refused; no setting changed |
+| A setting written in a profile that is not the chosen one | ok: the chosen one does not move |
+| `/journal` read 6 times in a row, at rest | ok: complete each time, 1.6 to 2.4 s |
+
+Longest pass of the loop with the pump on: 44 ms in the extraction (5 passes of 20 ms or more in 60,264), 36.5 ms in the flush and in the warm up (the ring).
+
+## On the simulator
+
+The 30 scripted trials pass (`--trials`). Tried besides, by hand:
+
+- the progress arc never goes back, stands still in WAIT and closes to the top (Ascaso and Adaptive with and without the scale, Bloom with it);
+- Flat follows the encoder from 1 to 9 bar and stops at both limits; Adaptive ignores it;
+- Flat at 1 bar: the cup is counted, but the coffee ends on the limit of 120 s with 23 to 24 ml of 40;
+- a flush during the last drops keeps the line of the coffee in the journal;
+- `g start` sent twice stops nothing; `g steam 1` during a coffee waits for its end; `g flush` in the settings mode does not run the pump;
+- a `g start` sent during the welcome picture is kept: the extraction starts when the picture ends.
+
+## Left
+
+- The warm up to its end, and a flush stopped by hand, with water in the tank.
+- A weighed Adaptive coffee, boiler hot: arc, live curve and drawing times, held flow, learned stop delays.
+- Flat turned during a real coffee, and at 1 bar; Bloom, the Auto pre-infusion and the first drop on a real puck; steam.
+- By hand and by eye: the encoder itself (the line `g` does not go through it), the edge of the screen when it changes.
+
+A script that sends these lines must read each answer: in standby the first gesture only wakes, so the next line is judged on a machine at rest. That day a
+`g start` meant to be refused during a flush started an extraction (stopped after about 1 s).

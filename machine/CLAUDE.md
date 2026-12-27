@@ -11,6 +11,7 @@ languages, the version, `tools/check.sh`) are in the `CLAUDE.md` at the root. Pa
 | what the machine does (screens, gestures, extraction, journal, safeties, wiring, every option) | `docs/DOCUMENTATION.md` |
 | how the code is organised (layers, owners, data flows, one pass, where a new thing goes) | `docs/ARCHITECTURE.md` |
 | why it is so (what the user asked, validated, measured, refused; what was tried and dropped) | `docs/DECISIONS.md` |
+| what was tried on the machine and on the simulator, what is left to try | `docs/TRIALS.md` |
 | how a test reaches the firmware | `test/README.md` |
 
 When a behaviour, a constant or a structure is decided, add an entry to `docs/DECISIONS.md` and keep this file to the rules: no
