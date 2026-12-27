@@ -272,7 +272,12 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
     free for the pending R4 image and the copy of the journal, and give way (oldest first) to these and to an APK sent.
   - The journal page served by the bridge draws the coffee selected with its fast curve when there is one (not the page of the phone
     app, nor the one opened from a file).
-- **Event log:** `GET /log` (text, also linked from `/status`): the last 90 events, oldest first, each with its boot number and uptime:
+- **Last starts:** at the top of `GET /log`, the last 20 starts, oldest first, one line each: a start number that goes on counting, the
+  reset reason (a restart of the bridge because its loop was frozen is told apart from an update), how long the run before lasted
+  (`unknown` after a power cut), the date if the clock was still set (after a software restart or a crash), the bridge version. Kept in
+  NVS, apart from the event log: it survives a power cut and no event can push it out. One write per start
+  (`src/bridge/BootHistory.h`, `test/test_boot_history.cpp`).
+- **Event log:** then, in the same page, the last 90 events, oldest first, each with its boot number and uptime:
   Wi-Fi association, IP, disconnections (with the reason, repeats counted), weak signal (< -82 dBm), scale Bluetooth messages (state
   changes, failed connections), USB state of the R4, failed weights, R4 update steps, low memory, and at each boot the reset reason
   (power on, CRASH, watchdog, BROWNOUT...). Kept in RTC memory: it survives a crash or software restart, not a power loss.
@@ -333,7 +338,7 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
    and `WIFI_PASSWORD_2` if its password differs): with no order of preference, the bridge scans at start-up and after 10 s
    without a connection. It remembers, from one start to the next, the access point it was last connected to, and joins it again
    unless it is heard below -75 dBm while another is at least 10 dB better (or it did not connect at the previous try); without
-   one, it joins the known access point it hears best. Every access point heard of the known networks is written in the log. While connected, every 5 min and only when the signal is
+   one, it joins the known access point it hears best. Every access point heard of the known networks is written in the log (but for the repeats of a scan that finds nothing better: the first one only, then one line with their count before the next change, or every 6 h; `src/bridge/RoamRepeats.h`). While connected, every 5 min and only when the signal is
    bad (below -75 dBm), it scans again and moves to a known access point heard at least 10 dB better (never during an update of
    the R4 or of the bridge); a good signal is never left.
 2. First upload by USB: `pio run -e esp32s3_bridge -t upload`.

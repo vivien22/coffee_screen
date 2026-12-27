@@ -50,6 +50,8 @@ test_command_kind   src/bridge
 test_command_once   src/bridge
 test_journal_reads  src/bridge
 test_loop_watch     src/bridge
+test_boot_history   src/bridge
+test_roam_repeats   src/bridge
 test_list_answer    src/bridge
 test_sample_split   src/bridge
 test_fast_curve     src/bridge

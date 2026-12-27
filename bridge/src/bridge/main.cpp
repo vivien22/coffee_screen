@@ -36,11 +36,13 @@
 #include <esp_flash.h>
 #include <esp_heap_caps.h>
 #include <esp_system.h>
+#include <esp_timer.h>
 #include <time.h>
 
 #include <EventLog.h>
 
 #include "ActionRequest.h"
+#include "BootHistory.h"
 #include "CommandKind.h"
 #include "FastCurve.h"
 #include "FastFiles.h"
@@ -48,6 +50,7 @@
 #include "JournalReads.h"
 #include "ListAnswer.h"
 #include "LoopWatch.h"
+#include "RoamRepeats.h"
 #include "SampleSplit.h"
 #include "page.h"      // the journal page, generated at the build (tools/embed_page.py)
 #include "version.h"   // BRIDGE_VERSION, generated at the build (tools/version.py)
@@ -78,9 +81,15 @@ static SemaphoreHandle_t r4WriteLock;   // the web page and the weight task both
 // The last events (Wi-Fi lost and back, Bluetooth errors, USB device gone, restarts), at /log. Kept in the RTC memory that survives a
 // software reset, a crash or the watchdog (not a power loss): what happened just before a restart is still there after it.
 static const size_t EVENT_STORAGE_SIZE = 7216;   // 90 events (the RTC memory of the ESP32-S3 is 8 KB)
+// (declared before eventStorage, so that this one stays where the older firmware had it and its events are still there after the update)
+RTC_NOINIT_ATTR static RunTrace runTrace;
 RTC_NOINIT_ATTR static uint32_t eventStorage[EVENT_STORAGE_SIZE / 4];
 static EventLog events;
 static SemaphoreHandle_t eventLock;
+
+// The causes of the last 20 starts, at the top of /log (BootHistory.h): in NVS and not in LittleFS, because NVS replaces a value in one
+// piece and needs no file system, which may fail to mount and is then formatted
+static BootHistory bootHistory;   // written by setup() only, before the web server
 
 static void logEvent(const char *format, ...) __attribute__((format(printf, 1, 2)));
 static void logEvent(const char *format, ...) {
@@ -1674,10 +1683,58 @@ static void watchEvents() {
   first = false;
 }
 
-// /log : the events, oldest first, with the number of their boot and the uptime of it
+// Adds this start to the list and writes it: one write of the flash per start
+static void recordStart() {
+  const esp_reset_reason_t reason = esp_reset_reason();
+  BootHistory::Entry entry = {};
+  bool frozen;
+  runTrace.take(reason != ESP_RST_POWERON, entry.previousSeconds, frozen);
+  entry.reason = (uint8_t)reason;
+  entry.frozen = reason == ESP_RST_SW && frozen;
+  entry.date = clockSeconds();   // the clock goes on through a software reset or a crash; after a power cut it is not known yet
+  Preferences store;
+  const bool opened = store.begin("boots", false);
+  if (opened) {
+    uint8_t block[sizeof(BootHistory)];   // 1.2 KB of the 8 KB of stack
+    const size_t length = store.getBytesLength("history");
+    if (length == sizeof(block) && store.getBytes("history", block, length) == length) {
+      bootHistory.load(block, length);
+    }
+  }
+  bootHistory.add(entry, BRIDGE_VERSION);
+  if (!opened || store.putBytes("history", &bootHistory, sizeof(bootHistory)) != sizeof(bootHistory)) {
+    logEvent("Flash: the list of the starts could not be saved");
+  }
+  if (opened) {
+    store.end();
+  }
+}
+
+// The list, oldest first
+static void addStarts(String &text) {
+  text += "Last starts (kept in flash, also through a power cut):\n";
+  for (size_t i = 0; i < bootHistory.size(); i++) {
+    const BootHistory::Entry &entry = bootHistory.get(i);
+    char date[24] = "";
+    if (entry.date != 0) {
+      const time_t at = entry.date;
+      struct tm utc;
+      gmtime_r(&at, &utc);
+      strftime(date, sizeof(date), "%Y-%m-%d %H:%M UTC", &utc);
+    }
+    char line[BootHistory::LINE_SIZE];
+    BootHistory::format(line, sizeof(line), entry, resetReasonName((esp_reset_reason_t)entry.reason), date);
+    text += line;
+    text += '\n';
+  }
+  text += '\n';
+}
+
+// /log : the starts, then the events, oldest first, with the number of their boot and the uptime of it
 static void handleLog() {
   String text;
-  text.reserve(7000);
+  text.reserve(10000);
+  addStarts(text);
   xSemaphoreTake(eventLock, portMAX_DELAY);
   char head[112];
   snprintf(head, sizeof(head), "Boot %u, uptime %lu s, %lu events since the log was cleared (%u kept)\n", (unsigned)events.boot(),
@@ -1823,6 +1880,24 @@ static bool wifiBusy() {
   return updating || bridgeOtaRunning || (upload != 0 && millis() - upload < 60000);
 }
 
+// The scans that find nothing better, counted and not written each time (RoamRepeats.h)
+static RoamRepeats roamRepeats;
+static volatile bool wifiDropped = false;   // set by the Wi-Fi task: a loss, also one the loop has not seen
+
+static void logRoamCount(uint32_t count, uint32_t sinceMs) {
+  if (count > 0) {
+    logEvent("Wi-Fi: %lu more scans found nothing better in %lu h %02lu min", (unsigned long)count,
+             (unsigned long)(sinceMs / 3600000), (unsigned long)(sinceMs / 60000 % 60));
+  }
+}
+
+// Something else happened: what was counted is written, and the next scan is written in full
+static void endRoamRepeats() {
+  uint32_t sinceMs;
+  const uint32_t count = roamRepeats.end(millis(), sinceMs);
+  logRoamCount(count, sinceMs);
+}
+
 static void keepWifi() {
   enum Scan { NONE, TO_JOIN, TO_ROAM };
   static Scan scan = NONE;
@@ -1830,7 +1905,12 @@ static void keepWifi() {
   static uint32_t lastTryMs = 0;       // 0: nothing tried yet (start-up)
   static uint32_t lastRoamCheckMs = 0; // 0: not connected yet (the first check is 5 min after the connection)
   static bool preferredTried = false;  // the preferred one was asked and has not connected yet: the next try takes the best
+  static int roamRssi = 0;             // the bad signal that started the scan to roam
   const uint32_t now = millis();
+  if (wifiDropped) {
+    wifiDropped = false;
+    endRoamRepeats();
+  }
   if (scan == NONE) {
     if (WiFi.status() == WL_CONNECTED) {
       lostSinceMs = 0;
@@ -1849,7 +1929,7 @@ static void keepWifi() {
       }
       if (WiFi.scanNetworks(true) != WIFI_SCAN_FAILED) {   // asynchronous, and the connection stays up during it
         scan = TO_ROAM;
-        logEvent("Wi-Fi: bad signal %d dBm, looking for a better access point", rssi);
+        roamRssi = rssi;   // written with the result of the scan, if that one is written
       }
       return;
     }
@@ -1892,7 +1972,6 @@ static void keepWifi() {
   int bestRssi = -1000;
   int32_t bestChannel = 0;
   uint8_t bestBssid[6] = {0};
-  bool heard[KNOWN_NETWORKS] = {};
   int preferred = -1;   // the preferred access point, if this scan heard it
   int preferredRssi = -1000;
   int32_t preferredChannel = 0;
@@ -1907,10 +1986,6 @@ static void keepWifi() {
       if (WiFi.SSID(i) != knownNetworks[k].ssid) {
         continue;
       }
-      // every access point of a known network goes into the log, before the choice made among them
-      heard[k] = true;
-      logEvent("Wi-Fi: heard %s %d dBm, channel %d%s", knownNetworks[k].ssid, (int)WiFi.RSSI(i), (int)WiFi.channel(i),
-               connected && memcmp(WiFi.BSSID(i), currentBssid, 6) == 0 ? " (in use)" : "");
       if (memcmp(WiFi.BSSID(i), preferredBssid, 6) == 0) {
         preferred = (int)k;
         preferredRssi = WiFi.RSSI(i);
@@ -1924,19 +1999,51 @@ static void keepWifi() {
       }
     }
   }
-  WiFi.scanDelete();
-  for (size_t k = 0; k < KNOWN_NETWORKS; k++) {
-    if (!heard[k]) {
-      logEvent("Wi-Fi: %s not heard", knownNetworks[k].ssid);
+
+  // A scan to roam that finds nothing better is written the first time only; any other scan is written, and ends the series
+  bool write = true;
+  if (roaming && connected && best >= 0 && (memcmp(bestBssid, currentBssid, 6) == 0 || bestRssi < currentRssi + ROAM_MARGIN_DB)) {
+    uint32_t repeats, sinceMs;
+    const RoamRepeats::Line line = roamRepeats.stayed(millis(), repeats, sinceMs);
+    write = line == RoamRepeats::WRITE;
+    if (line == RoamRepeats::SUMMARY) {
+      logRoamCount(repeats, sinceMs);
+    }
+  } else {
+    endRoamRepeats();
+  }
+  if (write) {
+    if (roaming) {
+      logEvent("Wi-Fi: bad signal %d dBm, looking for a better access point", roamRssi);
+    }
+    // every access point of a known network goes into the log, before what is done with the choice made among them
+    bool heard[KNOWN_NETWORKS] = {};
+    for (int i = 0; i < count; i++) {
+      for (size_t k = 0; k < KNOWN_NETWORKS; k++) {
+        if (WiFi.SSID(i) != knownNetworks[k].ssid) {
+          continue;
+        }
+        heard[k] = true;
+        logEvent("Wi-Fi: heard %s %d dBm, channel %d%s", knownNetworks[k].ssid, (int)WiFi.RSSI(i), (int)WiFi.channel(i),
+                 connected && memcmp(WiFi.BSSID(i), currentBssid, 6) == 0 ? " (in use)" : "");
+      }
+    }
+    for (size_t k = 0; k < KNOWN_NETWORKS; k++) {
+      if (!heard[k]) {
+        logEvent("Wi-Fi: %s not heard", knownNetworks[k].ssid);
+      }
     }
   }
+  WiFi.scanDelete();
 
   if (roaming) {
     if (!connected) {
       return;   // lost during the scan: the loss path joins the best one
     }
     if (best < 0 || memcmp(bestBssid, currentBssid, 6) == 0 || bestRssi < currentRssi + ROAM_MARGIN_DB || wifiBusy()) {
-      logEvent("Wi-Fi: staying on %s (%d dBm), nothing heard %d dB better", WiFi.SSID().c_str(), currentRssi, ROAM_MARGIN_DB);
+      if (write) {
+        logEvent("Wi-Fi: staying on %s (%d dBm), nothing heard %d dB better", WiFi.SSID().c_str(), currentRssi, ROAM_MARGIN_DB);
+      }
       return;
     }
     logEvent("Wi-Fi: moving from %s (%d dBm) to %s (%d dBm)", WiFi.SSID().c_str(), currentRssi, knownNetworks[best].ssid, bestRssi);
@@ -1968,10 +2075,12 @@ static void keepWifi() {
 static void loopWatchTask(void *) {
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(1000));
+    runTrace.running((uint32_t)(esp_timer_get_time() / 1000000));   // not millis(): it goes back to 0 after 49 days
     if (updating || bridgeOtaRunning) {
       loopWatch.alive(millis());
     } else if (loopWatch.frozen(millis())) {
       logEvent("Loop frozen for 60 s (an upload cut?): the bridge restarts");
+      runTrace.frozen = RunTrace::FROZEN;
       ESP.restart();
     }
   }
@@ -1986,6 +2095,7 @@ void setup() {
   consoleRing = static_cast<char *>(psramFound() ? ps_malloc(CONSOLE_SIZE) : malloc(CONSOLE_SIZE));
   const bool kept = events.begin(eventStorage, sizeof(eventStorage));
   logEvent("Boot %u: %s%s", (unsigned)events.boot(), resetReasonName(esp_reset_reason()), kept ? "" : " (log was empty)");
+  recordStart();   // early: a crash later in setup() is then in the list too
   answer = static_cast<char *>(psramFound() ? ps_malloc(ANSWER_SIZE + 1) : malloc(ANSWER_SIZE + 1));
   image = static_cast<uint8_t *>(psramFound() ? ps_malloc(IMAGE_SIZE) : nullptr);   // no PSRAM: no update (too big for the RAM)
   received = static_cast<uint8_t *>(psramFound() ? ps_malloc(IMAGE_SIZE) : nullptr);
@@ -2021,6 +2131,7 @@ void setup() {
         logEvent("Wi-Fi: lost its IP address");
         break;
       case ARDUINO_EVENT_WIFI_STA_DISCONNECTED: {
+        wifiDropped = true;
         static uint32_t lastMs = 0;
         static uint32_t suppressed = 0;
         if (lastMs != 0 && millis() - lastMs < 10000) {   // a lost access point is retried every second: not a line each time
