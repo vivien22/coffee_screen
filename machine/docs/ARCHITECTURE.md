@@ -323,8 +323,7 @@ Facts about the code as it stands, what the target board changes, then a propose
 - the times of the ring and of the graph, handed up to `CoffeeMachine` for the line `TASKS` (`takeRingMicros()`, `takeGraphMicros()`);
 - the console budget per pass (`platform/ConsoleOut`), because the USB write of the R4 waits for the host;
 - `platform/` itself: `PlatformRenesas.cpp`, `PinInterrupts.cpp`, `PressureAdcRenesas.cpp`, `I2cBusRenesas.cpp`, `MemoryUseRenesas.cpp`, `nano_r4/wiring_private.h`;
-- the two shortcuts of the screen, undone at the port, a plain `fillScreen()` again (decided by the user 2026-12-27): `clearScreen()` fills
-  the visible disc only, in bands, and `Screen::pushColor()` refills its buffer by 32-bit words.
+- `clearScreen()`, which fills the visible disc only, in bands: a plain `fillScreen()` again at the port (decided by the user 2026-12-27).
 
 **What is already isolated:**
 

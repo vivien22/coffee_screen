@@ -27,12 +27,11 @@ class Screen : public Adafruit_GC9A01A {
     void pushColor(uint16_t color, uint32_t count) { writeColor(color, count); }
 #else
     void pushPixels(const uint16_t *colors, uint32_t count) {
-      uint8_t *const bytes = reinterpret_cast<uint8_t *>(buffer_);
       while (count) {
         const uint16_t part = count < CHUNK_PIXELS ? (uint16_t)count : CHUNK_PIXELS;
         for (uint16_t i = 0; i < part; i++) {
-          bytes[2 * i] = colors[i] >> 8;       // big endian: the high byte first
-          bytes[2 * i + 1] = colors[i] & 0xFF;
+          buffer_[2 * i] = colors[i] >> 8;       // big endian: the high byte first
+          buffer_[2 * i + 1] = colors[i] & 0xFF;
         }
         SPI.transfer(buffer_, 2 * part);
         colors += part;
@@ -41,16 +40,13 @@ class Screen : public Adafruit_GC9A01A {
     }
 
     void pushColor(uint16_t color, uint32_t count) {
-      // Two pixels in a word, the high byte of each first in memory (the core is little endian): a word at a time is much
-      // quicker than a byte at a time, and a fill is all pushColor() does
-      const uint16_t swapped = (uint16_t)((color >> 8) | (color << 8));
-      const uint32_t pair = swapped | ((uint32_t)swapped << 16);
       while (count) {
         const uint16_t part = count < CHUNK_PIXELS ? (uint16_t)count : CHUNK_PIXELS;
-        for (uint16_t i = 0; i < (part + 1) / 2; i++) {    // refilled every chunk: the transfer overwrites the buffer
-          buffer_[i] = pair;
+        for (uint16_t i = 0; i < part; i++) {    // refilled every chunk: the transfer overwrites the buffer
+          buffer_[2 * i] = color >> 8;
+          buffer_[2 * i + 1] = color & 0xFF;
         }
-        SPI.transfer(buffer_, 2 * part);                   // (of an odd count, half of the last word is not sent)
+        SPI.transfer(buffer_, 2 * part);
         count -= part;
       }
     }
@@ -78,7 +74,7 @@ class Screen : public Adafruit_GC9A01A {
 
   private:
     static const uint16_t CHUNK_PIXELS = 128;                 // 256 bytes per transfer
-    uint32_t buffer_[CHUNK_PIXELS / 2] = {};                  // two pixels a word; the core reads it as 32-bit words
+    uint8_t buffer_[2 * CHUNK_PIXELS] __attribute__((aligned(4))) = {};   // the core reads it as 32-bit words
 #endif
 };
 
