@@ -5,10 +5,10 @@
 // Calibrated on the machine 2026-12-27 (command p of its console: "ring" and "screen" of the line TASKS), from the pixels and windows the
 // same drawings send here:
 //                                        pixels   windows   board     here
-//     the profile screen opens:            55954        42    64 ms    63 ms
-//     the rest screen comes back:          70428      1148   125 ms   123 ms
+//     the profile screen opens:            55954        42    67 ms    63 ms
+//     the rest screen comes back:          70428      1148   128 ms   123 ms
 //     the ring of the settings:             6400       474    30 ms    26 ms
-// One cost for every pixel is a compromise: on the board a pixel of a fill is about 1.05 us, one of a text or of the ring about 1.6 us.
+// One cost for every pixel is a compromise: on the board a pixel of a fill is about 1.1 us, one of a text or of the ring about 1.6 us.
 // What the processor computes is in them on average only: a drawing that computes a lot (the graph of the pressure, the icons) is longer
 // on the board than here.
 

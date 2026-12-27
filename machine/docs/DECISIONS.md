@@ -1124,7 +1124,7 @@ entries: add the new one and mark the old one superseded.
   fills the disc only, in bands (`clearScreen()`): the corners of the round screen are a fifth of the pixels and are never seen. The clear of the start
   (`beginDisplay()`) stays whole, so the corners hold the background from then on. For the R4 only,
   to be undone at the ESP32 port (plain `fillScreen()` again): decided by the user 2026-12-27. Measured on the machine, with the drop drawn once and
-  no more twice: 64 ms and 125 ms. Tried and dropped the same day: `Screen::pushColor()` refilling its buffer by 32-bit words, about 2 ms of
+  no more twice: 67 ms and 128 ms. Tried and dropped the same day: `Screen::pushColor()` refilling its buffer by 32-bit words, 3 ms of
   a whole screen only (its time is the SPI's).
 
 ## 12. Hardware and measurements

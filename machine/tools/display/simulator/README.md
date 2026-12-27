@@ -54,7 +54,7 @@ On the PC a drawing takes no time; on the board it holds the loop. Each pixel, w
 on the simulated clock (`pass_cost.cpp`), and the table lists the passes over 20 ms, in colour from 50 ms.
 
 **These costs are averages**, not a measurement of each: 1.1 us per pixel and 40 us per window come from three drawings timed on the
-board on 2026-12-27 (`pass_cost.h`): right within 2 % on a whole screen, 12 % too short on the ring. Good to compare two ways to draw, not to promise a duration. The
+board on 2026-12-27 (`pass_cost.h`): 6 % too short at most on a whole screen, 12 % on the ring. Good to compare two ways to draw, not to promise a duration. The
 computation is not counted apart (a drawing with much of it is longer on the board), nor the reading of the data flash. To make them better: the
 line `TASKS` of the letter `p` on the board, against the same drawing here.
 
