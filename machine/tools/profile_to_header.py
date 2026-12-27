@@ -8,8 +8,8 @@ PROFILE_LIST: the profiles the user chooses with the encoder, the coffees in alp
 utilities in the same order (the order of the command line does not matter). The machine leaves out of its menu those that need a sensor it does
 not have (ShotProfile::requiredSensors()).
 "slot" (not GaggiMate; 0..8, required for a profile of the list, unique) is the number of the profile in the data flash: the choice of
-the user, the learned stop delay and the journal are kept under it. NEVER change the slot of a profile nor give the slot of a removed one
-to another, but for 4, which is free (the user, 2026-12-27; CLAUDE.md says what its next owner has to do). current_auto has the slot 0.
+the user, the learned stop delay and the journal are kept under it. NEVER change the slot of a profile. That of a removed
+one may be given to another, but not in the same firmware update as the removal (CLAUDE.md says why). current_auto has the slot 0.
 "menu": true (not GaggiMate) marks a profile whose pre-infusion, wait and flow limit are those of the menu, as the AUTO one (makeMenuProfile()).
 Every profile has its own stored values (model/Settings.h); those of its JSON are their defaults.
 A flow of -1 (GaggiMate: "maintain flow") holds the flow through the puck (In - Out) that the phase before had at its end: only right after a

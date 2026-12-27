@@ -101,10 +101,10 @@ dated notes, no history here.
   `flash_image` on the R4) and a converter for that change, like `tools/mapping/journal_migrate.py`, with a host test that reads its
   result with the code of the firmware (`test_journal_migration`). `pio run -e journal_clear -t upload` stays the fallback (it erases the
   journal and the curves, the rest is kept).
-- Profile slots: the flash holds the `"slot"` of the JSON, never the index of the menu. NEVER change or reuse a slot; a new profile
-  takes the next one (8 at most: `PROFILE_SLOTS` is 9) and is added to `test_profile_slots`; a `"utility"` profile (not a coffee) has none. Slot 4 is free
-  again (the user, 2026-12-27): the next new profile may take it, and then starts from the values left in the data flash for that slot, so they are to be put back to the
-  defaults first. The pump "constant-flow" has no profile and is kept on purpose. The counts and the places in the menu move in
+- Profile slots: the flash holds the `"slot"` of the JSON, never the index of the menu. NEVER change the slot of an existing profile; a new one
+  takes a free one (8 at most: `PROFILE_SLOTS` is 9; free today: 4, 7, 8) and is added to `test_profile_slots`; a `"utility"` profile (not a coffee) has none. The number of
+  a removed profile may be reused, but NEVER in the same firmware update as the removal: the version without the old profile must have started once, it is what blanks the values
+  left in that slot (`SettingsStore`), so that the new profile starts from its own defaults. The pump "constant-flow" has no profile and is kept on purpose. The counts and the places in the menu move in
   `test_profile_run` and `test_machine`, in `test_profile_menu` if it needs no transducer, in `test_flash_map` if it holds
   the pressure of the menu; `flash_map.sh` draws its name in `docs/flash_map.html`.
 - The journal keeps all its fields "even if there are fewer entries" (the user): do not trade fields for entries without asking.

@@ -91,8 +91,8 @@ what the screen and the rest of the machine see.
 - **Per profile** (`Settings`, `ProfileValues`): temperature, volume, pre-infusion, wait, flow limit, pre-infusion pump level and
   timeout, loss. The defaults come from the JSON for the volume, pre-infusion, wait and timeout (from `current_auto` when a JSON
   does not say), and from the machine for the others.
-- **Slots:** the data flash keeps the `slot` of a profile (0 = AUTO, 8 at most), never its place in the menu. A slot is never
-  changed nor reused, but for 4, which is free (`CLAUDE.md`). A `utility` profile has none: `Settings::utility` keeps its place in the RAM, beside the coffee profile, until a standby or a restart.
+- **Slots:** the data flash keeps the `slot` of a profile (0 = AUTO, 8 at most), never its place in the menu. The slot of a profile
+  never changes; that of a removed one may be reused, but not in the same update as the removal (`CLAUDE.md`). A `utility` profile has none: `Settings::utility` keeps its place in the RAM, beside the coffee profile, until a standby or a restart.
 
 ## The menu and the sensors
 

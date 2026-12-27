@@ -22,8 +22,51 @@ static uint8_t indexOf(const char *id) {
   return 0;
 }
 
+// Values left in the slot 4 (its settings, what was learned, or both): blanked at the start, with nothing else changed, and once only
+static void checkFreedSlot(bool settingsLeft, bool learnedLeft) {
+  const int record = PROFILE_VALUES_ADDRESS + 4 * PROFILE_RECORD_SIZE, learned = learnedAddress(4, LEARNED_STOP_DELAY);
+  SettingsStore store;
+  memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+  Settings settings = store.load();
+  for (uint8_t slot = 0; slot < PROFILE_SLOTS; slot++) {   // values of its own in each slot
+    settings.stored[slot].volume = (int16_t)(20 + slot);
+    settings.stored[slot].loss = 5.0f + slot;
+  }
+  settings.apply(settings.stored[settings.slot()]);
+  store.save(settings);
+  for (uint8_t i = 0; i < profileCount(); i++) {
+    store.saveProfileStopDelay(i, 0.25f + 0.1f * i);
+    store.saveFirstDrop(i, 6.0f + i, 3.0f);
+  }
+  uint8_t wanted[sizeof(EEPROM.mem)];
+  memcpy(wanted, EEPROM.mem, sizeof(wanted));
+  for (int i = 0; i < PROFILE_RECORD_SIZE; i++) {
+    CHECK(wanted[record + i] == 0xFF);   // a save puts nothing there
+  }
+  for (int i = 0; i < LEARNED_RECORD_SIZE; i++) {
+    CHECK(wanted[learned + i] == 0xFF);
+  }
+
+  if (settingsLeft) {   // a valid record: that of "Flat", which holds a pressure
+    memcpy(EEPROM.mem + record, EEPROM.mem + PROFILE_VALUES_ADDRESS + 6 * PROFILE_RECORD_SIZE, PROFILE_RECORD_SIZE);
+  }
+  if (learnedLeft) {
+    memcpy(EEPROM.mem + learned, EEPROM.mem + learnedAddress(6, LEARNED_STOP_DELAY), LEARNED_RECORD_SIZE);
+  }
+  int before = EEPROM.blockOps;
+  store.load();
+  CHECK(memcmp(EEPROM.mem, wanted, sizeof(wanted)) == 0);
+  CHECK(EEPROM.blockOps - before == (settingsLeft ? 1 : 0) + (learnedLeft ? 1 : 0));   // one operation per block
+
+  before = EEPROM.blockOps;
+  const Settings again = store.load();
+  store.save(again);
+  CHECK(EEPROM.blockOps == before);
+  CHECK(memcmp(EEPROM.mem, wanted, sizeof(wanted)) == 0);
+}
+
 int main() {
-  // The slots of the profiles: fixed for ever (the data of the machine are under them). A new profile takes a new number.
+  // The slots of the profiles: fixed for ever (the data of the machine are under them). A new profile takes a free number.
   static const struct { const char *id; uint8_t slot; } SLOTS[] = {
     { "current_auto", 0 }, { "adaptive", 1 }, { "manual", 2 }, { "time", 3 }, { "bloom", 5 },
     { "flat", 6 } };
@@ -77,6 +120,11 @@ int main() {
   CHECK(store.loadBarLoss(indexOf("current_auto")) == BAR_LOSS_MAX_ML);
   CHECK(store.loadBarLoss(indexOf("flat")) == DEFAULT_BAR_LOSS_ML);
   CHECK(store.loadProfileStopDelay(indexOf("adaptive")) == 0.5f);
+
+  checkFreedSlot(true, true);
+  checkFreedSlot(true, false);
+  checkFreedSlot(false, true);
+  checkFreedSlot(false, false);
 
   if (fails == 0) {
     printf("test_profile_slots: ALL OK\n");

@@ -35,6 +35,27 @@ static int16_t pumpLevel(int value) {
   return within(value, PREINFUSION_PUMP_MIN, PUMP_LEVEL_FULL, 0);
 }
 
+// False for the slot of a removed profile, or never given. Of all the profiles of the firmware: the menu leaves out those whose sensor is
+// not fitted, and they keep their values.
+static bool hasProfile(uint8_t slot) {
+  return profileOfSlot(slot).slot == slot;
+}
+
+// Blanks what is left in the slots without a profile: the profile that takes the number later starts from its own defaults
+static void blankFreeSlots() {
+  uint8_t blank[LEARNED_RECORD_SIZE];   // the longer of the two records
+  memset(blank, 0xFF, sizeof(blank));
+  FlashRange ranges[2 * PROFILE_SLOTS];
+  uint8_t count = 0;
+  for (uint8_t slot = 0; slot < PROFILE_SLOTS; slot++) {
+    if (!hasProfile(slot)) {
+      ranges[count++] = {PROFILE_VALUES_ADDRESS + slot * PROFILE_RECORD_SIZE, blank, PROFILE_RECORD_SIZE};
+      ranges[count++] = {learnedAddress(slot, LEARNED_STOP_DELAY), blank, LEARNED_RECORD_SIZE};
+    }
+  }
+  flashWrite(ranges, count);   // nothing to write once it is done
+}
+
 static float readFloat(int address) {
   float value;
   flashGet(address, value);
@@ -148,11 +169,14 @@ Settings SettingsStore::load() const {
   // The values of each profile: its record, or its defaults without one (blank zone, damaged record)
   bool missing = !written;
   for (uint8_t slot = 0; slot < PROFILE_SLOTS; slot++) {
-    if (written && loadProfile(slot, settings.stored[slot], learned)) {
+    if (hasProfile(slot) && written && loadProfile(slot, settings.stored[slot], learned)) {
+      continue;
+    }
+    settings.stored[slot] = profileDefaults(slot);
+    if (!hasProfile(slot)) {
       continue;
     }
     missing = true;
-    settings.stored[slot] = profileDefaults(slot);
     if (learned) {   // the loss the machine corrected stays the one of the profile, whatever happened to the block of the settings
       const float loss = readFloat(learnedAddress(slot, LEARNED_LOSS));
       if (loss >= 0.0f && loss <= LOSS_MAX_ML) {
@@ -165,6 +189,7 @@ Settings SettingsStore::load() const {
   if (missing || !learned) {
     write(settings, !written, !learned);
   }
+  blankFreeSlots();
   return settings;
 }
 
@@ -198,6 +223,9 @@ bool SettingsStore::write(const Settings &settings, bool freshSettings, bool fre
   // The profiles: the one chosen from the fields, the others as kept. The loss of each goes with what the machine learned.
   memcpy(learned, LEARNED_SIGNATURE, sizeof(LEARNED_SIGNATURE));
   for (uint8_t slot = 0; slot < PROFILE_SLOTS; slot++) {
+    if (!hasProfile(slot)) {
+      continue;   // it stays blank
+    }
     const ProfileValues values = slot == settings.slot() ? settings.current() : settings.stored[slot];
     packProfile(zone + (PROFILE_VALUES_ADDRESS - SETTINGS_ADDRESS) + slot * PROFILE_RECORD_SIZE, values);
     memcpy(learned + (learnedAddress(slot, LEARNED_LOSS) - LEARNED_ADDRESS), &values.loss, sizeof(float));

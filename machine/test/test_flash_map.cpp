@@ -125,6 +125,18 @@ static Bytes ofField(const Field &set, bool remote) {
   return changed([&] { remote ? store.saveRemote(one) : store.save(one); }, [&] { remote ? store.saveRemote(other) : store.save(other); });
 }
 
+static bool hasProfile(int slot) { return profileOfSlot((uint8_t)slot).slot == slot; }
+
+// The two records of a slot that no profile has: blanked at the start, and left so by a save, whatever the settings hold for it
+static void addBlankSlot(int slot, int address, int size) {
+  Settings s = plain();
+  memset(EEPROM.mem, 0, sizeof(EEPROM.mem));
+  store.load();
+  store.save(s);
+  for (int a = address; a < address + size; a++) CHECK(EEPROM.mem[a] == 0xFF);
+  add(area(address, size), "free", "", "Blank: no profile has this slot", "", "", slot);
+}
+
 static void buildSettings(const Settings &standard) {
   Settings s = plain();
   Bytes left = common(touched([&] { store.save(s); }), area(SETTINGS_ADDRESS, SETTINGS_ZONE_SIZE));
@@ -141,6 +153,12 @@ static void buildSettings(const Settings &standard) {
 
   // The record of each profile, seen while another one is chosen. Its loss is with what the machine learned.
   for (int slot = 0; slot < PROFILE_SLOTS; slot++) {
+    if (!hasProfile(slot)) {
+      const int address = PROFILE_VALUES_ADDRESS + slot * PROFILE_RECORD_SIZE;
+      addBlankSlot(slot, address, PROFILE_RECORD_SIZE);
+      left = minus(left, area(address, PROFILE_RECORD_SIZE));
+      continue;
+    }
     struct { const char *family, *code, *text, *format; std::function<void(ProfileValues &, int16_t)> set; } fields[] = {
       {"set", "T°", "Temperature", "1 byte, °C", [](ProfileValues &p, int16_t v) { p.temperature = v; }},
       {"set", "Vol", "Volume", "1 byte, ml", [](ProfileValues &p, int16_t v) { p.volume = v; }},
@@ -201,15 +219,16 @@ static void buildRemote(const Settings &standard) {
 
 static void buildLearned() {
   for (uint8_t slot = 0; slot < PROFILE_SLOTS; slot++) {
+    if (!hasProfile(slot)) {
+      addBlankSlot(slot, learnedAddress(slot, LEARNED_STOP_DELAY), LEARNED_RECORD_SIZE);
+      continue;
+    }
     const uint8_t index = profileIndexOfSlot(slot);
-    const bool used = profileAt(index).slot == slot;   // the store is asked by profile: a slot without one has its reserved place only
     const Bytes delay = area(learnedAddress(slot, LEARNED_STOP_DELAY), 4), loss = area(learnedAddress(slot, LEARNED_BAR_LOSS), 1);
     const Bytes drop = area(learnedAddress(slot, LEARNED_DROP_DELAY), 2);
-    if (used) {
-      CHECK(touched([&] { store.saveProfileStopDelay(index, pattern(0x11)); }) == delay);
-      CHECK(touched([&] { store.saveBarLoss(index, 5.0f); }) == loss);
-      CHECK(touched([&] { store.saveFirstDrop(index, 5.0f, 5.0f); }) == drop);
-    }
+    CHECK(touched([&] { store.saveProfileStopDelay(index, pattern(0x11)); }) == delay);
+    CHECK(touched([&] { store.saveBarLoss(index, 5.0f); }) == loss);
+    CHECK(touched([&] { store.saveFirstDrop(index, 5.0f, 5.0f); }) == drop);
     add(delay, "learn", "Stop", "Stop delay of the flow sensors", "float, s", number(STOP_DELAY_DEFAULT_S, 2), slot);
     add(loss, "learn", "L1", "Loss counted from 1 bar", "1 byte, 0.1 ml", number(DEFAULT_BAR_LOSS_ML, 1) + " ml", slot);
     add(drop, "learn", "Drop", "First drop: its delay, its typical water", "0.1 s, then 0.5 ml", "not learned", slot);
@@ -318,6 +337,10 @@ static void testReadBack() {
   CHECK(r.screenOffMinutes == 12 && r.boiler == 0);
   CHECK(r.tankFullMm == 63 && r.tankEmptyMm == 311 && r.waterLook == WATER_LOOK_NUMBER);
   for (int i = 0; i < PROFILE_SLOTS; i++) {
+    if (!hasProfile(i)) {   // nothing is kept for it
+      CHECK(r.stored[i].temperature == profileDefaults(i).temperature && r.stored[i].loss == profileDefaults(i).loss);
+      continue;
+    }
     CHECK(r.stored[i].temperature == 85 + i && r.stored[i].volume == 30 + i && r.stored[i].loss == 20.5f + i);
     CHECK(r.stored[i].pressureBar == (i == 6 ? 4 : 0));   // only "Flat" holds one
   }

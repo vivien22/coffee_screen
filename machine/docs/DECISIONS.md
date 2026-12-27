@@ -381,8 +381,10 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-27, decided by the user: the profile "Const Flow" is removed, its pump mode is KEPT.** `"constant-flow"` (`PROFILE_PUMP_CONSTANT_FLOW`, its constants, the
   rules of the converter and of the editor, its tests) has no user in the menu, on purpose: it may serve a profile to come. Do not clean it up as dead code. Its tests run on
   a profile of their own, `test/stubs/ConstantFlowProfile.h`.
-  Slot 4 is free again: the next new profile may take it, and then starts from the values left in the data flash for that slot, so they are to be put back to
-  the defaults first. A machine whose choice was slot 4 starts on "Ascaso" (`profileIndexOfSlot()`). No name is kept for the old lines of the journal: their text says "Ascaso".
+  Slot 4 is free again. **Asked by the user the same day:** the values of a slot without a profile (4, and 7 and 8 never given) are blanked at the start, once, so that a new
+  profile that takes the number starts from its own defaults. So a number may be reused, but never in the same firmware update as the removal: the version without the
+  old profile must have started once. No identifier of the profile is kept per slot (the simplest thing: the move to the ESP32 is near). "Without a profile" is said of the
+  whole `PROFILE_LIST`: a profile out of the menu for want of its sensor keeps its values. A machine whose choice was slot 4 starts on "Ascaso" (`profileIndexOfSlot()`). No name is kept for the old lines of the journal: their text says "Ascaso".
 
 ## 3. Extraction, pre-infusion, flush and warm up
 

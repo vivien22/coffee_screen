@@ -32,7 +32,8 @@
   The loss of a profile is one of its settings (Settings::loss) but the machine corrects it after a weighed cup: it is kept here, so
   that an extraction does not write the block of the settings.
 
-  A slot is the "slot" of the JSON of the profile (model/ShotProfile.h), not its place in the menu.
+  A slot is the "slot" of the JSON of the profile (model/ShotProfile.h), not its place in the menu. The two records of a slot that no
+  profile of the firmware has are kept blank (load() blanks them once, at the first start without the profile).
   Every read and write goes through Flash.h, each save in ONE block operation per zone touched (none when nothing changed).
 */
 
@@ -88,7 +89,7 @@ struct LearnedUpdate {
 // Every save returns true once all its bytes are in the data flash, false when a block could not be written (storage/Flash.h)
 class SettingsStore {
   public:
-    // Reads the settings. A zone without its marker or signature is written again, with the defaults.
+    // Reads the settings. A zone without its marker or signature is written again, with the defaults; what a removed profile left is blanked.
     Settings load() const;
 
     // Writes the settings of the machine and of the profiles (and the loss of each profile, which is in the zone of the learned values):

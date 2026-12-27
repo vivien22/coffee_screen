@@ -1450,8 +1450,9 @@ reaches it), output on **A7**.
   (`"utility": true`: ["Clean"](#the-cleaning-program)) come after the others, whatever their name.
 - **Data flash** (2026-12-08): it never holds a place in the menu but the
   **slot** of the profile (`"slot"` of its JSON: Ascaso 0, Adaptive 1, Manual 2, Time 3, Bloom 5, Flat 6, and 4 is free; 8 at most, nine profiles): the chosen profile
-  (in the settings of the machine), the learned stop delays and the profile of a journal line. A slot is never changed nor given to another profile,
-  but for 4, free since "Const Flow" was removed (2026-12-27). A machine whose choice was that profile starts on "Ascaso", and its old coffees are named "Ascaso" in the text of the journal (a past coffee on the screen has no name).
+  (in the settings of the machine), the learned stop delays and the profile of a journal line. The slot of a profile never changes. That of a removed one
+  may be given again, but not in the same update as the removal: the values left in a slot without a profile are blanked at the first start without it. "Const Flow" (slot 4)
+  was removed on 2026-12-27. A machine whose choice was that profile starts on "Ascaso", and its old coffees are named "Ascaso" in the text of the journal (a past coffee on the screen has no name).
   Test `test_profile_slots`. "Clean" has no slot: it is never written there.
 - **Flow of the pump by level** (measured 2026-12-08 with `tools/flow/pump_level.cpp`, env `pump_level`: valve open, no portafilter, so no
   pressure; `docs/calibration/pump_level_2026-12-08.txt`): nothing up to 40 %, 42 % 0.14 ml/s, 44 % 0.93, 46 % 1.21, 48 % 1.50, 50 % 1.81,
