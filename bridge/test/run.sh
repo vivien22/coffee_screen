@@ -12,12 +12,21 @@ CXX=g++
 command -v ccache >/dev/null 2>&1 && CXX="ccache g++"
 JOBS=${JOBS:-$(nproc 2>/dev/null || echo 4)}
 
+# test_command_once runs the very functions of the firmware that send a console line to the R4, cut out of main.cpp (which needs the
+# ESP32): each from its first line to the brace that closes it, and the two times they wait
+tr -d '\r' <src/bridge/main.cpp | awk '
+  /^static const uint32_t (ANSWER_TIMEOUT_MS|FREE_ANSWER_QUIET_MS)/ { print }
+  /^static [a-z]+ (writeToR4|hasReply|hasLineStarting|commandKind|askR4|exchange|actionAllowed|handleSend|handleCommand)\(.*\{$/ { inside = 1 }
+  inside { print }
+  /^\}/ { inside = 0 }
+' >"$B/commands_of_main.inc"
+
 # one test: its own file and the sources it needs, each compiled apart (ccache does not keep a build that also links), then run
 one_test() {   # test, include folder, other sources
   name=$1; inc=$2; shift 2
   for s in "test/$name.cpp" "$@"; do
     o=${s##*/}
-    $CXX -std=c++11 -Wall -Wextra -I"$inc" -c "$s" -o "$B/$name-${o%.cpp}.o" || { echo "$name: BUILD FAILED"; return 1; }
+    $CXX -std=c++11 -Wall -Wextra -I"$inc" -I"$B" -c "$s" -o "$B/$name-${o%.cpp}.o" || { echo "$name: BUILD FAILED"; return 1; }
   done
   g++ "$B/$name"-*.o -o "$B/$name" || { echo "$name: BUILD FAILED"; return 1; }
   "$B/$name"
@@ -38,6 +47,7 @@ test_eventlog       lib/EventLog/src     lib/EventLog/src/EventLog.cpp
 test_action_request src/bridge
 test_host_name      src/bridge
 test_command_kind   src/bridge
+test_command_once   src/bridge
 test_journal_reads  src/bridge
 test_loop_watch     src/bridge
 test_list_answer    src/bridge
