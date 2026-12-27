@@ -127,7 +127,7 @@ Run `full` after a change of the simulator itself: its clock (`board`, the loop 
 
 Makes `docs/images/extraction.gif` again (`record_extraction.py`, Python with Pillow, about 10 s), the animation at the top of the two README
 pages: to run after a change of the display, as `render_screens.sh` for the still pictures. One coffee on the settings of a blank data flash
-(Ascaso, 40 ml, pre-infusion and wait), played about 3 times faster than real; the same file at each run. As the trials, it says nothing of a
+(Ascaso, 40 ml, pre-infusion and wait), weighed by the scale, played about 3 times faster than real; the same file at each run. As the trials, it says nothing of a
 real coffee: the water and the puck are the simple model of `plant.cpp`.
 
 ## The trials

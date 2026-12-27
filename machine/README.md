@@ -14,7 +14,7 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
 
 <img src="docs/images/auto-ready.png" alt="Ready" width="200">
 <img src="docs/images/auto-running.png" alt="Extraction in progress" width="200">
-<img src="docs/images/steaming.png" alt="Steaming mode" width="200">
+<img src="docs/images/steaming-pressure.png" alt="Steaming mode" width="200">
 
 ![Arduino Nano](https://img.shields.io/badge/board-Arduino%20Nano%20R4-00979D)
 ![PlatformIO](https://img.shields.io/badge/build-PlatformIO-F5822A)
@@ -100,7 +100,7 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 <td align="center"><img src="docs/images/auto-running.png" width="170"><br><b>Extraction</b></td>
 <td align="center"><img src="docs/images/auto-flushing.png" width="170"><br><b>Flush</b></td>
 <td align="center"><img src="docs/images/set-temperature.png" width="170"><br><b>Setting</b></td>
-<td align="center"><img src="docs/images/steaming.png" width="170"><br><b>Steaming</b></td>
+<td align="center"><img src="docs/images/steaming-pressure.png" width="170"><br><b>Steaming</b></td>
 </tr>
 </table>
 

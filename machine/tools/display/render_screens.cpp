@@ -94,6 +94,14 @@ static PressureCurve usualCurve() {
   return curveThrough(POINTS, 34, samples);
 }
 
+// The tank runs dry at 17 s: the pressure falls, the machine waits
+static PressureCurve dryCurve() {
+  static const Point POINTS[] = {{0, 0}, {2, 1.7f}, {4, 2.3f}, {5, 2.2f}, {7, 1.3f}, {9, 1.0f}, {11, 4.6f}, {12.5f, 7.6f}, {14, 9.0f},
+                                 {17, 8.9f}, {19, 0.6f}, {20, 0}, {25, 0}};
+  static uint8_t samples[CURVE_SAMPLES];
+  return curveThrough(POINTS, 25, samples);
+}
+
 // What the profile asked for, as "Adaptive" gives it: nothing while the flow is regulated (the filling, the soak until 3.5 bar), the ramp to
 // 9 bar in 3 s, 9 bar held for 5 s, then a flow again (9 bar is only its ceiling: no setpoint)
 static const uint8_t *adaptiveSetpoints() {
@@ -104,8 +112,7 @@ static const uint8_t *adaptiveSetpoints() {
 
 // The graph in live that an extraction shows from its start to its stop (the pressure transducer is there), after that many seconds of the
 // first 30, which the width stands for; then the settled screen, the arc at its place too
-static void drawLiveGraph(ScreenRig &sc, float seconds, const uint8_t *setpoints = nullptr) {
-  PressureCurve curve = usualCurve();
+static void drawLiveGraph(ScreenRig &sc, float seconds, const uint8_t *setpoints = nullptr, PressureCurve curve = usualCurve()) {
   curve.setpoints = setpoints;
   curve.count = (uint8_t)(seconds * 1000.0f / CURVE_SAMPLE_MS);
   curve.total = 60;
@@ -185,7 +192,8 @@ int main(int argc, char **argv) {
 
   // Errors
   { ScreenRig sc; ready(sc); sc.showTemperatureError(); redraw(sc); save("error-temperature"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(31, 6); redraw(sc);
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(123, 25); sc.showWaterSent(60, 5.0f);
+    drawLiveGraph(sc, 25, nullptr, dryCurve());
     sc.showNoWater(true); redraw(sc); save("error-no-water"); }   // the drop is hidden (first half of the blinking)
 
   // Steaming mode: the temperature alone, large digits (live temperature, then the setpoint just set)
@@ -199,7 +207,7 @@ int main(int argc, char **argv) {
   {
     ScreenRig sc; ready(sc); sc.selectProfile(1); sc.selectProfile(1);   // opens, then the next profile
     for (int i = 0; i < 40; i++) { now_ += 20; sc.update(now_); }
-    save("profile-const-flow");   // (800 ms later: the turn below is not a quick one, it fades)
+    save("profile-bloom");        // (800 ms later: the turn below is not a quick one, it fades)
     sc.selectProfile(-1);   // a turn the other way: back to Ascaso
     for (int i = 0; i < 6; i++) { now_ += 20; sc.update(now_); }
     save("profile-fade");

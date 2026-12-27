@@ -10,7 +10,7 @@
 
 <img src="machine/docs/images/auto-ready.png" alt="Ready" width="200">
 <img src="machine/docs/images/auto-running.png" alt="Extraction in progress" width="200">
-<img src="machine/docs/images/steaming.png" alt="Steaming mode" width="200">
+<img src="machine/docs/images/steaming-pressure.png" alt="Steaming mode" width="200">
 
 ![Machine](https://img.shields.io/github/actions/workflow/status/vivien22/coffee_screen/machine.yml?label=machine)
 ![Bridge](https://img.shields.io/github/actions/workflow/status/vivien22/coffee_screen/bridge.yml?label=bridge)

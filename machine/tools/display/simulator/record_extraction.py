@@ -1,5 +1,5 @@
 # The animated picture of one extraction on the home page of the repository: the real firmware on the simulator, a coffee on the settings of a
-# blank data flash (profile Ascaso, 93 C, 40 ml, pre-infusion 10 ml, wait 5 s), its screen taken at a steady pace and played 3 times faster.
+# blank data flash (profile Ascaso, 93 C, 40 ml, pre-infusion 10 ml, wait 5 s) weighed by the scale, its screen taken at a steady pace and played 3 times faster.
 #
 #   sh tools/display/simulator.sh --record
 #
@@ -23,6 +23,7 @@ REST_MS = 1000         # of the picture, before the start
 RESULT_MS = 2000       # of the picture, on the result at the end
 AFTER_MS = 1500        # of the machine, once the last drops are counted: the result is drawn
 START_AT_MS = 120000   # the clock of the board at its start: the same whatever the speed of the PC
+RESTART_MS = 5000
 SETTLE_MS = 25000      # then the filter of the probe
 LONGEST_MS = 120000
 
@@ -31,6 +32,8 @@ def film(sim):
     sim.do("speed 0", "pause")
     sim.go(START_AT_MS - sim.state()["ms"])
     sim.do("blank", "boiler 98")
+    sim.go(RESTART_MS)   # the machine has started again before the scale speaks: said during the restart, it may be lost
+    sim.do("scale on")
     at = sim.go(SETTLE_MS)["clock"]
     frames, durations = [sim.raw_frame()], [REST_MS]
     sim.do("start short")

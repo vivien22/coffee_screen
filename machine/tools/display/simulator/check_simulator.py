@@ -119,7 +119,7 @@ def main():
         simulator.do("turn 1")
         expect_picture(simulator, folder, "profile-ascaso", 2)
         simulator.do("turn 1")
-        expect_picture(simulator, folder, "profile-const-flow", 2)
+        expect_picture(simulator, folder, "profile-bloom", 2)
         simulator.do("turn -1")
         simulator.go(STEP_MS)   # (a hand does not push while it turns)
         simulator.do("encoder short")

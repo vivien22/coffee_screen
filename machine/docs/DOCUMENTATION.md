@@ -106,6 +106,11 @@ Since 2026-12-08 the settings mode has two levels: **navigation** (a turn picks 
 <td align="center"><img src="images/set-preinfusion-off.png" width="200"><br><b>PRE Off</b><br>no pre-infusion</td>
 <td align="center"><img src="images/set-preinfusion-auto.png" width="200"><br><b>PRE Auto</b><br>until the puck resists</td>
 </tr>
+<tr>
+<td align="center"><img src="images/set-warm.png" width="200"><br><b>WARM</b><br>water of the cup warming</td>
+<td align="center"><img src="images/set-pressure.png" width="200"><br><b>LIMIT, in bar</b><br>the pressure "Flat" holds</td>
+<td></td>
+</tr>
 </table>
 
 **PRE**: the encoder at its lowest gives **Off** (no pre-infusion, and no wait), the next notch **Auto**, then a volume from 1 to
@@ -140,7 +145,7 @@ under 2 ml/s (`STOP_LEARN_MIN_ML_PER_S`), so nothing from a limit below that; th
 </tr>
 <tr>
 <td align="center"><img src="images/error-temperature.png" width="200"><br><b>Probe fault</b><br>ERR, heater off</td>
-<td align="center"><img src="images/error-no-water.png" width="200"><br><b>No water</b><br>the drop blinks (hidden phase)</td>
+<td align="center"><img src="images/error-no-water.png" width="200"><br><b>No water</b><br>the drop blinks (hidden phase), the extraction waits</td>
 <td></td>
 </tr>
 </table>
@@ -361,7 +366,7 @@ and goes up to 16 °C over the setpoint with this rule, as the PID did in the sa
 - **Forgotten**: after 5 minutes without any action (`STEAM_TIMEOUT_MINUTES`; the start / stop button counts as an action) the
   machine leaves the steaming mode by itself, through the cooldown as when the switch is opened (the drip tray gets the water), even with the switch still closed.
 
-![steaming](images/steaming.png) ![cooldown](images/cooldown.png)
+![steaming](images/steaming-pressure.png) ![cooldown](images/cooldown-pressure.png)
 
 ### After an extraction
 
@@ -571,6 +576,10 @@ A sample NEVER waits for the reader: the line goes out whole if the USB buffer h
 None is sent while the journal is (the first one, `S 0`, can be lost like any other). Once the line of the journal and its curve are written, just before `NEWSHOT`:
 `S END <n>` (`n`: the number of the coffee in the journal) if it went to its end (`TARGET` or `TIMER`), `S DROP` for any other. When the next
 extraction starts before that, the line comes at the start, before its `S 0`. These two may wait, on the budget of the pass, and go out whole or not at all.
+
+![the journal page](images/journal-page-example.png)
+
+*The page with its example (`web/journal_viewer.html#demo`), not a real coffee.*
 
 **The simplest way: double-click `web/read_journal.bat`** (at the root of the repository, or open `web/journal_viewer.html` in Chrome or Edge). The page reads the USB serial
 port itself (Web Serial API), sends `j`, and draws the journal: the water of each extraction,
@@ -1430,7 +1439,7 @@ reaches it), output on **A7**.
   "/", the slash being the code ':' of `FontName`) and at most `PROFILE_NAME_MAX_WIDTH` (176 px) wide (`test_text`); in the journal line
   its spaces become "_" (`| profile Adaptive`).
 
-  ![profile screen](images/profile-const-flow.png) ![the name fading](images/profile-fade.png) ![profile screen](images/profile-ascaso.png)
+  ![profile screen](images/profile-bloom.png) ![the name fading](images/profile-fade.png) ![profile screen](images/profile-ascaso.png)
 - **What overrides the JSON:** only the volume of the menu (the `volumetric` target of every phase but MANUAL's). The temperatures of
   the phases are ignored (the setpoint of the settings applies). The pre-infusion volume, wait and flow limit of the menu apply to
   the AUTO profile only.
@@ -1487,7 +1496,7 @@ In the steaming mode and its cooldown the pressure is under the temperature (not
 
 "--" when the pressure cannot be trusted. Redrawn at most every `PRESSURE_DISPLAY_MS` (200 ms).
 
-![steaming with the pressure](images/steaming-pressure.png) ![cooldown with the pressure](images/cooldown-pressure.png)
+Without the transducer: ![steaming without the pressure](images/steaming.png) ![cooldown without the pressure](images/cooldown.png)
 
 #### The journal with the pressure
 
