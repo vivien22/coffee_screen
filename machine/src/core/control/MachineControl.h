@@ -159,6 +159,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     bool readyForWater();      // a flush or a warm up can start: the settings are written
     void captureJournal();     // the extraction is over: its line for the journal is made (and the recording of its curve stops)
     void checkPressure(uint32_t now);   // the overpressure safety: stops everything for good, journalled
+    void checkUtilityPressure();        // what a utility ("Clean") needs of the pressure
     void calibrateByWeight();     // the scale weighed the cup: the loss (or barloss: learning_) is corrected with the weight, no CAL offered
     void takePressureCurve(bool justStopped);   // (in takeSnapshot())
     void updateExtraction(uint32_t now, bool consoleFree);   // (in updateWater(), not in the steaming mode)

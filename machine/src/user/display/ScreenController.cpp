@@ -42,18 +42,19 @@ void ScreenController::drawFixedParts() {
   drawTop(false);
 }
 
-// The profile chosen, or what the machine has to say in its place: "Clean" ended because its blind basket is not there. It stays until the next
-// start or another profile: the user who comes back later still reads it.
+// The profile chosen, or what the machine has to say in its place: "Clean" ended because its blind basket is not there (it stays until the next
+// start or another profile: the user who comes back later still reads it), or cannot run without a pressure to trust.
 void ScreenController::drawTop(bool erase) const {
-  const bool alert = basketMissing_ && draft_->utility();
-  drawTopName(alert ? "No basket" : profileAt(settings().chosenProfile()).shortName, erase, alert);
+  const bool alert = utilityAlert_ != UTILITY_READY && draft_->utility();
+  const char *reason = utilityAlert_ == UTILITY_NO_BASKET ? "No basket" : "No sensor";
+  drawTopName(alert ? reason : profileAt(settings().chosenProfile()).shortName, erase, alert);
 }
 
-void ScreenController::showBasketMissing(bool missing) {
-  if (missing == basketMissing_) {
+void ScreenController::showUtilityAlert(UtilityAlert alert) {
+  if (alert == utilityAlert_) {
     return;
   }
-  basketMissing_ = missing;
+  utilityAlert_ = alert;
   if (canDraw() && !steamScreen() && !replacesName(topShown_)) {
     drawTop(true);
   }

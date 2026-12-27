@@ -15,6 +15,7 @@ struct Machine {
   CoffeeMachine m;
   Basket basket = BLIND;
   bool water = true;
+  bool sensor = true;     // false: the wire of the transducer is off
   float bar = 0.0f;
 
   Machine() {
@@ -52,7 +53,7 @@ struct Machine {
     flowOf(m).in += ml;
     flowOf(m).rate = ml * 3000.0f;
     if (weights) Serial.in += "w 12.0\n";
-    pressureWindows(m, bar, 1);
+    pressureWindows(m, sensor ? bar : -1.4f, 1);
   }
   void wait(unsigned long ms) { for (unsigned long i = 0; i < ms / 20; i++) pass(); }
 
@@ -229,6 +230,26 @@ static void safeties() {
     Journal journal; JournalEntry e;
     CHECK(journal.read(0, e) && e.reason == END_OVERPRESSURE);
   }
+  {   // the transducer cannot be trusted: it does not start, and says so; lost during the programme: the pump stops at once, never at full power
+    Machine r;
+    r.chooseClean();
+    r.sensor = false;
+    r.wait(1000);
+    CHECK(!r.m.snapshot().pressureValid);
+    Serial.out.clear(); Serial.in = "g start\n"; r.wait(100);
+    SAYS_LINE(said(), "ERR no pressure to trust for a cleaning program\n");
+    r.push(); r.wait(100);
+    CHECK(!PUMPON && !r.runs() && pins[PIN_VALVE_RELAY] == 0 && has("topName(No sensor,1)"));
+    r.sensor = true;
+    r.wait(2000);
+    CHECK(r.m.snapshot().pressureValid);
+    r.push(); r.wait(5000);
+    CHECK(r.runs());
+    r.sensor = false;
+    int full = 0;
+    while (r.runs()) { r.pass(); full += PUMPON && r.m.snapshot().pressureValid == false; }
+    CHECK(full == 0 && !PUMPON && pins[PIN_VALVE_RELAY] == 0 && !r.m.snapshot().basketMissing && !r.m.snapshot().noWaterError);
+  }
   printf("safeties: ok\n");
 }
 
@@ -369,6 +390,18 @@ static void flushOnly() {
   SAYS_LINE(said(), "ERR no warm up with a cleaning program\n");
   CHECK(flushing());
   r.toItsEnd();
+
+  // the basket was left in place: the flush stops well before the overpressure lock
+  r.basket = BLIND;
+  r.wait(1000);
+  const unsigned long pushed = t;
+  float highest = 0.0f;
+  pins[PIN_SELECT_BUTTON] = 0; r.wait(100); pins[PIN_SELECT_BUTTON] = 1;
+  CHECK(flushing());
+  while (r.runs()) { r.pass(); highest = max(highest, r.bar); }
+  CHECK(t - pushed < 2000 && highest < UTILITY_PRESSURE_BAR + 2.0f && !PUMPON && !r.m.snapshot().pressureLocked && !r.m.snapshot().noWaterError);
+  r.basket = FORGOTTEN;
+  r.wait(1000);
 
   // the coffee is back: so is the warm up
   turnActive(r.m, 1); turnActive(r.m, 1); r.wait(5000);

@@ -65,6 +65,7 @@ void MachineControl::updatePressure(uint32_t now) {
   pressure_.update();   // the windows of 20 ms read since the last pass, filtered
   flow_.setPressureBar(pressure_.bar());   // In reads less against the pressure (0 while it cannot be trusted: no correction for it)
   checkPressure(now);
+  checkUtilityPressure();
 
   // The ONE place where the pulses become volumes, on every pass and in every mode (the steaming mode and the standby too). The sensor
   // corrects In with the time since its last update: a mode that skipped it would give the next one minutes of that correction at
@@ -224,6 +225,21 @@ void MachineControl::checkPressure(uint32_t now) {
     journal_.prepare();   // a line or a curve of the last extraction still waiting: written first (the pump is already off)
     journal_.start(now, temperature);
     journal_.capture(overpressureLine(settings_, stopped, (uint8_t)extraction_.durationSeconds(), extraction_.loss(), temperature));
+  }
+}
+
+// With a utility chosen the blind basket may be in place, and nothing but the regulation then keeps the pressure under the overpressure lock:
+// - its programme does not run on a transducer that cannot be trusted (the pump of a regulated phase would go to full power, which a coffee
+//   accepts); startExtraction() does not start it either, and the screen says "No sensor";
+// - a flush, which nothing regulates, stops when the pressure shows that the basket is still there.
+void MachineControl::checkUtilityPressure() {
+  if (!settings_.utility) {
+    return;
+  }
+  const bool blind = extraction_.state() == EXTRACTION_MANUAL && !pressure_.valid();
+  const bool closed = extraction_.isFlush() && pressure_.valid() && pressure_.bar() >= UTILITY_PRESSURE_BAR && pressure_.rate() >= UTILITY_FLUSH_RISE_BAR_S;
+  if (blind || closed) {
+    extraction_.stop(blind ? EXTRACTION_ERROR : EXTRACTION_FINISHED);
   }
 }
 
@@ -545,6 +561,9 @@ void MachineControl::handleExtractionPush() {
 // Starts the extraction of the profile in force with the settings in force, after writing them (only if they changed): what was just set was validated by
 // the interface before the push. Used by the start / stop button.
 void MachineControl::startExtraction(uint32_t pressTime) {
+  if (settings_.utility && !pressure_.valid()) {
+    return;   // (checkUtilityPressure())
+  }
   saveSettingsNow();   // before the pump starts: it will not be written during the extraction
   const Settings &settings = settings_;
   slowPassUs_ = 0;     // the longest pass with the pump of this extraction (journal)

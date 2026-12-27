@@ -190,7 +190,8 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   screen_.showWaterLevel(s.waterPercent);
   screen_.showNoWater(s.noWaterError || s.tankEmpty);   // the drop blinks until the error is cleared, and while the tank is empty
 
-  screen_.showBasketMissing(s.basketMissing);
+  screen_.showUtilityAlert(!s.pressureValid ? ScreenController::UTILITY_NO_SENSOR :
+                           s.basketMissing ? ScreenController::UTILITY_NO_BASKET : ScreenController::UTILITY_READY);
 
   // An extraction that ended: its values stay EXTRACTION_RESULT_DISPLAY_MS, those of before a flush too. The water of a warm up is not a
   // result to keep on the screen, nor is that of a utility.

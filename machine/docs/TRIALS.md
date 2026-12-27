@@ -37,7 +37,8 @@ The 33 scripted trials pass (`--trials`). Tried besides, by hand:
 - The warm up to its end, and a flush stopped by hand, with water in the tank. The number of the flush: is its water right against a weighed glass, does it move well.
 - A weighed Adaptive coffee, boiler hot: arc, live curve and drawing times, held flow, learned stop delays.
 - Flat turned during a real coffee, and at 1 bar; Bloom, the Auto pre-infusion and the first drop on a real puck; steam.
-- A flush with the blind basket still in place: at 100 % the pump may reach the 12 bar of the overpressure safety, which only a restart clears.
+- With Clean chosen, a flush with the blind basket still in place: it must stop by itself a little over 5 bar; a flush without the basket, right after the program, must not stop early.
+  With another profile chosen nothing stops it: at 100 % the pump may reach the 12 bar of the overpressure safety, which only a restart clears.
 - The cleaning program, with the blind basket: the time to reach 9 bar, the pressure held and the water that goes through the OPV, the release by the valve; then
   without the basket ("No basket" expected after 10 s: the pressure of the open grouphead must stay under the 5 bar of `UTILITY_PRESSURE_BAR`); then with the tank empty.
 - The select button held 3 s in the settings mode (defaults of the profile): the look of the ring that fills, and whether an ordinary push is sometimes long enough

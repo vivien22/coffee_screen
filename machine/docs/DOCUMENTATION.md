@@ -545,6 +545,9 @@ pump holds 9 bar against the blind basket for 10 s, then the valve lets that wat
 - **To stop it:** the start button (or `g stop`), as for everything else: pump off at once, then the valve, which releases the pressure.
 - **"No basket"**, in orange in place of the name: the pressure was under 5 bar (`UTILITY_PRESSURE_BAR`) at the end of the 10 s of a pressurise phase. The blind basket was
   forgotten, or it leaks: the program ends there. The words go at the next start, or when another profile is chosen.
+- **"No sensor"**, at the same place: the pressure cannot be trusted (transducer unplugged or faulty). The program does not start, and stops at once if it runs.
+- **A flush with the basket still in place** stops by itself when the pressure climbs over 5 bar (`UTILITY_FLUSH_RISE_BAR_S`): without it the pump, at 100 %, could
+  reach the overpressure lock. Only while Clean is chosen.
 - **No water in the tank:** no flow is normal against a blind basket while the pressure is up. No flow under 5 bar is the no-water error, the
   drop blinks: a push of the start button clears it, another one starts the program from its beginning.
 - **It is not a coffee:** nothing in the journal, no curve, no tare, no stop on the weight nor on the volume, no last drops, nothing learned, no CAL. The scale may

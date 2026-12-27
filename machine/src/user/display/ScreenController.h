@@ -217,8 +217,9 @@ class ScreenController {
     static const int8_t NO_BATTERY = -1;
     void showScaleBattery(int8_t percent);
 
-    // A utility ended because its blind basket is not there: said in place of its name. Call it on every pass: it only acts when it changes.
-    void showBasketMissing(bool missing);
+    // Why a utility ended or cannot start, said in place of its name. Call it on every pass: it only acts when it changes.
+    enum UtilityAlert : uint8_t { UTILITY_READY, UTILITY_NO_BASKET, UTILITY_NO_SENSOR };
+    void showUtilityAlert(UtilityAlert alert);
 
   private:
     friend struct ScreenControllerTestAccess;   // the host tests (test/stubs/ScreenControllerTestAccess.h)
@@ -315,7 +316,7 @@ class ScreenController {
 
     bool settingsMode_ = false;         // see setSettingsMode()
     // The pressure (see showPressure())
-    bool basketMissing_ = false;       // see showBasketMissing()
+    UtilityAlert utilityAlert_ = UTILITY_READY;   // see showUtilityAlert()
     void drawTop(bool erase) const;     // the name at the top, or what replaces it
     bool live_ = false;                 // an extraction runs, with a transducer: the top of the screen is to be its graph (see topWanted())
     bool pressurePresent_ = false;
