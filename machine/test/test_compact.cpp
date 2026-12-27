@@ -599,7 +599,7 @@ static void graphWaits() {
   State s;
   s.extracting = s.live = true;
   sc.showExtractionStarted();
-  for (int i = 0; i < 100; i++) { sc.showWaterSent(30, 0); feed(sc, s); run(sc, 1); }
+  for (int i = 0; i < 100; i++) { sc.showWaterSent(30); feed(sc, s); run(sc, 1); }
   const int arcX = 236, arcY = 119;            // on the ring, a quarter of a turn
   CHECK(pixel(arcX, arcY) == COLOR_ICON);
   s.extracting = s.live = false; s.graph = 1; s.samples = s.total = 60; s.awaited = true;

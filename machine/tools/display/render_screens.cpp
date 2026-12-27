@@ -134,17 +134,20 @@ int main(int argc, char **argv) {
   { ScreenRig sc; ready(sc); save("auto-ready"); }
 
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusion(73, 3); sc.showWaterSent(33); drawLiveGraph(sc, 3); save("auto-preinfusion"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusionWait(3, 4); sc.showWaterSent(40, 1.0f); drawLiveGraph(sc, 5); save("auto-wait"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f); drawLiveGraph(sc, 19); save("auto-running"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusionWait(3, 4); sc.showWaterSent(40); drawLiveGraph(sc, 5); save("auto-wait"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76); drawLiveGraph(sc, 19); save("auto-running"); }
   // The same without the pressure transducer: the temperature row stays
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f);
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76);
     for (int i = 0; i < 100; i++) { now_ += 20; sc.update(now_); }
     redraw(sc); save("no-transducer"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(401, 31);
     PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); sc.showPressureGraph(curve); redraw(sc); save("auto-result"); }
-  // The same one 1 s after its stop: the last drops are counted, the tail grows with the dot at its tip
+  // The same one 1 s after its stop: the last drops are counted, the tail grows with the dot at its tip and the arc closes
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(401, 31);
-    PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); curve.count -= 4; sc.showPressureGraph(curve); redraw(sc); save("auto-result-tail"); }
+    sc.showWaterSent(85); sc.closeArc(0, STOP_SETTLE_MS); sc.closeArc(1000, STOP_SETTLE_MS);
+    PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); curve.count -= 4; sc.showPressureGraph(curve);
+    for (int i = 0; i < 100; i++) { now_ += 20; sc.update(now_); }   // (the arc comes by steps)
+    redraw(sc); save("auto-result-tail"); }
   // The same coffee shown again later: its number in the journal and its profile over the graph
   { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showPastCoffee(364, 31, true, 245, "Const Flow");
     PressureCurve curve = usualCurve(); sc.showPressureGraph(curve); redraw(sc); save("past-coffee"); }
@@ -161,7 +164,9 @@ int main(int argc, char **argv) {
     save(look == WATER_LOOK_FILL ? "water-filling" : "water-number");
   }
   // Weighed by the scale: the volume is in g
-  { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(314, 24); sc.showWeight(314); sc.showWaterSent(70, 5.0f);
+  { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(314, 24); sc.showWeight(314);
+    sc.showWaterSent(50); sc.showCupWeight(0); sc.showCupWeight(314);   // (the first drops after 50 ml)
+   
     drawLiveGraph(sc, 24); save("auto-running-weighed"); }
   { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showWeight(-1523); redraw(sc); save("scale-negative"); }
 
@@ -182,7 +187,7 @@ int main(int argc, char **argv) {
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 4; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-wait"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 5; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-flush"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 6; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-temperature"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(382, 27); sc.showWaterSent(88, 5.0f); redraw(sc);
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(382, 27); sc.showWaterSent(88); redraw(sc);
     sc.offerCalibration(38); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-calibration"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.adjustActiveParameter(5); redraw(sc); lightRing(sc, true); save("set-volume"); }
 
@@ -192,7 +197,7 @@ int main(int argc, char **argv) {
 
   // Errors
   { ScreenRig sc; ready(sc); sc.showTemperatureError(); redraw(sc); save("error-temperature"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(123, 25); sc.showWaterSent(60, 5.0f);
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(123, 25); sc.showWaterSent(60);
     drawLiveGraph(sc, 25, nullptr, dryCurve());
     sc.showNoWater(true); redraw(sc); save("error-no-water"); }   // the drop is hidden (first half of the blinking)
 
@@ -216,7 +221,7 @@ int main(int argc, char **argv) {
   }
 
   // The pressure transducer (PRESSURE_SENSOR). An extraction whose profile asks for a pressure: its setpoint in grey under the line
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f);
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76);
     drawLiveGraph(sc, 19, adaptiveSetpoints()); save("extraction-live"); }
   // A warm up of the cup: the temperature row, as at rest, whatever the pressure
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showWarm(263, 9); sc.showArcProgress(0.44f);

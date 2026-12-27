@@ -268,7 +268,7 @@ int main() {
     run(e, f, 1500, 5.0f, 0.0f);
     e.setPressure(0.2f, 0.0f, true);
     run(e, f, 6000, 5.0f, 0.0f);
-    CHECK(e.state() == EXTRACTION_PREINFUSION && e.preinfusionProgress(t) < 0.0f);
+    CHECK(e.state() == EXTRACTION_PREINFUSION);
     e.setPressure(2.0f, 0.0f, true);
     run(e, f, 8000, 5.0f, 0.0f);
     CHECK(e.state() == EXTRACTION_PREINFUSION_WAIT && t == 6400 && !e.degraded());

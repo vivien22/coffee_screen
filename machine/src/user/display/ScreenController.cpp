@@ -235,8 +235,7 @@ void ScreenController::update(uint32_t now) {
     return;
   }
 
-  // The whole ring erased or drawn again is long (30 ms), and so are the rows and the graph: they wait for the next pass. The graph never
-  // shares the screen with an arc that has ended (asked by the user 2026-12-23).
+  // The whole ring erased or drawn again is long (30 ms), and so are the rows and the graph: they wait for the next pass
   if (ring_.changesAtOnce(settingsMode_)) {
     stepRing(ARC_SEGMENTS_PER_UPDATE);
     return;
@@ -286,9 +285,17 @@ uint32_t ScreenController::takeRingMicros() {
   return taken;
 }
 
-// The arc of an AUTO extraction (see ProgressRing::showWaterSent())
-void ScreenController::showWaterSent(float netMl, float waitSeconds, float waitTotalSeconds, float lossMl) {
-  ring_.showWaterSent(*draft_, netMl, waitSeconds, waitTotalSeconds, lossMl);
+void ScreenController::showWaterSent(float netMl, float lossMl) {
+  const float needed = settings().volume + (lossMl < 0.0f ? settings().loss : lossMl);
+  if (!draft_->manualLike() && needed >= 1.0f) {
+    ring_.fill(ProgressRing::BY_WATER, netMl, needed);
+  }
+}
+
+void ScreenController::showCupWeight(uint16_t tenths) {
+  if (!draft_->manualLike() && settings().volume > 0) {
+    ring_.fill(ProgressRing::BY_WEIGHT, tenths, settings().volume * 10.0f);
+  }
 }
 
 // The hold of the encoder (settings mode, nothing running): the ring fills with the time held. It uses the ring of the extraction, which is

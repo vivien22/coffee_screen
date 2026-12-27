@@ -81,8 +81,8 @@ for t in test/test_*.cpp; do
   case "$n" in test_backlight) EXTRA="-DROLL_VOLUME_MS=0UL -DROLL_DURATION_MS=0UL -DFADE_OUT_MS=0UL -DFADE_IN_MS=0UL";; esac
   # the pressure transducer is fitted in the tests (its windows come from the stub queue of ArduinoStubs.cpp)
   EXTRA="$EXTRA -DPRESSURE_SENSOR"
-  # the menu of a machine without the transducer
-  case "$n" in test_profile_menu) EXTRA="-DNO_PRESSURE_SENSOR";; esac
+  # the menu of a machine without the transducer, and the arc of its coffees
+  case "$n" in test_profile_menu|test_machine_arc_bare) EXTRA="-DNO_PRESSURE_SENSOR";; esac
   # the tests of the logic of the screen look at what is drawn after each update(): no rolling digits and no fades there (test_roll and test_fade have them)
   case "$n" in test_flush|test_pre|test_machine*) EXTRA="$EXTRA -DROLL_VOLUME_MS=0UL -DROLL_DURATION_MS=0UL -DFADE_OUT_MS=0UL -DFADE_IN_MS=0UL";; esac
   # the volume does not roll in the machine (ROLL_VOLUME_MS is 0 in Config.h); test_roll tests the roll of its digits all the same

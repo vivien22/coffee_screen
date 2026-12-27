@@ -569,11 +569,14 @@ def resting_looks(sim):
 
 # The graph of the result (GRAPH_* in user/display/Layout.h): its pixels, and the column its line has reached (the only thing in it that is not grey)
 GRAPH_LEFT, GRAPH_RIGHT, GRAPH_TOP, GRAPH_BOTTOM = 28, 212, 55, 91
+GRAPH_RADIUS = 106   # (px from the middle: the graph is cut at 104, and the arc closes around the graph while the last drops are counted, over the corners of this box)
 
 
 def graph(sim):
     colors, _ = sim.frame()
-    columns = [[colors[y * SIZE + x] for y in range(GRAPH_TOP, GRAPH_BOTTOM)] for x in range(GRAPH_LEFT, GRAPH_RIGHT)]
+    middle = (SIZE - 1) / 2
+    columns = [[colors[y * SIZE + x] if (x - middle) ** 2 + (y - middle) ** 2 < GRAPH_RADIUS ** 2 else (0, 0, 0)
+                for y in range(GRAPH_TOP, GRAPH_BOTTOM)] for x in range(GRAPH_LEFT, GRAPH_RIGHT)]
     lit = [x for x, column in enumerate(columns) if any(red > blue + 60 for red, _, blue in column)]
     return columns, GRAPH_LEFT + lit[-1] if lit else None
 

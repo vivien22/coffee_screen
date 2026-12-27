@@ -135,12 +135,16 @@ class ScreenController {
     // What an extraction, a wait or a warm up has counted is in tenths, "36.5 ml" (or "36.4 g", see showVolumeInGrams()); its final value too
     void showExtractionProgress(uint16_t volumeTenths, uint16_t durationSeconds);
 
-    // The progress arc around the screen (AUTO only): netMl is the water that went through the machine (In - Out); the arc is complete when it
-    // reaches the target volume plus the loss. Call it on every pass of an extraction; the arc stays as it is after the last call and goes
-    // with showReady() or the next extraction.
-    // waitSeconds: the seconds of the wait of the pre-infusion that went by (see ARC_WAIT_ML_PER_S): the arc goes on while no water flows.
-    // waitTotalSeconds: the whole wait of the profile that runs; negative: the one of the settings.
-    void showWaterSent(float netMl, float waitSeconds = 0.0f, float waitTotalSeconds = -1.0f, float lossMl = -1.0f);   // lossMl < 0: the setting
+    // The progress arc around the screen, of a coffee: one circle, filled by one of these on every pass (ScreenFeed says which). It goes on
+    // from one to the other, never back (ProgressRing::fill()); it stays as it is after the last call and goes with clearArc(), showReady() or
+    // the next extraction. Not in MANUAL, which has no target.
+    // The water that went through the machine (In - Out): the circle is full at the target volume plus the loss (the cup holds In - Out - loss).
+    // It moves from the first millilitre, while the cup is still empty, and stands still while no water flows.
+    void showWaterSent(float netMl, float lossMl = -1.0f);   // lossMl < 0: the one of the settings
+    // The weight in the cup, tenths of g: full at the target
+    void showCupWeight(uint16_t tenths);
+    // The pump has stopped on the target: the circle closes with the time, full at totalMs
+    void closeArc(uint32_t elapsedMs, uint32_t totalMs) { ring_.fill(ProgressRing::BY_TIME, elapsedMs, totalMs); }
 
     // The arc of a flush or of a warm up: done goes from 0 to 1, call it on every pass. startFlushArc() empties the ring for a flush.
     void showArcProgress(float done);

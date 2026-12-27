@@ -1,6 +1,5 @@
-// The progress arc of the screen (ScreenController::showWaterSent): it follows the water that went through the machine, and it does not stop
-// during the wait of the pre-infusion, when no water flows: the seconds of the wait count as water at ARC_WAIT_ML_PER_S. The whole circle is
-// the target, the loss and the wait. The real ScreenController and Display.cpp draw into the frame buffer of the GFX stub.
+// The progress arc of the screen: one circle for a coffee, filled by the water (showWaterSent(): the whole of it is the target and the loss),
+// then by the weight (showCupWeight()), then by the time of the last drops (closeArc()), without going back nor jumping. The real ScreenController and Display.cpp draw into the frame buffer of the GFX stub.
 #include <cstdio>
 #include <cmath>
 #include <vector>
@@ -41,6 +40,9 @@ static int ringPixels() {
   }
   return n;
 }
+
+// Within a segment and a half: the arc is a whole number of them, rounded down
+static bool near(int segments, float expected) { return fabsf(segments - expected) <= 1.5f; }
 
 static void settle(ScreenRig &sc) {
   for (int i = 0; i < 100; i++) {   // 12 segments per update
@@ -248,7 +250,7 @@ static void testDot() {
 }
 
 int main() {
-  // a pre-infusion of 40 ml and a wait of 5 s: the circle is 40 + 50 + 5 x ARC_WAIT_ML_PER_S ml
+  // the water alone, target 40 and loss 50: the circle is 90 ml
   ScreenRig sc;
   sc.begin(settings(40, 5));
   sc.finishWelcome();
@@ -256,66 +258,68 @@ int main() {
   settle(sc);
   CHECK(ringPixels() == 0);                          // nothing in the ready state
   sc.showExtractionStarted();
-  sc.showWaterSent(40.0f, 0.0f);                     // the end of the pre-infusion: the pump stops, the wait begins
+  sc.showWaterSent(30.0f);
   settle(sc);
-  const int atWaitStart = ringPixels();
-  CHECK(atWaitStart > 0);
-  sc.showWaterSent(40.0f, 2.5f);                     // the same water, 2.5 s of wait later: the arc has moved
+  const int third = ringPixels();
+  CHECK(arcWanted(sc) == ARC_SEGMENTS / 3 && third > 0);
+  pixelSent() = countPixel;
+  pixelsSent = 0;
+  sc.showWaterSent(30.0f);                           // the wait of the pre-infusion: no water, nothing moves
   settle(sc);
-  const int atWaitMiddle = ringPixels();
-  CHECK(atWaitMiddle > atWaitStart);
-  sc.showWaterSent(40.0f, 5.0f);                     // the end of the wait
-  settle(sc);
-  const int atWaitEnd = ringPixels();
-  CHECK(atWaitEnd > atWaitMiddle);
-  // the extraction goes on from there: no jump back, and the water brings the arc to the full circle at the target (net = target + loss)
-  sc.showWaterSent(60.0f, 5.0f);
-  settle(sc);
-  const int atMiddle = ringPixels();
-  CHECK(atMiddle > atWaitEnd);
-  sc.showWaterSent(90.0f, 5.0f);
+  CHECK(ringPixels() == third && pixelsSent == 0);
+  pixelSent() = nullptr;
+  sc.showWaterSent(60.0f);
+  CHECK(near(arcWanted(sc), ARC_SEGMENTS * 2 / 3));
+  sc.showWaterSent(90.0f);
   settle(sc);
   const int full = ringPixels();
-  CHECK(full > atMiddle);
-  sc.showWaterSent(200.0f, 5.0f);                    // more water than needed: the circle stays full
+  CHECK(arcWanted(sc) == ARC_SEGMENTS && full > 2 * third);
+  sc.showWaterSent(200.0f);                          // more water than needed: the circle stays full
   settle(sc);
   CHECK(ringPixels() == full);
-  // the circle is full only when the wait and the water are all there: without the wait it is not
   sc.showReady();
   settle(sc);
   CHECK(ringPixels() == 0);
-  sc.showExtractionStarted();
-  sc.showWaterSent(90.0f, 0.0f);
-  settle(sc);
-  CHECK(ringPixels() < full);
-  sc.showWaterSent(90.0f, 5.0f);
-  settle(sc);
-  CHECK(ringPixels() == full);
 
-  // no pre-infusion: no wait, the wait seconds count for nothing and the circle is the target and the loss
-  ScreenRig plain;
-  plain.begin(settings(0, 5));
-  plain.finishWelcome();
-  now_ += 2000;
-  settle(plain);
-  plain.showExtractionStarted();
-  plain.showWaterSent(45.0f, 5.0f);                  // half the water: not full (the wait seconds are not added)
-  settle(plain);
-  const int half = ringPixels();
-  CHECK(half < full && half > 0);
-  // the arc never goes back within an extraction: not when the loss is found larger, nor smaller, nor when the water goes back
-  plain.showWaterSent(45.0f, 5.0f, 0.0f, 110.0f);
-  settle(plain);
-  CHECK(ringPixels() == half);
-  plain.showWaterSent(80.0f, 5.0f, 0.0f, 110.0f);    // 35 of the 105 ml left: a third of what was left of the circle
-  settle(plain);
-  CHECK(fabs(ringPixels() - full * 2.0 / 3.0) < full * 0.02);
-  plain.showWaterSent(90.0f, 5.0f);                  // and full when the water is there
-  settle(plain);
-  CHECK(ringPixels() == full);
-  plain.showWaterSent(45.0f, 5.0f);
-  settle(plain);
-  CHECK(ringPixels() == full);
+  // it never goes back within an extraction: not when the loss is found larger, nor smaller, nor when the water goes back
+  sc.showExtractionStarted();
+  sc.showWaterSent(45.0f);
+  CHECK(arcWanted(sc) == ARC_SEGMENTS / 2);
+  sc.showWaterSent(45.0f, 110.0f);
+  sc.showWaterSent(40.0f, 20.0f);
+  CHECK(arcWanted(sc) == ARC_SEGMENTS / 2);
+  sc.showWaterSent(80.0f, 110.0f);                   // 35 of the 105 ml left: a third of what was left of the circle
+  CHECK(near(arcWanted(sc), ARC_SEGMENTS * 2 / 3));
+  sc.showWaterSent(90.0f);                           // and full when the water is there
+  CHECK(arcWanted(sc) == ARC_SEGMENTS);
+
+  // the weight takes over at the first drops: no jump, then it fills the half that is left, whatever the water
+  sc.showExtractionStarted();
+  sc.showWaterSent(45.0f);
+  sc.showCupWeight(ARC_FIRST_DROPS_TENTHS);
+  CHECK(arcWanted(sc) == ARC_SEGMENTS / 2);
+  sc.showCupWeight((400 + ARC_FIRST_DROPS_TENTHS) / 2);
+  CHECK(near(arcWanted(sc), ARC_SEGMENTS * 3 / 4));
+  sc.showCupWeight(0);                               // (the noise of the scale)
+  CHECK(near(arcWanted(sc), ARC_SEGMENTS * 3 / 4));
+  // the scale is lost: the water goes on from there, and still ends the circle with what the target needs
+  sc.showWaterSent(70.0f);
+  CHECK(near(arcWanted(sc), ARC_SEGMENTS * 3 / 4));
+  sc.showWaterSent(80.0f);
+  CHECK(near(arcWanted(sc), ARC_SEGMENTS * 7 / 8));
+  // the stop: the time closes what is left, steadily, a part of a second or many
+  sc.closeArc(0, 2000);
+  CHECK(near(arcWanted(sc), ARC_SEGMENTS * 7 / 8));
+  for (uint32_t at = 7; at <= 2000; at += 7) {
+    sc.closeArc(at, 2000);
+    CHECK(near(arcWanted(sc), ARC_SEGMENTS * (7.0f + at / 2000.0f) / 8));
+  }
+  CHECK(arcWanted(sc) < ARC_SEGMENTS);               // the dot is at the top at the end, not before
+  sc.closeArc(2000, 2000);
+  CHECK(arcWanted(sc) == ARC_SEGMENTS);
+  sc.clearArc();
+  settle(sc);
+  CHECK(ringPixels() == 0);
 
   // a change of the screen (standby): the ring is not drawn on the old screen while it fades out, and it is drawn again, in full, with the
   // new screen in the dark
@@ -325,12 +329,12 @@ int main() {
   now_ += 2000;
   settle(change);
   change.showExtractionStarted();
-  change.showWaterSent(45.0f, 0.0f);
+  change.showWaterSent(45.0f);
   settle(change);
   const int before = ringPixels();
   CHECK(before > 0 && before < full);
   change.enterStandby();
-  change.showWaterSent(90.0f, 0.0f);                 // more water while the old screen fades out
+  change.showWaterSent(90.0f);                 // more water while the old screen fades out
   int outFrames = 0;
   while (backlightOf(change).phase() == BacklightFade::OUT) {
     now_ += 10;

@@ -386,7 +386,6 @@ int main() {
     for (uint8_t i = 0; i < 9; i++) {
       CHECK(nine.volumeTarget(i) == &nine.phases[8].targets[0]);
     }
-    CHECK(waitSecondsOf(nine) == 4.0f);   // the last phase with the pump off
     const ShotProfile copy = makeMenuProfile(nine, menu(4, 4, 0.0f));
     CHECK(copy.phaseCount == 9 && copy.phases[8].pump.level == 90);
 
@@ -405,29 +404,26 @@ int main() {
       pass(e, now, 0.0f, false, 36);
     }
 
-    // The 7th: a pre-infusion in volume, whose water moves the arc
+    // The 7th: a pre-infusion in volume
     CHECK(e.phaseIndex() == 6 && e.state() == EXTRACTION_PREINFUSION && e.pumpLevel() == 45 && pins[16] == HIGH);
-    CHECK(e.preinfusionProgress(now) == 0.0f);
     now += 500;
     f.in += 2.0f;
     pass(e, now, 0.0f, false, 36);
-    CHECK(e.phaseIndex() == 6 && fabsf(e.preinfusionProgress(now) - 0.5f) < 0.01f);
+    CHECK(e.phaseIndex() == 6 && e.preinfusionTenths() == 20);
     now += 500;
     f.in += 2.0f;
     pass(e, now, 0.0f, false, 36);
 
-    // The 8th: the wait (pump off, valve closed), whose time moves the arc
+    // The 8th: the wait (pump off, valve closed)
     CHECK(e.phaseIndex() == 7 && e.state() == EXTRACTION_PREINFUSION_WAIT && e.pumpLevel() == 0 && pins[16] == LOW);
-    CHECK(e.waitTotalSeconds() == 4.0f);
     now += 2000;
     pass(e, now, 0.0f, false, 36);
-    CHECK(e.phaseIndex() == 7 && fabsf(e.preinfusionProgress(now) - 0.5f) < 0.01f && fabsf(e.waitElapsedSeconds(now) - 2.0f) < 0.01f);
+    CHECK(e.phaseIndex() == 7 && e.phaseSecondsLeft() == 2);
     now += 2000;
     pass(e, now, 0.0f, false, 36);
 
     // The 9th: the main phase
     CHECK(e.phaseIndex() == 8 && e.state() == EXTRACTION_RUNNING && e.pumpLevel() == 90 && pins[16] == HIGH);
-    CHECK(e.waitElapsedSeconds(now) == 4.0f);
     f.in += 2.0f;
     now += 1000;
     pass(e, now, 0.0f, false, 36);

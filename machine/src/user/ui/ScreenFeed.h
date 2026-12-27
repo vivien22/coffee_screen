@@ -8,8 +8,8 @@
   mode (ui/UserInput). On the ESP32 it will belong to the interface task, which will read a copy of the snapshot under a mutex at the pace of the screen.
 
   It keeps what only the screen needs to know between two passes: whether the last pass shown had an extraction (to show its end
-  once), the phase it was in, the result kept for EXTRACTION_RESULT_DISPLAY_MS, the arc kept while the drops of a weighed extraction
-  are measured, the battery of the scale shown for a moment, the target shown a moment after a turn. The machine decides NOTHING with
+  once), the phase it was in, the result kept for EXTRACTION_RESULT_DISPLAY_MS, the end of the arc while the last drops
+  are counted, the battery of the scale shown for a moment, the target shown a moment after a turn. The machine decides NOTHING with
   it (on the ESP32 the control task would read the state of the interface task); it is only told what the snapshot cannot
   say: the events of the user and of the console (the target was turned, the result was dropped), and the one the interface sees in it
   (a battery line came: UserInterface::followMachine()). The start of an
@@ -65,8 +65,8 @@ class ScreenFeed {
     int16_t weightToShow(const MachineSnapshot &s) const;
     int8_t batteryToShow(const MachineSnapshot &s) const;
     bool volumeTaken(const MachineSnapshot &s) const;
-    void showWeighedArc(const MachineSnapshot &s);   // the progress arc of an extraction weighed by the scale
-    void showWeightArc(const MachineSnapshot &s);    // its main phase: the weight in the cup against the target
+    void showShotArc(const MachineSnapshot &s);      // the progress arc of a coffee while it runs...
+    void followArcEnd(const MachineSnapshot &s);     // ...and while its last drops are counted
     static bool drawsLive(const MachineSnapshot &s);
     bool showsSetpoint(const MachineSnapshot &s);   // the pressure was turned a moment ago: call it once per pass
     void showPressureGraph(const MachineSnapshot &s);   // the graph of what runs, of the result or of a past coffee, in place of the temperature
@@ -82,7 +82,9 @@ class ScreenFeed {
                                       // while the flush runs nothing of the rest is shown, but its screen keeps that volume and unit
     uint32_t resultShownUntil_ = 0;   // end of that display (EXTRACTION_RESULT_DISPLAY_MS after the end)
     bool wasSettling_ = false;        // the water after the stop was still counted in the last pass shown: its end brings the final volume
-    bool arcOnDrops_ = false;         // the arc of a weighed extraction without a graph stays after its stop, while the drops are measured
+    bool dropsWeighed_ = false;       // the weight has taken the arc over from the water (showShotArc())
+    bool arcEnds_ = false;            // the coffee has stopped and its arc is still there (followArcEnd())...
+    uint32_t stoppedAt_ = 0;          // ...since then
     uint8_t pastSeen_ = 0;            // the past coffee on the screen is the one of this count (PastCoffee::changes)...
     bool pastGrams_ = false;          // ...and its unit: the snapshot may hold the next one already, not ready yet
     uint32_t targetShownUntil_ = 0;   // the target stays on the screen, not the weight of the scale, until then

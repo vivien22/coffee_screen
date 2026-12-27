@@ -102,9 +102,11 @@
 // The part of the ring that is left in the navigation of the settings mode, and what is lit when the mode is left, fade out in this time, a frame every FADE_FRAME_MS: fast first, slow
 // at the end, whose last steps are too small to be seen (it is faint at 180 ms). A proposal, to be tuned by the user on the machine.
 #define SETTINGS_RING_FADE_MS            (FADE_OUT_MS + FADE_IN_MS > 0 ? 300UL : 0UL)
-// The arc does not stop during the wait of the pre-infusion (no water flows then): it goes on as if the water kept coming at this rate (ml/s, about
-// the flow of the pump), so the whole circle is made of the target, the loss and the seconds of the wait at that rate
-#define ARC_WAIT_ML_PER_S        4.0f
+// The progress arc of a weighed extraction follows the water until this weight is in the cup, in tenths of g: clearly above the noise of the
+// scale. Then the weight fills what is left of the circle (asked by the user 2026-12-27).
+#define ARC_FIRST_DROPS_TENTHS   7
+// After a stop on the target the arc closes while the last drops are counted; the full circle stays this long, for the eye to see it
+#define ARC_CLOSED_MS            300UL
 #define ROLL_FRAME_MS            30UL
 
 // ---------- Change of parameter and of mode ----------

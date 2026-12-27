@@ -227,17 +227,8 @@ class ExtractionController {
     // volume during the pre-infusion.
     uint16_t preinfusionTenths() const { return preinfusionTenths_; }
 
-    // The seconds of the wait of the pre-infusion that went by, with sub-second steps: 0 before the wait, the whole wait after it (0 if there is
-    // none). The progress arc of the screen goes on with it while no water flows. Only meaningful while the extraction is active.
-    float waitElapsedSeconds(uint32_t now) const;
-    float waitTotalSeconds() const;   // the whole wait of the profile that runs (not the one of the menu: "Bloom" has its own)
-
     // How far the flush (its time) or the warm up (its water) in progress is, 0 to 1; 0 in the other states. For the progress arc.
     float onDemandProgress(uint32_t now);
-
-    // How far the pre-infusion in volume (its water) or its wait (its time) in progress is, 0 to 1; negative in an "Auto"
-    // pre-infusion (nothing tells how far it is) and in the other states. For the progress arc of a weighed extraction.
-    float preinfusionProgress(uint32_t now);
 
     // Flow of the water to heat (ml/s): In - Out, the water that returns through the OPV valve is not heated; never below 0;
     // 0 when no extraction is in progress. The model of the boiler uses it.

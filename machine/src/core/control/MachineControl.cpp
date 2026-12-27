@@ -106,9 +106,9 @@ void MachineControl::checkDimmerFault() {
 // What the snapshot of the last pass says is no longer true, in a way that whoever shows the machine will draw in this very pass:
 //   - the water after the stop has just become final: its volume is shown at the end of this pass, and the line of the journal is
 //     ready, so a block written now (~50 ms) would come before the volume is drawn;
-//   - what ran has just stopped and there is a curve of the pressure: its graph comes, and this pass erases the arc. (From the
-//     next one on the screen says itself that it waits to draw: animating().) Wider than resultHasGraph on purpose, whatever the number
-//     of samples and the probe: at worst a write waits one pass more;
+//   - what ran has just stopped and there is a curve of the pressure: the graph of the result is drawn in this pass, all of it. (If it
+//     must wait, the screen says it itself from the next one on: animating().) Whatever the number of samples and the probe, which may leave
+//     no graph: at worst a write waits one pass more;
 //   - a new sample of the curve has come while the last drops are counted: the graph grows by it in this pass;
 //   - a past coffee has just been read, or is no longer looked at: the rows and the graph change;
 //   - a mode has changed (steaming, cooldown, standby): the screen follows at the end of this pass only.
@@ -322,7 +322,6 @@ static uint16_t liveTotal(uint16_t count) {
 void MachineControl::takePressureCurve(bool justStopped) {
   MachineSnapshot &s = snapshot_;
   PressureCurve curve = journal_.pressureCurve();
-  s.resultHasGraph = curve.makesLine() && s.temperatureValid;
 
   if (s.active) {
     curve.total = liveTotal(curve.count);
@@ -360,6 +359,8 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.active = extraction_.isActive();
   s.weighed = extraction_.weighed();
   s.settlePending = extraction_.settlePending();
+  s.settleMs = (uint16_t)extraction_.settleMs();
+  s.endedOnTarget = extraction_.endReason() == END_TARGET;
   s.noWaterError = extraction_.hasNoWaterError();
   s.volumeTenths = extraction_.volumeTenths();
   s.durationSeconds = extraction_.durationSeconds();
@@ -367,12 +368,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.preinfusionTenths = extraction_.preinfusionTenths();
   s.netVolumeMl = extraction_.netVolumeMl();
   s.lossMl = extraction_.loss();
-  s.waitElapsedSeconds = extraction_.waitElapsedSeconds(now);
-  s.waitTotalSeconds = extraction_.waitTotalSeconds();
-  // One arc per phase: each of these is -1 (or 0) outside its own phases, so only the one of the phase that runs is asked
-  if (state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT) {
-    s.phaseProgress = extraction_.preinfusionProgress(now);
-  } else if (state == EXTRACTION_FLUSHING || state == EXTRACTION_WARMING) {
+  if (state == EXTRACTION_FLUSHING || state == EXTRACTION_WARMING) {
     s.phaseProgress = extraction_.onDemandProgress(now);
   } else {
     s.phaseProgress = extraction_.timedProgress(now);   // -1 but in "Time"
@@ -389,10 +385,6 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.scaleReady = cup_.scaleReady(now);
   s.scaleShown = cup_.scaleShown(now);
   s.scaleGrams = cup_.scaleGrams();
-  s.cupWeighed = cup_.scaleCupGrams(now, s.cupGrams);
-  if (!s.cupWeighed) {
-    s.cupGrams = 0.0f;
-  }
   s.scaleBattery = scaleBattery_;
   s.scaleBatteryKnown = scaleBatteryKnown_;
   s.scaleBatteryLines = scaleBatteryLines_;

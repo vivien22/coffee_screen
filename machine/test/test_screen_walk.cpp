@@ -6,7 +6,10 @@
 // Checked on every pass:
 //   - nothing but the ring is drawn beyond CONTENT_RADIUS;
 //   - no graph is drawn while something runs, nor next to the ring of a mode that fades out;
-//   - while the drops of an extraction are counted, the held encoder has no arc, and the drops have none next to a graph;
+//   - while the drops of an extraction are counted, the held encoder has no arc;
+//   - the arc of a coffee never goes back, stands still during the wait, and closes in the time of the last drops only after a stop on the
+//     target; it is gone with the result, or ARC_CLOSED_MS after that time;
+//   - the graph of the result, drawn whole at the stop, and a step of the arc have a pass each;
 //   - a frame of that fade has its pass for itself: no row is drawn in it (but when a past coffee arrives just then);
 //   - the ring never has two parts at full brightness.
 // And at the end of each walk, once nothing moves any more: the screen is the one a fresh drawing gives, nothing is still "animating" (the
@@ -105,7 +108,7 @@ struct ModelControl : MachineRequests {
     s.at = t;
   }
 
-  void stop() {
+  void stop(bool onTarget = false) {
     const bool shot = s.state <= EXTRACTION_RUNNING;
     s.active = s.noWaterError = false;
     s.phaseProgress = -1;
@@ -114,11 +117,13 @@ struct ModelControl : MachineRequests {
       return;
     }
     s.settlePending = true;
-    settledAt = t + 1000 + below(4000);
+    s.settleMs = 1000 + below(4000);
+    s.endedOnTarget = onTarget;
+    stoppedAt = t;
+    settledAt = t + (below(4) ? s.settleMs : below(s.settleMs));   // (cut short: the cup taken off the scale)
     sampleAt = t + 500;
     if (s.pressureCurve.count >= 2) {   // the tail is still to come
       s.pressureCurve.total = s.pressureCurve.count + TAIL_SAMPLES;
-      s.resultHasGraph = s.temperatureValid;
     }
     s.calOffered = below(2);
     s.calEstimateMl = 38;
@@ -200,8 +205,11 @@ struct ModelControl : MachineRequests {
     }
   }
 
+    unsigned long stoppedAt = 0, settledAt = 0;
+    int coffees = 0;   // started so far
+
   private:
-    unsigned long phaseAt = 0, sampleAt = 0, settledAt = 0, readAt = 0;
+    unsigned long phaseAt = 0, sampleAt = 0, readAt = 0;
     int place = 0;   // among the past coffees
     int samplesToCome = 0;
     static const int LIVE_TOTAL = 60;
@@ -219,11 +227,11 @@ struct ModelControl : MachineRequests {
 
     void startShot() {
       s.volumeTenths = s.durationSeconds = 0;
-      s.netVolumeMl = s.waitElapsedSeconds = s.cupGrams = 0;
-      s.waitTotalSeconds = WAIT_SECONDS;
+      coffees++;
+      s.netVolumeMl = 0;
       s.lossMl = 50;
-      s.weighed = s.cupWeighed = scale;
-      s.calOffered = s.resultHasGraph = false;
+      s.weighed = scale;
+      s.calOffered = false;
 
       const int samples = 20 + below(60);
       const bool regulated = below(2);
@@ -261,19 +269,16 @@ struct ModelControl : MachineRequests {
         case EXTRACTION_PREINFUSION:
           s.netVolumeMl = 4 * seconds;
           s.preinfusionTenths = max(100 - (int)(40 * seconds), 0);
-          s.phaseProgress = min(seconds / 2.5f, 1.0f);
+          s.phaseProgress = -1;
           if (seconds > 2.5f) {
             s.state = EXTRACTION_PREINFUSION_WAIT;
             phaseAt = t;
           }
           break;
         case EXTRACTION_PREINFUSION_WAIT:
-          s.waitElapsedSeconds = min(seconds, (float)WAIT_SECONDS);
           s.phaseSecondsLeft = max(WAIT_SECONDS - (int)seconds, 0);
-          s.phaseProgress = min(seconds / WAIT_SECONDS, 1.0f);
           if (seconds > WAIT_SECONDS) {
             s.state = EXTRACTION_RUNNING;
-            s.phaseProgress = -1;
             phaseAt = t;
           }
           break;
@@ -281,7 +286,7 @@ struct ModelControl : MachineRequests {
           s.phaseProgress = -1;
           s.netVolumeMl = 10 + 5 * seconds;
           s.volumeTenths = 30 * seconds;
-          s.cupGrams = 3 * seconds;
+          s.weighed = s.weighed && scale;   // (a scale that is lost: the flow sensors go on)
           break;
         default:   // a flush or a warm up
           s.phaseSecondsLeft = max(FLUSH_SECONDS - (int)seconds, 0);
@@ -295,7 +300,7 @@ struct ModelControl : MachineRequests {
         s.durationSeconds = t / 1000 % 60;
       }
       if (seconds > (s.state <= EXTRACTION_RUNNING ? SHOT_SECONDS : FLUSH_SECONDS)) {
-        stop();
+        stop(true);
       }
     }
 
@@ -309,7 +314,6 @@ struct ModelControl : MachineRequests {
         c.count++;
         c.version = newCurveVersion();
         s.volumeTenths += 3;
-        s.cupGrams = s.volumeTenths / 10.0f;
         sampleAt += 500;
       }
       if ((long)(t - settledAt) >= 0) {
@@ -455,6 +459,9 @@ struct Walk {
   void pass(unsigned long ms) {
     const bool leaving = ringLeaving();   // the ring of the settings mode is in its fade out
     const uint8_t coffeesRead = control.s.pastCoffee.changes;
+    const int coffee = control.coffees, arc = arcWanted(screen);
+    const ExtractionState state = control.s.state;
+    const bool ran = control.s.active;
     sent = Sent();
     t += ms;
     moveHand();
@@ -473,13 +480,41 @@ struct Walk {
     expect(!sent.beyond, "something but the ring beyond CONTENT_RADIUS");
     expect(!(sent.graph && control.s.active && control.s.state > EXTRACTION_RUNNING), "a graph while a flush or a warm up runs");
     expect(!(sent.graph && ringLeaving()), "a graph next to the ring that fades out");
+    expect(!(ran && !control.s.active && sent.graph && sent.ring), "the graph of the result and a step of the arc in one pass");
     if (control.s.settlePending) {   // the drops of an extraction are counted
       expect(!holdArcShown(screen), "the arc of the held encoder over the one of the drops");
-      expect(!control.s.resultHasGraph || arcWanted(screen) == 0, "the arc of the drops next to the graph");
     }
+    watchArc(coffee, arc, state);
     // (but a past coffee that arrives: it finishes at once what was fading, the pump is off)
     const bool coffeeArrives = control.s.pastCoffee.changes != coffeesRead;
     expect(coffeeArrives || !(leaving && ringLeaving() && sent.ring && sent.rows), "a row and a frame of the ring in one pass");
+  }
+
+  // The arc of a coffee, against the one of the pass before
+  void watchArc(int coffeeBefore, int before, ExtractionState stateBefore) {
+    const MachineSnapshot &s = control.s;
+    const int arc = arcWanted(screen);
+    const bool same = control.coffees == coffeeBefore;
+    if (s.active && s.state <= EXTRACTION_RUNNING && same) {
+      expect(arc >= before, "the arc goes back");
+      expect(s.state != EXTRACTION_PREINFUSION_WAIT || stateBefore != EXTRACTION_PREINFUSION_WAIT || arc == before, "the arc moves in the wait");
+    }
+    // (the standby of the model can come while the encoder is held, unlike the one of the machine: the arc of the hold then stays until the
+    // next thing that clears the ring)
+    ofHold_ = holdArcShown(screen) || (ofHold_ && arc > 0 && !s.active);
+    if (s.active || ofHold_ || control.coffees == 0) {
+      return;
+    }
+    const unsigned long since = t - control.stoppedAt;
+    if (s.settlePending && UserInterfaceTestAccess::feed(ui).resultShown()) {
+      expect(arc >= before, "the arc goes back after the stop");
+      expect(s.endedOnTarget || stateBefore != EXTRACTION_FINISHED || arc == before, "the arc moves after a stop by the user");
+      expect(since >= s.settleMs || arc < ARC_SEGMENTS || before == ARC_SEGMENTS, "the circle is full before the end of the drops");
+    } else if (!s.settlePending && (long)(t - control.settledAt) >= 0 && since >= s.settleMs + ARC_CLOSED_MS) {
+      expect(arc == 0, "an arc is left");
+    } else if (!UserInterfaceTestAccess::feed(ui).resultShown()) {
+      expect(arc == 0, "an arc without its result");
+    }
   }
 
   void gesture() {
@@ -514,7 +549,6 @@ struct Walk {
       }
     } else if (what < 20) {
       control.s.temperatureValid = below(4) > 0;
-      if (!s.temperatureValid) control.s.resultHasGraph = false;
     } else if (what < 21) {
       if (below(2)) control.scale = !control.scale;
       else control.s.waterPercent = below(100);
@@ -558,6 +592,7 @@ struct Walk {
   private:
     int number_;
     bool failed_ = false;
+    bool ofHold_ = false;   // the arc is the one of the held encoder
 
     bool ringLeaving() const {
       for (int slice = 0; slice < ARC_SEGMENTS && !settingsModeOn(screen); slice++) {

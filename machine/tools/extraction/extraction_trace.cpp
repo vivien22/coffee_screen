@@ -88,8 +88,8 @@ int main(int argc, char **argv) {
         put((uint8_t)e.endReason()); put(e.endPhase()); put(e.isManual()); put(e.paused()); put(e.hasNoWaterError());
         put(e.calibratable()); put(e.degraded()); put(e.weighed()); put(e.settlePending()); put(e.pressureLocked());
         put(e.netVolumeMl()); put(e.volumeInMl()); put(e.volumeOutMl()); put(e.liveInMl()); put(e.liveOutMl()); put(e.loss());
-        put(e.pumpSetpoint(t)); put(e.pressureSetpoint(t)); put(e.timedProgress(t)); put(e.waitElapsedSeconds(t)); put(e.waitTotalSeconds());
-        put(e.onDemandProgress(t)); put(e.preinfusionProgress(t)); put(e.inflowMlPerSec()); put(e.netFlowMlPerSec()); put(e.waterEnding());
+        put(e.pumpSetpoint(t)); put(e.pressureSetpoint(t)); put(e.timedProgress(t));
+        put(e.onDemandProgress(t)); put(e.inflowMlPerSec()); put(e.netFlowMlPerSec()); put(e.waterEnding());
         put(e.isActive()); put(e.isFlush()); put(e.isWarming());
 
         if (e.paused()) counts[6]++;

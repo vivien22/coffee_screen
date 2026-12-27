@@ -249,23 +249,21 @@ static void curve(MachineSnapshot &s, uint16_t count) {
   s.pressureCurve.recording = 1000;
 }
 
-// An extraction and its result, 1 s after the stop: the last drops are still counted. Weighed without a pressure to show, its arc goes on
-// with these drops.
+// An extraction and its result, 1 s after its stop on the target: the last drops are still counted, its arc closes
 static void extraction(FedInterface &m, bool graph) {
   m.s.active = true;
   m.s.weighed = !graph;
   m.s.state = EXTRACTION_RUNNING;
   m.s.volumeTenths = 324;
   m.s.durationSeconds = 31;
-  m.s.cupWeighed = true;
-  m.s.cupGrams = 32.4f;
   m.s.pressureCurve = PressureCurve();
   m.run(100);
 
   m.s.active = false;
   m.s.state = EXTRACTION_FINISHED;
   m.s.settlePending = true;
-  m.s.resultHasGraph = graph;
+  m.s.settleMs = SCALE_SETTLE_MS;
+  m.s.endedOnTarget = true;
   if (graph) curve(m.s, 5);
   m.run(1000);
 }
@@ -298,7 +296,7 @@ static void runWithoutGraph(FedInterface &m, uint32_t ms) {
   }
 }
 
-// The entry ends the whole result, its graph or its arc and its numbers, also while its drops are counted: what they give is not drawn
+// The entry ends the whole result, its graph, its arc and its numbers, also while its drops are counted: what they give is not drawn
 static void settingsEndResult(bool graph) {
   const Picture restMode = modeFromRest(false), restLeft = modeFromRest(true);
 
@@ -311,7 +309,6 @@ static void settingsEndResult(bool graph) {
   CHECK(!resultShown(m));
   m.run(100);   // (the ring first, then the top)
   m.s.volumeTenths = 390;
-  m.s.cupGrams = 39.0f;
   if (graph) curve(m.s, 7);
   runWithoutGraph(m, 1000);
   CHECK(!m.ui.animating() && picture() == restMode);

@@ -266,35 +266,6 @@ void ExtractionController::stop(ExtractionState finalState) {
   }
 }
 
-float ExtractionController::waitTotalSeconds() const {
-  return waitSecondsOf(profile_);
-}
-
-float ExtractionController::waitElapsedSeconds(uint32_t now) const {
-  const float total = waitTotalSeconds();
-  if (total <= 0.0f || state_ < EXTRACTION_PREINFUSION_WAIT) {
-    return 0.0f;                                        // no wait, or not there yet
-  }
-  if (state_ == EXTRACTION_PREINFUSION_WAIT) {
-    const float elapsed = (uint32_t)(now - phaseStartedAt_) / 1000.0f;
-    return elapsed < total ? elapsed : total;
-  }
-  return total;                                         // the wait is over
-}
-
-float ExtractionController::preinfusionProgress(uint32_t now) {
-  if (state_ == EXTRACTION_PREINFUSION) {
-    if (!pumpedPartKnown(phase())) {
-      return -1.0f;   // "Auto": the water is not even read (the flow sensor is left alone)
-    }
-    return pumpedPart(phase(), cup_.source().waterLiveMl() - phaseStartWaterMl_);
-  }
-  if (state_ == EXTRACTION_PREINFUSION_WAIT && phaseLimitMs() > 0) {
-    return timePart(phaseMs(now), phaseLimitMs());
-  }
-  return -1.0f;
-}
-
 float ExtractionController::onDemandProgress(uint32_t now) {
   if (isFlush()) {
     return onDemand_.flushProgress(phaseMs(now));

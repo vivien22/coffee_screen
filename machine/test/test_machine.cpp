@@ -435,9 +435,9 @@ static void water(){
   pressStart(m); t0=t; for(int i=0;i<30;i++){ t+=100; flowOf(m).in=(t-t0)*0.003f; m.update(); }
   CHECK(arcWanted(screenOf(m))>0);
   pressStart(m); for(int i=0;i<30;i++){ t+=100; m.update(); } CHECK(resultShown(m) && arcWanted(screenOf(m))==0);   // interrupted: no arc
-  // an extraction that reaches its target: its arc goes at once, the result stays without it (also once the last water is counted)
+  // an extraction that reaches its target: its arc closes while the last water is counted, then goes, the result stays without it
   pressStart(m); t0=t; for(int i=0;i<900 && extractionOf(m).isActive();i++){ t+=100; flowOf(m).in=(t-t0)*0.003f; m.update(); }
-  t+=100; m.update(); CHECK(extractionOf(m).endReason()==END_TARGET && resultShown(m) && arcWanted(screenOf(m))==0);
+  t+=1000; m.update(); CHECK(extractionOf(m).endReason()==END_TARGET && resultShown(m) && arcWanted(screenOf(m))>ARC_SEGMENTS/2 && arcWanted(screenOf(m))<ARC_SEGMENTS);
   for(int i=0;i<30;i++){ t+=100; flowOf(m).in=flowOf(m).in+0.05f; m.update(); } CHECK(resultShown(m) && arcWanted(screenOf(m))==0);
   // a flush over that result: its own arc, none afterwards
   pushSelect(m,PUSH_SHORT); for(int i=0;i<15;i++){ t+=100; m.update(); } CHECK(arcWanted(screenOf(m))>0);
@@ -1049,49 +1049,6 @@ static void stopDelay(){
   { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(cupOf(m2).stopDelaySeconds()==learned); }   // saved, given back at the start
   printf("stop delay: ok\n");
 }
-// The weights of the scale come on the serial line ("w <grams>", the phone app): the extraction is stopped on the weight, the loss
-// of the flow sensors is calibrated by it (no CAL offered), the weight goes into the journal and the delay learned on the scale is
-// saved and given back at the next start
-// The arc of a weighed extraction: its own circle for the pre-infusion and for the wait, then the weight against the target
-static void weighedArc(){
-  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,10); SAVE(st,preinfusionWait,4); SAVE(st,volume,20);
-  CoffeeMachine m; t=1000; m.begin();
-  float cup=0, base=120.0f;   // a cup of 120 g on the scale; the bridge tares it when the machine asks (the line TARE)
-  auto weigh=[&](){ if(Serial.out.find("TARE\n")!=std::string::npos){ base=-cup; Serial.out.clear(); }
-                    if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",base+cup); Serial.in+=s; } };
-  for(int i=0;i<50;i++){ t+=10; weigh(); m.update(); }
-  pressStart(m); for(int i=0;i<30;i++){ t+=10; weigh(); m.update(); }   // (the pump is on at once: the tare comes meanwhile)
-  CHECK(m.snapshot().active && base+cup==0); const unsigned long t0=t; float in=0;
-  int preMax=0, waitStart=-1, waitMax=0, runStart=-1, atHalf=-1;
-  for(int i=0;i<4000 && extractionOf(m).isActive();i++){
-    t+=10;
-    const ExtractionState state=extractionOf(m).state();
-    if(state==EXTRACTION_PREINFUSION || state==EXTRACTION_RUNNING){ in+=0.05f; flowOf(m).in=in; flowOf(m).rate=300; }
-    else flowOf(m).rate=0;
-    if(state==EXTRACTION_RUNNING) cup+=0.02f;
-    weigh(); m.update();
-    const ExtractionState now=m.snapshot().state; const int arc=arcWanted(screenOf(m));
-    if(now==EXTRACTION_PREINFUSION) { if(arc>preMax) preMax=arc; }
-    if(now==EXTRACTION_PREINFUSION_WAIT){ if(waitStart<0) waitStart=arc; if(arc>waitMax) waitMax=arc; }
-    if(now==EXTRACTION_RUNNING){ if(runStart<0) runStart=arc; if(atHalf<0 && cup>=10.0f) atHalf=arc; }
-  }
-  (void)t0;
-  CHECK(preMax>ARC_SEGMENTS*9/10);                       // the pre-infusion: its circle
-  CHECK(waitStart<ARC_SEGMENTS/10 && waitMax>ARC_SEGMENTS*9/10);   // the wait: another one, from the start
-  CHECK(runStart<ARC_SEGMENTS/10);                       // the extraction: again from the start...
-  CHECK(atHalf-ARC_SEGMENTS/2<=ARC_SEGMENTS/20 && ARC_SEGMENTS/2-atHalf<=ARC_SEGMENTS/20);   // ...half way with half of the target in the cup
-  // the pump has stopped before the target: the arc stays and the drops complete it, then it goes
-  const int atStop=arcWanted(screenOf(m));
-  CHECK(!extractionOf(m).isActive() && atStop>ARC_SEGMENTS/2 && atStop<ARC_SEGMENTS);
-  flowOf(m).rate=0;
-  for(int i=0;i<200;i++){ t+=10; if(cup<20.5f) cup+=0.02f; weigh(); m.update(); }
-  CHECK(m.snapshot().settlePending && arcWanted(screenOf(m))==ARC_SEGMENTS);
-  for(int i=0;i<400;i++){ t+=10; weigh(); m.update(); }
-  CHECK(!m.snapshot().settlePending && arcWanted(screenOf(m))==0);
-  Serial.in.clear();
-  printf("weighed arc: ok\n");
-}
-
 // The scale goes, or comes, while the result is shown: the target that comes back after it has the unit of the rest at once
 // (it was drawn with the one of the result first, seen by the user 2026-12-23)
 static void unitAfterResult(bool weighedResult){
@@ -1117,6 +1074,9 @@ static void unitAfterResult(bool weighedResult){
   for(auto&c:calls) if(c.find("vol(20,")==0) CHECK(c.find(wrong)==std::string::npos);
 }
 
+// The weights of the scale come on the serial line ("w <grams>", the phone app): the extraction is stopped on the weight, the loss
+// of the flow sensors is calibrated by it (no CAL offered), the weight goes into the journal and the delay learned on the scale is
+// saved and given back at the next start
 static void weighed(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
   CoffeeMachine m; t=1000; m.begin();
@@ -1462,7 +1422,7 @@ static void ownValuesAndCycle(){
     CHECK(!inCycle(m,PARAMETER_PRESSURE));     // only the profile that holds a pressure has it
     editor(m).select(PARAMETER_PREINFUSION_WAIT); editor(m).adjust(-5,false);
     editor(m).select(PARAMETER_VOLUME); pressStart(m);
-    CHECK(extractionOf(m).state()==EXTRACTION_PREINFUSION && extractionOf(m).waitTotalSeconds()==25.0f && extractionOf(m).pumpLevel()==50);
+    CHECK(extractionOf(m).state()==EXTRACTION_PREINFUSION && extractionOf(m).profile().phases[1].durationSeconds==25 && extractionOf(m).pumpLevel()==50);
     pressStart(m); settle(m);
     Settings back=st.load(); CHECK(back.preinfusionWait==25 && back.stored[0].preinfusionWait==2);   // "Ascaso" is untouched
   }
@@ -2016,18 +1976,16 @@ static bool near(float a,float b){ return std::fabs(a-b)<1e-4f; }
 static bool snapshotMatches(CoffeeMachine&m,bool modes=true){
   const MachineSnapshot&s=m.snapshot(); ExtractionController&x=extractionOf(m); CupCounter&c=cupOf(m); const uint32_t now=t;
   float progress=x.timedProgress(now);
-  if(x.state()==EXTRACTION_PREINFUSION||x.state()==EXTRACTION_PREINFUSION_WAIT) progress=x.preinfusionProgress(now);
-  else if(x.state()==EXTRACTION_FLUSHING||x.state()==EXTRACTION_WARMING) progress=x.onDemandProgress(now);
-  float cup=0; const bool cupKnown=c.scaleCupGrams(now,cup);
+  if(x.state()==EXTRACTION_FLUSHING||x.state()==EXTRACTION_WARMING) progress=x.onDemandProgress(now);
   bool ok = s.at==now && s.temperatureValid==probeOf(m).isValid() && near(s.celsius,probeOf(m).celsius()-settings(m).tempOffset)
     && s.heaterOn==HEATERON && s.pressurePresent==pressureOf(m).present() && s.pressureValid==pressureOf(m).valid() && near(s.bar,pressureOf(m).bar())
     && s.state==x.state() && s.active==x.isActive() && s.weighed==x.weighed() && s.settlePending==x.settlePending()
     && s.noWaterError==x.hasNoWaterError() && s.tankEmpty==(s.waterPercent==0)
-    && s.resultHasGraph==(s.pressureCurve.tenths!=nullptr && s.pressureCurve.count>=2 && probeOf(m).isValid()) && s.volumeTenths==x.volumeTenths() && s.durationSeconds==x.durationSeconds()
+    && s.settleMs==x.settleMs() && s.endedOnTarget==(x.endReason()==END_TARGET) && s.volumeTenths==x.volumeTenths() && s.durationSeconds==x.durationSeconds()
     && s.phaseSecondsLeft==x.phaseSecondsLeft() && s.preinfusionTenths==x.preinfusionTenths() && near(s.netVolumeMl,x.netVolumeMl())
-    && near(s.lossMl,x.loss()) && near(s.waitElapsedSeconds,x.waitElapsedSeconds(now)) && near(s.waitTotalSeconds,x.waitTotalSeconds())
+    && near(s.lossMl,x.loss())
     && near(s.phaseProgress,progress) && s.scaleReady==c.scaleReady(now) && s.scaleShown==c.scaleShown(now) && near(s.scaleGrams,c.scaleGrams())
-    && s.cupWeighed==cupKnown && near(s.cupGrams,cupKnown?cup:0.0f) && s.scaleBattery==scaleBatteryHeld(m) && s.scaleBatteryKnown==scaleBatteryKnown(m);
+    && s.scaleBattery==scaleBatteryHeld(m) && s.scaleBatteryKnown==scaleBatteryKnown(m);
   if(modes) ok = ok && s.steaming==isSteaming(m) && s.cooldown==cooldownRunning(m) && s.standby==isStandby(m)
     && settingsModeOn(screenOf(m))==inSettingsMode(m)
     && s.calibrating==calibrationOf(m).active() && s.calOffered==editor(m).calibrationAvailable()
@@ -2065,11 +2023,9 @@ static void snapshot(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,10); SAVE(st,preinfusionWait,4); SAVE(st,volume,20);
   pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; encSet(1,1);
   CoffeeMachine m; t=1000; m.begin(); flowOf(m).in=0; flowOf(m).out=0; flowOf(m).rate=0;
-  int bad=0; bool seen[EXTRACTION_ERROR_NO_WATER+1]={}; bool preArc=false, waitArc=false, onDemandArc=false;
+  int bad=0; bool seen[EXTRACTION_ERROR_NO_WATER+1]={}; bool onDemandArc=false;
   auto pass=[&](unsigned long dt){ t+=dt; m.update(); if(!snapshotMatches(m,false)) bad++;
     const MachineSnapshot&s=m.snapshot(); seen[s.state]=true;
-    if(s.state==EXTRACTION_PREINFUSION && s.phaseProgress>0.5f) preArc=true;
-    if(s.state==EXTRACTION_PREINFUSION_WAIT && s.phaseProgress>0.5f) waitArc=true;
     if((s.state==EXTRACTION_FLUSHING||s.state==EXTRACTION_WARMING) && s.phaseProgress>0.2f) onDemandArc=true; };
   for(int i=0;i<10;i++) pass(20);
   CHECK(snapshotMatches(m) && m.snapshot().temperatureValid && !m.snapshot().active);
@@ -2081,7 +2037,7 @@ static void snapshot(){
       pass(10); } }
   flowOf(m).rate=0; for(int i=0;i<300;i++) pass(10);
   CHECK(seen[EXTRACTION_PREINFUSION] && seen[EXTRACTION_PREINFUSION_WAIT] && seen[EXTRACTION_RUNNING] && seen[EXTRACTION_FINISHED]);
-  CHECK(preArc && waitArc && m.snapshot().volumeTenths>0 && m.snapshot().netVolumeMl>0 && !m.snapshot().settlePending);
+  CHECK(m.snapshot().volumeTenths>0 && m.snapshot().netVolumeMl>0 && !m.snapshot().settlePending);
   // the flush, then the warm up
   startFlush(m); for(int i=0;i<200 && extractionOf(m).isActive();i++){ flowOf(m).in=flowOf(m).in+0.03f; pass(10); }
   startWarm(m); for(int i=0;i<3000 && extractionOf(m).isActive();i++){ flowOf(m).in=flowOf(m).in+0.03f; flowOf(m).rate=300; pass(10); }
@@ -2105,7 +2061,7 @@ static void snapshot(){
       if(s==EXTRACTION_PREINFUSION||s==EXTRACTION_RUNNING){ in+=0.05f; flowOf(m).in=in; flowOf(m).rate=300; } else flowOf(m).rate=0;
       if(s==EXTRACTION_RUNNING) cup+=0.02f;
       weigh(); pass(10);
-      if(m.snapshot().state==EXTRACTION_RUNNING && m.snapshot().cupWeighed && m.snapshot().cupGrams>1.0f) cupSeen=true; }
+      if(m.snapshot().state==EXTRACTION_RUNNING && m.snapshot().weighed && m.snapshot().volumeTenths>10) cupSeen=true; }
     flowOf(m).rate=0; for(int i=0;i<600;i++){ weigh(); pass(10); }
     CHECK(cupSeen && m.snapshot().weighed && snapshotMatches(m)); }
   Serial.in.clear();
@@ -2153,11 +2109,11 @@ static void tare(){
   feed(40); CHECK(stubDimmer.regs[0x10]==extractionOf(m).pumpLevel() && stubDimmer.regs[0x10]>0);
   pins[PIN_START_BUTTON]=1;
   // until the tared weight arrives the zero is the weight at the start: the cup reads 0, the screen the scale as it is
-  feed(250); CHECK(m.snapshot().cupWeighed && m.snapshot().cupGrams==0.0f && m.snapshot().scaleGrams==120.0f && !scale.disturbed());
+  feed(250); CHECK(m.snapshot().weighed && m.snapshot().volumeTenths==0 && m.snapshot().scaleGrams==120.0f && !scale.disturbed());
   // the tared weight, 300 ms after the push: the zero again. The fall of 120 g is not a cup taken away
   weight=0.0f; feed(100);
   CHECK(scale.tareGrams()==0.0f && !scale.disturbed() && extractionOf(m).weighed() && PUMPON);
-  CHECK(m.snapshot().cupWeighed && m.snapshot().cupGrams==0.0f && m.snapshot().scaleGrams==0.0f && m.snapshot().volumeTenths==0);
+  CHECK(m.snapshot().weighed && m.snapshot().scaleGrams==0.0f && m.snapshot().volumeTenths==0);
   feed(1000); CHECK(!scale.disturbed() && !cupOf(m).scaleLost() && PUMPON);
   // during the extraction a short push of the encoder asks nothing (the weight must not jump)
   Serial.out.clear(); encSet(0,1); feed(150); encSet(1,1); feed(300); CHECK(Serial.out.find("TARE")==std::string::npos);
@@ -2181,7 +2137,7 @@ static void tare(){
   // no tare comes: nothing changes, the zero is the weight at the start
   weight=50.0f; feed(300); pressStart(m); CHECK(PUMPON);
   feed(TARE_WINDOW_MS+1500);
-  CHECK(extractionOf(m).isActive() && extractionOf(m).weighed() && scale.tareGrams()==50.0f && !scale.disturbed() && m.snapshot().cupGrams==0.0f);
+  CHECK(extractionOf(m).isActive() && extractionOf(m).weighed() && scale.tareGrams()==50.0f && !scale.disturbed() && m.snapshot().volumeTenths==0);
   finish();
 
   // the tare comes after TARE_WINDOW_MS: a weight that falls, as a cup taken away (the cup is estimated, then the flow sensors go on)
@@ -2466,9 +2422,11 @@ template<class Pass> static void fillCup(CoffeeMachine&m,Pass pass){
   for(int i=0;i<10 && extractionOf(m).isActive();i++){ flowOf(m).in+=25; pass(); }
   CHECK(!extractionOf(m).isActive());
 }
+static long readsOfLastPass=0;   // of the data flash
 static uint32_t runWithPressure(CoffeeMachine&m,int seconds){   // the extraction in progress goes on, at 9 bar once it has climbed
   const unsigned long t0=t;
-  for(int i=0;i<seconds*50 && extractionOf(m).isActive();i++){ flowOf(m).in+=0.06f; flowOf(m).rate=300; passWithPressure(m,min((t-t0)*0.002f,9.0f)); }
+  for(int i=0;i<seconds*50 && extractionOf(m).isActive();i++){ flowOf(m).in+=0.06f; flowOf(m).rate=300;
+    const long reads=EEPROM.reads; passWithPressure(m,min((t-t0)*0.002f,9.0f)); readsOfLastPass=EEPROM.reads-reads; }
   return t-t0;
 }
 static void resultGraph(){
@@ -2476,12 +2434,12 @@ static void resultGraph(){
   CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<300;i++) passWithPressure(m,0);
   Journal j; JournalEntry e;
 
-  // 1. at the stop: with the room of the tail, in a pass that writes nothing; the temperature is not drawn. In two passes: the stop
-  // (its arc erased), then the graph; nothing is read from the data flash for it
+  // 1. at the stop: with the room of the tail, in a pass that writes nothing; the temperature is not drawn. In the very pass of the stop
+  // (its arc stays); nothing is read from the data flash for it
   pressStart(m); calls.clear(); runWithPressure(m,60);
-  CHECK(m.snapshot().settlePending && graphsDrawn()==0);
+  CHECK(m.snapshot().settlePending && graphsDrawn()==1 && readsOfLastPass==0);
   const int atStop=m.snapshot().pressureCurve.count;
-  { const long reads=EEPROM.reads; passWithPressure(m,9); CHECK(graphsDrawn()==1 && EEPROM.reads==reads); }
+  passWithPressure(m,9); CHECK(graphsDrawn()==1);
   { char s[48]; snprintf(s,sizeof s,"graph(%d,%d,",atStop,atStop+(int)(STOP_SETTLE_MS/CURVE_SAMPLE_MS)); CHECK(atStop>10 && startsWith(lastGraph(),s)); }
   CHECK(!screenOf(m).live());
   // ...then the tail, sample by sample while the water is counted; the journal is written in a later pass
@@ -2795,54 +2753,12 @@ static void settingsDuringTheDrops(){
   printf("settings during the drops: ok\n");
 }
 
-// A weighed extraction with a pressure: its arc is erased before the graph is drawn, it does not wait for the drops (without a graph it
-// does: weighedArc()). A flush over the result has its arc as usual. lostProbe: "ERR" and no graph, so the arc stays with the drops.
-static void graphWithoutArc(bool lostProbe){
-  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
-  probeAt(93); Serial.in.clear(); Serial.out.clear();
-  CoffeeMachine m; t+=1000; t-=t%100; m.begin();
-  float cup=0;
-  auto pass=[&](float bar){ if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",cup); Serial.in+=s; } passWithPressure(m,bar); };
-  for(int i=0;i<100;i++) pass(0);
-  pressStart(m); const unsigned long t0=t; int arcMost=0;
-  for(int i=0;i<3000 && (i<5 || extractionOf(m).isActive());i++){
-    flowOf(m).in+=0.06f; flowOf(m).rate=300; cup+=0.04f;
-    if(lostProbe && cup>10) rtdRegister=0;
-    calls.clear(); graphsOverArc=0;
-    pass(min((t-t0)*0.002f,9.0f));
-    if(extractionOf(m).isActive()) arcMost=arcDrawn(screenOf(m));
-  }
-  // the pass of the stop: the arc was there, the drops are weighed. It erases the arc; the graph is drawn in the next pass
-  CHECK(m.snapshot().weighed && m.snapshot().settlePending && arcMost>ARC_SEGMENTS/2);
-  CHECK(m.snapshot().resultHasGraph==!lostProbe);
-  if(lostProbe) CHECK(!m.snapshot().temperatureValid && graphsDrawn()==0 && arcOnScreen && arcWanted(screenOf(m))>ARC_SEGMENTS/2);
-  else {
-    CHECK(graphsDrawn()==0 && !arcOnScreen && arcWanted(screenOf(m))==0);
-    pass(9); CHECK(graphsDrawn()==1 && graphsOverArc==0 && !arcOnScreen);
-  }
-
-  flowOf(m).rate=0; int arcPasses=0;
-  for(int i=0;i<400;i++){ if(cup<20.5f) cup+=0.02f; pass(1); if(m.snapshot().settlePending && arcOnScreen) arcPasses++; }
-  CHECK(!m.snapshot().settlePending && !arcOnScreen);
-  if(lostProbe) CHECK(arcPasses>100 && graphsDrawn()==0);
-  else          CHECK(arcPasses==0 && graphsDrawn()==1+(int)(SCALE_SETTLE_MS/CURVE_SAMPLE_MS) && graphsOverArc==0);   // (at the stop, then at each sample of its tail)
-
-  if(!lostProbe){   // the flush over the result: its arc, then the graph again without it
-    calls.clear(); startFlush(m); int flushArc=0;
-    for(int i=0;i<3000 && (i<5 || m.snapshot().active);i++){ pass(1); if(m.snapshot().active){ flushArc=max(flushArc,(int)arcDrawn(screenOf(m))); CHECK(graphsDrawn()==0); } }
-    CHECK(flushArc>ARC_SEGMENTS/2 && graphsDrawn()==0 && !arcOnScreen);
-    pass(1); CHECK(graphsDrawn()==1 && graphsOverArc==0 && !arcOnScreen);
-  }
-  Serial.in.clear(); Serial.out.clear(); stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0; probeAt(93);
-  printf("graph without the arc%s: ok\n",lostProbe?" (lost probe)":"");
-}
-
 // The setpoint of the pressure in grey under the graph: the one the profile asked for, the same after the journal has taken the curve, after a
 // flush and in the recall; none for a profile that regulates no pressure. And the passes of what is long (the arc erased, the graph drawn, a
 // block written): never two of them in one, and nothing is read from the data flash for the result
 static void setpointUnderGraph(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
-  Serial.in.clear(); Serial.out.clear(); probeAt(93); graphsOverArc=0; EEPROM.watched=JOURNAL_ADDRESS;
+  Serial.in.clear(); Serial.out.clear(); probeAt(93); EEPROM.watched=JOURNAL_ADDRESS;
   CoffeeMachine m; t+=1000; m.begin(); for(int i=0;i<200;i++) passWithPressure(m,0);
   Journal j; JournalEntry e;
   int shared=0, drawn=0, readFor=0;
@@ -2882,7 +2798,7 @@ static void setpointUnderGraph(){
   brew(1,16); { int from=0; while(from<n && !asked[from]) from++;                   // "Adaptive": a flow, then the ramp to 9 bar
     CHECK(from>2 && from<n && graphIs(90) && asked[from]<90); for(int i=from;i+1<n && asked[i+1];i++) CHECK(asked[i+1]>=asked[i]); }
   // a flush over the result, then the graph again; and the same graph when it is recalled
-  const std::string result=lastGraph(); calls.clear(); shared=readFor=0;
+  const std::string result=lastGraph(); calls.clear(); shared=readFor=0; graphsOverArc=0;
   startFlush(m); for(int i=0;i<3000 && (i<5 || m.snapshot().active);i++) pass(1); for(int i=0;i<5;i++) pass(1);
   CHECK(resultShown(m) && lastGraph()==result && shared==0 && readFor==0 && pastLines()=="");
   for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/20)+50;i++) pass(0);
@@ -2890,7 +2806,7 @@ static void setpointUnderGraph(){
   calls.clear(); older(); CHECK(m.snapshot().pastCoffee.ready && lastGraph()==result);
   older(); CHECK(lastGraph().find(" asked(60)")!=std::string::npos);
   older(); CHECK(m.snapshot().pastCoffee.ready && lastGraph().find("asked")==std::string::npos);
-  CHECK(graphsOverArc==0); EEPROM.watched=-1;
+  CHECK(graphsOverArc==0); EEPROM.watched=-1;   // (the arc is there at a stop only: test_machine_arc)
   stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0;
   printf("setpoint under the graph: ok\n");
 }
@@ -2906,10 +2822,10 @@ static void tailGrows(bool weighed,int saveAt,bool cupTaken){
   const auto pass=[&](float bar){ if(scale && t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",cup); Serial.in+=s; } passWithPressure(m,bar); };
   for(int i=0;i<300;i++) pass(0);
   pressStart(m); const unsigned long t0=t;
-  for(int i=0;i<3000 && (i<5 || extractionOf(m).isActive());i++){ flowOf(m).in+=0.06f; flowOf(m).rate=300; cup+=0.04f; pass(min((t-t0)*0.002f,9.0f)); }
-  CHECK(m.snapshot().settlePending && m.snapshot().weighed==weighed);
+  for(int i=0;i<3000 && (i<5 || extractionOf(m).isActive());i++){ flowOf(m).in+=0.06f; flowOf(m).rate=300; cup+=0.04f; calls.clear(); pass(min((t-t0)*0.002f,9.0f)); }
+  CHECK(m.snapshot().settlePending && m.snapshot().weighed==weighed && graphsDrawn()==1 && graphKept==0);   // whole, in the pass of the stop
   const unsigned long stop=t; const int atStop=m.snapshot().pressureCurve.count, room=(int)((weighed?SCALE_SETTLE_MS:STOP_SETTLE_MS)/CURVE_SAMPLE_MS);
-  calls.clear(); pass(9); CHECK(graphsDrawn()==1 && graphKept==0);
+  calls.clear(); pass(9); CHECK(graphsDrawn()==0);
 
   flowOf(m).rate=0; int steps=0, writes=0; bool asked=false;
   while(m.snapshot().settlePending){
@@ -2919,7 +2835,8 @@ static void tailGrows(bool weighed,int saveAt,bool cupTaken){
     pass(9-(t-stop)*0.002f);
     const PressureCurve&c=m.snapshot().pressureCurve; const bool drew=graphsDrawn()!=graphs;
     writes+=EEPROM.blockOps!=ops; CHECK(!(drew && EEPROM.blockOps!=ops));
-    if(cupTaken && !m.snapshot().settlePending){ CHECK(drew && graphKept==0 && c.total==c.count && c.count<atStop+room); break; }
+    if(cupTaken && !m.snapshot().settlePending){   // (its arc is erased in this pass, the graph drawn in the next one)
+      CHECK(!drew && !arcOnScreen); pass(0); CHECK(graphsDrawn()==graphs+1 && graphKept==0 && c.total==c.count && c.count<atStop+room); break; }
     CHECK(c.total==atStop+room && c.count-before<=1 && drew==(c.count!=before));
     if(drew){ steps++; char s[48]; snprintf(s,sizeof s,"graph(%d,%d,%d)",before+1,atStop+room,c.tenths[before]); CHECK(lastGraph()==s && graphKept==before); }
   }
@@ -3844,7 +3761,7 @@ static void arcNeverGoesBack(float barAt,float dropTypicalMl,float scaleLostAtG)
   float net=0, cup=0, lossMost=0;
   auto pass=[&](float bar){ if(scaleLostAtG>0 && cup<scaleLostAtG && t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",cup); Serial.in+=s; } pressureWindows(m,bar,1); };
   for(int i=0;i<100;i++) pass(0);
-  pressStart(m); const unsigned long t0=t; int last=0, back=0, erased=0; bool flowsAgain=false;
+  pressStart(m); const unsigned long t0=t; int last=0, back=0, jumps=0, erased=0; bool flowsAgain=false;
   for(int i=0;i<4000 && (i<5 || m.snapshot().active);i++){
     const float s=(t-t0)/1000.0f, rate=s<8 ? 5.0f : s<23 ? 2.0f : 3.2f;   // Fill, Soak, then the pump against a poor puck
     net+=rate*0.02f; flowOf(m).in=net; flowOf(m).rate=rate*60;
@@ -3853,12 +3770,12 @@ static void arcNeverGoesBack(float barAt,float dropTypicalMl,float scaleLostAtG)
     pass(s<barAt ? 0.3f : min(0.3f+(s-barAt)*3,8.0f));
     if(!m.snapshot().active) break;
     lossMost=max(lossMost,m.snapshot().lossMl);
-    if(m.snapshot().weighed){ last=arcWanted(screenOf(m)); continue; }   // (each phase of a weighed extraction has its own circle)
-    flowsAgain=flowsAgain||weighed;
+    flowsAgain=flowsAgain||(weighed && !m.snapshot().weighed);
     if((int)arcWanted(screenOf(m))<last) back++;
+    if((int)arcWanted(screenOf(m))>last+6) jumps++;   // (the volume is counted again every VOLUME_PERIOD_MS: 4 segments at 5 ml/s)
     erased+=arcsErased-before; last=arcWanted(screenOf(m));
   }
-  CHECK(!m.snapshot().active && back==0 && erased==0);
+  CHECK(!m.snapshot().active && back==0 && jumps==0 && erased==0);
   if(scaleLostAtG>0) CHECK(flowsAgain && last>ARC_SEGMENTS*8/10);
   else               CHECK(lossMost>50 && last>ARC_SEGMENTS*95/100);   // the loss did grow, and the arc is full at the target
   Serial.in.clear(); Serial.out.clear(); stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0;
@@ -3974,7 +3891,7 @@ static void waterLevel(){
   printf("water level: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureOfWhatWaited(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); targetInPreinfusion(); puckNeverFull(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); liveGraph(); temperatureOnly(); graphOfManual(); pressureTurnedInExtraction(); settingsDuringTheDrops(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyCompleteRecalled(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32);
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureOfWhatWaited(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); targetInPreinfusion(); puckNeverFull(); unitAfterResult(true); unitAfterResult(false); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); liveGraph(); temperatureOnly(); graphOfManual(); pressureTurnedInExtraction(); settingsDuringTheDrops(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyCompleteRecalled(); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32);
   heldFlowTold(9.0f,0.8f,"HELD FLOW 0.80 ml/s In - Out | measured 0.80 ml/s at 9.0 bar, 8.5 needed\n");
   heldFlowTold(9.0f,0.2f,"HELD FLOW 0.50 ml/s In - Out | measured 0.20 ml/s at 9.0 bar, 8.5 needed\n");
   heldFlowTold(7.0f,2.4f,"HELD FLOW 2.20 ml/s In (default) | measured 2.40 ml/s at 7.0 bar, 8.5 needed\n");

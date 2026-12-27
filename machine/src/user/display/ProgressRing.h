@@ -1,8 +1,8 @@
 /*
   ProgressRing: the ring around the screen.
 
-  It is the progress arc of what runs (an AUTO extraction: the water sent against what the target needs; a flush, a warm up, the
-  hold of the encoder: a fraction from 0 to 1), and the ring of the settings mode: one part per parameter, the one of the parameter
+  It is the progress arc of what runs (a coffee: the water, the weight, then the time of the last drops, see fill(); a flush, a warm up,
+  the hold of the encoder: a fraction from 0 to 1), and the ring of the settings mode: one part per parameter, the one of the parameter
   reached lit, and in the edit a gauge of the value.
 
   It is made of ARC_SEGMENTS slices (see Config.h). The progress arc: arcTarget_ slices are wanted, arcShown_ are on the screen; a smaller
@@ -25,15 +25,14 @@
 #include <Arduino.h>
 #include "../../common/config/Config.h"
 #include "Display.h"   // ArcLook
-#include "DraftView.h"
 
 class ProgressRing {
   public:
-    // The arc of an AUTO extraction: netMl is the water that went through the machine (In - Out); the arc is complete when it reaches
-    // the target volume plus the loss, plus the wait of the pre-infusion at ARC_WAIT_ML_PER_S (see ScreenController::showWaterSent()).
-    // It never goes back before clear(), whatever the loss becomes.
-    // draft: the settings being edited (the volume, the loss, the wait), read only.
-    void showWaterSent(const DraftView &draft, float netMl, float waitSeconds, float waitTotalSeconds, float lossMl);
+    // The arc of a coffee: one circle, that several measures fill one after the other. "amount" of the measure "by" is there, the circle is
+    // full at "needed" (over 0). It never goes back nor jumps before clear(): another measure goes on from where the arc is, and so does
+    // another "needed".
+    enum FilledBy : uint8_t { BY_WATER, BY_WEIGHT, BY_TIME };
+    void fill(FilledBy by, float amount, float needed);
     // done goes from 0 to 1. The arc only goes back for a real drop (a new extraction), not for the noise of the sensors.
     void showProgress(float done);
     // No arc wanted: the end of what ran, or the ring emptied for what starts. Erased by the next step(), the fade of leaveSettings() too.
@@ -103,8 +102,9 @@ class ProgressRing {
     // The progress arc
     uint8_t arcTarget_ = 0;
     uint8_t arcShown_ = 0;      // (0 while the ring is the one of the settings mode)
-    float waterPart_ = 0.0f;    // the part of the circle the water has filled (showWaterSent())...
-    float waterShown_ = 0.0f;   // ...and that water, ml
+    float filled_ = 0.0f;       // the part of the circle that fill() has filled...
+    float amountShown_ = 0.0f;  // ...up to this amount...
+    FilledBy filledBy_ = BY_WATER;   // ...of this measure
     bool holdArc_ = false;      // the arc wanted is the hold of the encoder (see showHold()): a mark for clearHold(), nothing else looks at it
 
     // The settings mode (see showParts() and showGauge())

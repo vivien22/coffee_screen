@@ -13,29 +13,33 @@ void ScreenFeed::targetTurned(uint32_t now) {
   targetShownUntil_ = now + WEIGHT_TARGET_SHOW_MS;   // the target is seen, then the weight of the scale comes back
 }
 
-// The weight in the cup against the target; without a recent weight the arc stays
-void ScreenFeed::showWeightArc(const MachineSnapshot &s) {
-  const uint16_t target = editor_.settings().volume;
-  if (target > 0 && s.cupWeighed) {
-    screen_.showArcProgress(s.cupGrams / target);
+// The arc of a coffee: ONE circle, with or without the scale (decided by the user 2026-12-27). It follows the water until the first drops of the
+// main phase are in the cup, then the weight fills what is left of it, full at the target. During the wait of the pre-infusion no water
+// comes: the arc stands still. The weight is the volume of the extraction, not what the scale says: a cup touched or lifted does not
+// move it. A scale that is lost gives the arc back to the water.
+void ScreenFeed::showShotArc(const MachineSnapshot &s) {
+  dropsWeighed_ = s.weighed && (dropsWeighed_ || (s.state == EXTRACTION_RUNNING && s.volumeTenths >= ARC_FIRST_DROPS_TENTHS));
+
+  if (dropsWeighed_) {
+    screen_.showCupWeight(s.volumeTenths);
+  } else {
+    screen_.showWaterSent(s.netVolumeMl, s.lossMl);
   }
 }
 
-// The arc of an extraction weighed by the scale (asked by the user 2026-12-05): the pre-infusion (in ml) and the wait each have their
-// own circle, an "Auto" pre-infusion has none, and the extraction goes round with the weight the scale gives, the full circle at the
-// target. (The pump stops a little before the target: the drops complete the circle, see showExtraction().)
-void ScreenFeed::showWeighedArc(const MachineSnapshot &s) {
-  if (s.state != lastState_) {
-    screen_.clearArc();   // another phase: from the start again
-  }
+// The arc after the stop of a coffee, while the last drops are counted (decided by the user 2026-12-27). Stopped on its target, it closes with
+// the time of that measure, not with the weight, which may end at 39.3 for 40: its dot is at the top when the curve of the pressure ends, and the
+// full circle stays ARC_CLOSED_MS. Stopped otherwise, it stays where it is until the end of the curve. It goes at once when the
+// measure is cut short (the cup taken off the scale) or when the result leaves the screen.
+void ScreenFeed::followArcEnd(const MachineSnapshot &s) {
+  const uint32_t since = s.at - stoppedAt_;
+  const bool closed = s.endedOnTarget && since >= s.settleMs && since < s.settleMs + ARC_CLOSED_MS;
 
-  if (s.state == EXTRACTION_RUNNING) {
-    showWeightArc(s);
-  } else {
-    const float done = s.phaseProgress;   // the pre-infusion or its wait: their own progress (MachineSnapshot.h)
-    if (done >= 0.0f) {
-      screen_.showArcProgress(done);
-    }
+  if (shown_ != SHOWN_RESULT || !(s.settlePending || closed)) {
+    arcEnds_ = false;
+    screen_.clearArc();
+  } else if (s.endedOnTarget) {
+    screen_.closeArc(since, s.settleMs);
   }
 }
 
@@ -66,6 +70,7 @@ void ScreenFeed::showStart(const MachineSnapshot &s) {
     return;
   }
 
+  dropsWeighed_ = false;
   if (run == RUN_FLUSH) {
     resultBeforeFlush_ = shown_ == SHOWN_RESULT;   // the result on the screen comes back at the end of the flush
     screen_.startFlushArc();             // the arc follows the time of the flush
@@ -101,7 +106,6 @@ void ScreenFeed::enter(Shown next, const MachineSnapshot &s) {
 
 void ScreenFeed::endResult(const MachineSnapshot &s) {
   if (shown_ == SHOWN_RESULT) {
-    arcOnDrops_ = false;   // (the drops may still be counted: the machine goes on, the screen no longer shows them)
     enter(SHOWN_TARGET, s);
   }
 }
@@ -214,14 +218,10 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   } else if (extracting || resultStarts) {
     const ExtractionState state = s.state;
     const bool shotPhase = state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT || state == EXTRACTION_RUNNING;
-    if (shotPhase && s.weighed) {
-      showWeighedArc(s);
-    } else if (shotPhase) {
-      screen_.showWaterSent(s.netVolumeMl, s.waitElapsedSeconds, s.waitTotalSeconds, s.lossMl);   // the arc around the screen
-    } else if (state == EXTRACTION_FLUSHING || state == EXTRACTION_WARMING) {
-      screen_.showArcProgress(s.phaseProgress);   // their own progress: the time of the flush, the water of the warm up
+    if (shotPhase) {
+      showShotArc(s);
     } else if (s.phaseProgress >= 0.0f) {
-      screen_.showArcProgress(s.phaseProgress);   // "Time": the arc follows its duration
+      screen_.showArcProgress(s.phaseProgress);   // the time of the flush, the water of the warm up, the duration of "Time"
     }
     switch (state) {
       case EXTRACTION_FLUSHING:
@@ -247,27 +247,22 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
         break;
     }
   }
-  // The end, reached or interrupted (extraction, flush, warm up): no arc left on the screen, even while the result stays. Except a
-  // weighed extraction stopped in its main phase: its arc goes on filling with the drops, as long as they are measured
-  // (asked by the user 2026-12-05). And not even then when the result has its graph: the arc goes first, the graph of a result
-  // never shares the screen with it (asked by the user 2026-12-23; the one in live does, while the extraction runs). A probe fault
-  // shows "ERR" and no graph: the arc stays.
+
+  // The end, reached or interrupted. A coffee whose last drops are counted keeps its arc for that time (followArcEnd()); a flush, a warm up,
+  // "Time" and an error have no such measure: their arc goes at once, even while a result stays
   if (justStopped) {
-    arcOnDrops_ = s.weighed && s.settlePending && !s.resultHasGraph;
-    if (!arcOnDrops_) {
+    arcEnds_ = s.settlePending;
+    stoppedAt_ = s.at;
+    if (!arcEnds_) {
       screen_.clearArc();
     }
   }
   if (extracting) {
-    arcOnDrops_ = false;   // the ring belongs to what has just started
-  } else if (arcOnDrops_) {
-    if (s.settlePending && !s.resultHasGraph) {   // (the probe may answer again meanwhile)
-      showWeightArc(s);
-    } else {
-      arcOnDrops_ = false;
-      screen_.clearArc();
-    }
+    arcEnds_ = false;   // the ring belongs to what has just started
+  } else if (arcEnds_) {
+    followArcEnd(s);
   }
+
   wasExtracting_ = extracting;
   if (extracting) {
     lastState_ = s.state;

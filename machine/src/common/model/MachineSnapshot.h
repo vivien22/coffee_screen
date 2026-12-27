@@ -42,29 +42,24 @@ struct MachineSnapshot {
   ExtractionState state = EXTRACTION_IDLE;
   bool active = false;              // something runs (the pump, or a paused extraction)
   bool weighed = false;             // the volume is the weight of the scale (the current or the last extraction)
-  bool settlePending = false;       // the water that comes after the stop is still counted
+  bool settlePending = false;       // the water that comes after the stop is still counted...
+  uint16_t settleMs = 0;            // ...for this long, from the stop, if nothing cuts it short (the cup taken off the scale, a flush)
+  bool endedOnTarget = false;       // the last extraction stopped by itself on its target, a volume or a weight
   bool noWaterError = false;        // the drop blinks (no water, a pause, the overpressure)
   uint16_t volumeTenths = 0;        // in the cup, tenths of ml or of g
   uint16_t durationSeconds = 0;
   uint16_t phaseSecondsLeft = 0;    // the wait of the pre-infusion, the flush
   uint16_t preinfusionTenths = 0;   // tenths of ml left to send in the pre-infusion; "Auto": sent so far
-  float netVolumeMl = 0.0f;         // In - Out: what the arc of an extraction without the scale follows...
-  float lossMl = 0.0f;              // ...against the target plus this loss...
-  float waitElapsedSeconds = 0.0f;  // ...plus the wait of the pre-infusion
-  float waitTotalSeconds = 0.0f;
-  // The part done of what the arc shows for the phase that runs, 0..1, or -1 when the phase has no such arc: the pre-infusion in ml
-  // and its wait (ExtractionController::preinfusionProgress, used when weighed), the flush and the warm up (onDemandProgress), the
-  // duration of "Time" (timedProgress). The main phase of an extraction has none here: see netVolumeMl and cupGrams.
+  float netVolumeMl = 0.0f;         // In - Out: what the arc of an extraction follows until the first drops are weighed...
+  float lossMl = 0.0f;              // ...against the target plus this loss
+  // The part done of the flush or of the warm up (ExtractionController::onDemandProgress), or of the duration of "Time" (timedProgress),
+  // 0..1, for the arc; -1 for anything else (an extraction: see netVolumeMl and volumeTenths)
   float phaseProgress = -1.0f;
   // The pressure of the extraction in progress or of the last one, for the graph in live and the one of the result; "Manual"
   // and "Time" too, though the journal does not keep them. Nothing in it without a pressure to trust. While the extraction runs it
   // grows in a width that goes by steps (LIVE_GRAPH_SECONDS). After the stop it still grows while settlePending, by the pressure
   // that falls, in a width settled at the stop (MachineControl::takePressureCurve()).
   PressureCurve pressureCurve;
-  // That curve is shown as the graph of the result, all that the machine has to say about it: a pressure, enough samples recorded to make a line,
-  // and a probe that answers ("ERR" keeps its row). The arc gives way to that graph. (The screen has its own reasons to hide it for a
-  // while, such as the temperature selected: ScreenController::topWanted().)
-  bool resultHasGraph = false;
   PastCoffee pastCoffee;            // a coffee of the journal shown again at rest
 
   // ----- Tank -----
@@ -76,8 +71,6 @@ struct MachineSnapshot {
   bool scaleReady = false;          // weights arrive: the target at rest is a weight
   bool scaleShown = false;          // a recent weight: the screen is the display of the scale
   float scaleGrams = 0.0f;          // that weight, as the scale gives it
-  bool cupWeighed = false;          // the weight in the cup since the start of the extraction is known (a weighed one, a fresh weight)...
-  float cupGrams = 0.0f;            // ...and here it is (the arc of a weighed extraction)
   uint8_t scaleBattery = 0;         // %, the last battery line of the scale
   bool scaleBatteryKnown = false;   // one was received
   // An event, not a state: the scale has just connected (it sends its battery once). The count goes up by one at each battery line

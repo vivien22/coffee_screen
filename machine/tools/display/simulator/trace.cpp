@@ -21,7 +21,7 @@ static std::string switches(const MachineSnapshot &s) {
        << ",\"state\":" << (int)s.state << ",\"active\":" << s.active << ",\"noWater\":" << s.noWaterError << ",\"settling\":" << s.settlePending
        << ",\"weighed\":" << s.weighed << ",\"calOffered\":" << s.calOffered << ",\"calibrating\":" << s.calibrating
        << ",\"steaming\":" << s.steaming << ",\"cooldown\":" << s.cooldown << ",\"standby\":" << s.standby << ",\"screenOff\":" << s.screenOff
-       << ",\"past\":" << (s.pastCoffee.open && s.pastCoffee.ready) << ",\"graph\":" << s.resultHasGraph << ",\"probeOk\":" << s.temperatureValid
+       << ",\"past\":" << (s.pastCoffee.open && s.pastCoffee.ready) << ",\"graph\":" << (s.pressureCurve.makesLine() && s.temperatureValid) << ",\"probeOk\":" << s.temperatureValid
        << ",\"tank\":" << (int)s.waterPercent << ",\"scaleReady\":" << s.scaleReady;
   return json.str();
 }
