@@ -2,20 +2,21 @@
 // data flash takes its time on the clock of the board, while it is done: a drawing is seen coming, and what the machine does meanwhile
 // (an edge of the encoder, the next step of a fade) falls where it would.
 //
-// GUESSES, to be calibrated on the machine (command p of its console: "ring" and "screen" of the line TASKS). They come from two times
-// measured on the board (docs/DECISIONS.md, 2026-12-23) and from the pixels and windows the same drawings send here:
-//     the whole ring:                         6496 pixels, 480 windows    30 ms
-//     the ring erased and the three rows:    22429 pixels, 667 windows    62 ms
-// hence 1.5 us and 42 us. Two checks: 16 bits at the 24 MHz the driver asks for are 0.7 us, and the pass of 60 ms seen when the arc
-// went back (erased, then its circle and its segments drawn) is 61 ms with them.
+// Calibrated on the machine 2026-12-27 (command p of its console: "ring" and "screen" of the line TASKS), from the pixels and windows the
+// same drawings send here:
+//                                        pixels   windows   board     here
+//     the profile screen opens:            55954        42    64 ms    63 ms
+//     the rest screen comes back:          70428      1148   125 ms   123 ms
+//     the ring of the settings:             6400       474    30 ms    26 ms
+// One cost for every pixel is a compromise: on the board a pixel of a fill is about 1.05 us, one of a text or of the ring about 1.6 us.
 // What the processor computes is in them on average only: a drawing that computes a lot (the graph of the pressure, the icons) is longer
 // on the board than here.
 
 #pragma once
 #include <deque>
 
-static const double PIXEL_MICROS = 1.5;
-static const double WINDOW_MICROS = 42;
+static const double PIXEL_MICROS = 1.1;
+static const double WINDOW_MICROS = 40;
 static const double PASS_MICROS = 400;            // GUESS: a pass that draws nothing, "well under 1 ms" in docs/ARCHITECTURE.md
 static const double FLASH_BLOCK_MICROS = 50000;   // about 50 ms, docs/ARCHITECTURE.md
 

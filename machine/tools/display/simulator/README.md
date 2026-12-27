@@ -53,8 +53,8 @@ The line at the bottom is the console of the machine: the same letters as over U
 On the PC a drawing takes no time; on the board it holds the loop. Each pixel, window, flash block and pass therefore costs a time
 on the simulated clock (`pass_cost.cpp`), and the table lists the passes over 20 ms, in colour from 50 ms.
 
-**These costs are a guess**, not a measurement of each: 1.5 us per pixel and 42 us per window come from two drawings timed on the
-board (the ring erased, 30 ms; the ring and three rows, 62 ms). Good to compare two ways to draw, not to promise a duration. The
+**These costs are averages**, not a measurement of each: 1.1 us per pixel and 40 us per window come from three drawings timed on the
+board on 2026-12-27 (`pass_cost.h`): right within 2 % on a whole screen, 12 % too short on the ring. Good to compare two ways to draw, not to promise a duration. The
 computation is not counted apart (a drawing with much of it is longer on the board), nor the reading of the data flash. To make them better: the
 line `TASKS` of the letter `p` on the board, against the same drawing here.
 
