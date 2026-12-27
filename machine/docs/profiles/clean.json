@@ -1,0 +1,92 @@
+{
+  "id": "clean",
+  "label": "Backflush cleaning",
+  "shortName": "Clean",
+  "type": "pro",
+  "description": "Backflush with a blind basket: 5 times 10 s at 9 bar, with 10 s between them with the valve closed, which lets the pressure and the dirty water out to the drip tray. Run it once with detergent, rinse the basket, run it again with clear water. 9 bar: under the pressure that opens the OPV.",
+  "temperature": 93,
+  "utility": true,
+  "phases": [
+    {
+      "name": "Pressurise",
+      "phase": "brew",
+      "valve": 1,
+      "duration": 10,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": { "target": "pressure", "pressure": 9, "flow": 0 }
+    },
+    {
+      "name": "Release",
+      "phase": "brew",
+      "valve": 0,
+      "duration": 10,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 0
+    },
+    {
+      "name": "Pressurise",
+      "phase": "brew",
+      "valve": 1,
+      "duration": 10,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": { "target": "pressure", "pressure": 9, "flow": 0 }
+    },
+    {
+      "name": "Release",
+      "phase": "brew",
+      "valve": 0,
+      "duration": 10,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 0
+    },
+    {
+      "name": "Pressurise",
+      "phase": "brew",
+      "valve": 1,
+      "duration": 10,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": { "target": "pressure", "pressure": 9, "flow": 0 }
+    },
+    {
+      "name": "Release",
+      "phase": "brew",
+      "valve": 0,
+      "duration": 10,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 0
+    },
+    {
+      "name": "Pressurise",
+      "phase": "brew",
+      "valve": 1,
+      "duration": 10,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": { "target": "pressure", "pressure": 9, "flow": 0 }
+    },
+    {
+      "name": "Release",
+      "phase": "brew",
+      "valve": 0,
+      "duration": 10,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 0
+    },
+    {
+      "name": "Pressurise",
+      "phase": "brew",
+      "valve": 1,
+      "duration": 10,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": { "target": "pressure", "pressure": 9, "flow": 0 }
+    }
+  ]
+}

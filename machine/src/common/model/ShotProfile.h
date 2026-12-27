@@ -141,6 +141,8 @@ struct ShotProfile {
   const char *label;
   const char *shortName;   // shown on the screen when the profile is chosen (the "shortName" of the JSON, else the label)
   uint8_t menu;            // 1 = the pre-infusion and wait (and flow limit, see takesFlowLimit()) set by the user apply to it (makeMenuProfile())
+  uint8_t utility;         // 1 = not a coffee ("Clean"): last in the menu, no settings of its own, nothing of it is kept (no journal, nothing
+                           // learned, no result on the screen). Everything that differs is read from this one flag
   uint8_t slot;            // its number in the data flash ("slot" of the JSON, 0 = AUTO): NOT its place in the menu, see profileIndexOfSlot()
   uint8_t phaseCount;
   ProfilePhase phases[PROFILE_MAX_PHASES];
@@ -202,6 +204,16 @@ struct ShotProfile {
     return target;
   }
 
+  // The time (s) of the phases before this one: phaseCount gives the whole programme. For a profile that runs on time alone
+  // ("Time", a utility)
+  uint16_t secondsBefore(uint8_t phaseIndex) const {
+    uint16_t seconds = 0;
+    for (uint8_t i = 0; i < phaseIndex; i++) {
+      seconds += phases[i].durationSeconds;
+    }
+    return seconds;
+  }
+
   // The sensors the profile needs (ProfileSensor bits), read from what its phases do: nothing to declare in the JSON
   uint8_t requiredSensors() const {
     uint8_t sensors = 0;
@@ -249,8 +261,8 @@ ProfileJsonValues profileJsonValues(const ShotProfile &profile);
 ShotProfile makeManualProfile();
 
 // ----- The profiles the user chooses by turning the encoder at rest (decided 2026-12-06) -----
-// An INDEX is a place in the menu: the profiles of PROFILE_LIST of Profiles.h (generated: every JSON that is not "utility", in
-// alphabetical order of their short names) that this machine can run, i.e. whose sensors are all fitted (Config.h). It can change from
+// An INDEX is a place in the menu: the profiles of PROFILE_LIST of Profiles.h (generated: the coffees in alphabetical order of
+// their short names, then the utilities) that this machine can run, i.e. whose sensors are all fitted (Config.h). It can change from
 // one firmware to the next. What is written in the data flash (the choice of the user, the learned stop
 // delay, the journal) is the SLOT of the profile, which never changes (asked by the user 2026-12-08).
 uint8_t profileCount();
@@ -259,8 +271,9 @@ uint8_t profileIndexOfSlot(uint8_t slot);      // the place in the menu; a slot 
 const char *profileNameOfSlot(uint8_t slot);   // the short name, in the menu or not (an old line of the journal); unknown: the AUTO one
 
 // What a profile of the list aims at (asked by the user 2026-12-07): a VOLUME in the cup (the AUTO profile, the profiles of the JSON),
-// nothing (MANUAL: until a push) or a TIME (as MANUAL, with the duration of the settings). MANUAL and TIME run as a manual extraction.
-enum ProfileStyle : uint8_t { PROFILE_STYLE_VOLUME, PROFILE_STYLE_MANUAL, PROFILE_STYLE_TIME };
+// nothing (MANUAL: until a push) or a TIME (as MANUAL, with the duration of the settings), or the end of its programme (UTILITY). All but VOLUME run as a manual
+// extraction.
+enum ProfileStyle : uint8_t { PROFILE_STYLE_VOLUME, PROFILE_STYLE_MANUAL, PROFILE_STYLE_TIME, PROFILE_STYLE_UTILITY };
 ProfileStyle profileStyle(uint8_t index);
 
 ShotProfile makeTimeProfile(uint16_t seconds);   // the "Time" profile with its duration

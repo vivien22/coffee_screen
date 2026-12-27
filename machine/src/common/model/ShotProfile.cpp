@@ -169,6 +169,9 @@ uint16_t profileTimeSeconds() {
 
 ProfileStyle profileStyle(uint8_t index) {
   const ShotProfile *profile = &profileAt(index);
+  if (profile->utility) {
+    return PROFILE_STYLE_UTILITY;
+  }
   if (profile == &PROFILE_MANUAL) {
     return PROFILE_STYLE_MANUAL;
   }

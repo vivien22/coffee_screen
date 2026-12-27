@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Converts GaggiMate-format profiles (docs/profiles/*.json) into the constant tables of src/common/model/Profiles.h.
 
-    python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/adaptive.json docs/profiles/manual.json docs/profiles/time.json docs/profiles/constant_flow.json docs/profiles/bloom.json docs/profiles/flat.json > src/common/model/Profiles.h
+    python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/adaptive.json docs/profiles/manual.json docs/profiles/time.json docs/profiles/constant_flow.json docs/profiles/bloom.json docs/profiles/flat.json docs/profiles/clean.json > src/common/model/Profiles.h
 
 One constant per file, named PROFILE_<ID> (the "id" of the JSON in capitals, or the name of the file without .json), then
-PROFILE_LIST: the profiles the user chooses with the encoder, every one but those marked "utility": true, in alphabetical order of
-their short names (the order of the command line does not matter). The machine leaves out of its menu those that need a sensor it does
+PROFILE_LIST: the profiles the user chooses with the encoder, the coffees in alphabetical order of their short names, then the
+utilities in the same order (the order of the command line does not matter). The machine leaves out of its menu those that need a sensor it does
 not have (ShotProfile::requiredSensors()).
 "slot" (not GaggiMate; 0..8, required for a profile of the list, unique) is the number of the profile in the data flash: the choice of
 the user, the learned stop delay and the journal are kept under it. NEVER change the slot of a profile nor give the slot of a removed one
@@ -23,6 +23,8 @@ the cup, "pumped" ml pumped, both since the start of the phase. With a duration 
 kind, else (as with "time") as long as the phase (core/control/PhaseSetpoint.h). Another "target" is refused, and so is a ramp over the
 water that starts from a setpoint of 0: the pump would give no water, so the ramp would never move (check_ramp_start()). For the same reason
 a profile with "menu": true has none.
+"utility": true (GaggiMate too) marks a programme that is not a coffee ("Clean"): the machine keeps nothing of it (no journal, nothing learned, no
+result) and it has no settings, so no slot is needed. It runs on time alone (check_utility()).
 "adjustable": true in a phase (not GaggiMate) lets the encoder change its pressure while it runs, for that extraction only: refused in a phase whose
 pump does not regulate a pressure. Absent = false.
 Standard library only. Keys that start with "_" are notes and are ignored, and so is the "temperature" of a phase (decided by the user
@@ -196,6 +198,15 @@ def convert_phase(phase, index, before, menu=False):
             f'{convert_pump(phase["pump"], where, before)}, {len(targets)}, {{ {", ".join(converted)} }} }}')
 
 
+def check_utility(profile, path):
+    """A utility runs on time alone: the arc and the time left are those of the whole programme, and nothing is counted in a cup"""
+    if profile.get("menu", False):
+        raise ValueError(f"{path}: a utility has no settings: \"menu\" must be false")
+    for index, phase in enumerate(profile["phases"]):
+        if phase.get("duration", 0) == 0 or phase.get("targets"):
+            raise ValueError(f"{path}: phase {index} ({phase.get('name')}): a phase of a utility has a duration and no targets")
+
+
 def profile_id(profile, path):
     ident = profile.get("id") or os.path.splitext(os.path.basename(path))[0]
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", ident):
@@ -225,14 +236,16 @@ def convert_profile(path):
     rows += [EMPTY_PHASE] * (MAX_PHASES - len(phases))
     ident = profile_id(profile, path)
     name = "PROFILE_" + ident.upper()
-    utility = bool(profile.get("utility", False))
+    utility = int(bool(profile.get("utility", False)))
+    if utility:
+        check_utility(profile, path)
     slot = profile.get("slot")
     if slot is None and utility:
         slot = 0
     if not isinstance(slot, int) or isinstance(slot, bool) or not 0 <= slot <= MAX_SLOT:
         raise ValueError(f"{path}: a \"slot\" from 0 to {MAX_SLOT} is needed (its number in the data flash)")
     text = (f"// {path}\nstatic const ShotProfile {name} = {{\n"
-            f"  \"{ident}\", \"{ascii_text(profile['label'])}\", \"{short_name(profile, path)}\", {menu}, {slot}, {len(phases)}, {{\n"
+            f"  \"{ident}\", \"{ascii_text(profile['label'])}\", \"{short_name(profile, path)}\", {menu}, {utility}, {slot}, {len(phases)}, {{\n"
             + ",\n".join(rows) + "\n  }\n};\n")
     return name, ident, utility, text, menu, slot, short_name(profile, path)
 
@@ -249,19 +262,19 @@ def main(paths):
     if not paths:
         sys.exit(__doc__)
     converted = [convert_file(p) for p in paths]
-    listed = [c for c in converted if not c[2]]
-    auto = [c for c in listed if c[1] == "current_auto"]
+    coffees = [c for c in converted if not c[2]]
+    auto = [c for c in coffees if c[1] == "current_auto"]
     if not auto or not auto[0][4] or auto[0][5] != 0:
         raise ValueError("current_auto must be in the list, with \"menu\": true and \"slot\": 0 (the AUTO profile of the menu)")
-    slots = [c[5] for c in listed]
+    slots = [c[5] for c in coffees]
     if len(set(slots)) != len(slots):
         raise ValueError(f"two profiles have the same slot: {slots}")
     sys.stdout.write("// GENERATED by tools/profile_to_header.py from docs/profiles/*.json: do not edit by hand.\n"
                      "// Run it again after a change of a profile (the command is in the header of the script).\n\n"
                      "#pragma once\n#include \"ShotProfile.h\"\n\n")
     sys.stdout.write("\n".join(c[3] for c in converted))
-    listed.sort(key=lambda c: c[6].casefold())
-    sys.stdout.write("\n// The profiles chosen with the encoder at rest (not the utilities), in alphabetical order of their short names\n"
+    listed = sorted(converted, key=lambda c: (c[2], c[6].casefold()))  # the utilities last
+    sys.stdout.write("\n// The profiles chosen with the encoder at rest, in alphabetical order of their short names, the utilities after the coffees\n"
                      "static const ShotProfile *const PROFILE_LIST[] = { "
                      + ", ".join("&" + c[0] for c in listed) + " };\n")
 

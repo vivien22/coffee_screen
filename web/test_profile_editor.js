@@ -100,6 +100,8 @@ const base = () => ({ id: "trial", slot: 8, label: "Trial", type: "pro", utility
   { name: "Main", phase: "brew", valve: 1, duration: 40, pump: 100, targets: [{ type: "volumetric", operator: "gte", value: 40 }] }] });
 // A pressure, then the flow it ended with ("flow": -1)
 const holdThenFlow = (p) => { p.phases[0].pump = { target: "pressure", pressure: 9, flow: 0 }; p.phases[1].pump = { target: "flow", pressure: 9, flow: -1 }; };
+// A programme that is not a coffee runs on time alone
+const utility = (p) => { p.utility = true; p.phases.forEach((phase) => { delete phase.targets; }); };
 const TAKEN = {
   "as it is": () => {},
   "at the limits": (p) => { p.phases[0].duration = 600; p.phases[0].pump.pressure = 11; p.phases[1].duration = 0; p.label = "Abc 45678/1"; },
@@ -120,7 +122,7 @@ const TAKEN = {
   "a pressure set with the encoder, settings of the menu": (p) => { p.phases[1].pump = { target: "pressure", pressure: 9 }; p.phases[1].adjustable = true; p.menu = true; },
   "no limit given": (p) => { p.phases[0].pump = { target: "flow", flow: 2 }; delete p.phases[0].duration; delete p.phases[0].transition; },
   "a pump at 0": (p) => { p.phases[0].pump = 0; },
-  "utility without a slot": (p) => { p.utility = true; delete p.slot; },
+  "utility without a slot": (p) => { utility(p); delete p.slot; },
   "ramp over the weight": (p) => waterRamp(p, "volumetric"),
   "ramp over the water pumped": (p) => waterRamp(p, "pumped"),
   "ramp over the weight, up to the volume": (p) => waterRamp(p, "volumetric", { duration: 0 }),
@@ -137,6 +139,9 @@ const TAKEN = {
 };
 const REFUSED = {
   "no phase": (p) => { p.phases = []; },
+  "utility that ends on a condition": (p) => { utility(p); p.phases[0].targets = [{ type: "pressure", operator: "gte", value: 2 }]; },
+  "utility with a phase without end": (p) => { utility(p); p.phases[1].duration = 0; },
+  "utility with the settings of the menu": (p) => { utility(p); p.menu = true; },
   "ten phases": (p) => { while (p.phases.length < 10) p.phases.push(base().phases[1]); },
   "four conditions": (p) => { for (let i = 0; i < 3; i++) p.phases[1].targets.push({ type: "flow", operator: "lte", value: 0.5 }); },
   "slot 9": (p) => { p.slot = 9; },

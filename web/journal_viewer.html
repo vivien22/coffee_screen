@@ -1181,6 +1181,14 @@ function checkProfile(p, known = []) {
   const longest = p.phases.reduce((sum, phase) => sum + (+phase.duration || 0), 0);
   if (longest > EXTRACTION_MAX_S) warn("phases", `the phases last up to ${longest} s: the machine stops with an error after ${EXTRACTION_MAX_S} s`);
   if (p.menu) checkMenu();
+  // A utility runs on time alone: the arc and the time left are those of the whole programme, and nothing is counted in a cup
+  if (p.utility) {
+    if (p.menu) error("menu", "a utility has no settings");
+    p.phases.forEach((phase, i) => {
+      if (!phase.duration) error(`phases.${i}.duration`, "a phase of a utility needs a duration");
+      if ((phase.targets || []).length) error(`phases.${i}.targets`, "a phase of a utility ends on its duration only");
+    });
+  }
   return found;
 
   function checkPhase(phase, at, last, before) {
@@ -1359,7 +1367,7 @@ function headFields(p) {
 }
 function moreFields(p) {
   return textField("id", "Id (name of the file)", p.id) + numberField("temperature", "Temperature (not read)", p.temperature)
-    + checkField("menu", "Settings of the menu", p.menu) + checkField("utility", "Out of the list", p.utility) + textField("description", "Description", p.description, true);
+    + checkField("menu", "Settings of the menu", p.menu) + checkField("utility", "Not a coffee (last in the list, nothing kept)", p.utility) + textField("description", "Description", p.description, true);
 }
 
 // The phase being edited, in three groups: only the fields that act with its pump

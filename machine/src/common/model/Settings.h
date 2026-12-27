@@ -35,6 +35,8 @@ struct Settings {
                                  // (ShotProfile::takesPressure(): "Flat"); 0 for a profile that holds none
   int16_t warm;                  // ml, water of the warm up of the cup (long push of the select button)
   int16_t profile;               // the profile chosen by turning the encoder at rest (model/ShotProfile.h, profileAt()), the place in the menu
+  int16_t utility;               // the utility chosen over it ("Clean"): its place in the menu, 0 = none (the coffees come first). In RAM only:
+                                 // `profile` stays the coffee, with its values, and it is what a restart gives back
 
   // Not on the screen of the machine: changed from the phone (console/RemoteSettings.h), stored apart (saveRemote())
   int16_t tempOffset;            // degrees C, the probe reads this much above the water at the grouphead (TEMPERATURE_OFFSET)
@@ -56,6 +58,9 @@ struct Settings {
   int16_t timeSeconds;           // s, the duration of the "Time" profile (set on the machine, stored apart: TIME_SECONDS_ADDRESS)
 
   ProfileValues stored[PROFILE_SLOTS];   // those of the other profiles, by slot (the one of the chosen profile is stale)
+
+  // What the start button runs, and the name on the screen
+  uint8_t chosenProfile() const { return (uint8_t)(utility ? utility : profile); }
 
   uint8_t slot() const { return profileAt((uint8_t)profile).slot; }
 
