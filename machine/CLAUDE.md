@@ -112,6 +112,9 @@ dated notes, no history here.
 - The wait for a slow reader is a budget of the PASS (`CONSOLE_PASS_IDLE_MS` / `CONSOLE_PASS_BUSY_MS`): do not add a wait of its own
   to an answer; the console does not feed the watchdog. What is printed by itself while the pump runs does not wait at all
   (`consoleWriteLineNow()`: a whole line or nothing), and never while the journal is sent.
+- The line `g` makes the gestures of the user (`g start`, `g stop`, `g turn 3`...), without a password (decided by the user). It goes through the `UserEvent`s of the
+  hand: a rule of a gesture is never written a second time for the console. `g start` never stops and `g stop` never starts anything: neither may
+  become a toggle. Its answer says what the machine is after it. Only an exact, whole line acts: nothing may start the pump on noise.
 - The format of the lines (`j`, `s`, `v`, `TARE`, `NEWSHOT`, the samples `S ...`, `VERSION <v>` and `COFFEE_VERSION=<v>` in the image) is read by the
   bridge, the journal page (`../web/journal_viewer.html`) and the app: change every side in the same commit. A change of the `j` or
   `s` answers or of the page needs the app rebuilt (`./gradlew assembleDebug` in `../app`, `JAVA_HOME` = the `jbr` of Android

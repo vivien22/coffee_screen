@@ -672,6 +672,24 @@ entries: add the new one and mark the old one superseded.
   journal being sent, is lost, never sent later; its `ms` is the real time of the pass, not the one of a grid (a pass that draws is late by some tens
   of ms, and a flow is computed from them); same span and same conditions as the 500 ms curve; `S END <n>` / `S DROP` go out with `NEWSHOT`, at
   rest, on the budget of the pass, whole or not at all (a number cut in two would name another coffee).
+- **2026-12-27, asked by the user.** Every gesture can be made from the console (line `g`), so that the machine can be driven from afar. No
+  password and no other safety limit, decided by the user knowing that any device of the Wi-Fi can start the pump: the header `X-Coffee`
+  is enough, as for the other lines.
+- **2026-12-27, asked by the user.** `g start` and `g stop` are two lines, not the toggle of the button: from afar nobody sees the machine, a line may be sent twice
+  or come just after the end, and a toggle would then start a coffee nobody stands by. The stop has a request of its own
+  (`MachineRequests::stopAsked()`), decided on the real state, with no way to the pump; it also ends a paused extraction, which the button resumes.
+- **2026-12-27, choices of the assistant** on the line `g`:
+  - the letter `g`: `b`, proposed, is the status line of the pressure transducer;
+  - `g flush` over a flush or a warm up is refused, where the button stops it; `g warm` over a flush makes it a warm up, as the long push. In the
+    settings mode `g flush` is the select button (edit / validate): without it no value could be set from afar;
+  - in standby a gesture only wakes, as by hand, and is answered `ERR`, not `OK`: what it asked was not done. `g stop` does not even wake (it would heat the boiler);
+  - the steam switch: the last move wins, by hand or by the console, and its position is never compared. Comparing it would undo a `g steam 1` at once, the switch being open;
+  - one detent per pass and 20 at most: two gestures of the same pass are judged on the same snapshot, so detents made together would not open the profile screen and then choose in it;
+  - the answer is read at the end of the pass on the snapshot and the interface, never supposed from what was asked;
+  - a line that does not begin a line, or is left 5 s without its newline, never acts: a `g start` cut in two must not start the pump on a later newline;
+  - no line for the double push of the select button: it gives nothing that the others do not.
+- **2026-12-27 (checked).** The bridge needed no change: it sends a line once, or not at all when the R4 is not there, and never keeps nor repeats it
+  (`bridge/test/test_command_once.cpp`, on the functions of its `main.cpp`).
 
 ## 8. Boiler regulation
 

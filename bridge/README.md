@@ -249,7 +249,10 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
 - **For the phone app** (`app/` of this repository, used when the R4 is not plugged into the phone; it calls the bridge on the Wi-Fi of the
   phone even when the mobile data is the default network of Android):
   - `POST /command?c=<cmd>`: a console command of the app (`j`, `s`, `s @N`, `s [@N ]name value`, and `p`: the performance line of the R4, `PERF loop max ... ms | screen max ... ms | ...`; it starts the maxima again), answered with the text of the R4
-    (200; 206 if cut; 400 for any other command; 503 without the R4; 504 without an answer);
+    (200; 206 if cut; 400 for what is not one printable line of 1 to 39 characters; 503 without the R4; 504 without an answer).
+    Any other line of the console is accepted too, its answer ends when the R4 has been quiet for 400 ms: among them the gestures of the user (`g start`, `g stop`,
+    `g turn 3`..., `machine/docs/DOCUMENTATION.md`), which run the pump: `curl -X POST -H "X-Coffee: 1" "http://coffee-screen.local/command?c=g%20start"`.
+    A line is sent once, never again after a timeout nor kept for an R4 that is off (`test/test_command_once.cpp`). A 504 does not say that the R4 did not receive it: send `g stop` if in doubt;
   - the last complete journal (`j`) read from the R4 is kept in the PSRAM and in the flash (LittleFS, `/journal.txt`). When the
     R4 is off or does not answer, `j` gets that copy (200) with the header `X-Journal-Time` (the time of the read, seconds since
     1970 from NTP, 0 if unknown); the page and the app show its date. The bridge also reads the journal by itself when the R4

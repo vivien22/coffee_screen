@@ -290,6 +290,49 @@ the settings mode while a profile was being chosen). The console letter `e` prin
 presses of 30 ms or more that could not become a hold because the knob was turning just before; a press shorter than the
 glitch filter, 30 ms, is not counted as cancelled: the start of every left turn moves Gb at once). The start button also leaves the settings mode (what was being set is kept).
 
+### The gestures from afar (the console line `g`)
+
+Every gesture can be made from the serial console (asked by the user 2026-12-27), by the USB or through the bridge, without a password: **any
+device of the Wi-Fi can start the pump**.
+
+```
+curl -X POST -H "X-Coffee: 1" "http://coffee-screen.local/command?c=g%20start"
+OK extraction
+```
+
+| Line | Gesture | What it does |
+|---|---|---|
+| `g start` | start / stop button | starts an extraction, or resumes one that is paused; clears a no-water error (and starts nothing, as the button). Refused when something runs: sent twice, it never stops |
+| `g stop` | the same button | ends what runs: extraction, paused extraction (the button would resume it), flush, warm up, cooldown, calibration. It can start nothing: sent twice or just after the end, it does nothing |
+| `g flush` | select button, short push | starts a flush. Refused when something runs (`g stop` stops it). In the settings mode: starts the edit of the parameter, or validates it |
+| `g warm` | select button, long push | starts a warm up; a flush that runs becomes one. Refused when anything else runs, and in the settings mode |
+| `g turn <n>` | encoder, 1 to 20 detents | to the right, `-` to the left; one detent per pass, so that each sees what the one before did, as by hand. The first one to the right at rest opens the profile screen without changing the profile |
+| `g push` | encoder, short push | tare, choice of the profile, end of the settings mode or of the past coffees |
+| `g long` | encoder, long push | into the settings mode and out of it; nothing on the profile screen |
+| `g steam 1`, `g steam 0` | steam switch | a move of the switch: the steaming mode is asked, or left through the cooldown |
+
+The gesture is made as if by hand, in the pass that reads the line (the pump starts in it), by the same code: the same rules, the same screen. **One line answers it**,
+read on the machine after it: `OK <what the machine does now>` or `ERR <why not>`.
+
+- What the machine does: `rest, profile Flat`, `choosing profile Flat`, `past coffee #12`, `settings temp 93` (the parameter reached), `edit temp 93` (its value being
+  changed; the names are those of the line `s`, and `cal`), `extraction` (`extraction, pressure 6.5 bar` while it can be turned), `paused, no water`, `flush`, `warm up`,
+  `last drops counted`, `steaming, steamtemp 135`, `cooldown`, `calibration`, `no water error, volume 40`, `pressure lock, volume 40`, `standby`.
+- `g stop`: `OK stopped: <...>`, or `OK nothing to stop: <...>`.
+- Refusals: `ERR busy: <what runs>`, `ERR last drops counted` (start and warm up), `ERR tank empty`, `ERR steaming`, `ERR settings mode` (warm up),
+  `ERR no water error: g start clears it`, `ERR no water error cleared, nothing started`, `ERR pressure lock: restart the machine`,
+  `ERR standby: woken, nothing else done`, `ERR nothing changed: <...>` (a turn at the limit of a value, a push with nothing to do),
+  `ERR syntax: ...`, and `ERR not started` for anything else.
+- `g push` at rest with the scale: the line `TARE`, then `OK tare asked`. A `g start` may be preceded by `TARE` too.
+- **Standby:** the first gesture only wakes the machine, as by hand, and says so (all the detents of a turn count as one gesture); send it again. `g stop`
+  does not wake it. `g steam` does what it asks at once, as the switch.
+- **Steam:** only a move counts, of the switch or of the console, and the last one wins; the position of the switch is not looked at. After `g steam 1` with the
+  switch open, the mode is left by `g steam 0`, or by hand by closing the switch and opening it again. After `g steam 0` with the switch closed, open it and close it to steam again.
+  Asked while something runs, the mode starts at its end: `OK steaming asked, it waits for the end of: extraction`.
+- **Only an exact line acts**: lower case after the `g`, one space, nothing before nor after it. Noise on the same line refuses it, and a line left
+  without its newline for 5 s is forgotten. The lines that follow a turn wait for its end (20 passes at most). A line sent while the welcome picture is shown is read when it ends.
+- A past coffee is read once the turns have paused (70 ms): the answer comes then. The double push of the select button has no line: it gives nothing that `g warm` (over
+  a flush) and `g push` (out of the settings mode) do not.
+
 ### Two modes
 
 The profile chosen at rest says how an extraction runs.
@@ -516,6 +559,8 @@ The letter `v` prints the **version** of the firmware, `VERSION <short git hash>
 committed), `src/Version.h` gives `unknown` without it. The firmware image also holds it as the text `COFFEE_VERSION=<version>`, so
 that the ESP32 bridge knows the version of an image before it writes it. A second line gives the time since the R4 started,
 `UPTIME 0 d 3 h 12 min 5 s (11525 s)` (from `millis()`: it starts again from zero after 49 days).
+
+The line `g` makes [the gestures of the user](#the-gestures-from-afar-the-console-line-g): it runs the pump.
 
 The letter `p` prints one line of the **performance trace** (`src/hw/platform/Perf.{h,cpp}`) and starts it again: the longest pass of the
 loop (`CoffeeMachine::update()`, the console included since 2026-12-09; the pass that prints this line counts in the next `p`), the longest drawing (`ScreenController::update()`) and the number and the longest
@@ -1792,6 +1837,7 @@ The progress arc has `test_arc` (the ring between its two radii, each segment at
 and its dot `test_arc_progress` (at the tip at every step, the ring drawn step by step equal to a fresh one, also on the hold and on the gauge of the settings mode in both ways, none on the parts, its cost; the water, the weight and the time that fill one circle without a jump).
 `test_machine_arc` follows it over whole coffees of the machine (the first drops, the wait, each way to end, the scale lost and back, the probe fault, the
 overpressure) and `test_machine_arc_bare` is the same without the pressure transducer;
+`test_machine_gestures` makes the gestures of the console line `g` in every state of the machine, and sends it noise;
 the whole interface in random walks `test_screen_walk` (the ring, the graph, the settings mode and what runs, mixed), and the ring of the settings mode `test_settings_ring` (the parts and the gap for every count, the gauge of every parameter, the time of
 its glide, the fade out of the part that is left, the whole ring never in the same pass as the rows, and the ring drawn step by step equal to a fresh one).
 The screen animations have their own tests: `test_roll` (the rolling digits), `test_fade` (fade out / fade in of a parameter or of
@@ -1912,7 +1958,7 @@ src/
   console/
     SerialConsole          the commands of the USB serial line (j = journal, p = performance trace)
     RemoteSettings         the names and the limits of the settings of the line s (the phone)
-    ConsoleCommands        the answers that need the machine (s settings, c calibration, o valve, status lines); reads the snapshot and the settings in force, asks the control through ConsoleRequests (a change of the settings: the application, ConsoleHost)
+    ConsoleCommands        the answers that need the machine (s settings, c calibration, o valve, g gestures, status lines); reads the snapshot and the settings in force, asks the control through ConsoleRequests (a change of the settings: the application, ConsoleHost)
   hw/                      the parts of the board
     drivers/
       CJMCU111               rotary encoder + push button (short, double, long push)
@@ -1944,6 +1990,7 @@ src/
       PastCoffee             the past coffee shown again: its values, its pressures and their setpoints, for the screen
       MachineSnapshot        what the machine is in a pass (temperature, pressure, extraction, scale, modes), taken once after the control
       MachineRequests        what the interface asks of the control (starts, stops, tare, settings validated, weight of CAL): the only way back
+      RemoteGesture          a gesture made from the console, and where the user is in the menus, for its answer
       LearnedValues          what the machine learned (stop delays, barloss, first drop of each profile), published by the control for the list of the console
       ConsoleRequests        what the console asks of the control (a learned value set, calibration of the pressure, valve, status lines of its drivers)
       PressureCalibrationStep.h  the names of the steps of the calibration of the pressure

@@ -114,6 +114,7 @@ two sides at once. It decides nothing about the pump, the valve, the heater or t
                      │ settings in force (read only)        ▲
    serial line ──> ConsoleCommands ──(ConsoleRequests)──────┤
                      └──(ConsoleHost)──> CoffeeMachine ─────┘  (and the draft of the interface)
+                                              └──(a gesture, line g)──> UserInterface, as one of the hand
 ```
 
 **The snapshot** (`model/MachineSnapshot.h`). Plain values of what is shown and of what the gestures and the console are judged
@@ -138,7 +139,7 @@ asks the control nothing for a list; `setLearnedValue()` publishes before it ret
 
 **The requests.**
 
-- `model/MachineRequests.h`, from the interface: `activity()`, `wake()`, `startPushed()`, `selectPushed(warm)`, `tareAsked()`,
+- `model/MachineRequests.h`, from the interface: `activity()`, `wake()`, `startPushed()`, `stopAsked()` (the console's: it can only end something), `selectPushed(warm)`, `tareAsked()`,
   `steamSwitched()`, `settingsValidated()`, `cupWeightEntered()`. Nothing comes back. The ORDER counts: before a start or a flush
   the interface sends the weight of CAL, then the settings, THEN the push (`UserInterface::keepWhatIsSet()`).
 - `model/ConsoleRequests.h`, from the console: `flashQuiet()`, `setLearnedValue()`, `startCalibration()` /
@@ -146,7 +147,10 @@ asks the control nothing for a list; `setLearnedValue()` publishes before it ret
 - `ConsoleHost` (in `console/ConsoleCommands.h`, answered by `CoffeeMachine`): a change of the settings from the phone, which
   concerns both sides. `settingsForChange()` validates the draft first and gives the settings in force, the value is built on them;
   `applyRemoteSettings()` calls `MachineControl::replaceSettings()` (in force and written, the waiting journal entry first), then
-  `UserInterface::settingsReplaced()` (the draft).
+  `UserInterface::settingsReplaced()` (the draft). And the gestures of the line `g` (`model/RemoteGesture.h`): `gesture()` leaves it to
+  `UserInput`, whose `poll()` makes it first in section 1 of the same pass, through the functions of the hand (`encoderMoved()`, `startPushed()`...) and the same
+  `UserEvent`s: no rule is written twice. The drivers do not see it, so nothing believes that a button is held. A turn takes one pass per detent
+  (`gestureGoingOn()`), the next lines wait for it. The answer is made at the end of the pass from the snapshot and `interfaceState()`.
 
 **Draft and settings in force.** `MachineControl::settings_` is what the control, the boiler, the modes, the learning, the journal
 and the storage read. `UserInterface::editor_` is what the user edits and what the screen draws. The only way from the draft to
@@ -170,7 +174,7 @@ The loop is cooperative: no RTOS, no `delay()`. A pass lasts well under 1 ms unl
 | # | Step | What it does |
 |---|---|---|
 | 0 | `oddPass_`, `consolePassStart()` | The pass flips its parity and gets its budget of waiting for the reader of the console. |
-| 1 | `updateConsole()` | Letters answered (`SerialConsole::update()`, the journal a piece at a time in the even passes), then the lines `s`, `c`, `o`, then the weight and the battery of the scale handed to the control. Judged on the snapshot of the pass before. Reads `millis()` itself. |
+| 1 | `updateConsole()` | Letters answered (`SerialConsole::update()`, the journal a piece at a time in the even passes), then the lines `s`, `c`, `o`, `g` (one line per pass), then the weight and the battery of the scale handed to the control. Judged on the snapshot of the pass before. Reads `millis()` itself. |
 | 2 | `updateInputs()` (section 1) | `ui_.pollInputs()`: each gesture handled at once, requests included (a start writes the settings and starts the pump here). THEN `now = millis()`, then the timeout of the settings mode. |
 | 3 | `updateControl(now)` (section 2) | `updatePressure()` (windows filtered, overpressure safety, then the flow sensors read: the ONE call of `FlowSensor::update()`, in every mode) and the answer to `b`; `updateWater()`: the extraction and the cooldown (not in the steaming mode), the calibration, the valve by hand. |
 | 4 | `updateDimmer(now)` | The level of the extraction to the dimmer, its fault; at rest, if the dimmer left the bus free, the water level sensor. Decides whether the pass counts as a pass with the pump on. |
@@ -179,7 +183,8 @@ The loop is cooperative: no RTOS, no `delay()`. A pass lasts well under 1 ms unl
 | 7 | `updateBoiler(now)` (section 3) | The probe, the standby, the heater. |
 | 8 | `control_.takeSnapshot(now)` | The snapshot of this pass. |
 | 9 | `updateScreen(now)` (section 4) | `ui_.showMachine()`; `enterSteamingWhenFree()` (if it starts: snapshot again, `ui_.followMachine()`); `ui_.showStatus()`; then `ui_.draw(now)`, in the odd passes only while a journal is sent. |
-| 10 | `perfEndTasks()`, `notePumpPass()` | The times of the tasks; the longest pass with the pump goes to the journal line. |
+| 10 | `commands_.answerGesture()` | The answer to a line `g` whose gesture is made: what the machine is after it. |
+| 11 | `perfEndTasks()`, `notePumpPass()` | The times of the tasks; the longest pass with the pump goes to the journal line. |
 
 At start-up `begin()` has its own order: outputs off first, the cause of the restart kept, the settings loaded, the welcome picture,
 the sensors started under it (ending with the first snapshot), the first screen.
@@ -273,6 +278,7 @@ an extraction (its wait and its pause included), a flush, a warm up.
 | `MachineControl::tareAsked()` | X | X | X | X | | X | | A weight that is being counted must not jump. A calibration is not looked at. It also wants a scale. |
 | `MachineControl::readPastCoffee()` | X, or ran in the last snapshot | X | X | X | X | | X | A long reading, and a screen that something else takes: the past coffees are closed. It also waits for the journal to be written. |
 | `ConsoleCommands::busy()` | X | X | X | X | X | | | A setting changed by the phone. On the snapshot: the console has nothing else, and the control checks again what it starts. |
+| `ConsoleCommands::handleGestureLine()` | X | | | X | X | | | What the line `g` does otherwise than the hand: no start, flush or warm up over what runs, no stop without it. A start goes through a pause, a warm up over a flush. All the rest is refused where the hand is. |
 | `UserInterface::atRest()` (false) | X | | | | | X | | What a gesture may set or start. On the snapshot. The steaming mode, the cooldown and the drops are asked apart by the gestures they concern (`steamingOrCooldown()`, `settlePending`). |
 
 ## 6. How the tests reach the firmware
