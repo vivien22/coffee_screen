@@ -1,9 +1,11 @@
 # The animated picture of one extraction on the home page of the repository: the real firmware on the simulator, a coffee on the settings of a
-# blank data flash (profile Ascaso, 93 C, 40 ml, pre-infusion 10 ml, wait 5 s) weighed by the scale, its screen taken at a steady pace and played 3 times faster.
+# blank data flash, weighed by the scale, its screen taken at a steady pace and played 4 times faster. The profile is Adaptive (60 g), whose ramp
+# and hold at 9 bar show the setpoint of the pressure, the grey area under the curve.
 #
 #   sh tools/display/simulator.sh --record
 #
-# The machine is paused between two pictures and its clock is its own (simulator_client.py): two runs give the same file.
+# The machine is paused between two pictures and its clock is its own (simulator_client.py): two runs give the same coffee (the file too,
+# most of the time: now and then a few pictures are taken some ms apart).
 #
 # usage: record_extraction.py <simulator.exe> <page.html> <extraction.gif>
 import os
@@ -17,13 +19,14 @@ from simulator_client import SIZE, Simulator, colors_of
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from to_png import SCALE, round_picture   # the same round look as the other pictures
 
-SPEED = 3
+SPEED = 4
 FRAME_MS = 70          # of the picture (a multiple of 10, what a GIF can say)
 REST_MS = 1000         # of the picture, before the start
 RESULT_MS = 2000       # of the picture, on the result at the end
 AFTER_MS = 1500        # of the machine, once the last drops are counted: the result is drawn
 START_AT_MS = 120000   # the clock of the board at its start: the same whatever the speed of the PC
 RESTART_MS = 5000
+PUCK = "1 0.01"        # the usual one, that opens a little as the water passes: the pressure falls once Adaptive holds the flow
 SETTLE_MS = 25000      # then the filter of the probe
 LONGEST_MS = 120000
 
@@ -33,7 +36,12 @@ def film(sim):
     sim.go(START_AT_MS - sim.state()["ms"])
     sim.do("blank", "boiler 98")
     sim.go(RESTART_MS)   # the machine has started again before the scale speaks: said during the restart, it may be lost
-    sim.do("scale on")
+    sim.do("scale on", "puck " + PUCK, "turn 1")   # (the first detent only opens the profile screen)
+    sim.go(1000)
+    sim.do("turn -1")
+    sim.go(1000)
+    if "\nPROFILE 1 1 Adaptive" not in sim.ask("s"):
+        raise SystemExit("FAIL Adaptive is not the profile in use")
     at = sim.go(SETTLE_MS)["clock"]
     frames, durations = [sim.raw_frame()], [REST_MS]
     sim.do("start short")

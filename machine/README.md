@@ -8,9 +8,9 @@ one knob.**
 Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler temperature, runs the pump and the
 3-way valve, and measures the coffee that really ends in the cup.
 
-<img src="docs/images/extraction.gif" alt="One extraction on the round screen: pre-infusion, wait, then the live pressure graph, the volume and the progress arc up to the target, and the result" width="280">
+<img src="docs/images/extraction.gif" alt="One extraction on the round screen: pre-infusion, then the live pressure graph with its setpoint in grey, the weight and the progress arc up to the target, and the result" width="280">
 <br>
-<sub>One extraction, about 3 times faster than real.</sub>
+<sub>One extraction with the profile "Adaptive", about 4 times faster than real. In grey: the pressure asked for.</sub>
 
 <img src="docs/images/auto-ready.png" alt="Ready" width="200">
 <img src="docs/images/auto-running.png" alt="Extraction in progress" width="200">
