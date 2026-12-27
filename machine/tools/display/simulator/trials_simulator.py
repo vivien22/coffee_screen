@@ -22,7 +22,7 @@ from simulator_client import SIZE, Simulator, raw_pixels, report
 # common/model/ExtractionState.h
 IDLE, PRE, WAIT, RUN, WARMING, FLUSHING, MANUAL, FINISHED, ERROR, NO_WATER = range(10)
 
-ADAPTIVE, BLOOM, CONST_FLOW, FLAT = 1, 5, 4, 6   # the slots of the profiles (docs/profiles)
+ADAPTIVE, BLOOM, FLAT = 1, 5, 6   # the slots of the profiles (docs/profiles)
 CHOSEN = 40.0                           # ml or g, the volume of a blank data flash
 
 
@@ -523,7 +523,7 @@ def flat_turned(sim, images):
 
 # With the encoder, as the user does, until the console says that this profile is the one in use
 def choose(sim, name):
-    for _ in range(8):   # as many as the menu has
+    for _ in range(7):   # as many as the menu has
         if re.search(r"^PROFILE \d+ 1 %s\s*$" % name, sim.ask("s"), re.M):
             sim.go(4000)
             return
@@ -864,7 +864,7 @@ def right_profile(sim, images):
     fresh(sim)
     slots = [int(slot) for slot in re.findall(r"^PROFILE (\d)", sim.ask("s"), re.M)]
     before = {slot: sim.settings(slot) for slot in slots}
-    sim.do("console s @%d volume 33" % CONST_FLOW)
+    sim.do("console s @%d volume 33" % BLOOM)
     for _ in range(2):   # the profile of the machine changes meanwhile (the first detent only opens the profile screen)
         sim.go(300)
         sim.do("turn 1")
@@ -877,7 +877,7 @@ def right_profile(sim, images):
     for slot in slots:
         now = sim.settings(slot)
         changed.update({(slot, name): now[name] for name in now if now[name] != before[slot][name]})
-    check(changed == {(CONST_FLOW, "volume"): 33, (ADAPTIVE, "temp"): 90}, "changed: %s" % changed)
+    check(changed == {(BLOOM, "volume"): 33, (ADAPTIVE, "temp"): 90}, "changed: %s" % changed)
     return "each value is in the profile that its line names, whatever the one of the machine (the page itself is not here)"
 
 

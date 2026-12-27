@@ -11,6 +11,7 @@
 #include "src/core/control/PhaseProgress.h"
 #include "TestSupport.h"
 #include "MenuSettings.h"
+#include "ConstantFlowProfile.h"
 
 // One pass of the machine: the pressure, then the extraction
 static void pass(ExtractionController &e, uint32_t now, float bar, bool valid = true, uint16_t target = 36) {
@@ -48,15 +49,15 @@ static ShotProfile ninePhases() {
 }
 
 int main() {
-  // ---- the list, alphabetical, every sensor fitted: Adaptive, Ascaso, Bloom, Const Flow, Flat, Manual, Time, then the utility Clean; an index out of range gives the AUTO profile
+  // ---- the list, alphabetical, every sensor fitted: Adaptive, Ascaso, Bloom, Flat, Manual, Time, then the utility Clean; an index out of range gives the AUTO profile
   {
-    CHECK(profileCount() == 8);
+    CHECK(profileCount() == 7);
     CHECK(profileStyle(1) == PROFILE_STYLE_VOLUME && profileStyle(0) == PROFILE_STYLE_VOLUME);
     const ShotProfile &bloom = profileAt(2);
     CHECK(strcmp(bloom.id, "bloom") == 0 && bloom.menu == 1 && bloom.takesFlowLimit() && bloom.phaseCount == 3 && bloom.requiredSensors() == 0);
     CHECK(bloom.phases[0].pump.level == 50 && bloom.phases[1].durationSeconds == 30 && !bloom.phases[1].pumpRuns());
-    CHECK(profileStyle(5) == PROFILE_STYLE_MANUAL && strcmp(profileAt(5).shortName, "Manual") == 0);
-    CHECK(profileStyle(6) == PROFILE_STYLE_TIME && strcmp(profileAt(6).shortName, "Time") == 0 && profileTimeSeconds() == 30);
+    CHECK(profileStyle(4) == PROFILE_STYLE_MANUAL && strcmp(profileAt(4).shortName, "Manual") == 0);
+    CHECK(profileStyle(5) == PROFILE_STYLE_TIME && strcmp(profileAt(5).shortName, "Time") == 0 && profileTimeSeconds() == 30);
     CHECK(strcmp(profileAt(1).id, "current_auto") == 0 && profileAt(1).requiredSensors() == 0);
     const ShotProfile &adaptive = profileAt(0);
     CHECK(strcmp(adaptive.id, "adaptive") == 0 && strcmp(adaptive.shortName, "Adaptive") == 0 && adaptive.requiredSensors() == (PROFILE_SENSOR_PRESSURE | PROFILE_SENSOR_FLOW_OUT));
@@ -66,13 +67,13 @@ int main() {
     CHECK(adaptive.phases[2].transition == PROFILE_TRANSITION_LINEAR && adaptive.phases[2].transitionSeconds == 3.0f && adaptive.phases[2].adaptive);
     CHECK(adaptive.phases[4].pump.mode == PROFILE_PUMP_HELD_FLOW && adaptive.phases[4].durationSeconds == 80);
     CHECK(adaptive.phases[4].pump.pressureBar == 9.0f);   // the pressure limit
-    CHECK(profileStyle(7) == PROFILE_STYLE_UTILITY && strcmp(profileAt(7).shortName, "Clean") == 0);
-    CHECK(strcmp(profileAt(8).id, "current_auto") == 0);
+    CHECK(profileStyle(6) == PROFILE_STYLE_UTILITY && strcmp(profileAt(6).shortName, "Clean") == 0);
+    CHECK(strcmp(profileAt(7).id, "current_auto") == 0);
 
     // "Flat" (slot 6, flat.json): the pump holds 6 bar until the volume; the pre-infusion and the wait are those of the menu, none by default
-    const ShotProfile &flat = profileAt(4);
+    const ShotProfile &flat = profileAt(3);
     CHECK(strcmp(flat.id, "flat") == 0 && strcmp(flat.shortName, "Flat") == 0 && flat.slot == 6 && flat.menu == 1);
-    CHECK(flat.requiredSensors() == PROFILE_SENSOR_PRESSURE && profileStyle(4) == PROFILE_STYLE_VOLUME && flat.phaseCount == 3);
+    CHECK(flat.requiredSensors() == PROFILE_SENSOR_PRESSURE && profileStyle(3) == PROFILE_STYLE_VOLUME && flat.phaseCount == 3);
     CHECK(flat.phases[2].pump.mode == PROFILE_PUMP_PRESSURE && flat.phases[2].pump.pressureBar == 6.0f && flat.phases[2].durationSeconds == 0);
     CHECK(flat.phases[2].transition == PROFILE_TRANSITION_LINEAR && flat.phases[2].transitionSeconds == 3.0f && flat.phases[2].adaptive);
     CHECK(profileJsonValues(flat).preinfusion == 0 && profileJsonValues(flat).wait == 5);
@@ -89,8 +90,8 @@ int main() {
 
     // The pressure it holds is a setting (1 to 9 bar), for this profile only: its JSON gives the default
     CHECK(flat.takesPressure() && flat.heldPressureBar() == 6.0f);
-    CHECK(!adaptive.takesPressure() && !bloom.takesPressure() && !profileAt(1).takesPressure() && !profileAt(3).takesPressure());
-    CHECK(!profileAt(5).takesPressure() && !profileAt(6).takesPressure());
+    CHECK(!adaptive.takesPressure() && !bloom.takesPressure() && !profileAt(1).takesPressure() && !TEST_CONSTANT_FLOW.takesPressure());
+    CHECK(!profileAt(4).takesPressure() && !profileAt(5).takesPressure());
 
     const ShotProfile low = makeMenuProfile(flat, menu(12, 5, 0.0f, 0, 0, 3.0f));
     CHECK(low.phaseCount == 3 && low.phases[2].pump.mode == PROFILE_PUMP_PRESSURE && low.phases[2].pump.pressureBar == 3.0f);
@@ -102,14 +103,14 @@ int main() {
     // The encoder may change that pressure while it is held ("Flat" alone, asked by the user 2026-12-26), not once it is only a limit
     CHECK(low.phases[2].adjustable == 1 && low.phases[0].adjustable == 0 && low.phases[1].adjustable == 0 && limited.phases[0].adjustable == 0);
     for (uint8_t i = 0; i < profileCount(); i++)
-      for (const ProfilePhase &phase : profileAt(i).phases) CHECK(!phase.adjustable || (i == 4 && &phase == &flat.phases[2]));
+      for (const ProfilePhase &phase : profileAt(i).phases) CHECK(!phase.adjustable || (i == 3 && &phase == &flat.phases[2]));
 
     const ShotProfile ascaso = makeMenuProfile(profileAt(1), menu(0, 0, 0.0f, 0, 0, 3.0f));   // a profile that holds no pressure: nothing changes
     CHECK(ascaso.phaseCount == 1 && ascaso.phases[0].pump.mode == PROFILE_PUMP_LEVEL && ascaso.phases[0].pump.pressureBar == 0.0f);
 
     Settings chosen = {};
     chosen.pressureBar = 4;
-    chosen.profile = 4;
+    chosen.profile = 3;
     CHECK(chosen.usedPressure() == 4);
     chosen.profile = 1;
     CHECK(chosen.usedPressure() == 0);
@@ -319,7 +320,7 @@ int main() {
 
   // ---- Constant Flow, no water during the measure of the flow (or right after it): it is measured again after the pause
   for (uint32_t dryAt = 0; dryAt <= 4000; dryAt += 4000) {   // no water at all; the water stops in the middle of the measure
-    ShotProfile constant = profileAt(3);
+    ShotProfile constant = TEST_CONSTANT_FLOW;
     constant.phases[0] = constant.phases[2];
     constant.phaseCount = 1;
     FlowSensor f;

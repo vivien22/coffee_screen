@@ -1,4 +1,5 @@
 #include "MachineRig.h"
+#include "ConstantFlowProfile.h"
 static void scenario(){
   blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
   CoffeeMachine m; t=1000; m.begin(); calls.clear();
@@ -1365,7 +1366,7 @@ static void profiles(){
     calls.clear(); turnActive(m,1); step(m,20); CHECK(settings(m).profile==2 && has("name(Bloom)"));
     turnActive(m,-1); CHECK(settings(m).profile==1);
     turnActive(m,-1); CHECK(settings(m).profile==0);
-    turnActive(m,-1); CHECK(settings(m).chosenProfile()==7 && settings(m).profile==1);   // round (the last one: Clean, over the coffee in use)
+    turnActive(m,-1); CHECK(settings(m).chosenProfile()==6 && settings(m).profile==1);   // round (the last one: Clean, over the coffee in use)
     turnActive(m,1);
     CHECK(settings(m).profile==0);                                // "Adaptive", slot 1
     settle(m); CHECK(EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_PROFILE]==1);
@@ -1434,9 +1435,10 @@ static void ownValuesAndCycle(){
     CHECK(Serial.out=="OK volume 44\n" && settings(m).profile==2 && settings(m).volume==40);
     CHECK(st.load().stored[0].volume==44);
     Serial.out.clear(); commandsOf(m).handleSettingsLine(" temp 96"); CHECK(settings(m).temperature==96 && st.load().stored[0].temperature==92);
-    Serial.out.clear(); commandsOf(m).handleSettingsLine(" @4");
-    CHECK(Serial.out.find("PROFILE 5 1 Bloom\n")!=std::string::npos && Serial.out.find("EDIT 4\n")!=std::string::npos);
-    CHECK(Serial.out.find("SET preml")!=std::string::npos && Serial.out.find("SET flowlimit")==std::string::npos);   // "Const Flow"
+    Serial.out.clear(); commandsOf(m).handleSettingsLine(" @6");
+    CHECK(Serial.out.find("PROFILE 5 1 Bloom\n")!=std::string::npos && Serial.out.find("EDIT 6\n")!=std::string::npos);
+    CHECK(Serial.out.find("SET preml")!=std::string::npos && Serial.out.find("SET pressure")!=std::string::npos);   // "Flat"
+    Serial.out.clear(); commandsOf(m).handleSettingsLine(" @4"); CHECK(Serial.out=="ERR unknown profile\n");   // (a profile that is gone)
     Serial.out.clear(); commandsOf(m).handleSettingsLine(" @7 volume 44"); CHECK(Serial.out=="ERR unknown profile\n");
     Serial.out.clear(); commandsOf(m).handleSettingsLine(" @9 volume 44"); CHECK(Serial.out=="ERR unknown profile\n");   // no such slot
   }
@@ -1444,13 +1446,11 @@ static void ownValuesAndCycle(){
     CoffeeMachine m; t+=1000; m.begin();
     setDraft(m,&Settings::preinfusion,0);      // no pre-infusion: no wait to set
     CHECK(inCycle(m,PARAMETER_PREINFUSION) && !inCycle(m,PARAMETER_PREINFUSION_WAIT));
-    editor(m).setProfile(3);   // "Const Flow": no flow limit
-    CHECK(inCycle(m,PARAMETER_PREINFUSION) && !inCycle(m,PARAMETER_FLOW_LIMIT));
     editor(m).setProfile(0);   // "Adaptive": none of the three
     CHECK(!inCycle(m,PARAMETER_PREINFUSION) && !inCycle(m,PARAMETER_PREINFUSION_WAIT) && !inCycle(m,PARAMETER_FLOW_LIMIT) && inCycle(m,PARAMETER_VOLUME));
-    editor(m).setProfile(4);   // "Flat": the pressure it holds, right after the flow limit
+    editor(m).setProfile(3);   // "Flat": the pressure it holds, right after the flow limit
     CHECK(inCycle(m,PARAMETER_FLOW_LIMIT) && inCycle(m,PARAMETER_PRESSURE) && editor(m).moved(PARAMETER_FLOW_LIMIT,1)==PARAMETER_PRESSURE);
-    editor(m).setProfile(5);   // "Manual": no volume either, the settings mode starts elsewhere
+    editor(m).setProfile(4);   // "Manual": no volume either, the settings mode starts elsewhere
     CHECK(!inCycle(m,PARAMETER_VOLUME));
     toggleSettings(m); step(m,50); CHECK(activeParameter(m)!=PARAMETER_VOLUME);
     toggleSettings(m); step(m,50); CHECK(activeParameter(m)==PARAMETER_VOLUME);
@@ -1462,9 +1462,9 @@ static void manualAndTime(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load();
   {
     CoffeeMachine m; t=1000; m.begin();
-    for(int i=0;i<5;i++) turnActive(m,1);   // opens, then four profiles further: Manual
+    for(int i=0;i<4;i++) turnActive(m,1);   // opens, then three profiles further: Manual
     screenOf(m).leaveProfileScreen(); step(m,50);
-    CHECK(settings(m).profile==5 && editor(m).manualLike() && !editor(m).timed());
+    CHECK(settings(m).profile==4 && editor(m).manualLike() && !editor(m).timed());
     CHECK(volumeShown(screenOf(m))==0 && durationShown(screenOf(m))==0);
     // runs until the push: volume and time go on, no arc, no line of the journal
     pressStart(m); unsigned long t0=t;
@@ -1477,7 +1477,7 @@ static void manualAndTime(){
     for(int i=0;i<320;i++) step(m,100);
     // "Time": its duration is shown at rest and set in the settings mode, 1 to 120 s
     turnActive(m,1); turnActive(m,1); screenOf(m).leaveProfileScreen(); step(m,50);
-    CHECK(settings(m).profile==6 && editor(m).timed() && durationShown(screenOf(m))==30 && volumeShown(screenOf(m))==0);
+    CHECK(settings(m).profile==5 && editor(m).timed() && durationShown(screenOf(m))==30 && volumeShown(screenOf(m))==0);
     CHECK(durationSizeFor(screenOf(m),PARAMETER_VOLUME)==TEXT_SIZE_SMALL);
     controlOf(m).activity(t); toggleSettings(m); step(m,50); CHECK(durationSizeFor(screenOf(m),PARAMETER_VOLUME)==TEXT_SIZE_LARGE);
     turnActive(m,500); CHECK(settings(m).timeSeconds==120 && durationShown(screenOf(m))==120);
@@ -1490,7 +1490,7 @@ static void manualAndTime(){
   }
   {
     CoffeeMachine m; t+=1000; m.begin();   // kept across a reboot
-    CHECK(settings(m).profile==6 && settings(m).timeSeconds==20 && durationShown(screenOf(m))==20);
+    CHECK(settings(m).profile==5 && settings(m).timeSeconds==20 && durationShown(screenOf(m))==20);
     pressStart(m); unsigned long t0=t; uint8_t half=0;
     for(int i=0;i<400 && extractionOf(m).isActive();i++){ flowOf(m).in=(t-t0)*0.004f; flowOf(m).rate=240.0f; step(m,100);
       if(t-t0==10000) half=arcWanted(screenOf(m)); }
@@ -1498,7 +1498,7 @@ static void manualAndTime(){
     CHECK(half>=ARC_SEGMENTS*45/100 && half<=ARC_SEGMENTS*55/100);
     CHECK(durationShown(screenOf(m))==20 && arcWanted(screenOf(m))==0);   // the result, without the arc
     turnActive(m,5);   // over the result: a turn changes nothing
-    CHECK(settings(m).timeSeconds==20 && durationShown(screenOf(m))==20 && settings(m).profile==6);
+    CHECK(settings(m).timeSeconds==20 && durationShown(screenOf(m))==20 && settings(m).profile==5);
     for(int i=0;i<320;i++) step(m,100);
     CHECK(durationShown(screenOf(m))==20 && volumeShown(screenOf(m))==0);   // ready again
     // a push before the end stops it
@@ -2382,11 +2382,10 @@ static void weightDuringPressureCalibration(){
 // the grid again from its end, without a burst of steps to catch up
 static void regulationGrid(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,volume,200);
-  int idx=-1; for(int i=0;i<64;i++){ if(strcmp(profileAt(i).id,"constant_flow")==0){ idx=i; break; } }
-  CHECK(idx>=0); SAVE(st,profile,idx); SAVE(st,preinfusion,0);
+  SAVE(st,preinfusion,0);
   pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
   CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<20;i++){ t+=10; m.update(); }
-  pressStart(m); float in=0;
+  extractionOf(m).startProfile(t,makeMenuProfile(TEST_CONSTANT_FLOW,inForce(m).menuValues())); float in=0;   // (not in the menu)
   for(int i=0;i<200 && !pumpRegulated(m);i++){ t+=10; in+=0.03f; flowOf(m).in=in; flowOf(m).rate=300; m.update(); }
   CHECK(extractionOf(m).isActive() && pumpRegulated(m));
   const uint32_t origin=pumpControlAt(m);
@@ -2906,12 +2905,12 @@ static void pastCoffees(){
     turn(m,1); run(m,200); CHECK(settings(m).profile==1); run(m,SETTINGS_SAVE_DELAY_MS+4000); CHECK(atRest(m)); }
 
   // ---- five coffees (#0 to #4), one of them a false start; one with a profile this firmware does not know
-  journalCoffee(25,50,10,312,false,8); journalCoffee(40,80,20,424,true,4); journalCoffee(5,10,30,30); journalCoffee(30,60,30,328,false,1); journalCoffee(35,70,40,350);
+  journalCoffee(25,50,10,312,false,8); journalCoffee(40,80,20,424,true,6); journalCoffee(5,10,30,30); journalCoffee(30,60,30,328,false,1); journalCoffee(35,70,40,350);
   const char *const newest="graph(70,70,59) asked(35)", *const second="graph(60,60,39) asked(33)", *const third="graph(80,80,49) asked(42)", *const oldest="graph(50,50,59) asked(31)";
   CoffeeMachine m; t+=1000; m.begin(); run(m,2000); reads=graphs=0; calls.clear();
   turn(m,-1); run(m,300); CHECK(shows(m,350,35,newest) && reads==2 && graphs==1 && !rowDrawn() && pastLines()=="past(#4 Ascaso)");   // the list, the coffee
   turn(m,-1); run(m,300); CHECK(shows(m,328,30,second) && reads==3 && graphs==2 && pastLines()=="past(#3 Adaptive)");
-  calls.clear(); turn(m,-1); run(m,300); CHECK(shows(m,424,40,third,true) && pastLines()=="past(#1 Const Flow)");   // (the false start is skipped)
+  calls.clear(); turn(m,-1); run(m,300); CHECK(shows(m,424,40,third,true) && pastLines()=="past(#1 Flat)");   // (the false start is skipped)
   { bool g=false; for(auto&c:calls) { int a,b,k,d; if(sscanf(c.c_str(),"vol(%d,%d,%d,%d)",&a,&b,&k,&d)==4 && a==424 && k==PHASE_TAG_WEIGHT) g=true; } CHECK(g); }
   turn(m,-1); run(m,300); CHECK(shows(m,312,25,oldest) && pastLines()=="past(#0 -)");
   { const int r=reads,g=graphs; turn(m,-1); run(m,300); CHECK(shows(m,312,25,oldest) && reads==r && graphs==g); }   // no other: it stays

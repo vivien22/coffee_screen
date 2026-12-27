@@ -14,6 +14,7 @@
 #include "src/core/storage/Journal.h"
 #include "TestSupport.h"
 #include "MenuSettings.h"
+#include "ConstantFlowProfile.h"
 
 #define PUMP pins[4]
 
@@ -165,7 +166,7 @@ int main() {
     CHECK(makeMenuProfile(ascaso, menu(10, 0, 0.0f)).countsFirstDrop());    // no wait
     CHECK(makeMenuProfile(ascaso, menu(0, 5, 0.0f)).countsFirstDrop());     // no pre-infusion: no wait either
     CHECK(!makeMenuProfile(ascaso, menu(PREINFUSION_AUTO, 5, 0.0f)).countsFirstDrop());
-    CHECK(makeMenuProfile(*profileWithId("constant_flow"), menu(0, 0, 0.0f)).countsFirstDrop());
+    CHECK(makeMenuProfile(TEST_CONSTANT_FLOW, menu(0, 0, 0.0f)).countsFirstDrop());
   }
 
   // ---- whole extractions (as test_bar_loss: full at 50 ml, the pump stops at 50 + 4 + 60 - 2 = 112 without the first drop)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Converts GaggiMate-format profiles (docs/profiles/*.json) into the constant tables of src/common/model/Profiles.h.
 
-    python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/adaptive.json docs/profiles/manual.json docs/profiles/time.json docs/profiles/constant_flow.json docs/profiles/bloom.json docs/profiles/flat.json docs/profiles/clean.json > src/common/model/Profiles.h
+    python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/adaptive.json docs/profiles/manual.json docs/profiles/time.json docs/profiles/bloom.json docs/profiles/flat.json docs/profiles/clean.json > src/common/model/Profiles.h
 
 One constant per file, named PROFILE_<ID> (the "id" of the JSON in capitals, or the name of the file without .json), then
 PROFILE_LIST: the profiles the user chooses with the encoder, the coffees in alphabetical order of their short names, then the
@@ -9,7 +9,7 @@ utilities in the same order (the order of the command line does not matter). The
 not have (ShotProfile::requiredSensors()).
 "slot" (not GaggiMate; 0..8, required for a profile of the list, unique) is the number of the profile in the data flash: the choice of
 the user, the learned stop delay and the journal are kept under it. NEVER change the slot of a profile nor give the slot of a removed one
-to another. current_auto has the slot 0.
+to another, but for 4, which is free (the user, 2026-12-27; CLAUDE.md says what its next owner has to do). current_auto has the slot 0.
 "menu": true (not GaggiMate) marks a profile whose pre-infusion, wait and flow limit are those of the menu, as the AUTO one (makeMenuProfile()).
 Every profile has its own stored values (model/Settings.h); those of its JSON are their defaults.
 A flow of -1 (GaggiMate: "maintain flow") holds the flow through the puck (In - Out) that the phase before had at its end: only right after a

@@ -9,7 +9,7 @@ void ParameterEditor::begin(const Settings &settings) {
 }
 
 // A parameter the profile chosen does not use is not in the cycle (asked by the user 2026-12-08): pre-infusion and wait only for the
-// profiles that take them ("menu"), the flow limit not for "Const Flow" either, the pressure only for the one that holds one ("Flat"), no wait without a pre-infusion, no volume for
+// profiles that take them ("menu"), the flow limit not for a constant flow either, the pressure only for the one that holds one ("Flat"), no wait without a pre-infusion, no volume for
 // "Manual". CAL only after an extraction. Never asked for a utility: it has no settings mode (UserInterface::toggleSettingsMode()).
 bool ParameterEditor::available(ActiveParameter parameter) const {
   const ShotProfile &profile = profileAt((uint8_t)settings_.profile);

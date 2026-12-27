@@ -10,6 +10,8 @@
 #include "src/core/control/ExtractionController.h"
 #include "src/core/storage/SettingsStore.h"
 #include "TestSupport.h"
+#include "MenuSettings.h"
+#include "ConstantFlowProfile.h"
 
 static bool near(float a, float b) { return std::fabs(a - b) < 0.001f; }
 
@@ -59,6 +61,14 @@ int main() {
   t = 1000;
   uint8_t menuProfiles = 0, constantFlows = 0, held = 0;
 
+  // A constant flow keeps its mode, whatever the limit (no profile of the menu has one)
+  for (const ProfilePhase &phase : makeMenuProfile(TEST_CONSTANT_FLOW, menu(12, 7, 2.5f)).phases) {
+    if (phase.kind == PROFILE_KIND_BREW && phase.pumpRuns()) {
+      CHECK(phase.pump.mode == PROFILE_PUMP_CONSTANT_FLOW);
+      constantFlows++;
+    }
+  }
+
   for (uint8_t i = 0; i < profileCount(); i++) {
     const ShotProfile &source = profileAt(i);
     const Settings s = different(i);
@@ -89,12 +99,7 @@ int main() {
       if (phase.kind != PROFILE_KIND_BREW) {
         continue;
       }
-      if (source.takesFlowLimit()) {
-        CHECK(phase.pump.mode == PROFILE_PUMP_FLOW && near(phase.pump.flowMlPerS, 2.5f));
-      } else {
-        CHECK(phase.pump.mode == PROFILE_PUMP_CONSTANT_FLOW);
-        constantFlows++;
-      }
+      CHECK(source.takesFlowLimit() && phase.pump.mode == PROFILE_PUMP_FLOW && near(phase.pump.flowMlPerS, 2.5f));
       if (source.takesPressure()) {
         CHECK(near(phase.pump.pressureBar, 6.0f));
         held++;
@@ -111,7 +116,7 @@ int main() {
     const ProfilePhase *full = preinfusionOf(automatic);
     CHECK(full && full->targetCount == 1 && full->targets[0].type == PROFILE_TARGET_RESISTANCE && !waitOf(automatic));
   }
-  CHECK(menuProfiles >= 4 && constantFlows > 0 && held > 0);   // each case was met
+  CHECK(menuProfiles >= 3 && constantFlows > 0 && held > 0);   // each case was met
 
   if (fails == 0) {
     printf("test_menu_values: ALL OK\n");

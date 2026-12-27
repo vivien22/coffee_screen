@@ -283,7 +283,7 @@
 #define FLOW_LIMIT_START_LEVEL            60     // level of the pump (%) at the start of RUNNING, before the first measure (to tune)
 #define FLOW_LIMIT_MIN_LEVEL              PUMP_START_LEVEL // the lowest level the limit uses (%), the one floor of the pump (asked by the user 2026-12-24): measured 2026-12-08, nothing up to 40 %, 0.14 ml/s at 42, 0.93 at 44
 #define FLOW_LIMIT_GAIN                   5.0f   // correction of the level per window: % per ml/s of difference with the limit
-// The "Constant Flow" profile (asked by the user 2026-12-08, FIRST GUESSES, to try on the machine): its extraction starts with the pump at
+// The "constant-flow" pump of a profile (asked by the user 2026-12-08, FIRST GUESSES; no profile has it today): the phase starts with the pump at
 // 100 %, the flow In - Out is measured once the puck has settled, and that flow is then a ceiling (FlowLimit on In - Out, the gain above)
 #define CONSTANT_FLOW_SETTLE_MS           3000UL // full pump before the measure: the puck is pressed and the flow steadies
 #define CONSTANT_FLOW_MEASURE_MS          2000UL // the flow In - Out is averaged over this time (8 updates of the flow sensors)
@@ -292,7 +292,7 @@
 #define CONSTANT_FLOW_START_LEVEL         85     // % (to tune)
 // A flow of -1 in a profile (last phase of "Adaptive", decided by the user 2026-12-24): the flow through the puck (In - Out) at the end of
 // the phase before, which held a pressure, is held (pump/HoldMeasure.h, PumpController::takeMeasuredFlow()). Apart from the values of
-// "Constant Flow", which measures at full power: each is tuned on its own.
+// the "constant-flow" pump, which measures at full power: each is tuned on its own.
 #define HELD_FLOW_TAU_S                   1.0f   // the filter of what the phase before held: as a mean over 2 s
 #define HELD_FLOW_PRESSURE_MARGIN_BAR     0.5f   // that phase held its pressure if it ended at most this much under its setpoint...
 #define HELD_FLOW_DEFAULT_ML_PER_S        2.2f   // ...else this flow of the pump (In) is held, whatever the puck lets through

@@ -9,7 +9,7 @@
     - pump: a LEVEL (0..100 %, of the dimmer), a FLOW (ml/s, with an optional pressure LIMIT in bar) or a PRESSURE (bar, with an
       optional flow LIMIT in ml/s), as the "pump" object of GaggiMate ({target, pressure, flow}: the value that is not the target is
       the limit, 0 = none). The flow and the pressure are held by the regulation of the pump (FlowLimit.h, PressureControl.h).
-      Not GaggiMate: a CONSTANT_FLOW pump ("constant-flow" in the JSON, profile "Constant Flow", asked by the user 2026-12-08) runs
+      Not GaggiMate: a CONSTANT_FLOW pump ("constant-flow" in the JSON, asked by the user 2026-12-08) runs
       at full power for CONSTANT_FLOW_SETTLE_MS, measures the flow through the puck (In - Out) for CONSTANT_FLOW_MEASURE_MS, then
       keeps it from climbing above that flow (a ceiling held by FlowLimit on In - Out): as the puck erodes it resists less, and the
       pump is lowered instead of letting the flow rise. Its "flow" (> 0) caps the measured flow, its "pressure" is a limit as for FLOW.
@@ -41,6 +41,7 @@
 #define PROFILE_MAX_TARGETS  3
 
 enum ProfileKind : uint8_t { PROFILE_KIND_PREINFUSION, PROFILE_KIND_BREW };
+// PROFILE_PUMP_CONSTANT_FLOW has no profile today: kept on purpose for one to come (the user, 2026-12-27), it is not dead code
 enum ProfilePumpMode : uint8_t { PROFILE_PUMP_LEVEL, PROFILE_PUMP_FLOW, PROFILE_PUMP_PRESSURE, PROFILE_PUMP_CONSTANT_FLOW,
                                  PROFILE_PUMP_HELD_FLOW };
 // PROFILE_TARGET_RESISTANCE is NOT a GaggiMate target: the phase ends when the puck resists (see PuckResistance.h); its value is not
@@ -234,7 +235,7 @@ inline bool targetReached(const ProfileTarget &target, float value) {
 float transitionProgress(uint8_t transition, float fraction);
 
 // NOT generic: this is the layer that applies the settings of the menu of THIS machine (MenuValues.h) to a profile
-// marked "menu": true (PROFILE_CURRENT_AUTO of Profiles.h, "Constant Flow" and "Bloom"). It finds the pre-infusion and the wait by their kind
+// marked "menu": true (PROFILE_CURRENT_AUTO of Profiles.h, "Bloom" and "Flat"). It finds the pre-infusion and the wait by their kind
 // and by whether the pump runs, so it expects the layout of current_auto.json. Any other profile (Adaptive, a GaggiMate JSON loaded on the
 // ESP32) does not go through it: it is given as it is to ExtractionController::startProfile().
 //

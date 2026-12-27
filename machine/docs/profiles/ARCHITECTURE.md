@@ -34,7 +34,7 @@ The R4 has no JSON parser: the converter writes C++ tables, and `test/run.sh` ch
 - **Phase:** `preinfusion` or `brew`, valve, duration (0 = no limit), transition (`instant`, `linear`, `ease-in`, `ease-out`,
   `ease-in-out`; `adaptive` = from the measured value), pump, targets.
 - **Pump:** a level (%), or `flow` (with a pressure limit) or `pressure` (with a flow limit). `constant-flow` is not GaggiMate: it
-  measures the flow through the puck, then keeps it from climbing above it.
+  measures the flow through the puck, then keeps it from climbing above it. No profile uses it today: kept on purpose (2026-12-27).
 - **What a transition follows** (`"target"` of the transition, GaggiMate's), from the start of the phase; `"duration"` is then its length:
   - `time`, or no `target`: seconds;
   - `volumetric`: what arrives in the cup, g on the scale, else ml of the flow sensors (the cup of the screen: 0 until the pressure has held
@@ -83,7 +83,7 @@ what the screen and the rest of the machine see.
 
 ## Settings applied to a profile
 
-- **`"menu": true`** (`current_auto`, `constant_flow`, `bloom`, `flat`): `makeMenuProfile()` puts in a copy of the profile the
+- **`"menu": true`** (`current_auto`, `bloom`, `flat`): `makeMenuProfile()` puts in a copy of the profile the
   pre-infusion, the wait, the flow limit, the pressure, and the pre-infusion pump level and timeout set on the phone. They reach
   it by one structure, `MenuValues` (`src/common/model/MenuValues.h`): `Settings::menuValues()` fills it, and nothing else does. A pre-infusion of 0 removes
   the pre-infusion and the wait; a wait of 0 removes the wait. A `constant-flow` pump takes no flow limit.
@@ -92,7 +92,7 @@ what the screen and the rest of the machine see.
   timeout, loss. The defaults come from the JSON for the volume, pre-infusion, wait and timeout (from `current_auto` when a JSON
   does not say), and from the machine for the others.
 - **Slots:** the data flash keeps the `slot` of a profile (0 = AUTO, 8 at most), never its place in the menu. A slot is never
-  changed nor reused. A `utility` profile has none: `Settings::utility` keeps its place in the RAM, beside the coffee profile, until a standby or a restart.
+  changed nor reused, but for 4, which is free (`CLAUDE.md`). A `utility` profile has none: `Settings::utility` keeps its place in the RAM, beside the coffee profile, until a standby or a restart.
 
 ## The menu and the sensors
 

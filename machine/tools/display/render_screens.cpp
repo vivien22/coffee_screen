@@ -149,7 +149,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 100; i++) { now_ += 20; sc.update(now_); }   // (the arc comes by steps)
     redraw(sc); save("auto-result-tail"); }
   // The same coffee shown again later: its number in the journal and its profile over the graph
-  { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showPastCoffee(364, 31, true, 245, "Const Flow");
+  { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showPastCoffee(364, 31, true, 245, "Ascaso");
     PressureCurve curve = usualCurve(); sc.showPressureGraph(curve); redraw(sc); save("past-coffee"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(401, 4, true, true); sc.showArcProgress(0.2f); redraw(sc); save("auto-flushing"); }
   { ScreenRig sc; ready(sc); sc.showFlushStarted(false); sc.showFlush(165, 3, true, true); sc.showArcProgress(0.54f); redraw(sc); save("flush-from-rest"); }

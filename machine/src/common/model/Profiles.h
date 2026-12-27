@@ -64,21 +64,6 @@ static const ShotProfile PROFILE_TIME = {
   }
 };
 
-// docs/profiles/constant_flow.json
-static const ShotProfile PROFILE_CONSTANT_FLOW = {
-  "constant_flow", "Constant Flow", "Const Flow", 1, 0, 4, 3, {
-    { "Pre-infusion", PROFILE_KIND_PREINFUSION, 1, 30, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 10.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
-    { "Attente (trempage)", PROFILE_KIND_PREINFUSION, 1, 5, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
-    { "Extraction a debit constant", PROFILE_KIND_BREW, 1, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_CONSTANT_FLOW, 0, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_VOLUMETRIC, PROFILE_OP_GTE, 40.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
-    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
-    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
-    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
-    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
-    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
-    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }
-  }
-};
-
 // docs/profiles/bloom.json
 static const ShotProfile PROFILE_BLOOM = {
   "bloom", "Bloom", "Bloom", 1, 0, 5, 3, {
@@ -125,4 +110,4 @@ static const ShotProfile PROFILE_CLEAN = {
 };
 
 // The profiles chosen with the encoder at rest, in alphabetical order of their short names, the utilities after the coffees
-static const ShotProfile *const PROFILE_LIST[] = { &PROFILE_ADAPTIVE, &PROFILE_CURRENT_AUTO, &PROFILE_BLOOM, &PROFILE_CONSTANT_FLOW, &PROFILE_FLAT, &PROFILE_MANUAL, &PROFILE_TIME, &PROFILE_CLEAN };
+static const ShotProfile *const PROFILE_LIST[] = { &PROFILE_ADAPTIVE, &PROFILE_CURRENT_AUTO, &PROFILE_BLOOM, &PROFILE_FLAT, &PROFILE_MANUAL, &PROFILE_TIME, &PROFILE_CLEAN };

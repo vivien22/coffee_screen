@@ -25,7 +25,7 @@ static uint8_t indexOf(const char *id) {
 int main() {
   // The slots of the profiles: fixed for ever (the data of the machine are under them). A new profile takes a new number.
   static const struct { const char *id; uint8_t slot; } SLOTS[] = {
-    { "current_auto", 0 }, { "adaptive", 1 }, { "manual", 2 }, { "time", 3 }, { "constant_flow", 4 }, { "bloom", 5 },
+    { "current_auto", 0 }, { "adaptive", 1 }, { "manual", 2 }, { "time", 3 }, { "bloom", 5 },
     { "flat", 6 } };
   for (const auto &expected : SLOTS) {
     const uint8_t index = indexOf(expected.id);
@@ -40,24 +40,32 @@ int main() {
   CHECK(settings.profile == indexOf("current_auto") && EEPROM.mem[MACHINE_SETTINGS_ADDRESS + MACHINE_PROFILE] == 0);
 
   // The choice: the settings of the machine hold the slot
-  settings.profile = indexOf("constant_flow");
+  settings.profile = indexOf("flat");
   store.save(settings);
-  CHECK(EEPROM.mem[MACHINE_SETTINGS_ADDRESS + MACHINE_PROFILE] == 4);
-  CHECK(store.load().profile == indexOf("constant_flow"));
+  CHECK(EEPROM.mem[MACHINE_SETTINGS_ADDRESS + MACHINE_PROFILE] == 6);
+  CHECK(store.load().profile == indexOf("flat"));
   EEPROM.mem[MACHINE_SETTINGS_ADDRESS + MACHINE_PROFILE] = 1;   // what a firmware before the slots wrote for "Adaptive" (its index then, which is its slot)
   CHECK(store.load().profile == indexOf("adaptive"));
 
+  // The choice is a profile that is gone ("Const Flow", slot 4, removed on 2026-12-27): the AUTO one with its own values, and the choice written next is its slot
+  store.save(settings);
+  EEPROM.mem[MACHINE_SETTINGS_ADDRESS + MACHINE_PROFILE] = 4;
+  const Settings gone = store.load();
+  CHECK(gone.profile == indexOf("current_auto") && gone.slot() == 0 && gone.volume == profileVolumeMl());
+  store.save(gone);
+  CHECK(EEPROM.mem[MACHINE_SETTINGS_ADDRESS + MACHINE_PROFILE] == 0);
+
   // The stop delays: one place per slot (the record of what was learned for the profile), the AUTO one as the others
-  store.saveProfileStopDelay(indexOf("constant_flow"), 0.75f);
+  store.saveProfileStopDelay(indexOf("flat"), 0.75f);
   store.saveProfileStopDelay(indexOf("adaptive"), 0.5f);
   store.saveProfileStopDelay(indexOf("current_auto"), 0.25f);
   float stored;
-  EEPROM.get(learnedAddress(4, LEARNED_STOP_DELAY), stored);
+  EEPROM.get(learnedAddress(6, LEARNED_STOP_DELAY), stored);
   CHECK(stored == 0.75f);
   EEPROM.get(learnedAddress(1, LEARNED_STOP_DELAY), stored);
   CHECK(stored == 0.5f);
   CHECK(store.loadStopDelay() == 0.25f);
-  CHECK(store.loadProfileStopDelay(indexOf("constant_flow")) == 0.75f);
+  CHECK(store.loadProfileStopDelay(indexOf("flat")) == 0.75f);
   CHECK(store.loadProfileStopDelay(indexOf("adaptive")) == 0.5f);
   CHECK(store.loadProfileStopDelay(indexOf("current_auto")) == 0.25f);
 
@@ -67,7 +75,7 @@ int main() {
   store.saveBarLoss(indexOf("current_auto"), 99.0f);   // bounded
   CHECK(std::fabs(store.loadBarLoss(indexOf("adaptive")) - 5.2f) < 0.01f);
   CHECK(store.loadBarLoss(indexOf("current_auto")) == BAR_LOSS_MAX_ML);
-  CHECK(store.loadBarLoss(indexOf("constant_flow")) == DEFAULT_BAR_LOSS_ML);
+  CHECK(store.loadBarLoss(indexOf("flat")) == DEFAULT_BAR_LOSS_ML);
   CHECK(store.loadProfileStopDelay(indexOf("adaptive")) == 0.5f);
 
   if (fails == 0) {

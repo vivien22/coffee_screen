@@ -1,4 +1,4 @@
-// The "Constant Flow" profile (docs/profiles/constant_flow.json, asked by the user 2026-12-08): the pre-infusion and wait of the menu as
+// A profile with a "constant-flow" pump (test/stubs/ConstantFlowProfile.h, none in the menu since 2026-12-27): the pre-infusion and wait of the menu as
 // the AUTO profile, then an extraction whose flow through the puck (In - Out) is measured at its start with the pump at full power and
 // is then a ceiling: when the puck erodes and resists less, the pump is lowered instead of letting the flow rise.
 
@@ -10,8 +10,7 @@
 #include "src/core/control/ExtractionController.h"
 #include "TestSupport.h"
 #include "MenuSettings.h"
-
-static const uint8_t CONSTANT_FLOW_INDEX = 3;   // its place in the menu (alphabetical: after Adaptive, Ascaso and Bloom)
+#include "ConstantFlowProfile.h"
 
 // A made up machine: at full power the pump sends 5 ml/s; the puck lets through `puck` ml/s at full power (the pressure follows the
 // level), the rest goes back through the OPV (Out). The puck resists less as it erodes: `puck` grows during the extraction.
@@ -29,13 +28,11 @@ struct Machine {
 };
 
 int main() {
-  // ---- the profile: in the list, marked "menu" as the AUTO one, a CONSTANT_FLOW pump in its extraction
+  // ---- the profile: marked "menu" as the AUTO one, a CONSTANT_FLOW pump in its extraction
   {
-    CHECK(profileCount() == 8);
-    const ShotProfile &p = profileAt(CONSTANT_FLOW_INDEX);
-    CHECK(strcmp(p.id, "constant_flow") == 0 && strcmp(p.shortName, "Const Flow") == 0);
+    const ShotProfile &p = TEST_CONSTANT_FLOW;
     CHECK(p.menu == 1 && profileAt(1).menu == 1 && profileAt(2).menu == 1 && !p.takesFlowLimit() && profileAt(1).takesFlowLimit());
-    CHECK(profileStyle(CONSTANT_FLOW_INDEX) == PROFILE_STYLE_VOLUME && p.requiredSensors() == PROFILE_SENSOR_FLOW_OUT);
+    CHECK(p.requiredSensors() == PROFILE_SENSOR_FLOW_OUT);
     CHECK(p.phaseCount == 3 && p.phases[2].pump.mode == PROFILE_PUMP_CONSTANT_FLOW && p.phases[2].pump.flowMlPerS == 0.0f);
 
     // The settings of the menu apply to it as to the AUTO profile: pre-infusion, wait; the flow limit caps the measure (its mode stays)
@@ -54,7 +51,7 @@ int main() {
     CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
-    e.start(0, menu(10, 2), &profileAt(CONSTANT_FLOW_INDEX));
+    e.start(0, menu(10, 2), &TEST_CONSTANT_FLOW);
     CHECK(e.state() == EXTRACTION_PREINFUSION);
 
     uint32_t now = 0;
@@ -127,7 +124,7 @@ int main() {
     CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
-    e.start(0, menu(0, 0, 1.5f), &profileAt(CONSTANT_FLOW_INDEX));   // no pre-infusion: the extraction at once
+    e.start(0, menu(0, 0, 1.5f), &TEST_CONSTANT_FLOW);   // no pre-infusion: the extraction at once
     CHECK(e.state() == EXTRACTION_RUNNING);
     uint32_t now = 0;
     while (now < CONSTANT_FLOW_SETTLE_MS + CONSTANT_FLOW_MEASURE_MS + 200) {
@@ -145,7 +142,7 @@ int main() {
     CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
-    e.start(0, menu(0, 0), &profileAt(CONSTANT_FLOW_INDEX));
+    e.start(0, menu(0, 0), &TEST_CONSTANT_FLOW);
     uint32_t now = 0;
     while (now < CONSTANT_FLOW_SETTLE_MS + CONSTANT_FLOW_MEASURE_MS + 200) {
       now += 50;

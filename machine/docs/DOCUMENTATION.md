@@ -453,7 +453,7 @@ comes back fades in as the other rows do.
 Under the line, a **grey area** is the **setpoint of the pressure**: what the profile asked for, sample by sample, to see how the machine
 followed it (asked by the user 2026-12-23). It is there only while a phase regulates the pressure: during the ramp and the hold at 9 bar
 of "Adaptive" (its last phase regulates the flow), from the end of the filling to the stop with "Flat", never with "Ascaso", "Bloom",
-"Constant Flow", "Manual" and "Time". It is recorded with the curve, nothing is read for it.
+"Manual" and "Time". It is recorded with the curve, nothing is read for it.
 
 The temperature row is kept instead of the graph:
 
@@ -703,7 +703,7 @@ way). A puck that took more water before the drop leaves less in the cup. On the
 cup went from 2.4 to 1.8 g (standard deviation, each coffee judged with the values learned on the others).
 - **Which profiles**: read from the phases as they run, nothing in the JSON (`ShotProfile::countsFirstDrop()`): a volume target (not
   Manual, not Time) and the pump running in every phase. A soak with the pump off (the wait of the menu, Bloom) lets the drop come when
-  the puck has drained: a delay after 1 bar says nothing of it. So Adaptive, and Ascaso or Constant Flow without wait. The pressure
+  the puck has drained: a delay after 1 bar says nothing of it. So Adaptive, and Ascaso without wait. The pressure
   transducer is needed too.
 - **Learning**, per profile: the scale gives the true drop (cup weight over 0.3 g for 3 s). The first time, its delay after 1 bar and
   the water of that interval are taken as they are; afterwards 0.3 of the difference. A weight entered in CAL corrects only the typical
@@ -1440,7 +1440,7 @@ reaches it), output on **A7**.
 - **The profiles built in** are the JSON files of `docs/profiles/` (GaggiMate format) converted by `tools/profile_to_header.py` into
   `src/common/model/Profiles.h`: `current_auto.json` (the AUTO extraction as before, short name "Ascaso") then `adaptive.json` ("Adaptive": a fill at
   5 ml/s until 1.2 bar, a soak at 2 ml/s until 3.5 bar, a ramp to 9 bar in 3 s from the pressure measured, a hold, then the flow through
-  the puck at the end of that hold, limited at 9 bar, until the volume: see "A held flow" below). Then `manual.json` ("Manual"), `time.json` ("Time"), see below, `constant_flow.json` ("Const Flow"), `bloom.json` ("Bloom") and `flat.json` ("Flat").
+  the puck at the end of that hold, limited at 9 bar, until the volume: see "A held flow" below). Then `manual.json` ("Manual"), `time.json` ("Time"), see below, `bloom.json` ("Bloom") and `flat.json` ("Flat").
 - **What the menu holds** (2026-12-08): the profiles in **alphabetical order** of their short names (sorted by
   `tools/profile_to_header.py`), **only those the machine can run**. Each profile knows the sensors it needs from what its phases do
   (`ShotProfile::requiredSensors()`): the pressure transducer for a pressure pump, limit or target; the Out flow sensor for a constant
@@ -1449,22 +1449,22 @@ reaches it), output on **A7**.
   leaves the menu gives way to "Ascaso"; the lines of the journal keep its name. Test `test_profile_menu`. The profiles that make no coffee
   (`"utility": true`: ["Clean"](#the-cleaning-program)) come after the others, whatever their name.
 - **Data flash** (2026-12-08): it never holds a place in the menu but the
-  **slot** of the profile (`"slot"` of its JSON: Ascaso 0, Adaptive 1, Manual 2, Time 3, Constant Flow 4, Bloom 5, Flat 6; 8 at most, nine profiles): the chosen profile
-  (in the settings of the machine), the learned stop delays and the profile of a journal line. A slot is never changed nor given to another profile.
+  **slot** of the profile (`"slot"` of its JSON: Ascaso 0, Adaptive 1, Manual 2, Time 3, Bloom 5, Flat 6, and 4 is free; 8 at most, nine profiles): the chosen profile
+  (in the settings of the machine), the learned stop delays and the profile of a journal line. A slot is never changed nor given to another profile,
+  but for 4, free since "Const Flow" was removed (2026-12-27). A machine whose choice was that profile starts on "Ascaso", and its old coffees are named "Ascaso" in the text of the journal (a past coffee on the screen has no name).
   Test `test_profile_slots`. "Clean" has no slot: it is never written there.
 - **Flow of the pump by level** (measured 2026-12-08 with `tools/flow/pump_level.cpp`, env `pump_level`: valve open, no portafilter, so no
   pressure; `docs/calibration/pump_level_2026-12-08.txt`): nothing up to 40 %, 42 % 0.14 ml/s, 44 % 0.93, 46 % 1.21, 48 % 1.50, 50 % 1.81,
   60 % 3.19, 70 % 4.37, 80 % 5.14, 100 % 5.39. `FLOW_LIMIT_MIN_LEVEL` and `PREINFUSION_PUMP_MIN` were raised from 25 to 42 %; `PREINFUSION_PUMP_MIN` to 44 % on 2026-12-08 (at 42 % the no-flow safety, 2 ml in 5 s, paused every pre-infusion).
-- **"Constant Flow"** (2026-12-08, asked by the user: the flow through the puck must not rise as the puck erodes during the extraction):
-  as "Ascaso" (`"menu": true`: the pre-infusion, "Auto", wait, pump level and timeout of the menu and of the phone apply), then an
-  extraction with a pump `"constant-flow"` (not a GaggiMate target): 100 % for `CONSTANT_FLOW_SETTLE_MS` (3 s), then the flow through
+- **The pump `"constant-flow"`** (2026-12-08, asked by the user: the flow through the puck must not rise as the puck erodes during the extraction; not a
+  GaggiMate target). **No profile uses it**: its profile, "Const Flow", was removed on 2026-12-27, and the pump is kept for a profile to come. The phase starts at 100 % for `CONSTANT_FLOW_SETTLE_MS` (3 s), then the flow through
   the puck, **In - Out** (the water of the OPV does not go through the coffee), is averaged over `CONSTANT_FLOW_MEASURE_MS` (2 s). Once that flow
   is measured, the pump goes straight to `CONSTANT_FLOW_START_LEVEL` (85 %: above it the level hardly changes the flow, and the
   extractions of 2026-12-08 let In - Out rise 35 % over the measure while the loop came down from 100 %), and the flow
   is then a **ceiling** held by the loop of the flow limit (`FlowLimit`, on In - Out, `FLOW_LIMIT_GAIN` per window of 1 s): when the puck
   resists less the level of the pump goes down (the pressure drops, the OPV closes first), under it the level climbs back to 100 %. The
-  flow held is at least 0.5 ml/s (`FLOW_LIMIT_MIN_TENTHS`) and "Const Flow" has no flow limit to set (2026-12-08): it manages its flow by itself. The level never goes under
-  `FLOW_LIMIT_MIN_LEVEL` (42 %, see below). Its stop delay is its own (slot 4). The times and the 85 % are FIRST GUESSES (the jump to 85 % is not tried yet).
+  flow held is at least 0.5 ml/s (`FLOW_LIMIT_MIN_TENTHS`) and such a profile has no flow limit to set (2026-12-08): it manages its flow by itself. The level never goes under
+  `FLOW_LIMIT_MIN_LEVEL` (42 %, see below). The times and the 85 % are FIRST GUESSES (the jump to 85 % is not tried yet).
   Test `test_constant_flow`.
 - **A held flow** (`"flow": -1`, 2026-12-24, decided by the user; the last phase of "Adaptive"): the phase holds the flow through the puck,
   **In - Out**, that the phase before had at its end. That one must regulate a pressure (the converter refuses -1 anywhere else). While it runs
@@ -1506,7 +1506,7 @@ reaches it), output on **A7**.
   above. It is one of the values each profile keeps (its byte follows the flow limit in the record of the profile), used and listed
   only for a profile of the menu whose main extraction regulates a pressure (`ShotProfile::takesPressure()`): this one. Asked by the
   user to compare the scale with the flow sensors while the pressure does not fall. Tried with one coffee, at 6 bar (#255, see `DECISIONS.md`). Test `test_profile_run`.
-- **Only what the profile uses is in the settings mode** (2026-12-08): pre-infusion and wait only for "Ascaso", "Const Flow", "Bloom" and
+- **Only what the profile uses is in the settings mode** (2026-12-08): pre-infusion and wait only for "Ascaso", "Bloom" and
   "Flat", the flow limit only for "Ascaso", "Bloom" and "Flat"; the wait only with a pre-infusion; no volume for "Manual".
 - **"Manual" and "Time"** (2026-12-07): no target volume; the pump runs at full power with the valve open while the volume (or the weight
   of the scale) and the time go on, until a push of the start button ("Manual" also stops with an error after `DURATION_MAX`, 120 s).

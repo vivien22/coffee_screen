@@ -244,7 +244,7 @@ entries: add the new one and mark the old one superseded.
   A turn over the result of an extraction opens the profile screen ("Toujours le profil"),
   ignored while the water of the stop is counted. CAL is set in the settings mode only. *Choice of the assistant:* a change of
   profile withdraws CAL. It replaced the "direct CAL" (see "Tried and dropped").
-- **2026-12-08, asked by the user.** "Constant Flow" profile (slot 4): as "Ascaso", then the pump at 100 % for
+- **2026-12-08, asked by the user.** (The profile was removed on 2026-12-27, below; its pump mode and what was measured stay.) "Constant Flow" profile (slot 4): as "Ascaso", then the pump at 100 % for
   `CONSTANT_FLOW_SETTLE_MS`, In - Out averaged over `CONSTANT_FLOW_MEASURE_MS`, and that flow is a ceiling held by the flow limit
   (minimum 0.5 ml/s; a flow limit of the phase caps it if there is one, but the menu offers no LIMIT for this profile, asked by the
   user the same day: a constant flow sets its own flow). The pump target is "constant-flow" in the JSON, not a GaggiMate one. First
@@ -377,6 +377,12 @@ entries: add the new one and mark the old one superseded.
   screen: no arc of the hold), because the settings left would be those of the machine and the temperature, which would change the one of the coffee under it. The select button
   makes a flush only: a long push and the second push of a double leave the flush that has just started alone. Refused in one place, `MachineControl::startWarm()`,
   so `g warm` too.
+
+- **2026-12-27, decided by the user: the profile "Const Flow" is removed, its pump mode is KEPT.** `"constant-flow"` (`PROFILE_PUMP_CONSTANT_FLOW`, its constants, the
+  rules of the converter and of the editor, its tests) has no user in the menu, on purpose: it may serve a profile to come. Do not clean it up as dead code. Its tests run on
+  a profile of their own, `test/stubs/ConstantFlowProfile.h`.
+  Slot 4 is free again: the next new profile may take it, and then starts from the values left in the data flash for that slot, so they are to be put back to
+  the defaults first. A machine whose choice was slot 4 starts on "Ascaso" (`profileIndexOfSlot()`). No name is kept for the old lines of the journal: their text says "Ascaso".
 
 ## 3. Extraction, pre-infusion, flush and warm up
 
