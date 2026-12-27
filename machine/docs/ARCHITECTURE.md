@@ -397,6 +397,17 @@ returns at once (accepted / refused, saved / not saved, the zero of the transduc
   frozen control cannot answer.
   - **OPEN 5, decided by the owner 2026-12-24:** no upload (firmware of the ESP32, APK) starts during an extraction, and an upload in
     progress is DROPPED when the start button is pushed: it can be sent again, and the start is immediate (invariant 5).
+- **A failure of the network must not cost a coffee** (added 2026-12-27). FreeRTOS separates the tasks in time, not in memory, and a restart is
+  always that of the whole chip. Three cases:
+  - *a blocked task* (the web server waits for the rest of a cut upload): the control goes on, if it has its own task, of a higher priority,
+    and never waits for a lock or a bus that the network holds;
+  - *a restart the firmware decides* (`LoopWatch`): it waits for the end of the extraction, as said above. Better, remove its cause: a web server
+    in its own task that gives up a silent sender after a few seconds. `esp_http_server` of ESP-IDF has such a delay (5 s by default,
+    to check in the version used), but the routes of the bridge must be rewritten for it. `LoopWatch` is then the last resort. Never
+    delete the blocked task alone: its memory, sockets and locks may stay taken;
+  - *a crash* (memory overwritten, watchdog of the chip): nothing can delay it, the coffee is lost. **To check on the board:** the pump, valve
+    and heater outputs stay off during the whole restart. How often the bridge crashes by itself is not known yet: read
+    the causes of its starts before `link/` joins the control (step 4 on the board).
 - **The lines the machine says by itself need a destination** other than the USB, since the scale and the page are in the same
   firmware: `TARE` (`MachineControl::askTare()`), the lines of a calibration (`updateCalibration()`, `stopCalibration()`), the samples `S ...` (`LiveSamples`, `ExtractionJournal::tellSamplesOver()`), `NEWSHOT` and
   `CAL OPV stored` (`StorageScheduler::run()`).
