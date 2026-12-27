@@ -315,7 +315,7 @@ OK extraction
 The gesture is made as if by hand, in the pass that reads the line (the pump starts in it), by the same code: the same rules, the same screen. **One line answers it**,
 read on the machine after it: `OK <what the machine does now>` or `ERR <why not>`.
 
-- What the machine does: `rest, profile Flat`, `choosing profile Flat`, `past coffee #12`, `settings temp 93` (the parameter reached), `edit temp 93` (its value being
+- What the machine does: `rest, profile Flat` (`rest, profile Clean, no basket`: the last cleaning ended on it), `Clean, 88 s left` (the cleaning program runs), `choosing profile Flat`, `past coffee #12`, `settings temp 93` (the parameter reached), `edit temp 93` (its value being
   changed; the names are those of the line `s`, and `cal`), `extraction` (`extraction, pressure 6.5 bar` while it can be turned), `paused, no water`, `flush`, `warm up`,
   `last drops counted`, `steaming, steamtemp 135`, `cooldown`, `calibration`, `no water error, volume 40`, `pressure lock, volume 40`, `standby`.
 - `g stop`: `OK stopped: <...>`, or `OK nothing to stop: <...>`.
@@ -524,6 +524,30 @@ after a no-water error), and a push of either button stops them.
   stopping a little early as in an extraction. The screen follows the volume and the time as in AUTO; at the end the
   target volume and 0 s come back at once. The no-water safety applies. Not in the journal, nothing is learned from it, and CAL is withdrawn. It is refused
   during the 2 s in which the water of the last stop is still counted.
+
+### The cleaning program
+
+"Clean" is the last profile of the list, after the coffees: a backflush with a **blind basket** (the one without holes). Five times, the
+pump holds 9 bar against the blind basket for 10 s, then the valve lets that water out through the drain for 10 s: 90 s in all.
+
+1. Put the detergent in the blind basket, lock the portafilter, turn the encoder to the right to the end of the list ("Clean") and push it.
+2. Push the start button. The machine stops by itself after the fifth cycle.
+3. Take the portafilter off, rinse the basket, lock it again without detergent.
+4. Push the start button **again**: the same program, with clear water. Clean is still chosen, there is nothing else to do.
+
+- **On the screen:** the time left in large digits, the arc over the whole program, the name Clean, the water sent in small. No graph, and nothing of it
+  is kept at the end: the screen goes back to the program, ready to start.
+- **To stop it:** the start button (or `g stop`), as for everything else: pump off at once, then the valve, which releases the pressure.
+- **"No basket"**, in orange in place of the name: the pressure was under 5 bar (`UTILITY_PRESSURE_BAR`) at the end of the 10 s of a pressurise phase. The blind basket was
+  forgotten, or it leaks: the program ends there. The words go at the next start, or when another profile is chosen.
+- **No water in the tank:** no flow is normal against a blind basket while the pressure is up. No flow under 5 bar is the no-water error, the
+  drop blinks: a push of the start button clears it, another one starts the program from its beginning.
+- **It is not a coffee:** nothing in the journal, no curve, no tare, no stop on the weight nor on the volume, no last drops, nothing learned, no CAL. The scale may
+  stay on. Only an overpressure is written, as for a flush.
+- **It is chosen for the moment:** after a standby or a restart the coffee profile used before is back, so that nobody starts a cleaning
+  in place of a coffee in the morning. Nothing of the choice is written in the data flash.
+- **Settings:** it has none of its own. The settings mode then holds only the cup warming, the flush and the temperature (that of the coffee profile used before).
+  The line `s` has no profile Clean, but says `UTILITY Clean` while it is chosen.
 
 ### The journal of the last extractions
 
@@ -735,7 +759,7 @@ data flash could not be written, send the line again. The app is not needed: any
 
 **Each profile keeps its own** brewing temperature, volume, pre-infusion, wait, flow limit, pump level and timeout of the
 pre-infusion, and loss (2026-12-08). The list has a line `PROFILE <slot> <1 = chosen on the machine> <name>` per profile, `EDIT <slot>`,
-the settings of that profile (only those it uses: `time` for "Time"), then `MACHINE` and the settings common to all. `s @<slot>` lists
+the settings of that profile (only those it uses: `time` for "Time"), with a line `UTILITY Clean` before it while the [cleaning program](#the-cleaning-program) is what the start button starts (it has no settings: those listed are of the coffee profile used before), then `MACHINE` and the settings common to all. `s @<slot>` lists
 another profile than the chosen one and `s @<slot> <name> <value>` changes it. The page has a "Profile" choice for that. The defaults of
 a profile are the values of its JSON. They are stored in the zone of the settings of the EEPROM (8 bytes per slot, with a checksum; the loss with what the machine learned); a profile
 without a valid record takes the values of its JSON (the layouts of before the records are no longer read, 2026-12-22).
@@ -1315,7 +1339,7 @@ before the target and learns the delay itself, see [The stop before the target](
 
 | Safety | What it does |
 |---|---|
-| **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the pump stops and the drop blinks. A pump that the regulation of a profile phase has stopped itself (the pressure over the setpoint or the limit of the phase: a choked puck) does not run: that time is not counted, the 5 s start again when the pump runs again (review 2026-12-21; `DURATION_MAX` still ends a shot that stays choked). **AUTO / profile extraction** (pre-infusion or main phase, asked 2026-12-06): it is only **paused**, the valve stays as it was and the phase is kept; after refilling the tank, a push of the start button makes it **go on where it stopped** (the pause counts neither in the duration nor in the curve, nor for `DURATION_MAX`), up to the target; a second push ends it as usual. Nobody comes back: after **5 min** (`NO_WATER_PAUSE_MAX_MS`) the extraction ends in the no-water error (the valve closes) and the standby can come. No CAL is offered after it and the scale does not correct the loss. **MANUAL and the cup warming** stop: a push of the start button clears the error (the only way) |
+| **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the pump stops and the drop blinks. A pump that the regulation of a profile phase has stopped itself (the pressure over the setpoint or the limit of the phase: a choked puck) does not run: that time is not counted, the 5 s start again when the pump runs again (review 2026-12-21; `DURATION_MAX` still ends a shot that stays choked). **AUTO / profile extraction** (pre-infusion or main phase, asked 2026-12-06): it is only **paused**, the valve stays as it was and the phase is kept; after refilling the tank, a push of the start button makes it **go on where it stopped** (the pause counts neither in the duration nor in the curve, nor for `DURATION_MAX`), up to the target; a second push ends it as usual. Nobody comes back: after **5 min** (`NO_WATER_PAUSE_MAX_MS`) the extraction ends in the no-water error (the valve closes) and the standby can come. No CAL is offered after it and the scale does not correct the loss. **MANUAL, the cup warming and the [cleaning program](#the-cleaning-program)** stop (against its blind basket no flow is normal while the pressure is 5 bar or more: that time is not counted): a push of the start button clears the error (the only way) |
 | **Overpressure** (with `PRESSURE_SENSOR`) | 5 windows of 20 ms in a row (100 ms; 3 until 2026-12-23) at **12 bar** or more (`PRESSURE_MAX_BAR`, the top of the range of the transducer; 11 bar until 2026-12-11), or over the range (over 4.8 V, about 12.9 bar) **while the pump runs** (a pressure the transducer cannot read; pump off it is only a fault: a short to the 5 V), stop the pump **whatever runs**: extraction, MANUAL, flush, warm up, cooldown, or even nothing (the boiler under pressure). The drop blinks as for the no-flow error, but the start button does NOT clear it: **only a reboot** does. Written in the journal with the reason `OVERPRESSURE` and the phase it stopped (`RUN`, `FLUSH`, `WARM`, `MANUAL`, `IDLE` = nothing ran, or only the drops after a stop were counted: that extraction keeps its own line) |
 | **Maximum duration** | An extraction stops with an error after `DURATION_MAX` seconds (120 by default) |
 | **Pre-infusion timeout** | The pre-infusion ends after `pretimeout` (30 s by default, 5 to 120, set from the phone) even if its volume is not reached |
@@ -1420,11 +1444,12 @@ reaches it), output on **A7**.
   (`ShotProfile::requiredSensors()`): the pressure transducer for a pressure pump, limit or target; the Out flow sensor for a constant
   or a held flow. The Out sensor is always there; the transducer is fitted or not in `Config.h` (`PRESSURE_SENSOR`): without the transducer "Adaptive" is not in the
   menu, and comes back by itself with it. The scale never changes the menu (it comes and goes during the day). A chosen profile that
-  leaves the menu gives way to "Ascaso"; the lines of the journal keep its name. Test `test_profile_menu`.
+  leaves the menu gives way to "Ascaso"; the lines of the journal keep its name. Test `test_profile_menu`. The profiles that make no coffee
+  (`"utility": true`: ["Clean"](#the-cleaning-program)) come after the others, whatever their name.
 - **Data flash** (2026-12-08): it never holds a place in the menu but the
   **slot** of the profile (`"slot"` of its JSON: Ascaso 0, Adaptive 1, Manual 2, Time 3, Constant Flow 4, Bloom 5, Flat 6; 8 at most, nine profiles): the chosen profile
   (in the settings of the machine), the learned stop delays and the profile of a journal line. A slot is never changed nor given to another profile.
-  Test `test_profile_slots`.
+  Test `test_profile_slots`. "Clean" has no slot: it is never written there.
 - **Flow of the pump by level** (measured 2026-12-08 with `tools/flow/pump_level.cpp`, env `pump_level`: valve open, no portafilter, so no
   pressure; `docs/calibration/pump_level_2026-12-08.txt`): nothing up to 40 %, 42 % 0.14 ml/s, 44 % 0.93, 46 % 1.21, 48 % 1.50, 50 % 1.81,
   60 % 3.19, 70 % 4.37, 80 % 5.14, 100 % 5.39. `FLOW_LIMIT_MIN_LEVEL` and `PREINFUSION_PUMP_MIN` were raised from 25 to 42 %; `PREINFUSION_PUMP_MIN` to 44 % on 2026-12-08 (at 42 % the no-flow safety, 2 ml in 5 s, paused every pre-infusion).
@@ -1838,6 +1863,7 @@ The progress arc has `test_arc` (the ring between its two radii, each segment at
 and its dot `test_arc_progress` (at the tip at every step, the ring drawn step by step equal to a fresh one, also on the hold and on the gauge of the settings mode in both ways, none on the parts, its cost; the water, the weight and the time that fill one circle without a jump).
 `test_machine_arc` follows it over whole coffees of the machine (the first drops, the wait, each way to end, the scale lost and back, the probe fault, the
 overpressure) and `test_machine_arc_bare` is the same without the pressure transducer;
+`test_machine_clean` runs the cleaning program on the whole machine (its five cycles, what it must not keep, the basket forgotten, the tank empty, the choice that goes);
 `test_machine_gestures` makes the gestures of the console line `g` in every state of the machine, and sends it noise;
 the whole interface in random walks `test_screen_walk` (the ring, the graph, the settings mode and what runs, mixed), and the ring of the settings mode `test_settings_ring` (the parts and the gap for every count, the gauge of every parameter, the time of
 its glide, the fade out of the part that is left, the whole ring never in the same pass as the rows, and the ring drawn step by step equal to a fresh one).

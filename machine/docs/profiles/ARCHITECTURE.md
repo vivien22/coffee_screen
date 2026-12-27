@@ -56,6 +56,9 @@ The R4 has no JSON parser: the converter writes C++ tables, and `test/run.sh` ch
   pump runs, and with a `duration` over 0 (the puck may never resist). With `"menu": true` it makes "Auto" the default of the pre-infusion setting, in place of `pumped` (not both).
 - **`"adjustable": true`** in a phase (not GaggiMate, 2026-12-26): a turn of the encoder changes the pressure of that phase while it runs, 0.5 bar per
   notch, for the extraction in progress only. Accepted only when the pump holds a `pressure`; `true` or `false`, absent = `false`. Used by `flat.json` alone.
+- **`"utility": true`** (a key of GaggiMate): this is **not a coffee**. Everything follows from this one flag: listed after the coffees, no `slot` and no settings
+  (never written in the data flash), no journal, curve, tare, stop on the weight or the volume, last drops, learning, CAL nor result. Every phase needs a `duration` and
+  has no target; `"menu": true` is refused. A phase whose pump runs must end at `UTILITY_PRESSURE_BAR` (5 bar) or more, else the program ends ("No basket"). It needs the pressure transducer. Used by `clean.json`.
 - **Our extensions of the format:** `slot`, `menu`, `adjustable`, the pump `constant-flow`, the target `resistance`. A GaggiMate file needs none but the
   `slot`; a file that uses the last two does not load on a GaggiMate.
 - **Ignored:** the `temperature` of the profile and of its phases, the keys that start with `_`, and any key the converter does not know
@@ -74,6 +77,7 @@ what the screen and the rest of the machine see.
 - The `duration` of the last phase of the AUTO profile is 0: `DURATION_MAX` is a safety that ends in an error, not the end of a
   phase.
 - "Manual" and "Time" are profiles run as a manual extraction (state `MANUAL`); "Time" takes its duration from the settings.
+- A `utility` profile runs in the state `MANUAL` too, its pump and its valve following its phases. Its countdown and its arc are those of the whole program.
 - The puck resists (`PROFILE_TARGET_RESISTANCE`, `control/PuckResistance.h`): the "Auto" pre-infusion of the menu, or a `resistance`
   target of the JSON. At the timeout of the phase the extraction goes on, without the wait that follows, and offers no CAL.
 
@@ -88,12 +92,12 @@ what the screen and the rest of the machine see.
   timeout, loss. The defaults come from the JSON for the volume, pre-infusion, wait and timeout (from `current_auto` when a JSON
   does not say), and from the machine for the others.
 - **Slots:** the data flash keeps the `slot` of a profile (0 = AUTO, 8 at most), never its place in the menu. A slot is never
-  changed nor reused.
+  changed nor reused. A `utility` profile has none: `Settings::utility` keeps its place in the RAM, beside the coffee profile, until a standby or a restart.
 
 ## The menu and the sensors
 
 The profile screen (a turn of the encoder to the right at rest) shows the short name of the profile (11 characters at most) and a row of dots. The
-menu is `PROFILE_LIST`, in alphabetical order of the short names, without the profiles marked `"utility": true`.
+menu is `PROFILE_LIST`, in alphabetical order of the short names, the profiles marked `"utility": true` after all the others.
 
 A profile needs the sensors its phases use (`ShotProfile::requiredSensors()`, nothing to declare): `PROFILE_SENSOR_PRESSURE` for a
 pressure pump, limit or target, `PROFILE_SENSOR_FLOW_OUT` for a constant or a held flow. The Out sensor is always fitted; the transducer is

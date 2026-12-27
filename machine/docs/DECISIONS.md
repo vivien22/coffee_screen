@@ -359,6 +359,21 @@ entries: add the new one and mark the old one superseded.
   NOT validated on the machine: the feel of such a ramp, the loop of a pressure that rises with the flow it makes, and a ramp from a very
   low pressure without the scale (after a long soak): the cup stays at 0 until 1 bar has held, so the ramp waits for it.
 
+- **2026-12-27, asked by the user: a cleaning program (backflush, blind basket) as a utility profile, launched twice.** Once with detergent, once with
+  clear water after the basket is rinsed; the second push of the start button is the pause, so the format gets no "wait for a push".
+  Agreed with the user: five times 10 s at 9 bar and 10 s of release (9 phases, the most a profile holds); a pressure held and not the pump at 100 %,
+  as the OPV opens at 10.5 bar and leaks; one flag `utility` ("this is not a coffee") from which everything else follows (no journal, curve, tare,
+  weight, learning, CAL nor result; an overpressure is journalled); last in the list; the no-water safety kept; the program ends if the basket was forgotten.
+  Choices of the assistant, to be confirmed:
+  - Clean is chosen in the RAM only (`Settings::utility`, beside `profile`, which stays the coffee): it stays for the second launch, a standby or a
+    restart gives the coffee back. The layout of the data flash does not change, and Clean needs no slot;
+  - one threshold, `UTILITY_PRESSURE_BAR` 5 bar, for both questions (is no flow normal, is there a basket): half way between the 9 bar held and
+    the free flow, under 2 bar. NOT measured on the machine;
+  - the basket is judged at the end of EVERY pressurise phase, not of the first only: the same line of code, and a basket that leaks ends the program too;
+  - the user sees "No basket" in orange in place of the name. Not the blinking drop: it means the tank, and it asks for a push that clears it;
+  - no settings, so a utility phase must have a duration and no target (refused by the converter and the editor otherwise);
+  - `s` leaves it out of its profiles (the page and the app find them by slot) and says `UTILITY Clean` in a line of its own, which they ignore.
+
 ## 3. Extraction, pre-infusion, flush and warm up
 
 - **2026-12-05, asked by the user.** The flush and the warm up of the cup are NOT part of an extraction (no flush after it, no
