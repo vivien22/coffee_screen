@@ -28,7 +28,8 @@ What was set aside:
     sh machine/tools/display/simulator.sh
 
 On Windows and on Linux (`g++`, Python with Pillow for the checks). It builds (a few seconds), starts and opens the page; Ctrl+C in the terminal stops it. `PORT=8300` before the command chooses another
-port than 8240, `--build` only builds, `--check` compares it with the pictures of the documentation (below). The settings and the past
+port than 8240, `--build` only builds, `--check` compares it with the pictures of the documentation (below), `--help` lists
+all of it. An unknown option or a journal file that does not exist is refused before the build: nothing starts. The settings and the past
 coffees stay from one run to the next, in a file of the temporary folder; "restart, blank flash" forgets them.
 
 ## The keys and the buttons
