@@ -14,10 +14,10 @@ Without the board on its USB, the app looks for the **coffee bridge** on the Wi-
 and the Tare button are those of the scale it holds. That is the only use the app makes of the network, and it always goes
 by the Wi-Fi the phone is on (`HomeWifi`), even when Android prefers the mobile data because that Wi-Fi is weak. While the
 app is connected through the bridge, the link "Coffee bridge: state and R4 update" at the bottom opens the bridge page `/status` inside
-the app, by the same Wi-Fi, with the console of the board; Back returns to the journal. A firmware is not sent from there: from a PC. The bridge also serves this
-same page to a browser, and flashes the board over the Wi-Fi (see its README). Sent while the machine is off, the firmware is kept by
-the bridge and written when the machine is switched on (`sh tools/check.sh deploy` then prints a line `WAIT` and ends with the
-status 2); the bridge page `/status` shows the version the board runs (its answer to `v`) and the one waiting. The page is `web/journal_viewer.html`, copied into the app at every build.
+the app, by the same Wi-Fi, with the console of the board; Back returns to the journal. A firmware is not sent from there: from a PC. The bridge also serves the
+journal page to a browser, and flashes the board over the Wi-Fi (see its README). Sent while the machine is off, the firmware is kept by
+the bridge and written when the machine is switched on (`sh tools/check.sh deploy`, at the root of the repository, then prints a line `WAIT` and ends with the
+status 2); the bridge page `/status` shows the version the board runs (its answer to `v`) and the one waiting. The journal page is `web/journal_viewer.html`, copied into the app at every build.
 
 What the journal holds and how to read it: [The journal of the last extractions](../machine/docs/DOCUMENTATION.md#the-journal-of-the-last-extractions).
 
@@ -26,3 +26,5 @@ What the journal holds and how to read it: [The journal of the last extractions]
 Build it with Android Studio (*Open*, the `app` folder at the root of the repository) or from this folder with `./gradlew assembleDebug` (`JAVA_HOME` = the
 `jbr` folder of Android Studio, `local.properties` with `sdk.dir=...`), then install `app/build/outputs/apk/debug/app-debug.apk` on
 the phone. A debug APK is signed with the key of the computer that built it: one built elsewhere needs the app uninstalled first.
+Later versions can come over the Wi-Fi: `sh tools/check.sh deploy app` (at the root) sends the APK to the bridge, and the app offers to
+install it when it is not the one it runs ([bridge README](../bridge/README.md)).

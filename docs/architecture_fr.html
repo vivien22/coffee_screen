@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Architecture de coffee_screen</title>
-<meta name="claude:search" content="Schéma d'architecture logicielle de coffee_screen, une machine à café pilotée par un Arduino Nano R4 et un pont ESP32. Deux schémas blocs avec flèches : une version simple et une version détaillée par classe. Cliquer un bloc met ses liens en évidence.">
+<meta name="claude:search" content="Schéma d'architecture logicielle de coffee_screen, une machine à café pilotée par un Arduino Nano R4 et un pont ESP32. Deux schémas blocs avec flèches : une version simple et une version détaillée par classe. Cliquer sur un bloc met ses liens en évidence.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#15110f);--ink:light-dark(#1b1512,#f3ece6);--mut:light-dark(#5e534c,#b9aca2);--line:light-dark(#54483f,#b5a69a);--hot:light-dark(#c24e00,#ff9a3c);
@@ -9,7 +9,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
-main{max-width:1780px;margin:auto;padding:28px max(16px,2vw) 56px}
+main{max-width:1820px;margin:auto;padding:28px max(16px,2vw) 56px}
 h1{font-size:clamp(30px,4vw,44px);line-height:1.05;font-weight:800;margin:0 0 10px}h2{font-size:26px;line-height:1.15;margin:52px 0 8px;font-weight:800}
 p{max-width:70ch;margin:0 0 16px}figure{margin:0}figcaption{max-width:75ch;color:var(--mut);margin-top:12px}
 .scroll{overflow-x:auto}svg{display:block;font-family:inherit}
@@ -29,7 +29,7 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 .sel [data-a]:not(.on){opacity:.13}.sel .b:not(.on){opacity:.35}.sel .e.on{stroke:var(--hot);stroke-width:2.6}
 </style></head><body><main>
 <h1>Architecture de coffee_screen</h1>
-<p>L’interface et la console demandent, le contrôle décide. Lui seul commande la pompe, la vanne et la chauffe. Cliquez un bloc pour isoler ses liens.</p>
+<p>L’interface et la console demandent, le contrôle décide. Lui seul commande la pompe, la vanne et la chauffe. Cliquez sur un bloc pour isoler ses liens.</p>
 <h2>Version simple</h2>
 <figure><div class="scroll"><svg id="simple" viewBox="0 0 1120 690" role="img" aria-label="Schéma simple : l&#x27;interface et la console demandent, le contrôle décide et pilote la machine, le pont ESP32 relie la balance et le réseau">
 <rect class="g z" x="200" y="20" width="560" height="520" rx="10"/><text class="gt" x="214" y="43">Firmware de la machine (Nano R4)</text>
@@ -90,8 +90,8 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 <rect class="g br" x="1160" y="1080" width="530" height="245" rx="10"/><text class="gt" x="1174" y="1103">Pont : bridge/, XIAO ESP32-S3 Plus</text>
 <polyline class="e" data-a="app" data-b="ui" points="220,104 220,190" marker-end="url(#ar-detail)"/>
 <polyline class="e" data-a="app" data-b="mc" points="940,104 940,190" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="app" data-b="cc" points="1520,104 1520,190" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="cc" data-b="app" points="1610,190 1610,104" marker-end="url(#ar-detail)"/>
+<polyline class="e" data-a="app" data-b="cc" points="1550,104 1550,190" marker-end="url(#ar-detail)"/>
+<polyline class="e" data-a="cc" data-b="app" points="1640,190 1640,104" marker-end="url(#ar-detail)"/>
 <polyline class="e" data-a="ui" data-b="mc" points="385,205 560,205" marker-end="url(#ar-detail)"/>
 <polyline class="e" data-a="mc" data-b="ui" points="560,231 385,231" marker-end="url(#ar-detail)"/>
 <polyline class="e" data-a="ui" data-b="ed" points="125,244 125,330" marker-end="url(#ar-detail)"/>
@@ -108,7 +108,8 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 <polyline class="e" data-a="mc" data-b="ext" points="835,244 835,310" marker-end="url(#ar-detail)"/>
 <polyline class="e" data-a="mc" data-b="lea" points="1065,244 1065,310" marker-end="url(#ar-detail)"/>
 <polyline class="e" data-a="mc" data-b="jou" points="1255,244 1255,430" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="ext" data-b="mod" points="750,337 700,337" marker-end="url(#ar-detail)"/>
+<polyline class="e" data-a="ext" data-b="mod" points="750,330 700,330" marker-end="url(#ar-detail)"/>
+<polyline class="e" data-a="mod" data-b="ext" points="700,344 750,344" marker-end="url(#ar-detail)"/>
 <polyline class="e" data-a="ext" data-b="lea" points="920,337 1000,337" marker-end="url(#ar-detail)"/>
 <polyline class="e" data-a="mod" data-b="hea" points="630,364 630,430" marker-end="url(#ar-detail)"/>
 <polyline class="e" data-a="ext" data-b="pum" points="810,364 810,430" marker-end="url(#ar-detail)"/>
@@ -120,7 +121,7 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 <polyline class="e" data-a="pum" data-b="ddi" points="810,484 810,808" marker-end="url(#ar-detail)"/>
 <polyline class="e" data-a="dpr" data-b="pum" points="900,808 900,484" marker-end="url(#ar-detail)"/>
 <polyline class="e" data-a="dfl" data-b="cup" points="1065,808 1065,484" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="dfl" data-b="pla" points="1145,850 1167,850 1167,976 1190,976" marker-end="url(#ar-detail)" marker-start="url(#ar-detail)"/>
+<polyline class="e" data-a="drivers" data-b="pla" points="1145,850 1167,850 1167,976 1190,976" marker-end="url(#ar-detail)" marker-start="url(#ar-detail)"/>
 <polyline class="e" data-a="hbt" data-b="dbt" points="310,1090 310,862" marker-end="url(#ar-detail)"/>
 <polyline class="e" data-a="htp" data-b="dtp" points="480,1090 480,862" marker-end="url(#ar-detail)"/>
 <polyline class="e" data-a="ddo" data-b="hdo" points="640,862 640,1090" marker-end="url(#ar-detail)"/>
@@ -128,6 +129,7 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 <polyline class="e" data-a="hfl" data-b="dfl" points="1070,1090 1070,862" marker-end="url(#ar-detail)"/>
 <polyline class="e" data-a="ddi" data-b="hdi" points="790,862 790,1090" marker-end="url(#ar-detail)" marker-start="url(#ar-detail)"/>
 <polyline class="e" data-a="lea" data-b="sch" points="1130,337 1160,337 1160,565 1225,565 1225,630" marker-end="url(#ar-detail)"/>
+<polyline class="e" data-a="mc" data-b="sch" points="1300,244 1300,285 1330,285 1330,630" marker-end="url(#ar-detail)"/>
 <polyline class="e" data-a="jou" data-b="sch" points="1255,484 1255,630" marker-end="url(#ar-detail)"/>
 <polyline class="e" data-a="sch" data-b="set" points="1280,680 1280,745" marker-end="url(#ar-detail)"/>
 <polyline class="e" data-a="sch" data-b="jst" points="1460,680 1460,745" marker-end="url(#ar-detail)"/>
@@ -168,7 +170,7 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 <g class="b ctl" data-n="cup" tabindex="0"><rect x="1000" y="430" width="130" height="54" rx="6"/><text class="bt" x="1065.0" y="453.5">CupCounter</text><text class="bs" x="1065.0" y="469.5">débits ou balance</text></g>
 <g class="b ctl" data-n="jou" tabindex="0"><rect x="1190" y="430" width="130" height="54" rx="6"/><text class="bt" x="1255.0" y="453.5">ExtractionJournal</text><text class="bs" x="1255.0" y="469.5">ligne et courbe</text></g>
 <g class="b con" data-n="cc" tabindex="0"><rect x="1485" y="190" width="170" height="54" rx="6"/><text class="bt" x="1570.0" y="213.5">ConsoleCommands</text><text class="bs" x="1570.0" y="229.5">répond aux commandes</text></g>
-<g class="b con" data-n="sc" tabindex="0"><rect x="1485" y="346" width="170" height="54" rx="6"/><text class="bt" x="1570.0" y="369.5">SerialConsole</text><text class="bs" x="1570.0" y="385.5">lit et envoie les lignes</text></g>
+<g class="b con" data-n="sc" tabindex="0"><rect x="1485" y="346" width="170" height="54" rx="6"/><text class="bt" x="1570.0" y="369.5">SerialConsole</text><text class="bs" x="1570.0" y="385.5">lignes lues, journal envoyé</text></g>
 <g class="b sto" data-n="sch" tabindex="0"><rect x="1205" y="630" width="330" height="50" rx="6"/><text class="bt" x="1370.0" y="651.5">StorageScheduler</text><text class="bs" x="1370.0" y="667.5">une écriture par passe, jamais pompe en marche</text></g>
 <g class="b sto" data-n="set" tabindex="0"><rect x="1205" y="745" width="150" height="54" rx="6"/><text class="bt" x="1280.0" y="768.5">SettingsStore</text><text class="bs" x="1280.0" y="784.5">réglages, appris</text></g>
 <g class="b sto" data-n="jst" tabindex="0"><rect x="1385" y="745" width="150" height="54" rx="6"/><text class="bt" x="1460.0" y="768.5">Journal</text><text class="bs" x="1460.0" y="784.5">extractions, courbes</text></g>
@@ -188,7 +190,7 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 <g class="b mat" data-n="hpr" tabindex="0"><rect x="870" y="1090" width="120" height="56" rx="6"/><text class="bt" x="930.0" y="1114.5">Transducteur</text><text class="bs" x="930.0" y="1130.5">0 à 12 bar</text></g>
 <g class="b mat" data-n="hfl" tabindex="0"><rect x="1010" y="1090" width="120" height="56" rx="6"/><text class="bt" x="1070.0" y="1114.5">Débitmètres</text><text class="bs" x="1070.0" y="1130.5">pompe, retour OPV</text></g>
 <g class="b br" data-n="dot" tabindex="0"><rect x="1175" y="1120" width="130" height="54" rx="6"/><text class="bt" x="1240.0" y="1143.5">TimemoreDot</text><text class="bs" x="1240.0" y="1159.5">client Bluetooth</text></g>
-<g class="b br" data-n="bm" tabindex="0"><rect x="1370" y="1120" width="130" height="54" rx="6"/><text class="bt" x="1435.0" y="1143.5">main.cpp</text><text class="bs" x="1435.0" y="1159.5">boucle du pont</text></g>
+<g class="b br" data-n="bm" tabindex="0"><rect x="1370" y="1120" width="130" height="54" rx="6"/><text class="bt" x="1435.0" y="1143.5">main.cpp</text><text class="bs" x="1435.0" y="1159.5">boucle et tâches</text></g>
 <g class="b br" data-n="cdc" tabindex="0"><rect x="1565" y="1120" width="110" height="54" rx="6"/><text class="bt" x="1620.0" y="1143.5">UsbCdcHost</text><text class="bs" x="1620.0" y="1159.5">hôte USB, DFU</text></g>
 <g class="b br" data-n="web" tabindex="0"><rect x="1350" y="1240" width="160" height="54" rx="6"/><text class="bt" x="1430.0" y="1263.5">Serveur web</text><text class="bs" x="1430.0" y="1279.5">/journal /command /state</text></g>
 <g class="b br" data-n="lfs" tabindex="0"><rect x="1580" y="1240" width="95" height="54" rx="6"/><text class="bt" x="1627.5" y="1263.5">LittleFS</text><text class="bs" x="1627.5" y="1279.5">copies, APK</text></g>
@@ -205,8 +207,8 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 <g class="b app" data-n="p7" tabindex="0"><rect x="999" y="1258" width="112" height="54" rx="6"/><text class="bt" x="1055.0" y="1281.5">Écran</text><text class="bs" x="1055.0" y="1297.5">dessin</text></g><text class="gt" x="1546" y="613" text-anchor="end">storage/</text>
 <g data-a="app" data-b="ui"><text class="l" x="228" y="136" text-anchor="start">gestes, puis dessin</text></g>
 <g data-a="app" data-b="mc"><text class="l" x="948" y="136" text-anchor="start">étapes de la passe</text></g>
-<g data-a="app" data-b="cc"><text class="l" x="1512" y="132" text-anchor="end">lignes</text></g>
-<g data-a="cc" data-b="app"><text class="l" x="1602" y="136" text-anchor="end">ConsoleHost</text></g>
+<g data-a="app" data-b="cc"><text class="l" x="1542" y="132" text-anchor="end">lignes</text></g>
+<g data-a="cc" data-b="app"><text class="l" x="1632" y="136" text-anchor="end">ConsoleHost</text></g>
 <g data-a="ui" data-b="mc"><text class="l" x="470" y="199" text-anchor="middle">MachineRequests</text></g>
 <g data-a="mc" data-b="ui"><text class="l" x="470" y="247" text-anchor="middle">MachineSnapshot</text></g>
 <g data-a="ui" data-b="ed"><text class="l" x="117" y="292" text-anchor="end">modifie</text></g>
@@ -218,12 +220,13 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 <g data-a="cc" data-b="mc"><text class="l" x="1408" y="194" text-anchor="middle">ConsoleRequests</text></g>
 <g data-a="mc" data-b="cc"><text class="l" x="1408" y="214" text-anchor="middle">snapshot</text></g>
 <g data-a="sc" data-b="mc"><text class="l" x="1392" y="254" text-anchor="middle">poids de la balance</text></g>
-<g data-a="sc" data-b="cc"><text class="l" x="1578" y="300" text-anchor="start">lignes s, c, g</text></g>
+<g data-a="sc" data-b="cc"><text class="l" x="1578" y="300" text-anchor="start">lignes s, c, o, g</text></g>
 <g data-a="mc" data-b="mod"><text class="l" x="638" y="282" text-anchor="start">activité</text></g>
 <g data-a="mc" data-b="ext"><text class="l" x="843" y="282" text-anchor="start">départ, arrêt, bar</text></g>
 <g data-a="mc" data-b="lea"><text class="l" x="1073" y="282" text-anchor="start">fin, pesée</text></g>
 <g data-a="mc" data-b="jou"><text class="l" x="1247" y="350" text-anchor="end">échantillons</text></g>
-<g data-a="ext" data-b="mod"><text class="l" x="725" y="331" text-anchor="middle">état</text></g>
+<g data-a="ext" data-b="mod"><text class="l" x="725" y="324" text-anchor="middle">état</text></g>
+<g data-a="mod" data-b="ext"><text class="l" x="725" y="359" text-anchor="middle">eau</text></g>
 <g data-a="ext" data-b="lea"><text class="l" x="959" y="331" text-anchor="middle">résultat</text></g>
 <g data-a="mod" data-b="hea"><text class="l" x="638" y="402" text-anchor="start">chauffer ou non</text></g>
 <g data-a="ext" data-b="pum"><text class="l" x="802" y="402" text-anchor="end">consigne</text></g>
@@ -237,6 +240,7 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 <g data-a="dfl" data-b="cup"><text class="l" x="1057" y="640" text-anchor="end">ml In, Out</text></g>
 <g data-a="lea" data-b="sch"><text class="l" x="1152" y="555" text-anchor="end">valeurs</text><text class="l" x="1152" y="570" text-anchor="end">apprises</text></g>
 <g data-a="jou" data-b="sch"><text class="l" x="1263" y="560" text-anchor="start">à écrire</text></g>
+<g data-a="mc" data-b="sch"><text class="l" x="1338" y="560" text-anchor="start">réglages</text></g>
 <g data-a="sch" data-b="set"><text class="l" x="1288" y="717" text-anchor="start">réglages</text></g>
 <g data-a="sch" data-b="jst"><text class="l" x="1468" y="717" text-anchor="start">journal</text></g>
 <g data-a="jst" data-b="sc"><text class="l" x="1582" y="500" text-anchor="end">JournalText</text></g>
@@ -254,7 +258,7 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 <g data-a="and" data-b="sca"><text class="l" x="1430" y="1479" text-anchor="middle">Bluetooth direct, sans le pont</text></g><text class="gt" x="40" y="1238">Une passe de la boucle, dans l’ordre</text>
 <g data-a="p7" data-b="p0"><text class="l" x="575" y="1339" text-anchor="middle">puis la passe suivante, sans attente ni tâche parallèle</text></g>
 <defs><marker id="ar-detail" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 1 10 5 0 9z"/></marker></defs></svg></div>
-<figcaption>Les modules du contrôle ne se connaissent pas tous : MachineControl les relie, et plusieurs flèches entre eux (température, pression, état des modes) passent en réalité par lui. Ne sont pas dessinés : model/ et config/, partagés par tous, la calibration de la pression, les anciens cafés et le journal de démarrage. Pointillés : l’app branchée directement sur la machine, sans le pont.</figcaption></figure>
+<figcaption>Les modules du contrôle ne se connaissent pas tous : MachineControl les relie, et plusieurs flèches entre eux (température, pression, état des modes) passent en réalité par lui. Ne sont pas dessinés : model/ et config/, partagés par tous, la calibration de la pression, les anciens cafés, le journal de démarrage, et la page ouverte sur un PC, qui peut lire la machine directement par USB. La flèche « eau » des modes est celle du refroidissement après la vapeur. Pointillés : l’app branchée directement sur la machine, sans le pont.</figcaption></figure>
 </main><script>{
 for(const s of document.querySelectorAll('svg')){let cur=null;
 const pick=n=>{cur=n===cur?null:n;s.classList.toggle('sel',!!cur);const near=new Set([cur]);
