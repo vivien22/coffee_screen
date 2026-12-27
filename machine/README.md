@@ -74,7 +74,7 @@ counted by the two sensors, the loss, the settings used and, if you weighed the 
 through the In and the Out sensor is recorded every half second too. The machine prints all of it on its USB line, to understand a cup that went wrong
 ([The journal](docs/DOCUMENTATION.md#the-journal-of-the-last-extractions)), and [`web/journal_viewer.html`](../web/journal_viewer.html) draws the charts, with the curves of the flow In,
 the flow Out and the volume Out. An Android app ([`app/`](../app/) at the root of the repository) shows the same page on a phone plugged into the board by USB
-([On a phone](docs/DOCUMENTATION.md#the-journal-on-a-phone)).
+([On a phone](../app/README.md)).
 
 <table>
 <tr>
