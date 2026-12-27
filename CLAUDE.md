@@ -12,6 +12,8 @@ drift apart):
 - `hardware/`: the mechanical parts (`display_mount`, the 3D printed support of the screen).
 - `bridge/`: the ESP32-S3 bridge, on a Seeed XIAO ESP32-S3 Plus (USB host of the Nano R4, scale, Wi-Fi, PlatformIO). Its own rules: `bridge/CLAUDE.md`. It was the repository
   esp32_bridge (archived); its history was rewritten under `bridge/` and merged.
+- `docs/`: the documents about all the parts together. `architecture_fr.html`: the block diagrams of the software (machine, bridge, app, scale), in
+  French, drawn by hand: a block or a link that changes is changed there too. What concerns one part stays in its folder (`machine/docs/`).
 
 The rules below apply to both; the rules of a part apply inside its folder.
 
