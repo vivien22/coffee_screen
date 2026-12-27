@@ -103,7 +103,7 @@ body.settings #heat { display: none; }
 body.profiles main > :not(#profiles-card) { display: none !important; }
 body.profiles .filter, body.profiles .status, body.profiles #heat, body.profiles #choose { display: none !important; }
 #profiles-card input, #profiles-card textarea, #profiles-card select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
-#profiles-card input[type=checkbox] { margin: 0 6px 0 0; }
+#profiles-card input[type=checkbox] { width: auto; margin: 0 6px 0 0; }   /* (not the width of a text field) */
 #profiles-card textarea { width: 100%; font: 12px ui-monospace, Consolas, monospace; resize: vertical; }
 #profiles-card details { margin-top: 10px; }
 #profiles-card summary { cursor: pointer; color: var(--muted); }
