@@ -95,8 +95,8 @@ void drawDrop(bool visible, DropInside inside, uint8_t value);
 uint8_t dropWaterRows(uint8_t percent);
 
 // The short name of the profile in use, small and dim, centred at the top of the main screen. Nothing else is drawn on its rows
-// but the lines of a past coffee; erase: it takes their place.
-void drawTopName(const char *name, bool erase = false);
+// but the lines of a past coffee; erase: it takes their place. alert: in the orange of the tags, for what the user has to do.
+void drawTopName(const char *name, bool erase = false, bool alert = false);
 
 // The progress arc: a ring of ARC_SEGMENTS segments along the edge of the screen, clockwise from 12 o'clock, in the icon color
 // with smooth edges. drawArc() gives each segment its look, whatever it had before; the whole ring in one go costs about 30 ms. eraseArc()

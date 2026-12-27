@@ -48,9 +48,9 @@ static ShotProfile ninePhases() {
 }
 
 int main() {
-  // ---- the list, alphabetical, every sensor fitted: Adaptive, Ascaso, Bloom, Const Flow, Flat, Manual, Time; an index out of range gives the AUTO profile
+  // ---- the list, alphabetical, every sensor fitted: Adaptive, Ascaso, Bloom, Const Flow, Flat, Manual, Time, then the utility Clean; an index out of range gives the AUTO profile
   {
-    CHECK(profileCount() == 7);
+    CHECK(profileCount() == 8);
     CHECK(profileStyle(1) == PROFILE_STYLE_VOLUME && profileStyle(0) == PROFILE_STYLE_VOLUME);
     const ShotProfile &bloom = profileAt(2);
     CHECK(strcmp(bloom.id, "bloom") == 0 && bloom.menu == 1 && bloom.takesFlowLimit() && bloom.phaseCount == 3 && bloom.requiredSensors() == 0);
@@ -66,7 +66,8 @@ int main() {
     CHECK(adaptive.phases[2].transition == PROFILE_TRANSITION_LINEAR && adaptive.phases[2].transitionSeconds == 3.0f && adaptive.phases[2].adaptive);
     CHECK(adaptive.phases[4].pump.mode == PROFILE_PUMP_HELD_FLOW && adaptive.phases[4].durationSeconds == 80);
     CHECK(adaptive.phases[4].pump.pressureBar == 9.0f);   // the pressure limit
-    CHECK(strcmp(profileAt(7).id, "current_auto") == 0);
+    CHECK(profileStyle(7) == PROFILE_STYLE_UTILITY && strcmp(profileAt(7).shortName, "Clean") == 0);
+    CHECK(strcmp(profileAt(8).id, "current_auto") == 0);
 
     // "Flat" (slot 6, flat.json): the pump holds 6 bar until the volume; the pre-infusion and the wait are those of the menu, none by default
     const ShotProfile &flat = profileAt(4);

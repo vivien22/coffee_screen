@@ -166,6 +166,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   const bool justStopped = wasExtracting_ && !extracting;
   const bool flushJustEnded = justStopped && lastState_ == EXTRACTION_FLUSHING;
   const bool warmJustEnded = justStopped && lastState_ == EXTRACTION_WARMING;
+  const bool utilityJustEnded = justStopped && lastState_ == EXTRACTION_MANUAL && s.utility;
 
   // A past coffee once it is read (until then, what is on the screen stays). It takes the place of the result it was asked over: that one
   // does not come back.
@@ -190,9 +191,11 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   screen_.showWaterLevel(s.waterPercent);
   screen_.showNoWater(s.noWaterError || s.tankEmpty);   // the drop blinks until the error is cleared, and while the tank is empty
 
+  screen_.showBasketMissing(s.basketMissing);
+
   // An extraction that ended: its values stay EXTRACTION_RESULT_DISPLAY_MS, those of before a flush too. The water of a warm up is not a
-  // result to keep on the screen.
-  const bool resultStarts = justStopped && !warmJustEnded && (!flushJustEnded || resultBeforeFlush_);
+  // result to keep on the screen, nor is that of a utility.
+  const bool resultStarts = justStopped && !warmJustEnded && !utilityJustEnded && (!flushJustEnded || resultBeforeFlush_);
   if (resultStarts) {
     enter(SHOWN_RESULT, s);
   }
@@ -221,12 +224,12 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
     if (shotPhase) {
       showShotArc(s);
     } else if (s.phaseProgress >= 0.0f) {
-      screen_.showArcProgress(s.phaseProgress);   // the time of the flush, the water of the warm up, the duration of "Time"
+      screen_.showArcProgress(s.phaseProgress);   // the time of the flush, the water of the warm up, the duration of "Time" and of a utility
     }
     switch (state) {
       case EXTRACTION_FLUSHING:
         // The seconds left, the tag FLUSH blinking; the volume field keeps what it showed
-        screen_.showFlush(resultBeforeFlush_ ? s.volumeTenths : editor_.settings().volume, s.phaseSecondsLeft, true, resultBeforeFlush_);
+        screen_.showFlush(resultBeforeFlush_ ? s.volumeTenths : editor_.readyVolume(), s.phaseSecondsLeft, true, resultBeforeFlush_);
         break;
       case EXTRACTION_WARMING:
         // The water and the time as in AUTO, the tag WARM blinking
@@ -239,6 +242,10 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
       case EXTRACTION_PREINFUSION_WAIT:
         // Seconds left of the wait, with the "WAIT" tag
         screen_.showPreinfusionWait(s.volumeTenths, s.phaseSecondsLeft);
+        break;
+      case EXTRACTION_MANUAL:
+        // A utility: the time left of the whole programme. "Manual" and "Time": the time that has passed
+        screen_.showExtractionProgress(s.volumeTenths, s.utility ? s.phaseSecondsLeft : s.durationSeconds);
         break;
       default:
         // Main extraction (AUTO or MANUAL), or final values of an extraction that just stopped
@@ -290,11 +297,11 @@ void ScreenFeed::showPressureGraph(const MachineSnapshot &s) {
 }
 
 // What runs is an extraction, whose pressure is drawn in live, whatever its profile ("Manual" and "Time" too, asked by the user
-// 2026-12-26). Not a flush nor a warm up: their pressure is not recorded, and the curve of the snapshot is still the one of the
+// 2026-12-26). Not a flush, a warm up nor a utility: their pressure is not recorded, and the curve of the snapshot is still the one of the
 // last extraction.
 bool ScreenFeed::drawsLive(const MachineSnapshot &s) {
   const Run run = runOf(s.state);
-  return s.active && s.pressurePresent && (run == RUN_SHOT || run == RUN_MANUAL);
+  return s.active && s.pressurePresent && (run == RUN_SHOT || (run == RUN_MANUAL && !s.utility));
 }
 
 // The encoder has changed the pressure of the extraction: its setpoint takes the place of the measure for SETPOINT_DISPLAY_MS, again from each

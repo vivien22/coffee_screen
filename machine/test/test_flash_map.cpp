@@ -296,6 +296,7 @@ static void testReadBack() {
   store.save(s);
   store.saveRemote(s);
   for (uint8_t i = 0; i < profileCount(); i++) {
+    if (profileAt(i).utility) continue;   // it keeps nothing, so it has no slot
     store.saveProfileStopDelay(i, 0.5f + 0.1f * i);
     store.saveBarLoss(i, 2.0f + i);
     store.saveFirstDrop(i, 6.0f + i, 10.0f + i);
@@ -321,6 +322,7 @@ static void testReadBack() {
     CHECK(r.stored[i].pressureBar == (i == 6 ? 4 : 0));   // only "Flat" holds one
   }
   for (uint8_t i = 0; i < profileCount(); i++) {
+    if (profileAt(i).utility) continue;   // it keeps nothing, so it has no slot
     float delay, volume;
     store.loadFirstDrop(i, delay, volume);
     CHECK(store.loadProfileStopDelay(i) == 0.5f + 0.1f * i && store.loadBarLoss(i) == 2.0f + i && delay == 6.0f + i && volume == 10.0f + i);

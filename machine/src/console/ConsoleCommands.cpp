@@ -149,13 +149,13 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
   }
   view.switchProfile(profile);
   setRemoteSetting(view, name, value);
-  const Settings edited = view;
   view.switchProfile(chosen);   // back to the profile of the machine, with the change kept under the one edited
   if (!m_.host.applyRemoteSettings(view, strcmp(name, "boiler") == 0)) {
     consolePrintln("ERR not saved");   // applied, but a block of the data flash could not be written: to be sent again
     return;
   }
-  printRemoteSetting(edited, name);
+  view.switchProfile(profile);   // the answer is the value of the profile edited
+  printRemoteSetting(view, name);
 }
 
 // ------------------------------------------------------------
@@ -490,7 +490,7 @@ void ConsoleCommands::describe(char (&text)[DOING_SIZE]) const {
       break;
     case DOING_PROFILES:
     case DOING_REST:
-      snprintf(more, room, "%s", profileAt((uint8_t)ui.draft.profile).shortName);
+      snprintf(more, room, "%s%s", profileAt(ui.draft.chosenProfile()).shortName, ui.draft.utility && m_.snapshot.basketMissing ? ", no basket" : "");
       break;
     case DOING_PAST_COFFEE:
       if (m_.snapshot.pastCoffee.ready) {
@@ -502,6 +502,8 @@ void ConsoleCommands::describe(char (&text)[DOING_SIZE]) const {
         char bar[8];
         formatFixed(bar, sizeof(bar), m_.snapshot.pressureTargetBar, 1);
         snprintf(more, room, ", pressure %s bar", bar);
+      } else if (m_.snapshot.utility) {   // not a coffee: said by its name
+        snprintf(text, DOING_SIZE, "%s, %u s left", profileAt(ui.draft.chosenProfile()).shortName, (unsigned)m_.snapshot.phaseSecondsLeft);
       }
       break;
     default:

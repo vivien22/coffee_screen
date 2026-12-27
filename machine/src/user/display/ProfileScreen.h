@@ -55,7 +55,7 @@ class ProfileScreen {
     void stepName(uint32_t now);
 
     const DraftView *draft_ = nullptr;
-    uint8_t profile() const { return (uint8_t)draft_->settings().profile; }   // the profile of the draft
+    uint8_t profile() const { return draft_->settings().chosenProfile(); }   // the profile of the draft
 
     uint8_t profileIndexShown_ = 0;       // the profile the dots show
     uint8_t profileNameIndex_ = 0;        // the profile whose name is on the screen

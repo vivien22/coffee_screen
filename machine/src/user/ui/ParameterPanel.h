@@ -75,5 +75,6 @@ class ParameterPanel {
 
     // The standby of the last followModes() (the steaming mode and the cooldown are asked of the screen)
     bool standby_ = false;
+    int16_t coffee_ = 0;   // the coffee in use when the profile screen opened: a utility is chosen over that one
     bool screenOff_ = false;
 };

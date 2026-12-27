@@ -39,7 +39,24 @@ void ScreenController::finishWelcome() {
 void ScreenController::drawFixedParts() {
   drawIcons();
   drawDropNow();
-  drawTopName(profileAt((uint8_t)settings().profile).shortName);
+  drawTop(false);
+}
+
+// The profile chosen, or what the machine has to say in its place: "Clean" ended because its blind basket is not there. It stays until the next
+// start or another profile: the user who comes back later still reads it.
+void ScreenController::drawTop(bool erase) const {
+  const bool alert = basketMissing_ && draft_->utility();
+  drawTopName(alert ? "No basket" : profileAt(settings().chosenProfile()).shortName, erase, alert);
+}
+
+void ScreenController::showBasketMissing(bool missing) {
+  if (missing == basketMissing_) {
+    return;
+  }
+  basketMissing_ = missing;
+  if (canDraw() && !steamScreen() && !replacesName(topShown_)) {
+    drawTop(true);
+  }
 }
 
 // The backlight comes up after the first drawing: the whole screen appears at once, and fades in (BACKLIGHT_FADE_IN_MS) while the loop runs.
@@ -969,7 +986,7 @@ void ScreenController::showTop(Top top) {
   topShown_ = top;
 
   if (nameComesBack) {
-    drawTopName(profileAt((uint8_t)settings().profile).shortName, true);
+    drawTop(true);
   }
 }
 
@@ -991,20 +1008,21 @@ void ScreenController::makeRoomFor(Row row, const RowLook &look) {
 // The number of the extraction in the volume field, with the progress of a roll (the tag on the screen is kept)
 void ScreenController::drawVolumeValue(int16_t value, uint8_t progress) {
   const VolumeContent content = volumeContent(value);
-  drawVolume(content.number, shown_ == PARAMETER_VOLUME && !timeBeingSet(shown_) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL, content.tag, false, progress);
+  drawVolume(content.number, shown_ == PARAMETER_VOLUME && !timeIsMain(shown_) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL, content.tag, false, progress);
 }
 
 void ScreenController::drawDurationValue(int16_t value, uint8_t progress) {
   drawDuration(value, durationSize(shown_), durationTagShown_, false, progress);
 }
 
-// "Time": the volume stays in large digits as with the other profiles; the duration takes them only while it is being set
-bool ScreenController::timeBeingSet(ActiveParameter active) const {
-  return settingsMode_ && draft_->timed() && active == PARAMETER_VOLUME;
+// "Time": the volume stays in large digits as with the other profiles; the duration takes them only while it is being set. A utility has only its
+// time to show: always.
+bool ScreenController::timeIsMain(ActiveParameter active) const {
+  return active == PARAMETER_VOLUME && (draft_->utility() || (settingsMode_ && draft_->timed()));
 }
 
 TextSize ScreenController::durationSize(ActiveParameter active) const {
-  return timeBeingSet(active) && durationTagShown_ == PHASE_TAG_NONE ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL;
+  return timeIsMain(active) && durationTagShown_ == PHASE_TAG_NONE ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL;
 }
 
 // Draws the next frame of each roll in progress, when it is due, and the end of a roll (the new number as it is).
@@ -1052,7 +1070,7 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
       look.kind = LOOK_CALIBRATION; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_CALIBRATION; look.value = draft_->calibrationValue();
     } else {
       const VolumeContent content = volumeContent(volumeShown_);
-      look.size = active == PARAMETER_VOLUME && !timeBeingSet(active) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL; look.tag = content.tag; look.value = content.number;
+      look.size = active == PARAMETER_VOLUME && !timeIsMain(active) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL; look.tag = content.tag; look.value = content.number;
     }
   } else {
     if (active == PARAMETER_PREINFUSION_WAIT) {
@@ -1108,7 +1126,7 @@ void ScreenController::drawContent(Row row, const RowLook &look, bool redrawTag)
 }
 
 ScreenController::Row ScreenController::rowOf(ActiveParameter parameter) const {
-  if (timeBeingSet(parameter)) {
+  if (timeIsMain(parameter)) {
     return ROW_DURATION;
   }
   if (parameter == PARAMETER_TEMPERATURE) {
@@ -1297,7 +1315,7 @@ bool ScreenController::stepFades(uint32_t now) {
 }
 
 // ------------------------------------------------------------
-// The settings mode as a whole (navigation or edit): "Time" shows its duration large in it (see timeBeingSet()).
+// The settings mode as a whole (navigation or edit): "Time" shows its duration large in it (see timeIsMain()).
 void ScreenController::setSettingsMode(bool on) {
   if (on == settingsMode_) {
     return;
@@ -1308,7 +1326,7 @@ void ScreenController::setSettingsMode(bool on) {
   if (!on) {
     ring_.leaveSettings();
   }
-  // "Time": the digits of the two rows change size with the mode (see timeBeingSet())
+  // "Time": the digits of the two rows change size with the mode (see timeIsMain())
   resizeRow(ROW_VOLUME, volumeBefore);
   resizeRow(ROW_DURATION, durationBefore);
 }

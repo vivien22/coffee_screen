@@ -43,11 +43,18 @@ bool ParameterPanel::adjustActiveParameter(int16_t delta) {
 }
 
 bool ParameterPanel::selectProfile(int16_t delta) {
+  if (!screen_.profileScreen()) {
+    coffee_ = editor_.settings().profile;
+  }
   const int16_t profile = screen_.profileTurn(delta);
   if (profile == ScreenController::NO_PROFILE) {
     return false;
   }
-  editor_.setProfile(profile);
+  if (profileAt((uint8_t)profile).utility) {
+    editor_.setUtility(profile, coffee_);   // over the coffee in use before the turns, not the last one they passed
+  } else {
+    editor_.setProfile(profile);
+  }
   screen_.profileChosen();
   return true;
 }

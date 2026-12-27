@@ -388,6 +388,13 @@ void UserInterface::followMachine() {
     feed_.scaleBatteryArrived(s.scaleBatteryAt);
   }
 
+  // A utility never outlasts the standby: nobody must start a cleaning in the morning in place of a coffee
+  if (s.standby && editor_.settings().utility) {
+    editor_.leaveUtility();
+    validateDraft();
+    feed_.showTarget(s);
+  }
+
   if (s.steaming && !screen_.steaming()) {   // the steaming mode starts: the settings mode is over, what was being set is validated
     endSettingsMode();
     validateDraft();

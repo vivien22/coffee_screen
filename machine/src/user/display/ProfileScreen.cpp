@@ -8,7 +8,7 @@
 #include "../../common/model/ShotProfile.h"   // the short names of the profiles
 
 uint8_t ProfileScreen::number() const {
-  return (uint8_t)(draft_->settings().profile + 1);
+  return (uint8_t)(profile() + 1);
 }
 
 bool ProfileScreen::turned(int16_t delta) {
@@ -34,7 +34,7 @@ int16_t ProfileScreen::chosenBy(int16_t delta) {
   profileDirection_ = delta > 0 ? 1 : -1;
   // One profile per notch: the notches that came together (a quick turn) all count
   const int16_t notches = delta / ENCODER_STEP != 0 ? delta / ENCODER_STEP : (delta > 0 ? 1 : -1);
-  return (int16_t)(((draft_->settings().profile + notches) % count + count) % count);
+  return (int16_t)(((profile() + notches) % count + count) % count);
 }
 
 // Only the dots and the numbers scroll, the name stays; it follows after the last turn (stepName())

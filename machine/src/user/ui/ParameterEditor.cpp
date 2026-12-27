@@ -10,15 +10,15 @@ void ParameterEditor::begin(const Settings &settings) {
 
 // A parameter the profile chosen does not use is not in the cycle (asked by the user 2026-12-08): pre-infusion and wait only for the
 // profiles that take them ("menu"), the flow limit not for "Const Flow" either, the pressure only for the one that holds one ("Flat"), no wait without a pre-infusion, no volume for
-// "Manual". CAL only after an extraction.
+// "Manual" nor for a utility, which has no settings of its own: warm, flush and temperature. CAL only after an extraction.
 bool ParameterEditor::available(ActiveParameter parameter) const {
-  const ShotProfile &profile = profileAt((uint8_t)settings_.profile);
+  const ShotProfile &profile = profileAt(settings_.chosenProfile());
   switch (parameter) {
-    case PARAMETER_VOLUME:           return style() != PROFILE_STYLE_MANUAL;   // "Time": its duration is there
+    case PARAMETER_VOLUME:           return style() != PROFILE_STYLE_MANUAL && !utility();   // "Time": its duration is there
     case PARAMETER_PREINFUSION:      return profile.menu;
     case PARAMETER_FLOW_LIMIT:       return profile.takesFlowLimit();
     case PARAMETER_PRESSURE:         return profile.takesPressure();
-    case PARAMETER_PREINFUSION_WAIT: return settings_.usedPreinfusion() > 0;
+    case PARAMETER_PREINFUSION_WAIT: return profile.menu && settings_.preinfusion > 0;
     case PARAMETER_CALIBRATION:      return calibrationAvailable_;
     default:                         return true;
   }

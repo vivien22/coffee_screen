@@ -1365,7 +1365,7 @@ static void profiles(){
     calls.clear(); turnActive(m,1); step(m,20); CHECK(settings(m).profile==2 && has("name(Bloom)"));
     turnActive(m,-1); CHECK(settings(m).profile==1);
     turnActive(m,-1); CHECK(settings(m).profile==0);
-    turnActive(m,-1); CHECK(settings(m).profile==6);   // round (the last one: Time)
+    turnActive(m,-1); CHECK(settings(m).chosenProfile()==7 && settings(m).profile==1);   // round (the last one: Clean, over the coffee in use)
     turnActive(m,1);
     CHECK(settings(m).profile==0);                                // "Adaptive", slot 1
     settle(m); CHECK(EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_PROFILE]==1);

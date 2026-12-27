@@ -198,9 +198,11 @@ int main() {
     store.loadFirstDrop(0, delay, typical);
     CHECK(delay < 0.0f && typical < 0.0f);
     for (uint8_t p = 0; p < profileCount(); p++) {
+      if (profileAt(p).utility) continue;   // it keeps nothing, so it has no slot
       store.saveFirstDrop(p, 1.0f + p, 10.0f + p);
     }
     for (uint8_t p = 0; p < profileCount(); p++) {
+      if (profileAt(p).utility) continue;
       store.loadFirstDrop(p, delay, typical);
       CHECK(near(delay, 1.0f + p) && near(typical, 10.0f + p));
     }

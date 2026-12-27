@@ -275,11 +275,20 @@ static void printDelayLine(const LearnedDelay &delay) {
 
 void printRemoteSettings(const Settings &settings, const LearnedDelay *delays, uint8_t delayCount, uint8_t chosenSlot, bool waterSensor) {
   consolePrintln("SETTINGS");
-  // The profiles of the menu, the one the settings are listed for
+  // The profiles of the menu, the one the settings are listed for. A utility has no settings and no slot of its own: it is not among them,
+  // and when it is the one chosen a line of its own says so (the profile marked is then the coffee that comes back after it).
   for (uint8_t i = 0; i < profileCount(); i++) {
+    if (profileAt(i).utility) {
+      continue;
+    }
     char line[60];
     snprintf(line, sizeof(line), "PROFILE %u %u %s", (unsigned)profileAt(i).slot,
              (unsigned)(profileAt(i).slot == (chosenSlot < PROFILE_SLOTS ? chosenSlot : settings.slot())), profileAt(i).shortName);
+    consolePrintln((const char *)line);
+  }
+  if (settings.utility) {
+    char line[32];
+    snprintf(line, sizeof(line), "UTILITY %s", profileAt(settings.chosenProfile()).shortName);
     consolePrintln((const char *)line);
   }
   char edit[16];

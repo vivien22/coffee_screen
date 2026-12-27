@@ -46,15 +46,20 @@ class DraftView {
     // The temperature being set: the steaming one in the steaming mode
     int16_t temperatureSetting(bool steaming) const { return steaming ? settings().steamingTemperature : settings().temperature; }
 
-    ProfileStyle style() const { return profileStyle((uint8_t)settings().profile); }
-    // No target volume: the "Manual" or "Time" profile
+    ProfileStyle style() const { return profileStyle(settings().chosenProfile()); }
+    // No target volume: the "Manual" or "Time" profile, a utility
     bool manualLike() const { return style() != PROFILE_STYLE_VOLUME; }
+    // A utility ("Clean"): its time is all it shows, so it takes the large digits
+    bool utility() const { return style() == PROFILE_STYLE_UTILITY; }
     // The "Time" profile: where the volume is the main parameter of the others, its duration is (shown large, set by the encoder)
     bool timed() const { return style() == PROFILE_STYLE_TIME; }
 
     // The fields when nothing is going on: the target volume (0 without one) and the target duration (0 without one)
     uint16_t readyVolume() const { return manualLike() ? 0 : settings().volume; }
-    uint16_t readyDuration() const { return timed() ? settings().timeSeconds : 0; }
+    uint16_t readyDuration() const {
+      const ShotProfile &profile = profileAt(settings().chosenProfile());
+      return profile.utility ? profile.secondsBefore(profile.phaseCount) : timed() ? settings().timeSeconds : 0;
+    }
 
   protected:
     // A view is never deleted through this type (the draft lives as long as the machine): no virtual destructor needed

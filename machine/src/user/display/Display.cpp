@@ -362,9 +362,9 @@ void drawProfileName(const char *name, bool erase) {
 }
 
 // The two lines over a past coffee and the name of the profile in use replace each other
-void drawTopName(const char *name, bool erase) {
+void drawTopName(const char *name, bool erase, bool alert) {
   static const TextZone ZONE = {TOP_ZONE_X, TOP_ZONE_Y, TOP_ZONE_WIDTH, UNDER_NAME_Y - TOP_ZONE_Y};
-  const uint16_t color = mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL);
+  const uint16_t color = alert ? COLOR_TAG : mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL);
   char codes[12];
   nameCodes(name, codes, sizeof(codes));
 

@@ -19,10 +19,9 @@ LIMIT=512
 KNOWN='
 DisplayText.cpp: putText                                    672   # one row of the longest text (184 px), as levels then as colors
 DisplayGraph.cpp: drawColumns                               664   # how much the line covers each pixel of a strip (36 x 8 B), the columns, the colors
-MachineControl.cpp: MachineControl::startExtraction         544   # a whole ShotProfile (520 B), made for "Manual" and "Time"
+MachineControl.cpp: MachineControl::startExtraction         544   # a whole ShotProfile (520 B), made for "Time"
 ExtractionController.cpp: ExtractionController::start       536   # a whole ShotProfile, made with the settings of the menu
 Settings.cpp: usesFirstDrop                                 544   # the same
-ConsoleCommands.cpp: ConsoleCommands::handleSettingsLine    536   # copies of the settings, each with the values of every profile
 '
 
 {

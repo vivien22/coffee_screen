@@ -58,7 +58,16 @@ class ParameterEditor final : public DraftView {
     // steaming one. Returns true if the value changed. With the "Manual" profile the volume is not a target: it does not change.
     bool adjust(int16_t delta, bool steaming);
 
-    void setProfile(int16_t profile) { settings_.switchProfile(profile); }   // the profile chosen at rest (ParameterPanel::selectProfile)
+    // The profile chosen at rest (ParameterPanel::selectProfile): a coffee, or a utility OVER a coffee, which stays the one of the settings
+    void setProfile(int16_t profile) {
+      settings_.switchProfile(profile);
+      settings_.utility = 0;
+    }
+    void setUtility(int16_t utility, int16_t coffee) {
+      setProfile(coffee);
+      settings_.utility = utility;
+    }
+    void leaveUtility() { settings_.utility = 0; }   // the coffee it was chosen over is back
 
     // The entry of CAL, the cup weight that calibrates the loss (see Config.h). offerCalibration(): an AUTO extraction that gave
     // estimateMl is over, the CAL parameter joins the cycle, starting at estimateMl (the cup weight is entered there).

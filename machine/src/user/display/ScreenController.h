@@ -212,6 +212,9 @@ class ScreenController {
     static const int8_t NO_BATTERY = -1;
     void showScaleBattery(int8_t percent);
 
+    // A utility ended because its blind basket is not there: said in place of its name. Call it on every pass: it only acts when it changes.
+    void showBasketMissing(bool missing);
+
   private:
     friend struct ScreenControllerTestAccess;   // the host tests (test/stubs/ScreenControllerTestAccess.h)
 
@@ -307,6 +310,8 @@ class ScreenController {
 
     bool settingsMode_ = false;         // see setSettingsMode()
     // The pressure (see showPressure())
+    bool basketMissing_ = false;       // see showBasketMissing()
+    void drawTop(bool erase) const;     // the name at the top, or what replaces it
     bool live_ = false;                 // an extraction runs, with a transducer: the top of the screen is to be its graph (see topWanted())
     bool pressurePresent_ = false;
     bool setpointShown_ = false;        // the number is the setpoint, not the measure
@@ -391,7 +396,7 @@ class ScreenController {
     void makeRoomFor(Row row, const RowLook &look);   // before drawLook(): the top holds the temperature row if it is the one to be drawn
     Row rowOf(ActiveParameter parameter) const;    // the row (volume, duration, temperature) that shows a parameter
     TextSize durationSize(ActiveParameter active) const;
-    bool timeBeingSet(ActiveParameter active) const;   // "Time" in the settings mode, on its duration
+    bool timeIsMain(ActiveParameter active) const;   // the duration has the large digits, not the volume: "Time" in the settings mode, a utility
     void resizeRow(Row row, const RowLook &before);    // fades to the look of the row now, if its shape changed
     uint8_t dirtyOf(Row row) const;
     uint8_t fadingRows() const;
