@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Architecture de coffee_screen</title>
-<meta name="claude:search" content="Schéma d'architecture logicielle de coffee_screen, une machine à café pilotée par un Arduino Nano R4 et un pont ESP32. Deux schémas blocs avec flèches : une version simple et une version détaillée par classe. Cliquer sur un bloc met ses liens en évidence.">
+<meta name="claude:search" content="Schéma d'architecture logicielle de coffee_screen, une machine à café pilotée par un Arduino Nano R4 et un pont ESP32. Deux schémas blocs avec flèches : une version simple et une version détaillée en neuf planches, par classe. Cliquer sur un bloc met ses liens en évidence.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#15110f);--ink:light-dark(#1b1512,#f3ece6);--mut:light-dark(#5e534c,#b9aca2);--line:light-dark(#54483f,#b5a69a);--hot:light-dark(#c24e00,#ff9a3c);
@@ -13,15 +13,17 @@ main{max-width:1820px;margin:auto;padding:28px max(16px,2vw) 56px}
 h1{font-size:clamp(30px,4vw,44px);line-height:1.05;font-weight:800;margin:0 0 10px}h2{font-size:26px;line-height:1.15;margin:52px 0 8px;font-weight:800}
 p{max-width:70ch;margin:0 0 16px}figure{margin:0}figcaption{max-width:75ch;color:var(--mut);margin-top:12px}
 .scroll{overflow-x:auto}svg{display:block;font-family:inherit}
-#simple{width:100%;max-width:1120px;min-width:820px}#detail{width:1740px}.fit #detail{width:100%}
+#simple{width:100%;max-width:1120px;min-width:820px}.detail{max-width:none}.fit .detail{width:100%!important}h3{font-size:20px;line-height:1.2;margin:40px 0 6px;font-weight:800}.note{max-width:75ch;color:var(--mut);margin-top:24px}
 button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;border:0;border-radius:6px;background:var(--app);color:var(--bg);cursor:pointer;margin-bottom:14px}
 :focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 .g{fill:none;stroke:var(--mut);stroke-opacity:.45}.g.z{stroke-dasharray:3 4}
-.gt{font-size:14px;font-weight:600;fill:var(--mut)}
+.gt{font-size:14px;font-weight:600;fill:var(--mut);stroke:var(--bg);stroke-width:4px;paint-order:stroke}
 .g.ui{fill:var(--ui)}.g.ctl{fill:var(--ctl)}.g.con{fill:var(--con)}.g.sto{fill:var(--sto)}.g.hw{fill:var(--hw)}.g.br{fill:var(--br)}.g:not(.z){fill-opacity:.32}
 .b{cursor:pointer;outline-offset:2px}.b rect{stroke:var(--line);stroke-width:1.1}
 .b.ui rect{fill:var(--ui)}.b.ctl rect{fill:var(--ctl)}.b.con rect{fill:var(--con)}.b.sto rect{fill:var(--sto)}.b.hw rect{fill:var(--hw)}.b.br rect{fill:var(--br)}.b.mat rect{fill:var(--bg)}
 .b.app rect{fill:var(--app)}.b.app text{fill:var(--bg)}
+.b.ref rect{stroke-dasharray:5 4;fill-opacity:.45}
+.b.app.ref rect{fill:var(--bg)}.b.app.ref text{fill:var(--ink)}
 .bt{font-size:13.5px;font-weight:600;text-anchor:middle;fill:var(--ink)}.bs{font-size:12px;text-anchor:middle;fill:var(--ink)}
 .e{fill:none;stroke:var(--line);stroke-width:1.5}.d{stroke-dasharray:6 5}.ah{fill:context-stroke}
 .l{font-size:12.5px;fill:var(--ink);stroke:var(--bg);stroke-width:4px;paint-order:stroke;stroke-linejoin:round}
@@ -79,186 +81,688 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 <defs><marker id="ar-simple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 1 10 5 0 9z"/></marker></defs></svg></div>
 <figcaption>Chaque flèche va de celui qui envoie vers celui qui reçoit. Les gestes et l’affichage passent aussi par le matériel (encodeur, boutons, écran rond), non dessiné ici.</figcaption></figure>
 <h2>Version détaillée</h2>
+<p>Neuf planches, une par partie du code. Un bloc en pointillés est détaillé dans la planche qu’il indique.</p>
 <button id="fit" type="button" aria-pressed="false">Voir en entier</button>
-<figure><div class="scroll" id="box"><svg id="detail" viewBox="0 0 1740 1510" role="img" aria-label="Schéma détaillé des classes du firmware, de la mémoire, des pilotes, du pont ESP32, et de leurs échanges">
-<rect class="g z" x="20" y="20" width="1670" height="1000" rx="10"/><text class="gt" x="34" y="43">Firmware de la machine : machine/src, Arduino Nano R4</text>
-<rect class="g ui" x="40" y="150" width="360" height="410" rx="10"/><text class="gt" x="54" y="173">ui/ et display/</text>
-<rect class="g ctl" x="540" y="150" width="800" height="370" rx="10"/><text class="gt" x="554" y="173">control/, pump/, boiler/, volume/</text>
-<rect class="g con" x="1470" y="150" width="200" height="280" rx="10"/><text class="gt" x="1484" y="173">console/</text>
-<rect class="g sto" x="1190" y="590" width="370" height="335" rx="10"/><text class="gt" x="1204" y="613"></text>
-<rect class="g hw" x="215" y="765" width="930" height="120" rx="10"/><text class="gt" x="229" y="788">drivers/</text>
-<rect class="g br" x="1160" y="1080" width="530" height="245" rx="10"/><text class="gt" x="1174" y="1103">Pont : bridge/, XIAO ESP32-S3 Plus</text>
-<polyline class="e" data-a="app" data-b="ui" points="220,104 220,190" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="app" data-b="mc" points="940,104 940,190" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="app" data-b="cc" points="1550,104 1550,190" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="cc" data-b="app" points="1640,190 1640,104" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="ui" data-b="mc" points="385,205 560,205" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="mc" data-b="ui" points="560,231 385,231" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="ui" data-b="ed" points="125,244 125,330" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="inp" data-b="ui" points="317,330 317,244" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="ed" data-b="scr" points="125,384 125,470" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="ui" data-b="scr" points="222,244 222,497 195,497" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="scr" data-b="hsc" points="90,524 90,1090" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="dbt" data-b="inp" points="317,808 317,384" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="cc" data-b="mc" points="1485,200 1320,200" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="mc" data-b="cc" points="1320,219 1485,219" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="sc" data-b="mc" points="1485,373 1455,373 1455,238 1320,238" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="sc" data-b="cc" points="1570,346 1570,244" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="mc" data-b="mod" points="630,244 630,310" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="mc" data-b="ext" points="835,244 835,310" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="mc" data-b="lea" points="1065,244 1065,310" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="mc" data-b="jou" points="1255,244 1255,430" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="ext" data-b="mod" points="750,330 700,330" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="mod" data-b="ext" points="700,344 750,344" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="ext" data-b="lea" points="920,337 1000,337" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="mod" data-b="hea" points="630,364 630,430" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="ext" data-b="pum" points="810,364 810,430" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="ext" data-b="cup" points="895,364 895,402 1020,402 1020,430" marker-end="url(#ar-detail)" marker-start="url(#ar-detail)"/>
-<polyline class="e" data-a="lea" data-b="cup" points="1085,364 1085,430" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="dtp" data-b="hea" points="480,808 480,725 595,725 595,484" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="hea" data-b="ddo" points="640,484 640,808" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="pum" data-b="ddo" points="775,484 775,700 690,700 690,808" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="pum" data-b="ddi" points="810,484 810,808" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="dpr" data-b="pum" points="900,808 900,484" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="dfl" data-b="cup" points="1065,808 1065,484" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="drivers" data-b="pla" points="1145,850 1167,850 1167,976 1190,976" marker-end="url(#ar-detail)" marker-start="url(#ar-detail)"/>
-<polyline class="e" data-a="hbt" data-b="dbt" points="310,1090 310,862" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="htp" data-b="dtp" points="480,1090 480,862" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="ddo" data-b="hdo" points="640,862 640,1090" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="hpr" data-b="dpr" points="930,1090 930,862" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="hfl" data-b="dfl" points="1070,1090 1070,862" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="ddi" data-b="hdi" points="790,862 790,1090" marker-end="url(#ar-detail)" marker-start="url(#ar-detail)"/>
-<polyline class="e" data-a="lea" data-b="sch" points="1130,337 1160,337 1160,565 1225,565 1225,630" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="mc" data-b="sch" points="1300,244 1300,285 1330,285 1330,630" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="jou" data-b="sch" points="1255,484 1255,630" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="sch" data-b="set" points="1280,680 1280,745" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="sch" data-b="jst" points="1460,680 1460,745" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="set" data-b="fla" points="1280,799 1280,862" marker-end="url(#ar-detail)" marker-start="url(#ar-detail)"/>
-<polyline class="e" data-a="jst" data-b="fla" points="1460,799 1460,862" marker-end="url(#ar-detail)" marker-start="url(#ar-detail)"/>
-<polyline class="e" data-a="jst" data-b="sc" points="1535,772 1590,772 1590,400" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="sc" data-b="cdc" points="1630,400 1630,1120" marker-end="url(#ar-detail)" marker-start="url(#ar-detail)"/>
-<polyline class="e" data-a="cdc" data-b="bm" points="1565,1135 1500,1135" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="bm" data-b="cdc" points="1500,1158 1565,1158" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="dot" data-b="bm" points="1305,1135 1370,1135" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="bm" data-b="dot" points="1370,1158 1305,1158" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="bm" data-b="web" points="1435,1174 1435,1240" marker-end="url(#ar-detail)" marker-start="url(#ar-detail)"/>
-<polyline class="e" data-a="web" data-b="lfs" points="1510,1267 1580,1267" marker-end="url(#ar-detail)" marker-start="url(#ar-detail)"/>
-<polyline class="e" data-a="dot" data-b="sca" points="1240,1174 1240,1400" marker-end="url(#ar-detail)" marker-start="url(#ar-detail)"/>
-<polyline class="e" data-a="web" data-b="nav" points="1400,1294 1400,1400" marker-end="url(#ar-detail)" marker-start="url(#ar-detail)"/>
-<polyline class="e" data-a="and" data-b="web" points="1620,1400 1620,1358 1480,1358 1480,1294" marker-end="url(#ar-detail)" marker-start="url(#ar-detail)"/>
-<polyline class="e d" data-a="and" data-b="sc" points="1675,1427 1713,1427 1713,373 1655,373" marker-end="url(#ar-detail)" marker-start="url(#ar-detail)"/>
-<polyline class="e d" data-a="and" data-b="sca" points="1620,1454 1620,1485 1240,1485 1240,1454" marker-end="url(#ar-detail)" marker-start="url(#ar-detail)"/>
-<polyline class="e" data-a="p0" data-b="p1" points="152,1285 177,1285" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="p1" data-b="p2" points="289,1285 314,1285" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="p2" data-b="p3" points="426,1285 451,1285" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="p3" data-b="p4" points="563,1285 588,1285" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="p4" data-b="p5" points="700,1285 725,1285" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="p5" data-b="p6" points="837,1285 862,1285" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="p6" data-b="p7" points="974,1285 999,1285" marker-end="url(#ar-detail)"/>
-<polyline class="e" data-a="p7" data-b="p0" points="1055,1312 1055,1345 96,1345 96,1312" marker-end="url(#ar-detail)"/>
-<g class="b app" data-n="app" tabindex="0"><rect x="40" y="58" width="1630" height="46" rx="6"/><text class="bt" x="855.0" y="85.5">app/CoffeeMachine : ordonne chaque passe de la boucle</text></g>
-<g class="b ui" data-n="ui" tabindex="0"><rect x="55" y="190" width="330" height="54" rx="6"/><text class="bt" x="220.0" y="213.5">UserInterface</text><text class="bs" x="220.0" y="229.5">décide ce que fait chaque geste</text></g>
-<g class="b ui" data-n="ed" tabindex="0"><rect x="55" y="330" width="140" height="54" rx="6"/><text class="bt" x="125.0" y="353.5">ParameterEditor</text><text class="bs" x="125.0" y="369.5">brouillon des réglages</text></g>
-<g class="b ui" data-n="inp" tabindex="0"><rect x="250" y="330" width="135" height="54" rx="6"/><text class="bt" x="317.5" y="353.5">UserInput</text><text class="bs" x="317.5" y="369.5">sens des gestes</text></g>
-<g class="b ui" data-n="scr" tabindex="0"><rect x="55" y="470" width="140" height="54" rx="6"/><text class="bt" x="125.0" y="493.5">ScreenController</text><text class="bs" x="125.0" y="509.5">pages, arc, courbes</text></g>
-<g class="b ctl" data-n="mc" tabindex="0"><rect x="560" y="190" width="760" height="54" rx="6"/><text class="bt" x="940.0" y="213.5">MachineControl</text><text class="bs" x="940.0" y="229.5">possède les modules, les réglages en vigueur, les sécurités et le snapshot</text></g>
-<g class="b ctl" data-n="mod" tabindex="0"><rect x="560" y="310" width="140" height="54" rx="6"/><text class="bt" x="630.0" y="333.5">MachineModes</text><text class="bs" x="630.0" y="349.5">vapeur, veille</text></g>
-<g class="b ctl" data-n="ext" tabindex="0"><rect x="750" y="310" width="170" height="54" rx="6"/><text class="bt" x="835.0" y="333.5">ExtractionController</text><text class="bs" x="835.0" y="349.5">séquence des phases</text></g>
-<g class="b ctl" data-n="lea" tabindex="0"><rect x="1000" y="310" width="130" height="54" rx="6"/><text class="bt" x="1065.0" y="333.5">ShotLearning</text><text class="bs" x="1065.0" y="349.5">ce qui est appris</text></g>
-<g class="b ctl" data-n="hea" tabindex="0"><rect x="560" y="430" width="140" height="54" rx="6"/><text class="bt" x="630.0" y="453.5">HeaterController</text><text class="bs" x="630.0" y="469.5">modèle de chaudière</text></g>
-<g class="b ctl" data-n="pum" tabindex="0"><rect x="750" y="430" width="170" height="54" rx="6"/><text class="bt" x="835.0" y="453.5">PumpController</text><text class="bs" x="835.0" y="469.5">débit, pression</text></g>
-<g class="b ctl" data-n="cup" tabindex="0"><rect x="1000" y="430" width="130" height="54" rx="6"/><text class="bt" x="1065.0" y="453.5">CupCounter</text><text class="bs" x="1065.0" y="469.5">débits ou balance</text></g>
-<g class="b ctl" data-n="jou" tabindex="0"><rect x="1190" y="430" width="130" height="54" rx="6"/><text class="bt" x="1255.0" y="453.5">ExtractionJournal</text><text class="bs" x="1255.0" y="469.5">ligne et courbe</text></g>
-<g class="b con" data-n="cc" tabindex="0"><rect x="1485" y="190" width="170" height="54" rx="6"/><text class="bt" x="1570.0" y="213.5">ConsoleCommands</text><text class="bs" x="1570.0" y="229.5">répond aux commandes</text></g>
-<g class="b con" data-n="sc" tabindex="0"><rect x="1485" y="346" width="170" height="54" rx="6"/><text class="bt" x="1570.0" y="369.5">SerialConsole</text><text class="bs" x="1570.0" y="385.5">lignes lues, journal envoyé</text></g>
-<g class="b sto" data-n="sch" tabindex="0"><rect x="1205" y="630" width="330" height="50" rx="6"/><text class="bt" x="1370.0" y="651.5">StorageScheduler</text><text class="bs" x="1370.0" y="667.5">une écriture par passe, jamais pompe en marche</text></g>
-<g class="b sto" data-n="set" tabindex="0"><rect x="1205" y="745" width="150" height="54" rx="6"/><text class="bt" x="1280.0" y="768.5">SettingsStore</text><text class="bs" x="1280.0" y="784.5">réglages, appris</text></g>
-<g class="b sto" data-n="jst" tabindex="0"><rect x="1385" y="745" width="150" height="54" rx="6"/><text class="bt" x="1460.0" y="768.5">Journal</text><text class="bs" x="1460.0" y="784.5">extractions, courbes</text></g>
-<g class="b sto" data-n="fla" tabindex="0"><rect x="1205" y="862" width="330" height="46" rx="6"/><text class="bt" x="1370.0" y="881.5">Flash</text><text class="bs" x="1370.0" y="897.5">seul accès à la mémoire flash</text></g>
-<g class="b hw" data-n="pla" tabindex="0"><rect x="1190" y="950" width="370" height="52" rx="6"/><text class="bt" x="1375.0" y="972.5">platform/</text><text class="bs" x="1375.0" y="988.5">interruptions, ADC, bus I2C, watchdog</text></g>
-<g class="b hw" data-n="dbt" tabindex="0"><rect x="230" y="808" width="160" height="54" rx="6"/><text class="bt" x="310.0" y="831.5">CJMCU111</text><text class="bs" x="310.0" y="847.5">PushButton, SteamSwitch</text></g>
-<g class="b hw" data-n="dtp" tabindex="0"><rect x="410" y="808" width="140" height="54" rx="6"/><text class="bt" x="480.0" y="831.5">TemperatureSensor</text><text class="bs" x="480.0" y="847.5">SPI</text></g>
-<g class="b hw" data-n="ddo" tabindex="0"><rect x="570" y="808" width="140" height="54" rx="6"/><text class="bt" x="640.0" y="831.5">DigitalOutput</text><text class="bs" x="640.0" y="847.5">sorties tout ou rien</text></g>
-<g class="b hw" data-n="ddi" tabindex="0"><rect x="730" y="808" width="120" height="54" rx="6"/><text class="bt" x="790.0" y="831.5">PumpDimmer</text><text class="bs" x="790.0" y="847.5">et WaterLevel, I2C</text></g>
-<g class="b hw" data-n="dpr" tabindex="0"><rect x="870" y="808" width="120" height="54" rx="6"/><text class="bt" x="930.0" y="831.5">PressureSensor</text><text class="bs" x="930.0" y="847.5">filtre de Kalman</text></g>
-<g class="b hw" data-n="dfl" tabindex="0"><rect x="1010" y="808" width="120" height="54" rx="6"/><text class="bt" x="1070.0" y="831.5">FlowSensor</text><text class="bs" x="1070.0" y="847.5">In et Out</text></g>
-<g class="b mat" data-n="hsc" tabindex="0"><rect x="40" y="1090" width="155" height="56" rx="6"/><text class="bt" x="117.5" y="1114.5">Écran rond</text><text class="bs" x="117.5" y="1130.5">GC9A01</text></g>
-<g class="b mat" data-n="hbt" tabindex="0"><rect x="230" y="1090" width="160" height="56" rx="6"/><text class="bt" x="310.0" y="1114.5">Encodeur, boutons</text><text class="bs" x="310.0" y="1130.5">interrupteur vapeur</text></g>
-<g class="b mat" data-n="htp" tabindex="0"><rect x="410" y="1090" width="140" height="56" rx="6"/><text class="bt" x="480.0" y="1114.5">Sonde PT100</text><text class="bs" x="480.0" y="1130.5">MAX31865</text></g>
-<g class="b mat" data-n="hdo" tabindex="0"><rect x="570" y="1090" width="140" height="56" rx="6"/><text class="bt" x="640.0" y="1114.5">Relais et SSR</text><text class="bs" x="640.0" y="1130.5">chauffe, pompe, vanne</text></g>
-<g class="b mat" data-n="hdi" tabindex="0"><rect x="730" y="1090" width="120" height="56" rx="6"/><text class="bt" x="790.0" y="1114.5">Dimmer, niveau</text><text class="bs" x="790.0" y="1130.5">pompe, réservoir</text></g>
-<g class="b mat" data-n="hpr" tabindex="0"><rect x="870" y="1090" width="120" height="56" rx="6"/><text class="bt" x="930.0" y="1114.5">Transducteur</text><text class="bs" x="930.0" y="1130.5">0 à 12 bar</text></g>
-<g class="b mat" data-n="hfl" tabindex="0"><rect x="1010" y="1090" width="120" height="56" rx="6"/><text class="bt" x="1070.0" y="1114.5">Débitmètres</text><text class="bs" x="1070.0" y="1130.5">pompe, retour OPV</text></g>
-<g class="b br" data-n="dot" tabindex="0"><rect x="1175" y="1120" width="130" height="54" rx="6"/><text class="bt" x="1240.0" y="1143.5">TimemoreDot</text><text class="bs" x="1240.0" y="1159.5">client Bluetooth</text></g>
-<g class="b br" data-n="bm" tabindex="0"><rect x="1370" y="1120" width="130" height="54" rx="6"/><text class="bt" x="1435.0" y="1143.5">main.cpp</text><text class="bs" x="1435.0" y="1159.5">boucle et tâches</text></g>
-<g class="b br" data-n="cdc" tabindex="0"><rect x="1565" y="1120" width="110" height="54" rx="6"/><text class="bt" x="1620.0" y="1143.5">UsbCdcHost</text><text class="bs" x="1620.0" y="1159.5">hôte USB, DFU</text></g>
-<g class="b br" data-n="web" tabindex="0"><rect x="1350" y="1240" width="160" height="54" rx="6"/><text class="bt" x="1430.0" y="1263.5">Serveur web</text><text class="bs" x="1430.0" y="1279.5">/journal /command /state</text></g>
-<g class="b br" data-n="lfs" tabindex="0"><rect x="1580" y="1240" width="95" height="54" rx="6"/><text class="bt" x="1627.5" y="1263.5">LittleFS</text><text class="bs" x="1627.5" y="1279.5">copies, APK</text></g>
-<g class="b mat" data-n="sca" tabindex="0"><rect x="1175" y="1400" width="130" height="54" rx="6"/><text class="bt" x="1240.0" y="1423.5">Balance</text><text class="bs" x="1240.0" y="1439.5">Timemore Dot</text></g>
-<g class="b br" data-n="nav" tabindex="0"><rect x="1350" y="1400" width="160" height="54" rx="6"/><text class="bt" x="1430.0" y="1423.5">Navigateur</text><text class="bs" x="1430.0" y="1439.5">journal_viewer.html</text></g>
-<g class="b br" data-n="and" tabindex="0"><rect x="1565" y="1400" width="110" height="54" rx="6"/><text class="bt" x="1620.0" y="1423.5">App Android</text><text class="bs" x="1620.0" y="1439.5">même page</text></g>
-<g class="b app" data-n="p0" tabindex="0"><rect x="40" y="1258" width="112" height="54" rx="6"/><text class="bt" x="96.0" y="1281.5">Console</text><text class="bs" x="96.0" y="1297.5">lignes, poids</text></g>
-<g class="b app" data-n="p1" tabindex="0"><rect x="177" y="1258" width="112" height="54" rx="6"/><text class="bt" x="233.0" y="1281.5">Gestes</text><text class="bs" x="233.0" y="1297.5">demandes</text></g>
-<g class="b app" data-n="p2" tabindex="0"><rect x="314" y="1258" width="112" height="54" rx="6"/><text class="bt" x="370.0" y="1281.5">Contrôle</text><text class="bs" x="370.0" y="1297.5">pression, eau</text></g>
-<g class="b app" data-n="p3" tabindex="0"><rect x="451" y="1258" width="112" height="54" rx="6"/><text class="bt" x="507.0" y="1281.5">Dimmer</text><text class="bs" x="507.0" y="1297.5">niveau pompe</text></g>
-<g class="b app" data-n="p4" tabindex="0"><rect x="588" y="1258" width="112" height="54" rx="6"/><text class="bt" x="644.0" y="1281.5">Flash</text><text class="bs" x="644.0" y="1297.5">une écriture</text></g>
-<g class="b app" data-n="p5" tabindex="0"><rect x="725" y="1258" width="112" height="54" rx="6"/><text class="bt" x="781.0" y="1281.5">Chaudière</text><text class="bs" x="781.0" y="1297.5">sonde, relais</text></g>
-<g class="b app" data-n="p6" tabindex="0"><rect x="862" y="1258" width="112" height="54" rx="6"/><text class="bt" x="918.0" y="1281.5">Snapshot</text><text class="bs" x="918.0" y="1297.5">état figé</text></g>
-<g class="b app" data-n="p7" tabindex="0"><rect x="999" y="1258" width="112" height="54" rx="6"/><text class="bt" x="1055.0" y="1281.5">Écran</text><text class="bs" x="1055.0" y="1297.5">dessin</text></g><text class="gt" x="1546" y="613" text-anchor="end">storage/</text>
-<g data-a="app" data-b="ui"><text class="l" x="228" y="136" text-anchor="start">gestes, puis dessin</text></g>
-<g data-a="app" data-b="mc"><text class="l" x="948" y="136" text-anchor="start">étapes de la passe</text></g>
-<g data-a="app" data-b="cc"><text class="l" x="1542" y="132" text-anchor="end">lignes</text></g>
-<g data-a="cc" data-b="app"><text class="l" x="1632" y="136" text-anchor="end">ConsoleHost</text></g>
-<g data-a="ui" data-b="mc"><text class="l" x="470" y="199" text-anchor="middle">MachineRequests</text></g>
-<g data-a="mc" data-b="ui"><text class="l" x="470" y="247" text-anchor="middle">MachineSnapshot</text></g>
-<g data-a="ui" data-b="ed"><text class="l" x="117" y="292" text-anchor="end">modifie</text></g>
-<g data-a="inp" data-b="ui"><text class="l" x="325" y="292" text-anchor="start">UserEvent</text></g>
-<g data-a="ed" data-b="scr"><text class="l" x="117" y="432" text-anchor="end">DraftView</text></g>
-<g data-a="ui" data-b="scr"><text class="l" x="230" y="490" text-anchor="start">ScreenFeed</text></g>
-<g data-a="scr" data-b="hsc"><text class="l" x="98" y="700" text-anchor="start">SPI</text></g>
-<g data-a="dbt" data-b="inp"><text class="l" x="325" y="640" text-anchor="start">crans, appuis</text></g>
-<g data-a="cc" data-b="mc"><text class="l" x="1408" y="194" text-anchor="middle">ConsoleRequests</text></g>
-<g data-a="mc" data-b="cc"><text class="l" x="1408" y="214" text-anchor="middle">snapshot</text></g>
-<g data-a="sc" data-b="mc"><text class="l" x="1392" y="254" text-anchor="middle">poids de la balance</text></g>
-<g data-a="sc" data-b="cc"><text class="l" x="1578" y="300" text-anchor="start">lignes s, c, o, g</text></g>
-<g data-a="mc" data-b="mod"><text class="l" x="638" y="282" text-anchor="start">activité</text></g>
-<g data-a="mc" data-b="ext"><text class="l" x="843" y="282" text-anchor="start">départ, arrêt, bar</text></g>
-<g data-a="mc" data-b="lea"><text class="l" x="1073" y="282" text-anchor="start">fin, pesée</text></g>
-<g data-a="mc" data-b="jou"><text class="l" x="1247" y="350" text-anchor="end">échantillons</text></g>
-<g data-a="ext" data-b="mod"><text class="l" x="725" y="324" text-anchor="middle">état</text></g>
-<g data-a="mod" data-b="ext"><text class="l" x="725" y="359" text-anchor="middle">eau</text></g>
-<g data-a="ext" data-b="lea"><text class="l" x="959" y="331" text-anchor="middle">résultat</text></g>
-<g data-a="mod" data-b="hea"><text class="l" x="638" y="402" text-anchor="start">chauffer ou non</text></g>
-<g data-a="ext" data-b="pum"><text class="l" x="802" y="402" text-anchor="end">consigne</text></g>
-<g data-a="ext" data-b="cup"><text class="l" x="957" y="396" text-anchor="middle">volume</text></g>
-<g data-a="lea" data-b="cup"><text class="l" x="1093" y="402" text-anchor="start">délais</text></g>
-<g data-a="dtp" data-b="hea"><text class="l" x="587" y="640" text-anchor="end">°C</text></g>
-<g data-a="hea" data-b="ddo"><text class="l" x="648" y="600" text-anchor="start">relais</text></g>
-<g data-a="pum" data-b="ddo"><text class="l" x="767" y="660" text-anchor="end">SSR, vanne</text></g>
-<g data-a="pum" data-b="ddi"><text class="l" x="818" y="600" text-anchor="start">niveau</text></g>
-<g data-a="dpr" data-b="pum"><text class="l" x="908" y="640" text-anchor="start">bar</text></g>
-<g data-a="dfl" data-b="cup"><text class="l" x="1057" y="640" text-anchor="end">ml In, Out</text></g>
-<g data-a="lea" data-b="sch"><text class="l" x="1152" y="555" text-anchor="end">valeurs</text><text class="l" x="1152" y="570" text-anchor="end">apprises</text></g>
-<g data-a="jou" data-b="sch"><text class="l" x="1263" y="560" text-anchor="start">à écrire</text></g>
-<g data-a="mc" data-b="sch"><text class="l" x="1338" y="560" text-anchor="start">réglages</text></g>
-<g data-a="sch" data-b="set"><text class="l" x="1288" y="717" text-anchor="start">réglages</text></g>
-<g data-a="sch" data-b="jst"><text class="l" x="1468" y="717" text-anchor="start">journal</text></g>
-<g data-a="jst" data-b="sc"><text class="l" x="1582" y="500" text-anchor="end">JournalText</text></g>
-<g data-a="sc" data-b="cdc"><text class="l" x="1646" y="740" text-anchor="middle" transform="rotate(-90 1646 740)">USB : journal, TARE, NEWSHOT / poids, commandes</text></g>
-<g data-a="cdc" data-b="bm"><text class="l" x="1533" y="1129" text-anchor="middle">journal</text></g>
-<g data-a="bm" data-b="cdc"><text class="l" x="1531" y="1174" text-anchor="middle">poids</text></g>
-<g data-a="dot" data-b="bm"><text class="l" x="1336" y="1129" text-anchor="middle">poids</text></g>
-<g data-a="bm" data-b="dot"><text class="l" x="1339" y="1174" text-anchor="middle">tare</text></g>
-<g data-a="bm" data-b="web"><text class="l" x="1443" y="1212" text-anchor="start">commandes, état</text></g>
-<g data-a="web" data-b="lfs"><text class="l" x="1545" y="1261" text-anchor="middle">fichiers</text></g>
-<g data-a="dot" data-b="sca"><text class="l" x="1232" y="1365" text-anchor="end">Bluetooth</text></g>
-<g data-a="web" data-b="nav"><text class="l" x="1392" y="1365" text-anchor="end">HTTP</text></g>
-<g data-a="and" data-b="web"><text class="l" x="1550" y="1352" text-anchor="middle">HTTP</text></g>
-<g data-a="and" data-b="sc"><text class="l" x="1729" y="740" text-anchor="middle" transform="rotate(-90 1729 740)">USB direct, sans le pont</text></g>
-<g data-a="and" data-b="sca"><text class="l" x="1430" y="1479" text-anchor="middle">Bluetooth direct, sans le pont</text></g><text class="gt" x="40" y="1238">Une passe de la boucle, dans l’ordre</text>
-<g data-a="p7" data-b="p0"><text class="l" x="575" y="1339" text-anchor="middle">puis la passe suivante, sans attente ni tâche parallèle</text></g>
-<defs><marker id="ar-detail" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 1 10 5 0 9z"/></marker></defs></svg></div>
-<figcaption>Les modules du contrôle ne se connaissent pas tous : MachineControl les relie, et plusieurs flèches entre eux (température, pression, état des modes) passent en réalité par lui. Ne sont pas dessinés : model/ et config/, partagés par tous, la calibration de la pression, les anciens cafés, le journal de démarrage, et la page ouverte sur un PC, qui peut lire la machine directement par USB. La flèche « eau » des modes est celle du refroidissement après la vapeur. Pointillés : l’app branchée directement sur la machine, sans le pont.</figcaption></figure>
+<div id="box">
+<!-- DETAIL: built by architecture_build.js -->
+<h3>1. La passe et MachineControl</h3>
+<p>CoffeeMachine appelle les étapes dans l’ordre. MachineControl possède tous les modules et relie ceux qui ne se connaissent pas. Ordre d’une passe : console, gestes, pression, extraction, dimmer, réponses de la console, flash, chaudière, snapshot, écran.</p>
+<div class="scroll"><svg class="detail" style="width:1651px" viewBox="0 0 1651 687" role="img" aria-label="1. La passe et MachineControl">
+<polyline class="e" data-a="ino" data-b="app" points="1120,58 1120,142" marker-end="url(#ar-control)"/>
+<polyline class="e" data-a="app" data-b="mc" points="1079,190 1079,206 522,206 522,428 803,428 803,466" marker-end="url(#ar-control)"/>
+<polyline class="e" data-a="app" data-b="ui" points="1106,190 1106,283" marker-end="url(#ar-control)"/>
+<polyline class="e" data-a="app" data-b="con" points="1134,190 1134,217 1276,217 1276,283" marker-end="url(#ar-control)"/>
+<polyline class="e" data-a="con" data-b="app" points="1324,283 1324,206 1161,206 1161,190" marker-end="url(#ar-control)"/>
+<polyline class="e" data-a="ui" data-b="mc" points="1084,331 1084,347 1038,347 1038,406 936,406 936,466" marker-end="url(#ar-control)"/>
+<polyline class="e" data-a="mc" data-b="ui" points="969,466 969,417 1052,417 1052,358 1128,358 1128,331" marker-end="url(#ar-control)"/>
+<polyline class="e" data-a="con" data-b="mc" points="1276,331 1276,347 1310,347 1310,428 1002,428 1002,466" marker-end="url(#ar-control)"/>
+<polyline class="e" data-a="mc" data-b="con" points="1035,466 1035,439 1324,439 1324,331" marker-end="url(#ar-control)"/>
+<polyline class="e" data-a="tem" data-b="mc" points="233,331 233,439 769,439 769,466" marker-end="url(#ar-control)"/>
+<polyline class="e" data-a="pre" data-b="mc" points="946,331 946,347 902,347 902,466" marker-end="url(#ar-control)"/>
+<polyline class="e" data-a="flo" data-b="mc" points="668,331 668,417 836,417 836,466" marker-end="url(#ar-control)" marker-start="url(#ar-control)"/>
+<polyline class="e" data-a="wat" data-b="mc" points="1589,331 1589,450 1069,450 1069,466" marker-end="url(#ar-control)"/>
+<polyline class="e" data-a="dim" data-b="mc" points="799,331 799,347 804,347 804,406 869,406 869,466" marker-end="url(#ar-control)" marker-start="url(#ar-control)"/>
+<polyline class="e" data-a="mc" data-b="mod" points="777,514 777,530 297,530 297,629" marker-end="url(#ar-control)" marker-start="url(#ar-control)"/>
+<polyline class="e" data-a="mc" data-b="hea" points="817,514 817,541 463,541 463,629" marker-end="url(#ar-control)"/>
+<polyline class="e" data-a="mc" data-b="ext" points="858,514 858,552 681,552 681,629" marker-end="url(#ar-control)" marker-start="url(#ar-control)"/>
+<polyline class="e" data-a="mc" data-b="cal" points="899,514 899,611 893,611 893,629" marker-end="url(#ar-control)" marker-start="url(#ar-control)"/>
+<polyline class="e" data-a="mc" data-b="cup" points="939,514 939,563 1012,563 1012,611 1061,611 1061,629" marker-end="url(#ar-control)" marker-start="url(#ar-control)"/>
+<polyline class="e" data-a="mc" data-b="lea" points="980,514 980,552 1200,552 1200,629" marker-end="url(#ar-control)" marker-start="url(#ar-control)"/>
+<polyline class="e" data-a="mc" data-b="jou" points="1021,514 1021,541 1433,541 1433,611 1400,611 1400,629" marker-end="url(#ar-control)" marker-start="url(#ar-control)"/>
+<polyline class="e" data-a="mc" data-b="sto" points="1061,514 1061,530 1554,530 1554,629" marker-end="url(#ar-control)" marker-start="url(#ar-control)"/>
+<g class="b app" data-n="ino" tabindex="0"><rect x="1037" y="10" width="165" height="48" rx="6"/><text class="bt" x="1119.5" y="31">coffee_screen.ino</text><text class="bs" x="1119.5" y="48">setup, loop, watchdog</text></g>
+<g class="b app" data-n="app" tabindex="0"><rect x="1051" y="142" width="138" height="48" rx="6"/><text class="bt" x="1120.0" y="163">CoffeeMachine</text><text class="bs" x="1120.0" y="180">ordre de la passe</text></g>
+<g class="b ui ref" data-n="ui" tabindex="0"><rect x="1041" y="283" width="130" height="48" rx="6"/><text class="bt" x="1106.0" y="304">UserInterface</text><text class="bs" x="1106.0" y="321">planche 5</text></g>
+<g class="b con ref" data-n="con" tabindex="0"><rect x="1227" y="283" width="146" height="48" rx="6"/><text class="bt" x="1300.0" y="304">ConsoleCommands</text><text class="bs" x="1300.0" y="321">planche 6</text></g>
+<g class="b ctl" data-n="mc" tabindex="0"><rect x="736" y="466" width="366" height="48" rx="6"/><text class="bt" x="919.0" y="487">MachineControl</text><text class="bs" x="919.0" y="504">décisions, sécurités, réglages en vigueur, snapshot</text></g>
+<g class="b ctl ref" data-n="mod" tabindex="0"><rect x="236" y="629" width="122" height="48" rx="6"/><text class="bt" x="297.0" y="650">MachineModes</text><text class="bs" x="297.0" y="667">planche 2</text></g>
+<g class="b ctl ref" data-n="hea" tabindex="0"><rect x="386" y="629" width="154" height="48" rx="6"/><text class="bt" x="463.0" y="650">HeaterController</text><text class="bs" x="463.0" y="667">planche 2</text></g>
+<g class="b ctl ref" data-n="ext" tabindex="0"><rect x="588" y="629" width="186" height="48" rx="6"/><text class="bt" x="681.0" y="650">ExtractionController</text><text class="bs" x="681.0" y="667">planche 2</text></g>
+<g class="b ctl ref" data-n="cal" tabindex="0"><rect x="804" y="629" width="178" height="48" rx="6"/><text class="bt" x="893.0" y="650">PressureCalibration</text><text class="bs" x="893.0" y="667">planche 2</text></g>
+<g class="b ctl ref" data-n="cup" tabindex="0"><rect x="1008" y="629" width="105" height="48" rx="6"/><text class="bt" x="1060.5" y="650">CupCounter</text><text class="bs" x="1060.5" y="667">planche 3</text></g>
+<g class="b ctl ref" data-n="lea" tabindex="0"><rect x="1139" y="629" width="122" height="48" rx="6"/><text class="bt" x="1200.0" y="650">ShotLearning</text><text class="bs" x="1200.0" y="667">planche 3</text></g>
+<g class="b ctl ref" data-n="jou" tabindex="0"><rect x="1319" y="629" width="162" height="48" rx="6"/><text class="bt" x="1400.0" y="650">ExtractionJournal</text><text class="bs" x="1400.0" y="667">planche 4</text></g>
+<g class="b sto ref" data-n="sto" tabindex="0"><rect x="1507" y="629" width="94" height="48" rx="6"/><text class="bt" x="1554.0" y="650">Mémoire</text><text class="bs" x="1554.0" y="667">planche 4</text></g>
+<g class="b hw ref" data-n="tem" tabindex="0"><rect x="152" y="283" width="162" height="48" rx="6"/><text class="bt" x="233.0" y="304">TemperatureSensor</text><text class="bs" x="233.0" y="321">planche 7</text></g>
+<g class="b hw ref" data-n="pre" tabindex="0"><rect x="877" y="283" width="138" height="48" rx="6"/><text class="bt" x="946.0" y="304">PressureSensor</text><text class="bs" x="946.0" y="321">planche 7</text></g>
+<g class="b hw ref" data-n="flo" tabindex="0"><rect x="615" y="283" width="105" height="48" rx="6"/><text class="bt" x="667.5" y="304">FlowSensor</text><text class="bs" x="667.5" y="321">planche 7</text></g>
+<g class="b hw ref" data-n="dim" tabindex="0"><rect x="746" y="283" width="105" height="48" rx="6"/><text class="bt" x="798.5" y="304">PumpDimmer</text><text class="bs" x="798.5" y="321">planche 7</text></g>
+<g class="b hw ref" data-n="wat" tabindex="0"><rect x="1536" y="283" width="105" height="48" rx="6"/><text class="bt" x="1588.5" y="304">WaterLevel</text><text class="bs" x="1588.5" y="321">planche 7</text></g>
+<g data-a="ino" data-b="app"><text class="l" x="1065.0" y="104.5" text-anchor="middle">begin, update</text></g>
+<g data-a="app" data-b="mc"><text class="l" x="429.5" y="311.5" text-anchor="middle">étapes, poids, batterie</text></g>
+<g data-a="app" data-b="ui"><text class="l" x="1021.0" y="245.5" text-anchor="middle">étapes de l’interface</text></g>
+<g data-a="app" data-b="con"><text class="l" x="1221.0" y="245.5" text-anchor="middle">lignes reçues</text></g>
+<g data-a="con" data-b="app"><text class="l" x="1372.5" y="245.5" text-anchor="middle">ConsoleHost</text></g>
+<g data-a="ui" data-b="mc"><text class="l" x="975.5" y="386.5" text-anchor="middle">MachineRequests</text></g>
+<g data-a="mc" data-b="ui"><text class="l" x="1115.5" y="386.5" text-anchor="middle">MachineSnapshot</text></g>
+<g data-a="con" data-b="mc"><text class="l" x="1247.5" y="386.5" text-anchor="middle">ConsoleRequests</text></g>
+<g data-a="mc" data-b="con"><text class="l" x="1428.5" y="386.5" text-anchor="middle">snapshot, réglages, appris</text></g>
+<g data-a="tem" data-b="mc"><text class="l" x="219.5" y="386.5" text-anchor="middle">°C</text></g>
+<g data-a="pre" data-b="mc"><text class="l" x="858.5" y="386.5" text-anchor="middle">bar, bar/s</text></g>
+<g data-a="flo" data-b="mc"><text class="l" x="602.0" y="386.5" text-anchor="middle">ml In, Out ; bar</text></g>
+<g data-a="wat" data-b="mc"><text class="l" x="1564.0" y="386.5" text-anchor="middle">eau %</text></g>
+<g data-a="dim" data-b="mc"><text class="l" x="741.5" y="386.5" text-anchor="middle">niveau % ; muet</text></g>
+<g data-a="mc" data-b="mod"><text class="l" x="152.0" y="591.5" text-anchor="middle">activité, vapeur, réglages ; consigne</text></g>
+<g data-a="mc" data-b="hea"><text class="l" x="385.5" y="591.5" text-anchor="middle">consigne, °C, débit</text></g>
+<g data-a="mc" data-b="ext"><text class="l" x="577.5" y="591.5" text-anchor="middle">départ, bar ; état, niveau</text></g>
+<g data-a="mc" data-b="cal"><text class="l" x="795.5" y="591.5" text-anchor="middle">bar, ml, g ; niveau, vanne</text></g>
+<g data-a="mc" data-b="cup"><text class="l" x="961.0" y="591.5" text-anchor="middle">poids, perte</text></g>
+<g data-a="mc" data-b="lea"><text class="l" x="1111.5" y="591.5" text-anchor="middle">profil, pesée ; appris</text></g>
+<g data-a="mc" data-b="jou"><text class="l" x="1322.0" y="591.5" text-anchor="middle">échantillons, ligne ; courbe</text></g>
+<g data-a="mc" data-b="sto"><text class="l" x="1499.0" y="591.5" text-anchor="middle">réglages, OPV</text></g>
+<defs><marker id="ar-control" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 1 10 5 0 9z"/></marker></defs></svg></div>
+<h3>2. L’eau et la chauffe</h3>
+<p>Ces modules reçoivent aussi leurs ordres et leurs mesures de MachineControl : ces liens sont dans la planche 1.</p>
+<div class="scroll"><svg class="detail" style="width:1803px" viewBox="0 0 1803 714" role="img" aria-label="2. L’eau et la chauffe">
+<rect class="g ctl" x="10" y="147" width="1592.4999999999998" height="420" rx="10"/><polyline class="e" data-a="mod" data-b="coo" points="711.5,445 711.5,501" marker-end="url(#ar-water)" marker-start="url(#ar-water)"/>
+<polyline class="e" data-a="mod" data-b="ext" points="731.8,397 731.8,247 1313.5,247 1313.5,237" marker-end="url(#ar-water)"/>
+<polyline class="e" data-a="ext" data-b="mod" points="1340,237 1340,257 752.2,257 752.2,397" marker-end="url(#ar-water)"/>
+<polyline class="e" data-a="cal" data-b="mod" points="532.8,237 532.8,367 711.5,367 711.5,397" marker-end="url(#ar-water)"/>
+<polyline class="e" data-a="flo" data-b="mod" points="495,58 495,124 364,124 363.8,142 363.8,377 691.2,377 691.2,397" marker-end="url(#ar-water)"/>
+<polyline class="e" data-a="tem" data-b="mod" points="353,58 352.8,142 352.8,387 670.8,387 670.8,397" marker-end="url(#ar-water)"/>
+<polyline class="e" data-a="hea" data-b="boi" points="240.2,237 240.2,247 179,247 179,397" marker-end="url(#ar-water)" marker-start="url(#ar-water)"/>
+<polyline class="e" data-a="hea" data-b="out" points="291.5,237 292,572 292,638 1213,638 1213,656" marker-end="url(#ar-water)"/>
+<polyline class="e" data-a="ext" data-b="seq" points="1366.6,237 1366.6,267 1017.2,267 1017.2,277" marker-end="url(#ar-water)" marker-start="url(#ar-water)"/>
+<polyline class="e" data-a="ext" data-b="pum" points="1393.2,237 1393.2,397" marker-end="url(#ar-water)" marker-start="url(#ar-water)"/>
+<polyline class="e" data-a="pum" data-b="reg" points="1419.5,445 1419.5,501" marker-end="url(#ar-water)" marker-start="url(#ar-water)"/>
+<polyline class="e" data-a="pum" data-b="out" points="1366.8,445 1366.8,455 1265.5,455 1265,572 1265,656" marker-end="url(#ar-water)"/>
+<polyline class="e" data-a="ext" data-b="cup" points="1446.3,237 1446.3,247 1583.5,247 1583,572 1583,588 1741,588 1741,656" marker-end="url(#ar-water)" marker-start="url(#ar-water)"/>
+<polyline class="e" data-a="ext" data-b="lea" points="1419.7,237 1419.7,257 1572.5,257 1572,572 1572,588 1515,588 1515,656" marker-end="url(#ar-water)"/>
+<polyline class="e" data-a="flo" data-b="ext" points="530,58 530,124 1380,124 1379.9,142 1379.9,189" marker-end="url(#ar-water)"/>
+<g class="b ctl" data-n="mod" tabindex="0"><rect x="650.4999999999998" y="397" width="122" height="48" rx="6"/><text class="bt" x="711.5" y="418">MachineModes</text><text class="bs" x="711.5" y="435">vapeur, veille</text></g>
+<g class="b ctl" data-n="coo" tabindex="0"><rect x="642.4999999999998" y="501" width="138" height="48" rx="6"/><text class="bt" x="711.5" y="522">BoilerCooldown</text><text class="bs" x="711.5" y="539">refroidissement</text></g>
+<g class="b ctl" data-n="hea" tabindex="0"><rect x="188.83333333333326" y="189" width="154" height="48" rx="6"/><text class="bt" x="265.8" y="210">HeaterController</text><text class="bs" x="265.8" y="227">relais, puissance</text></g>
+<g class="b ctl" data-n="boi" tabindex="0"><rect x="76.5" y="397" width="205" height="48" rx="6"/><text class="bt" x="179.0" y="418">BoilerControl</text><text class="bs" x="179.0" y="435">régulateur LQG, BoilerModel</text></g>
+<g class="b ctl" data-n="ext" tabindex="0"><rect x="1286.8809523809523" y="189" width="186" height="48" rx="6"/><text class="bt" x="1379.9" y="210">ExtractionController</text><text class="bs" x="1379.9" y="227">séquence des phases</text></g>
+<g class="b ctl" data-n="seq" tabindex="0"><rect x="864.1666666666665" y="277" width="306" height="80" rx="6"/><text class="bt" x="1017.2" y="298">Aides du séquenceur</text><text class="bs" x="1017.2" y="315">NoFlowWatch, PhaseSetpoint, OnDemandWater,</text><text class="bs" x="1017.2" y="331">PuckResistance, WaterEnd, PhaseProgress,</text><text class="bs" x="1017.2" y="347">ExtractionOutcome</text></g>
+<g class="b ctl" data-n="pum" tabindex="0"><rect x="1314.1666666666665" y="397" width="158" height="48" rx="6"/><text class="bt" x="1393.2" y="418">PumpController</text><text class="bs" x="1393.2" y="435">pompe, vanne, verrou</text></g>
+<g class="b ctl" data-n="reg" tabindex="0"><rect x="1276.4999999999998" y="501" width="286" height="48" rx="6"/><text class="bt" x="1419.5" y="522">Régulation de la pompe</text><text class="bs" x="1419.5" y="539">PressureControl, FlowLimit, HoldMeasure</text></g>
+<g class="b ctl" data-n="cal" tabindex="0"><rect x="443.33333333333326" y="189" width="179" height="48" rx="6"/><text class="bt" x="532.8" y="210">PressureCalibration</text><text class="bs" x="532.8" y="227">étapes de la commande c</text></g>
+<g class="b ctl ref" data-n="cup" tabindex="0"><rect x="1688" y="656" width="105" height="48" rx="6"/><text class="bt" x="1740.5" y="677">CupCounter</text><text class="bs" x="1740.5" y="694">planche 3</text></g>
+<g class="b ctl ref" data-n="lea" tabindex="0"><rect x="1454" y="656" width="122" height="48" rx="6"/><text class="bt" x="1515.0" y="677">ShotLearning</text><text class="bs" x="1515.0" y="694">planche 3</text></g>
+<g class="b hw ref" data-n="tem" tabindex="0"><rect x="272" y="10" width="162" height="48" rx="6"/><text class="bt" x="353.0" y="31">TemperatureSensor</text><text class="bs" x="353.0" y="48">planche 7</text></g>
+<g class="b hw ref" data-n="flo" tabindex="0"><rect x="460" y="10" width="105" height="48" rx="6"/><text class="bt" x="512.5" y="31">FlowSensor</text><text class="bs" x="512.5" y="48">planche 7</text></g>
+<g class="b hw ref" data-n="out" tabindex="0"><rect x="1162" y="656" width="154" height="48" rx="6"/><text class="bt" x="1239.0" y="677">DigitalOutput ×3</text><text class="bs" x="1239.0" y="694">planche 7</text></g>
+<text class="gt" x="24" y="171">core/control, core/boiler, core/pump</text>
+<g data-a="mod" data-b="coo"><text class="l" x="616.5" y="477.5" text-anchor="middle">eau, température ; pompe</text></g>
+<g data-a="mod" data-b="ext"><text class="l" x="636.8" y="321.5" text-anchor="middle">pompe du refroidissement</text></g>
+<g data-a="ext" data-b="mod"><text class="l" x="799.7" y="321.5" text-anchor="middle">état, débit</text></g>
+<g data-a="cal" data-b="mod"><text class="l" x="452.8" y="321.5" text-anchor="middle">calibration en cours</text></g>
+<g data-a="flo" data-b="mod"><text class="l" x="470.0" y="104.5" text-anchor="middle">ml In</text></g>
+<g data-a="tem" data-b="mod"><text class="l" x="339.5" y="104.5" text-anchor="middle">°C</text></g>
+<g data-a="hea" data-b="boi"><text class="l" x="102.5" y="321.5" text-anchor="middle">mesures ; puissance</text></g>
+<g data-a="hea" data-b="out"><text class="l" x="222.0" y="618.5" text-anchor="middle">relais de chauffe</text></g>
+<g data-a="ext" data-b="pum"><text class="l" x="1290.7" y="321.5" text-anchor="middle">consigne, mesures ; niveau</text></g>
+<g data-a="pum" data-b="reg"><text class="l" x="1354.5" y="477.5" text-anchor="middle">mesures ; niveau</text></g>
+<g data-a="pum" data-b="out"><text class="l" x="1309.5" y="618.5" text-anchor="middle">SSR, vanne</text></g>
+<g data-a="ext" data-b="cup"><text class="l" x="1633.5" y="618.5" text-anchor="middle">départ, bar ; volume, débit</text></g>
+<g data-a="ext" data-b="lea"><text class="l" x="1437.5" y="618.5" text-anchor="middle">résultat calibrable</text></g>
+<g data-a="flo" data-b="ext"><text class="l" x="556.0" y="104.5" text-anchor="middle">ml In</text></g>
+<defs><marker id="ar-water" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 1 10 5 0 9z"/></marker></defs></svg></div>
+<h3>3. Le volume et l’apprentissage</h3>
+<p>CupCounter choisit au départ sa source, les débitmètres ou la balance. Si la balance se tait, il revient aux débitmètres.</p>
+<div class="scroll"><svg class="detail" style="width:1245px" viewBox="0 0 1245 1054" role="img" aria-label="3. Le volume et l’apprentissage">
+<rect class="g ctl" x="302" y="449" width="704" height="574" rx="10"/><polyline class="e" data-a="ext" data-b="cup" points="975,58 975,74 1002,74 1002,406 922,406 921.5,444 921.5,511" marker-end="url(#ar-volume)"/>
+<polyline class="e" data-a="cup" data-b="ext" points="933,559 933,569 987,569 987,1044 1022,1044 1022,58" marker-end="url(#ar-volume)"/>
+<polyline class="e" data-a="mc" data-b="cup" points="452,331 452,358 628,358 628,428 853,428 852.5,444 852.5,511" marker-end="url(#ar-volume)"/>
+<polyline class="e" data-a="cup" data-b="mc" points="910,559 910,579 976,579 976,1044 286,1044 286,347 383,347 383,331" marker-end="url(#ar-volume)"/>
+<polyline class="e" data-a="cup" data-b="fv" points="841,559 841,569 615,569 615,823 502.4,823 502.4,853" marker-end="url(#ar-volume)"/>
+<polyline class="e" data-a="cup" data-b="sv" points="864,559 864,579 787,579 787,729" marker-end="url(#ar-volume)"/>
+<polyline class="e" data-a="cup" data-b="sca" points="887,559 887,625" marker-end="url(#ar-volume)"/>
+<polyline class="e" data-a="sca" data-b="sv" points="887,673 887,719 833,719 833,729" marker-end="url(#ar-volume)"/>
+<polyline class="e" data-a="fv" data-b="sv" points="528.8,853 528.8,833 799,833 799,787 775.5,787 775.5,777" marker-end="url(#ar-volume)"/>
+<polyline class="e" data-a="sv" data-b="fv" points="810,777 810,843 555.2,843 555.2,853" marker-end="url(#ar-volume)"/>
+<polyline class="e" data-a="fv" data-b="fd" points="493.6,901 493.6,957" marker-end="url(#ar-volume)" marker-start="url(#ar-volume)"/>
+<polyline class="e" data-a="fv" data-b="sd" points="537.6,901 537.6,911 613.4,911 613.4,957" marker-end="url(#ar-volume)" marker-start="url(#ar-volume)"/>
+<polyline class="e" data-a="sv" data-b="sd" points="844.5,777 844.5,787 927,787 927,947 650.8,947 650.8,957" marker-end="url(#ar-volume)" marker-start="url(#ar-volume)"/>
+<polyline class="e" data-a="flo" data-b="fv" points="581,331 581,347 824,347 824,417 863,417 862.5,444 862.5,501 476,501 476,853" marker-end="url(#ar-volume)"/>
+<polyline class="e" data-a="mc" data-b="lea" points="394,283 394,265 418,265 418,190" marker-end="url(#ar-volume)"/>
+<polyline class="e" data-a="lea" data-b="mc" points="440,190 440,283" marker-end="url(#ar-volume)"/>
+<polyline class="e" data-a="ext" data-b="lea" points="929,58 929,124 440,124 440,142" marker-end="url(#ar-volume)"/>
+<polyline class="e" data-a="lea" data-b="cup" points="462,190 462,206 841,206 841,406 887,406 887,511" marker-end="url(#ar-volume)" marker-start="url(#ar-volume)"/>
+<polyline class="e" data-a="lea" data-b="los" points="374,190 374,206 72,206 72,406 369,406 368.7,444 368.7,511" marker-end="url(#ar-volume)" marker-start="url(#ar-volume)"/>
+<polyline class="e" data-a="mc" data-b="los" points="417,331 417.3,444 417.3,511" marker-end="url(#ar-volume)" marker-start="url(#ar-volume)"/>
+<polyline class="e" data-a="lea" data-b="set" points="396,190 396,217 257,217 257,283" marker-end="url(#ar-volume)" marker-start="url(#ar-volume)"/>
+<polyline class="e" data-a="sch" data-b="lea" points="396,58 396,142" marker-end="url(#ar-volume)"/>
+<g class="b ctl" data-n="cup" tabindex="0"><rect x="818" y="511" width="138" height="48" rx="6"/><text class="bt" x="887.0" y="532">CupCounter</text><text class="bs" x="887.0" y="549">choisit la source</text></g>
+<g class="b ctl" data-n="fv" tabindex="0"><rect x="449.6" y="853" width="132" height="48" rx="6"/><text class="bt" x="515.6" y="874">FlowVolume</text><text class="bs" x="515.6" y="891">In − Out − perte</text></g>
+<g class="b ctl" data-n="sv" tabindex="0"><rect x="741" y="729" width="138" height="48" rx="6"/><text class="bt" x="810.0" y="750">ScaleVolume</text><text class="bs" x="810.0" y="767">poids de la tasse</text></g>
+<g class="b ctl" data-n="sca" tabindex="0"><rect x="808" y="625" width="158" height="48" rx="6"/><text class="bt" x="887.0" y="646">Scale</text><text class="bs" x="887.0" y="663">derniers poids reçus</text></g>
+<g class="b ctl" data-n="fd" tabindex="0"><rect x="431.1" y="957" width="125" height="48" rx="6"/><text class="bt" x="493.6" y="978">FirstDrop</text><text class="bs" x="493.6" y="995">première goutte</text></g>
+<g class="b ctl" data-n="sd" tabindex="0"><rect x="576.1" y="957" width="112" height="48" rx="6"/><text class="bt" x="632.1" y="978">StopDelay</text><text class="bs" x="632.1" y="995">un par source</text></g>
+<g class="b ctl" data-n="los" tabindex="0"><rect x="320" y="511" width="146" height="48" rx="6"/><text class="bt" x="393.0" y="532">LossCalibration</text><text class="bs" x="393.0" y="549">corrige la perte</text></g>
+<g class="b ctl ref" data-n="ext" tabindex="0"><rect x="882" y="10" width="186" height="48" rx="6"/><text class="bt" x="975.0" y="31">ExtractionController</text><text class="bs" x="975.0" y="48">planche 2</text></g>
+<g class="b ctl ref" data-n="mc" tabindex="0"><rect x="348" y="283" width="138" height="48" rx="6"/><text class="bt" x="417.0" y="304">MachineControl</text><text class="bs" x="417.0" y="321">planche 1</text></g>
+<g class="b ctl" data-n="lea" tabindex="0"><rect x="352" y="142" width="132" height="48" rx="6"/><text class="bt" x="418.0" y="163">ShotLearning</text><text class="bs" x="418.0" y="180">valeurs apprises</text></g>
+<g class="b sto ref" data-n="set" tabindex="0"><rect x="192" y="283" width="130" height="48" rx="6"/><text class="bt" x="257.0" y="304">SettingsStore</text><text class="bs" x="257.0" y="321">planche 4</text></g>
+<g class="b sto ref" data-n="sch" tabindex="0"><rect x="319" y="10" width="154" height="48" rx="6"/><text class="bt" x="396.0" y="31">StorageScheduler</text><text class="bs" x="396.0" y="48">planche 4</text></g>
+<g class="b hw ref" data-n="flo" tabindex="0"><rect x="528" y="283" width="105" height="48" rx="6"/><text class="bt" x="580.5" y="304">FlowSensor</text><text class="bs" x="580.5" y="321">planche 7</text></g>
+<text class="gt" x="316" y="473">core/volume</text>
+<g data-a="ext" data-b="cup"><text class="l" x="928.5" y="245.5" text-anchor="middle">départ, passe, bar</text></g>
+<g data-a="cup" data-b="ext"><text class="l" x="1130.5" y="245.5" text-anchor="middle">volume, débit, anticipation</text></g>
+<g data-a="mc" data-b="cup"><text class="l" x="528.0" y="386.5" text-anchor="middle">poids, perte, gains, tare</text></g>
+<g data-a="cup" data-b="mc"><text class="l" x="186.0" y="386.5" text-anchor="middle">poids, état de la balance</text></g>
+<g data-a="cup" data-b="fv"><text class="l" x="550.0" y="705.5" text-anchor="middle">source, pression</text></g>
+<g data-a="cup" data-b="sv"><text class="l" x="759.5" y="653.5" text-anchor="middle">source</text></g>
+<g data-a="cup" data-b="sca"><text class="l" x="863.0" y="601.5" text-anchor="middle">poids</text></g>
+<g data-a="sca" data-b="sv"><text class="l" x="859.5" y="705.5" text-anchor="middle">g, g/s</text></g>
+<g data-a="fv" data-b="sv"><text class="l" x="711.5" y="809.5" text-anchor="middle">eau, volume de secours</text></g>
+<g data-a="sv" data-b="fv"><text class="l" x="865.0" y="809.5" text-anchor="middle">départ, arrêt</text></g>
+<g data-a="fv" data-b="fd"><text class="l" x="424.6" y="933.5" text-anchor="middle">poids, correction</text></g>
+<g data-a="fv" data-b="sd"><text class="l" x="589.4" y="933.5" text-anchor="middle">délai</text></g>
+<g data-a="sv" data-b="sd"><text class="l" x="903.0" y="881.5" text-anchor="middle">délai</text></g>
+<g data-a="flo" data-b="fv"><text class="l" x="731.5" y="386.5" text-anchor="middle">ml et ml/min, In et Out</text></g>
+<g data-a="mc" data-b="lea"><text class="l" x="344.5" y="245.5" text-anchor="middle">profil, pesée, CAL</text></g>
+<g data-a="lea" data-b="mc"><text class="l" x="496.0" y="245.5" text-anchor="middle">LearnedValues</text></g>
+<g data-a="ext" data-b="lea"><text class="l" x="851.5" y="104.5" text-anchor="middle">résultat calibrable</text></g>
+<g data-a="lea" data-b="cup"><text class="l" x="748.5" y="311.5" text-anchor="middle">délais, barloss, goutte</text></g>
+<g data-a="lea" data-b="los"><text class="l" x="39.5" y="311.5" text-anchor="middle">barloss</text></g>
+<g data-a="mc" data-b="los"><text class="l" x="392.0" y="386.5" text-anchor="middle">perte</text></g>
+<g data-a="lea" data-b="set"><text class="l" x="213.5" y="245.5" text-anchor="middle">lit, écrit</text></g>
+<g data-a="sch" data-b="lea"><text class="l" x="356.0" y="104.5" text-anchor="middle">writeNext</text></g>
+<defs><marker id="ar-volume" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 1 10 5 0 9z"/></marker></defs></svg></div>
+<h3>4. Le journal et la mémoire flash</h3>
+<p>StorageScheduler fait au plus une écriture par passe, au calme. Les écritures qui ne peuvent pas attendre partent directement de MachineControl ou de ShotLearning.</p>
+<div class="scroll"><svg class="detail" style="width:1534px" viewBox="0 0 1534 1139" role="img" aria-label="4. Le journal et la mémoire flash">
+<rect class="g ctl" x="879" y="752" width="627.5" height="222" rx="10"/><rect class="g sto" x="166" y="198" width="668" height="440" rx="10"/><polyline class="e" data-a="mc" data-b="jou" points="1080,58 1080,96 1282,96 1282,729 1283,729 1282.5,747 1282.5,794" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="jou" data-b="mc" points="1309.5,842 1309.5,852 1464,852 1464,995 1523,995 1523,74 1115,74 1115,58" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="mc" data-b="jl" points="1098,58 1098,85 1410,85 1410,729 1423,729 1422.5,747 1422.5,794" marker-end="url(#ar-storage)" marker-start="url(#ar-storage)"/>
+<polyline class="e" data-a="jou" data-b="rec" points="1228.5,842 1228.5,862 1159.5,862 1159.5,908" marker-end="url(#ar-storage)" marker-start="url(#ar-storage)"/>
+<polyline class="e" data-a="jou" data-b="liv" points="1282.5,842 1282.5,862 1364.5,862 1364.5,908" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="liv" data-b="co" points="1364.5,956 1365,979 1365,995 1277,995 1277,1081" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="jou" data-b="co" points="1255.5,842 1256,979 1256,1081" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="jou" data-b="jst" points="1201.5,842 1201.5,852 990.5,852 991,979 991,1006 850,1006 850,177 700,177 699.5,193 699.5,364" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="jst" data-b="pas" points="734,412 734,422 804,422 804,681 991,681 991,729 952,729 952,794" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="mc" data-b="pas" points="1063,58 1063,729 1007,729 1007,794" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="pas" data-b="mc" points="979.5,842 980,979 980,995 863,995 863,729 867,729 867,670 950,670 950,96 1046,96 1046,58" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="mc" data-b="sch" points="1029,58 1029,85 759,85 759,166 557,166 556.5,193 556.5,240" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="sch" data-b="jou" points="607.8,288 607.8,298 815,298 815,659 1229,659 1228.5,747 1228.5,794" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="sch" data-b="lea" points="556.5,288 557,643 557,670 439,670 439,752" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="sch" data-b="set" points="530.8,288 530.8,308 492.8,308 492.8,364" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="sch" data-b="boo" points="505.2,288 505.2,298 307.8,298 307.8,364" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="sch" data-b="co" points="582.2,288 582.2,298 567.5,298 568,643 568,1054 1235,1054 1235,1081" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="mc" data-b="set" points="1011,58 1011,74 745,74 745,155 376,155 375.8,193 375.8,344 451.5,344 451.5,364" marker-end="url(#ar-storage)" marker-start="url(#ar-storage)"/>
+<polyline class="e" data-a="lea" data-b="set" points="399,752 399,729 280,729 280,670 139,670 139,177 365,177 364.8,193 364.8,354 410.3,354 410.3,364" marker-end="url(#ar-storage)" marker-start="url(#ar-storage)"/>
+<polyline class="e" data-a="app" data-b="boo" points="225,58 225.3,193 225.3,364" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="cc" data-b="boo" points="389,58 389,144 244,144 243.8,193 243.8,344 266.5,344 266.5,364" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="boo" data-b="co" points="239,412 239,422 230,422 230,659 162,659 162,1065 1214,1065 1214,1081" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="set" data-b="fla" points="451.5,412 451.5,458 470.5,458 470.5,468" marker-end="url(#ar-storage)" marker-start="url(#ar-storage)"/>
+<polyline class="e" data-a="jst" data-b="fla" points="665,412 665,422 508.5,422 508.5,468" marker-end="url(#ar-storage)" marker-start="url(#ar-storage)"/>
+<polyline class="e" data-a="boo" data-b="fla" points="294,412 294,458 432.5,458 432.5,468" marker-end="url(#ar-storage)" marker-start="url(#ar-storage)"/>
+<polyline class="e" data-a="fla" data-b="chip" points="470.5,516 471,643 471,659 263,659 263,752" marker-end="url(#ar-storage)" marker-start="url(#ar-storage)"/>
+<polyline class="e" data-a="jst" data-b="txt" points="699.5,412 699.5,468" marker-end="url(#ar-storage)"/>
+<polyline class="e" data-a="txt" data-b="fmt" points="721.5,516 721.5,572" marker-end="url(#ar-storage)" marker-start="url(#ar-storage)"/>
+<polyline class="e" data-a="txt" data-b="sc" points="677.5,516 677.5,526 612.5,526 613,643 613,659 722,659 722,752" marker-end="url(#ar-storage)"/>
+<g class="b ctl" data-n="jou" tabindex="0"><rect x="1174.5" y="794" width="162" height="48" rx="6"/><text class="bt" x="1255.5" y="815">ExtractionJournal</text><text class="bs" x="1255.5" y="832">ligne et courbe</text></g>
+<g class="b ctl" data-n="rec" tabindex="0"><rect x="1073.5" y="908" width="172" height="48" rx="6"/><text class="bt" x="1159.5" y="929">FlowRecorder</text><text class="bs" x="1159.5" y="946">courbe en mémoire vive</text></g>
+<g class="b ctl" data-n="liv" tabindex="0"><rect x="1275" y="908" width="179" height="48" rx="6"/><text class="bt" x="1364.5" y="929">LiveSamples</text><text class="bs" x="1364.5" y="946">un échantillon / 100 ms</text></g>
+<g class="b ctl" data-n="jl" tabindex="0"><rect x="1356.5" y="794" width="132" height="48" rx="6"/><text class="bt" x="1422.5" y="815">JournalLines</text><text class="bs" x="1422.5" y="832">compose la ligne</text></g>
+<g class="b ctl" data-n="pas" tabindex="0"><rect x="897" y="794" width="165" height="48" rx="6"/><text class="bt" x="979.5" y="815">PastCoffees</text><text class="bs" x="979.5" y="832">cafés revus à l’écran</text></g>
+<g class="b sto" data-n="sch" tabindex="0"><rect x="479.5" y="240" width="154" height="48" rx="6"/><text class="bt" x="556.5" y="261">StorageScheduler</text><text class="bs" x="556.5" y="278">ordre des écritures</text></g>
+<g class="b sto" data-n="set" tabindex="0"><rect x="369" y="364" width="165" height="48" rx="6"/><text class="bt" x="451.5" y="385">SettingsStore</text><text class="bs" x="451.5" y="402">réglages, appris, OPV</text></g>
+<g class="b sto" data-n="jst" tabindex="0"><rect x="630.5" y="364" width="138" height="48" rx="6"/><text class="bt" x="699.5" y="385">Journal</text><text class="bs" x="699.5" y="402">lignes et courbes</text></g>
+<g class="b sto" data-n="boo" tabindex="0"><rect x="184" y="364" width="165" height="48" rx="6"/><text class="bt" x="266.5" y="385">BootLog</text><text class="bs" x="266.5" y="402">causes des démarrages</text></g>
+<g class="b sto" data-n="txt" tabindex="0"><rect x="633.5" y="468" width="132" height="48" rx="6"/><text class="bt" x="699.5" y="489">JournalText</text><text class="bs" x="699.5" y="506">texte du journal</text></g>
+<g class="b sto" data-n="fmt" tabindex="0"><rect x="649" y="572" width="145" height="48" rx="6"/><text class="bt" x="721.5" y="593">JournalFormat</text><text class="bs" x="721.5" y="610">format d’une ligne</text></g>
+<g class="b sto" data-n="fla" tabindex="0"><rect x="394.5" y="468" width="152" height="48" rx="6"/><text class="bt" x="470.5" y="489">Flash</text><text class="bs" x="470.5" y="506">adresses : FlashMap</text></g>
+<g class="b ctl ref" data-n="mc" tabindex="0"><rect x="994" y="10" width="138" height="48" rx="6"/><text class="bt" x="1063.0" y="31">MachineControl</text><text class="bs" x="1063.0" y="48">planche 1</text></g>
+<g class="b ctl ref" data-n="lea" tabindex="0"><rect x="358" y="752" width="122" height="48" rx="6"/><text class="bt" x="419.0" y="773">ShotLearning</text><text class="bs" x="419.0" y="790">planche 3</text></g>
+<g class="b app ref" data-n="app" tabindex="0"><rect x="160" y="10" width="130" height="48" rx="6"/><text class="bt" x="225.0" y="31">CoffeeMachine</text><text class="bs" x="225.0" y="48">planche 1</text></g>
+<g class="b con ref" data-n="sc" tabindex="0"><rect x="657" y="752" width="130" height="48" rx="6"/><text class="bt" x="722.0" y="773">SerialConsole</text><text class="bs" x="722.0" y="790">planche 6</text></g>
+<g class="b con ref" data-n="cc" tabindex="0"><rect x="316" y="10" width="146" height="48" rx="6"/><text class="bt" x="389.0" y="31">ConsoleCommands</text><text class="bs" x="389.0" y="48">planche 6</text></g>
+<g class="b hw ref" data-n="co" tabindex="0"><rect x="1193" y="1081" width="105" height="48" rx="6"/><text class="bt" x="1245.5" y="1102">ConsoleOut</text><text class="bs" x="1245.5" y="1119">planche 6</text></g>
+<g class="b mat" data-n="chip" tabindex="0"><rect x="194" y="752" width="138" height="48" rx="6"/><text class="bt" x="263.0" y="773">Mémoire flash</text><text class="bs" x="263.0" y="790">de données, du R4</text></g>
+<text class="gt" x="893" y="776">core/control</text>
+<text class="gt" x="180" y="222">core/storage</text>
+<g data-a="mc" data-b="jou"><text class="l" x="1186.0" y="422.5" text-anchor="middle">échantillons, ligne, CAL</text></g>
+<g data-a="jou" data-b="mc"><text class="l" x="1472.0" y="422.5" text-anchor="middle">courbe, état</text></g>
+<g data-a="mc" data-b="jl"><text class="l" x="1351.5" y="422.5" text-anchor="middle">valeurs, ligne</text></g>
+<g data-a="jou" data-b="rec"><text class="l" x="1079.5" y="884.5" text-anchor="middle">échantillons, courbe</text></g>
+<g data-a="jou" data-b="liv"><text class="l" x="1314.5" y="884.5" text-anchor="middle">échantillons</text></g>
+<g data-a="liv" data-b="co"><text class="l" x="1314.0" y="1034.5" text-anchor="middle">lignes S</text></g>
+<g data-a="jou" data-b="co"><text class="l" x="1175.0" y="1034.5" text-anchor="middle">fin des échantillons</text></g>
+<g data-a="jou" data-b="jst"><text class="l" x="795.0" y="709.5" text-anchor="middle">ligne, courbe</text></g>
+<g data-a="jst" data-b="pas"><text class="l" x="936.0" y="709.5" text-anchor="middle">anciens cafés</text></g>
+<g data-a="mc" data-b="pas"><text class="l" x="1012.0" y="422.5" text-anchor="middle">tours, repos</text></g>
+<g data-a="pas" data-b="mc"><text class="l" x="906.5" y="422.5" text-anchor="middle">PastCoffee</text></g>
+<g data-a="mc" data-b="sch"><text class="l" x="848.5" y="124.5" text-anchor="middle">à écrire, moment calme</text></g>
+<g data-a="sch" data-b="jou"><text class="l" x="1163.0" y="709.5" text-anchor="middle">write, stepCurve</text></g>
+<g data-a="sch" data-b="lea"><text class="l" x="399.0" y="709.5" text-anchor="middle">writeNext</text></g>
+<g data-a="sch" data-b="set"><text class="l" x="438.8" y="330.5" text-anchor="middle">réglages, OPV</text></g>
+<g data-a="sch" data-b="boo"><text class="l" x="280.3" y="330.5" text-anchor="middle">écrire</text></g>
+<g data-a="sch" data-b="co"><text class="l" x="535.5" y="867.5" text-anchor="middle">NEWSHOT</text></g>
+<g data-a="mc" data-b="set"><text class="l" x="637.5" y="124.5" text-anchor="middle">charge, zéro, OPV, réglages</text></g>
+<g data-a="lea" data-b="set"><text class="l" x="73.0" y="422.5" text-anchor="middle">valeurs apprises</text></g>
+<g data-a="app" data-b="boo"><text class="l" x="151.5" y="124.5" text-anchor="middle">cause du démarrage</text></g>
+<g data-a="cc" data-b="boo"><text class="l" x="349.0" y="124.5" text-anchor="middle">demande p</text></g>
+<g data-a="boo" data-b="co"><text class="l" x="133.5" y="867.5" text-anchor="middle">lignes</text></g>
+<g data-a="set" data-b="fla"><text class="l" x="427.5" y="444.5" text-anchor="middle">blocs</text></g>
+<g data-a="jst" data-b="fla"><text class="l" x="484.5" y="444.5" text-anchor="middle">blocs</text></g>
+<g data-a="boo" data-b="fla"><text class="l" x="266.5" y="444.5" text-anchor="middle">octets</text></g>
+<g data-a="fla" data-b="chip"><text class="l" x="219.5" y="709.5" text-anchor="middle">seul accès</text></g>
+<g data-a="jst" data-b="txt"><text class="l" x="638.0" y="444.5" text-anchor="middle">lignes, courbes</text></g>
+<g data-a="txt" data-b="fmt"><text class="l" x="671.5" y="548.5" text-anchor="middle">ligne, texte</text></g>
+<g data-a="txt" data-b="sc"><text class="l" x="652.0" y="709.5" text-anchor="middle">morceaux de texte</text></g>
+<defs><marker id="ar-storage" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 1 10 5 0 9z"/></marker></defs></svg></div>
+<h3>5. L’interface</h3>
+<p>Les réglages modifiés ici sont un brouillon, transmis au contrôle quand il est validé. L’écran ne connaît la machine que par le snapshot.</p>
+<div class="scroll"><svg class="detail" style="width:1470px" viewBox="0 0 1470 1561" role="img" aria-label="5. L’interface">
+<rect class="g ui" x="148" y="167" width="665.7380952380952" height="574" rx="10"/><rect class="g ui" x="148" y="886" width="915" height="528" rx="10"/><polyline class="e" data-a="app" data-b="ui" points="1176,886 1176,832 1153,832 1153,146 567,146 566.5,162 566.5,313 521.2,313 521.2,323" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="ui" data-b="app" points="502.4,371 502.4,391 783.7,391 784,746 784,773 1132,773 1132,886" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="ui" data-b="mc" points="524.9,371 524.9,381 794.7,381 795,746 795,762 1291,762 1291,886" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="mc" data-b="ui" points="1337,886 1337,135 556,135 555.5,162 555.5,303 494.8,303 494.8,323" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="enc" data-b="inp" points="429,58 429,209" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="but" data-b="inp" points="580,58 580,124 469,124 468.5,162 468.5,209" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="ste" data-b="inp" points="299,58 299,124 390,124 389.5,162 389.5,209" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="inp" data-b="ui" points="468.5,257 468.5,323" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="ui" data-b="inp" points="442.2,323 442.2,303 429,303 429,257" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="ui" data-b="ed" points="457.2,371 457.2,411 701.1,411 701.1,561 694.4,561 694.4,571" marker-end="url(#ar-ui)" marker-start="url(#ar-ui)"/>
+<polyline class="e" data-a="ui" data-b="pan" points="434.6,371 434.6,421 551.1,421 551.1,467" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="pan" data-b="ed" points="574.1,515 574.1,525 637.1,525 637.1,571" marker-end="url(#ar-ui)" marker-start="url(#ar-ui)"/>
+<polyline class="e" data-a="pan" data-b="scr" points="528.1,515 528,746 528,762 471,762 471,843 298,843 297.9,881 297.9,928" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="ui" data-b="fee" points="412.1,371 412.1,675" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="ed" data-b="fee" points="622.7,619 622.7,629 499.1,629 499.1,665 453.3,665 453.3,675" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="inp" data-b="fee" points="389.5,257 389.5,267 264,267 264,665 370.8,665 370.8,675" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="fee" data-b="scr" points="412.1,723 412,746 412,762 335,762 335,832 267,832 267.1,881 267.1,928" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="ui" data-b="scr" points="479.8,371 479.8,401 761.7,401 762,746 762,865 359,865 359.5,881 359.5,928" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="scr" data-b="ui" points="274.8,976 274.8,1036 355,1036 355,1435 132,1435 132,146 275,146 275,303 415.8,303 415.8,323" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="ed" data-b="scr" points="665.7,619 666,746 666,762 562,762 562,854 329,854 328.7,881 328.7,928" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="ed" data-b="pro" points="708.7,619 708.7,629 772.7,629 773,746 773,784 966,784 966,832 1002,832 1001.7,881 1001.7,1046" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="scr" data-b="pro" points="371,976 371,986 958.3,986 958.3,1046" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="scr" data-b="gra" points="332.5,976 332.5,1006 740.5,1006 740.5,1114" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="scr" data-b="rin" points="351.8,976 351.8,996 894,996 894,1114" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="scr" data-b="ani" points="255.5,976 255.5,1046" marker-end="url(#ar-ui)" marker-start="url(#ar-ui)"/>
+<polyline class="e" data-a="scr" data-b="bac" points="294,976 294,1026 449,1026 449,1114" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="scr" data-b="dis" points="313.3,976 313.3,1016 647,1016 647,1208 707.3,1208 707.3,1228" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="pro" data-b="dis" points="980,1094 980,1218 806.8,1218 806.8,1228" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="gra" data-b="dis" points="740.5,1162 740.5,1228" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="rin" data-b="dis" points="894,1162 894,1208 773.7,1208 773.7,1228" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="bac" data-b="dis" points="449,1162 449,1218 674.2,1218 674.2,1228" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="dis" data-b="drv" points="773.7,1292 773.7,1302 794.3,1302 794.3,1348" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="drv" data-b="lcd" points="794.3,1396 794,1419 794,1435 742,1435 742,1503" marker-end="url(#ar-ui)"/>
+<polyline class="e" data-a="dis" data-b="lcd" points="707.3,1292 707,1419 707,1503" marker-end="url(#ar-ui)"/>
+<g class="b ui" data-n="ui" tabindex="0"><rect x="389.5" y="323" width="158" height="48" rx="6"/><text class="bt" x="468.5" y="344">UserInterface</text><text class="bs" x="468.5" y="361">sens de chaque geste</text></g>
+<g class="b ui" data-n="inp" tabindex="0"><rect x="350" y="209" width="158" height="48" rx="6"/><text class="bt" x="429.0" y="230">UserInput</text><text class="bs" x="429.0" y="247">gestes, mode réglage</text></g>
+<g class="b ui" data-n="ed" tabindex="0"><rect x="579.7380952380952" y="571" width="172" height="48" rx="6"/><text class="bt" x="665.7" y="592">ParameterEditor</text><text class="bs" x="665.7" y="609">brouillon des réglages</text></g>
+<g class="b ui" data-n="pan" tabindex="0"><rect x="482.07142857142856" y="467" width="138" height="48" rx="6"/><text class="bt" x="551.1" y="488">ParameterPanel</text><text class="bs" x="551.1" y="505">sélection, modes</text></g>
+<g class="b ui" data-n="fee" tabindex="0"><rect x="329.57142857142856" y="675" width="165" height="48" rx="6"/><text class="bt" x="412.1" y="696">ScreenFeed</text><text class="bs" x="412.1" y="713">snapshot vers l’écran</text></g>
+<g class="b ui" data-n="scr" tabindex="0"><rect x="236.25" y="928" width="154" height="48" rx="6"/><text class="bt" x="313.3" y="949">ScreenController</text><text class="bs" x="313.3" y="966">état de l’écran</text></g>
+<g class="b ui" data-n="pro" tabindex="0"><rect x="915" y="1046" width="130" height="48" rx="6"/><text class="bt" x="980.0" y="1067">ProfileScreen</text><text class="bs" x="980.0" y="1084">choix du profil</text></g>
+<g class="b ui" data-n="gra" tabindex="0"><rect x="668" y="1114" width="145" height="48" rx="6"/><text class="bt" x="740.5" y="1135">PressureGraph</text><text class="bs" x="740.5" y="1152">courbe de pression</text></g>
+<g class="b ui" data-n="rin" tabindex="0"><rect x="833" y="1114" width="122" height="48" rx="6"/><text class="bt" x="894.0" y="1135">ProgressRing</text><text class="bs" x="894.0" y="1152">arc, jauge</text></g>
+<g class="b ui" data-n="ani" tabindex="0"><rect x="166" y="1046" width="179" height="48" rx="6"/><text class="bt" x="255.5" y="1067">DigitRoll, Blinker</text><text class="bs" x="255.5" y="1084">chiffres, clignotements</text></g>
+<g class="b ui" data-n="bac" tabindex="0"><rect x="384" y="1114" width="130" height="48" rx="6"/><text class="bt" x="449.0" y="1135">BacklightFade</text><text class="bs" x="449.0" y="1152">fondus</text></g>
+<g class="b ui" data-n="dis" tabindex="0"><rect x="641" y="1228" width="199" height="64" rx="6"/><text class="bt" x="740.5" y="1249">Display</text><text class="bs" x="740.5" y="1266">DisplayText, DisplayArc,</text><text class="bs" x="740.5" y="1282">DisplayGraph, DisplayIcons</text></g>
+<g class="b ui" data-n="drv" tabindex="0"><rect x="718.3333333333334" y="1348" width="152" height="48" rx="6"/><text class="bt" x="794.3" y="1369">Screen</text><text class="bs" x="794.3" y="1386">sorties SPI rapides</text></g>
+<g class="b app ref" data-n="app" tabindex="0"><rect x="1089" y="886" width="130" height="48" rx="6"/><text class="bt" x="1154.0" y="907">CoffeeMachine</text><text class="bs" x="1154.0" y="924">planche 1</text></g>
+<g class="b ctl ref" data-n="mc" tabindex="0"><rect x="1245" y="886" width="138" height="48" rx="6"/><text class="bt" x="1314.0" y="907">MachineControl</text><text class="bs" x="1314.0" y="924">planche 1</text></g>
+<g class="b hw ref" data-n="enc" tabindex="0"><rect x="382" y="10" width="94" height="48" rx="6"/><text class="bt" x="429.0" y="31">CJMCU111</text><text class="bs" x="429.0" y="48">planche 7</text></g>
+<g class="b hw ref" data-n="but" tabindex="0"><rect x="515" y="10" width="130" height="48" rx="6"/><text class="bt" x="580.0" y="31">PushButton ×2</text><text class="bs" x="580.0" y="48">planche 7</text></g>
+<g class="b hw ref" data-n="ste" tabindex="0"><rect x="242" y="10" width="114" height="48" rx="6"/><text class="bt" x="299.0" y="31">SteamSwitch</text><text class="bs" x="299.0" y="48">planche 7</text></g>
+<g class="b mat" data-n="lcd" tabindex="0"><rect x="672" y="1503" width="105" height="48" rx="6"/><text class="bt" x="724.5" y="1524">Écran rond</text><text class="bs" x="724.5" y="1541">GC9A01</text></g>
+<text class="gt" x="162" y="191">user/ui</text>
+<text class="gt" x="162" y="910">user/display</text>
+<g data-a="app" data-b="ui"><text class="l" x="1042.0" y="458.5" text-anchor="middle">étapes, gestes de la console</text></g>
+<g data-a="ui" data-b="app"><text class="l" x="1054.5" y="812.5" text-anchor="middle">état de l’interface</text></g>
+<g data-a="ui" data-b="mc"><text class="l" x="1228.5" y="812.5" text-anchor="middle">MachineRequests</text></g>
+<g data-a="mc" data-b="ui"><text class="l" x="1400.5" y="458.5" text-anchor="middle">MachineSnapshot</text></g>
+<g data-a="enc" data-b="inp"><text class="l" x="374.0" y="104.5" text-anchor="middle">crans, appuis</text></g>
+<g data-a="but" data-b="inp"><text class="l" x="510.0" y="104.5" text-anchor="middle">départ, sélection</text></g>
+<g data-a="ste" data-b="inp"><text class="l" x="270.5" y="104.5" text-anchor="middle">vapeur</text></g>
+<g data-a="inp" data-b="ui"><text class="l" x="508.5" y="289.5" text-anchor="middle">UserEvent</text></g>
+<g data-a="ui" data-b="inp"><text class="l" x="356.5" y="289.5" text-anchor="middle">état, mode réglage</text></g>
+<g data-a="ui" data-b="ed"><text class="l" x="669.6" y="495.5" text-anchor="middle">édition</text></g>
+<g data-a="ui" data-b="pan"><text class="l" x="486.1" y="443.5" text-anchor="middle">sélection, modes</text></g>
+<g data-a="pan" data-b="ed"><text class="l" x="587.1" y="547.5" text-anchor="middle">modifie, lit</text></g>
+<g data-a="pan" data-b="scr"><text class="l" x="408.5" y="812.5" text-anchor="middle">ce qui a changé</text></g>
+<g data-a="ui" data-b="fee"><text class="l" x="377.1" y="547.5" text-anchor="middle">snapshot</text></g>
+<g data-a="ed" data-b="fee"><text class="l" x="460.1" y="651.5" text-anchor="middle">brouillon</text></g>
+<g data-a="inp" data-b="fee"><text class="l" x="214.0" y="495.5" text-anchor="middle">mode réglage</text></g>
+<g data-a="fee" data-b="scr"><text class="l" x="239.0" y="812.5" text-anchor="middle">valeurs, courbe, alertes</text></g>
+<g data-a="ui" data-b="scr"><text class="l" x="707.0" y="812.5" text-anchor="middle">dessin, pages</text></g>
+<g data-a="scr" data-b="ui"><text class="l" x="69.5" y="812.5" text-anchor="middle">page, animation</text></g>
+<g data-a="ed" data-b="scr"><text class="l" x="522.0" y="812.5" text-anchor="middle">DraftView</text></g>
+<g data-a="ed" data-b="pro"><text class="l" x="926.0" y="812.5" text-anchor="middle">DraftView</text></g>
+<g data-a="scr" data-b="gra"><text class="l" x="713.0" y="1074.5" text-anchor="middle">courbe</text></g>
+<g data-a="scr" data-b="rin"><text class="l" x="847.5" y="1074.5" text-anchor="middle">progression</text></g>
+<g data-a="scr" data-b="dis"><text class="l" x="589.5" y="1142.5" text-anchor="middle">textes, icônes</text></g>
+<g data-a="pro" data-b="dis"><text class="l" x="1012.5" y="1142.5" text-anchor="middle">dessine</text></g>
+<g data-a="gra" data-b="dis"><text class="l" x="709.0" y="1194.5" text-anchor="middle">dessine</text></g>
+<g data-a="rin" data-b="dis"><text class="l" x="862.5" y="1194.5" text-anchor="middle">dessine</text></g>
+<g data-a="bac" data-b="dis"><text class="l" x="406.5" y="1194.5" text-anchor="middle">luminosité</text></g>
+<g data-a="dis" data-b="drv"><text class="l" x="822.8" y="1324.5" text-anchor="middle">pixels</text></g>
+<g data-a="drv" data-b="lcd"><text class="l" x="760.5" y="1465.5" text-anchor="middle">SPI</text></g>
+<g data-a="dis" data-b="lcd"><text class="l" x="648.5" y="1465.5" text-anchor="middle">rétroéclairage</text></g>
+<defs><marker id="ar-ui" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 1 10 5 0 9z"/></marker></defs></svg></div>
+<h3>6. La console</h3>
+<p>La ligne USB est la seule entrée distante. Poids et batterie passent par CoffeeMachine, qui les donne au contrôle.</p>
+<div class="scroll"><svg class="detail" style="width:1820px" viewBox="0 0 1820 1216" role="img" aria-label="6. La console">
+<rect class="g con" x="610" y="167" width="415.3333333333333" height="336" rx="10"/><rect class="g hw" x="584" y="952" width="497" height="108" rx="10"/><polyline class="e" data-a="host" data-b="sc" points="1745,1158 1745,124 916,124 916.1,162 916.1,209" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="co" data-b="host" points="970.5,1042 971,1065 971,1140 1680,1140 1680,1158" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="sc" data-b="app" points="795.6,257 795.6,267 628,267 628,524 486,524 486,616 467,616 467,634" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="app" data-b="cc" points="435,634 435,616 288,616 288,146 681,146 681.4,162 681.4,333" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="sc" data-b="cc" points="850.4,257 850.4,303 723.8,303 723.8,333" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="cc" data-b="rs" points="815.7,381 815.7,391 893.8,391 893.8,437" marker-end="url(#ar-console)" marker-start="url(#ar-console)"/>
+<polyline class="e" data-a="cc" data-b="app" points="674.3,381 674,508 674,535 500,535 500,634" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="app" data-b="ui" points="454,682 454,757 430,757 430,784" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="ui" data-b="app" points="474,784 474,698 480,698 480,682" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="app" data-b="mc" points="506,682 506,709 1009,709 1009,784" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="cc" data-b="mc" points="745,381 745,557 1025,557 1025,698 1026,698 1026,768 1043,768 1043,784" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="mc" data-b="cc" points="1078,784 1078,757 1042,757 1042,146 981,146 980.9,162 980.9,323 808.6,323 808.6,333" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="enc" data-b="cc" points="1002,58 1002,74 970,74 969.9,162 969.9,313 766.2,313 766.2,333" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="cc" data-b="boo" points="709.7,381 710,508 710,568 825,568 825,634" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="boo" data-b="co" points="825,682 825,698 795,698 795,757 947,757 947.4,947 947.4,994" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="fla" data-b="per" points="314,832 314,848 544,848 544,920 694,920 694,994" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="txt" data-b="sc" points="872,58 872.3,162 872.3,209" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="per" data-b="sc" points="671,1042 671,1081 116,1081 116,135 785,135 784.7,162 784.7,209" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="mem" data-b="sc" points="809,1042 809,1092 102,1092 102,124 829,124 828.5,162 828.5,209" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="app" data-b="per" points="428,682 428,698 240,698 240,931 648,931 648,994" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="sc" data-b="co" points="905.1,257 905.1,267 1006.3,267 1006,508 1006,524 1497,524 1497,931 1040,931 1039.9,947 1039.9,994" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="cc" data-b="co" points="780.3,381 780,508 780,546 1263,546 1263,616 1128,616 1128,909 994,909 993.6,947 993.6,994" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="rs" data-b="co" points="893.8,485 894,508 894,535 1286,535 1286,920 1017,920 1016.8,947 1016.8,994" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="mc" data-b="co" points="1043,832 1043,848 1086,848 1086,898 971,898 970.5,947 970.5,994" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="liv" data-b="co" points="780,832 780,898 924,898 924.3,947 924.3,994" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="sch" data-b="co" points="620,832 620,909 901,909 901.1,947 901.1,994" marker-end="url(#ar-console)"/>
+<g class="b con" data-n="sc" tabindex="0"><rect x="740.9" y="209" width="219" height="48" rx="6"/><text class="bt" x="850.4" y="230">SerialConsole</text><text class="bs" x="850.4" y="247">lit les lettres et les lignes</text></g>
+<g class="b con" data-n="cc" tabindex="0"><rect x="639" y="333" width="212" height="48" rx="6"/><text class="bt" x="745.0" y="354">ConsoleCommands</text><text class="bs" x="745.0" y="371">répond : s c o g b p e h d l</text></g>
+<g class="b con" data-n="rs" tabindex="0"><rect x="791.3333333333333" y="437" width="205" height="48" rx="6"/><text class="bt" x="893.8" y="458">RemoteSettings</text><text class="bs" x="893.8" y="475">noms et bornes des réglages</text></g>
+<g class="b hw" data-n="co" tabindex="0"><rect x="878" y="994" width="185" height="48" rx="6"/><text class="bt" x="970.5" y="1015">ConsoleOut</text><text class="bs" x="970.5" y="1032">toutes les sorties texte</text></g>
+<g class="b hw" data-n="per" tabindex="0"><rect x="602" y="994" width="138" height="48" rx="6"/><text class="bt" x="671.0" y="1015">Perf</text><text class="bs" x="671.0" y="1032">durées des tâches</text></g>
+<g class="b hw" data-n="mem" tabindex="0"><rect x="760" y="994" width="98" height="48" rx="6"/><text class="bt" x="809.0" y="1015">MemoryUse</text><text class="bs" x="809.0" y="1032">pile et tas</text></g>
+<g class="b mat" data-n="host" tabindex="0"><rect x="1615" y="1158" width="195" height="48" rx="6"/><text class="bt" x="1712.5" y="1179">Pont, téléphone ou PC</text><text class="bs" x="1712.5" y="1196">un seul à la fois, en USB</text></g>
+<g class="b app ref" data-n="app" tabindex="0"><rect x="402" y="634" width="130" height="48" rx="6"/><text class="bt" x="467.0" y="655">CoffeeMachine</text><text class="bs" x="467.0" y="672">planche 1</text></g>
+<g class="b ui ref" data-n="ui" tabindex="0"><rect x="387" y="784" width="130" height="48" rx="6"/><text class="bt" x="452.0" y="805">UserInterface</text><text class="bs" x="452.0" y="822">planche 5</text></g>
+<g class="b ctl ref" data-n="mc" tabindex="0"><rect x="974" y="784" width="138" height="48" rx="6"/><text class="bt" x="1043.0" y="805">MachineControl</text><text class="bs" x="1043.0" y="822">planche 1</text></g>
+<g class="b sto ref" data-n="txt" tabindex="0"><rect x="815" y="10" width="114" height="48" rx="6"/><text class="bt" x="872.0" y="31">JournalText</text><text class="bs" x="872.0" y="48">planche 4</text></g>
+<g class="b sto ref" data-n="boo" tabindex="0"><rect x="778" y="634" width="94" height="48" rx="6"/><text class="bt" x="825.0" y="655">BootLog</text><text class="bs" x="825.0" y="672">planche 4</text></g>
+<g class="b sto ref" data-n="fla" tabindex="0"><rect x="267" y="784" width="94" height="48" rx="6"/><text class="bt" x="314.0" y="805">Flash</text><text class="bs" x="314.0" y="822">planche 4</text></g>
+<g class="b hw ref" data-n="enc" tabindex="0"><rect x="955" y="10" width="94" height="48" rx="6"/><text class="bt" x="1002.0" y="31">CJMCU111</text><text class="bs" x="1002.0" y="48">planche 7</text></g>
+<g class="b ctl ref" data-n="liv" tabindex="0"><rect x="723" y="784" width="114" height="48" rx="6"/><text class="bt" x="780.0" y="805">LiveSamples</text><text class="bs" x="780.0" y="822">planche 4</text></g>
+<g class="b sto ref" data-n="sch" tabindex="0"><rect x="543" y="784" width="154" height="48" rx="6"/><text class="bt" x="620.0" y="805">StorageScheduler</text><text class="bs" x="620.0" y="822">planche 4</text></g>
+<text class="gt" x="624" y="191">console</text>
+<text class="gt" x="598" y="976">hw/platform</text>
+<g data-a="host" data-b="sc"><text class="l" x="1626.5" y="737.5" text-anchor="middle">commandes, w poids, a batterie</text></g>
+<g data-a="co" data-b="host"><text class="l" x="931.0" y="1120.5" text-anchor="middle">texte USB</text></g>
+<g data-a="sc" data-b="app"><text class="l" x="393.5" y="596.5" text-anchor="middle">lignes, poids, batterie</text></g>
+<g data-a="app" data-b="cc"><text class="l" x="225.5" y="339.5" text-anchor="middle">ligne à traiter</text></g>
+<g data-a="sc" data-b="cc"><text class="l" x="770.4" y="289.5" text-anchor="middle">demandes b p e h d l</text></g>
+<g data-a="cc" data-b="rs"><text class="l" x="847.3" y="413.5" text-anchor="middle">lit, change</text></g>
+<g data-a="cc" data-b="app"><text class="l" x="619.5" y="596.5" text-anchor="middle">ConsoleHost : réglages, gestes</text></g>
+<g data-a="app" data-b="ui"><text class="l" x="354.0" y="737.5" text-anchor="middle">geste, réglages remplacés</text></g>
+<g data-a="ui" data-b="app"><text class="l" x="563.5" y="737.5" text-anchor="middle">état, brouillon validé</text></g>
+<g data-a="app" data-b="mc"><text class="l" x="909.0" y="737.5" text-anchor="middle">poids, batterie, réglages</text></g>
+<g data-a="cc" data-b="mc"><text class="l" x="962.5" y="662.5" text-anchor="middle">ConsoleRequests</text></g>
+<g data-a="mc" data-b="cc"><text class="l" x="1146.5" y="596.5" text-anchor="middle">snapshot, réglages, appris</text></g>
+<g data-a="enc" data-b="cc"><text class="l" x="1029.5" y="104.5" text-anchor="middle">diagnostic (e)</text></g>
+<g data-a="cc" data-b="boo"><text class="l" x="785.0" y="596.5" text-anchor="middle">demande p</text></g>
+<g data-a="boo" data-b="co"><text class="l" x="903.5" y="812.5" text-anchor="middle">démarrages</text></g>
+<g data-a="fla" data-b="per"><text class="l" x="466.5" y="878.5" text-anchor="middle">durée des écritures</text></g>
+<g data-a="txt" data-b="sc"><text class="l" x="824.5" y="104.5" text-anchor="middle">journal (j)</text></g>
+<g data-a="per" data-b="sc"><text class="l" x="160.5" y="737.5" text-anchor="middle">durées (p)</text></g>
+<g data-a="mem" data-b="sc"><text class="l" x="54.5" y="737.5" text-anchor="middle">mémoire (p)</text></g>
+<g data-a="app" data-b="per"><text class="l" x="185.0" y="812.5" text-anchor="middle">temps mesurés</text></g>
+<g data-a="sc" data-b="co"><text class="l" x="1397.0" y="737.5" text-anchor="middle">journal, version, mesures</text></g>
+<g data-a="cc" data-b="co"><text class="l" x="1092.0" y="737.5" text-anchor="middle">réponses</text></g>
+<g data-a="rs" data-b="co"><text class="l" x="1212.5" y="737.5" text-anchor="middle">liste des réglages</text></g>
+<g data-a="mc" data-b="co"><text class="l" x="1023.5" y="878.5" text-anchor="middle">TARE, HELD FLOW</text></g>
+<g data-a="liv" data-b="co"><text class="l" x="744.0" y="878.5" text-anchor="middle">lignes S</text></g>
+<g data-a="sch" data-b="co"><text class="l" x="587.5" y="878.5" text-anchor="middle">NEWSHOT</text></g>
+<defs><marker id="ar-console" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 1 10 5 0 9z"/></marker></defs></svg></div>
+<h3>7. Les pilotes et le matériel</h3>
+<p>Interruptions, convertisseur analogique et bus I2C dépendent de la carte : ils sont dans hw/platform, à réécrire pour l’ESP32.</p>
+<div class="scroll"><svg class="detail" style="width:2114px" viewBox="0 0 2114 733" role="img" aria-label="7. Les pilotes et le matériel">
+<rect class="g hw" x="49" y="418" width="1477" height="128" rx="10"/><rect class="g hw" x="899" y="156" width="504" height="128" rx="10"/><polyline class="e" data-a="henc" data-b="pin" points="867,58 867,124 970,124 969.7,151 969.7,198" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="pin" data-b="enc" points="969.7,246 970,289 970,305 452,305 452,375 422,375 421.7,413 421.7,460" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="henc" data-b="enc" points="821,58 821,74 388,74 388,375 390,375 390.3,413 390.3,460" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="enc" data-b="inp" points="406,508 406,637 306,637 306,675" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="hbut" data-b="but" points="64,284 64,375 136,375 136,460" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="but" data-b="inp" points="136,508 136,637 257,637 257,675" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="hste" data-b="ste" points="226,284 226,375 282,375 282,460" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="ste" data-b="inp" points="282,508 282,675" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="hflo" data-b="pin" points="1022,58 1022.3,151 1022.3,198" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="pin" data-b="flo" points="1022.3,246 1022.3,256 1191,256 1191,327 1083,327 1083,460" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="flo" data-b="fv" points="1127,508 1127,518 1251.7,518 1252,551 1252,589 2052,589 2052,675" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="flo" data-b="mc" points="1083,508 1083,675" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="mc" data-b="flo" points="1123,675 1123,648 1938,648 1938,375 1127,375 1127,460" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="hpre" data-b="adc" points="1191,58 1191,74 1181,74 1181,198" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="adc" data-b="pre" points="1181,246 1181,316 930,316 929.5,413 929.5,460" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="pre" data-b="mc" points="929.5,508 930,551 930,637 1063,637 1063,675" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="htem" data-b="tem" points="816,284 816,316 739,316 739,460" marker-end="url(#ar-hardware)" marker-start="url(#ar-hardware)"/>
+<polyline class="e" data-a="tem" data-b="mc" points="739,508 739,648 1044,648 1044,675" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="mc" data-b="dim" points="1142,675 1142,659 1952,659 1952,386 1436,386 1435.5,413 1435.5,460" marker-end="url(#ar-hardware)" marker-start="url(#ar-hardware)"/>
+<polyline class="e" data-a="dim" data-b="i2c" points="1435.5,508 1436,551 1436,567 1542,567 1542,397 1541,397 1541,124 1320,124 1319.7,151 1319.7,198" marker-end="url(#ar-hardware)" marker-start="url(#ar-hardware)"/>
+<polyline class="e" data-a="wat" data-b="mc" points="1241.7,508 1242,551 1242,637 1103,637 1103,675" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="wat" data-b="i2c" points="1292.3,508 1292,551 1292,578 1555,578 1555,135 1352,135 1352.3,151 1352.3,198" marker-end="url(#ar-hardware)" marker-start="url(#ar-hardware)"/>
+<polyline class="e" data-a="i2c" data-b="hdim" points="1352.3,246 1352,289 1352,305 1828,305 1828,418" marker-end="url(#ar-hardware)" marker-start="url(#ar-hardware)"/>
+<polyline class="e" data-a="i2c" data-b="hwat" points="1319.7,246 1320,289 1320,316 1660,316 1660,418" marker-end="url(#ar-hardware)" marker-start="url(#ar-hardware)"/>
+<polyline class="e" data-a="act" data-b="out" points="664,284 664,375 583,375 583,460" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="hea" data-b="out" points="492,284 492,316 528,316 528,460" marker-end="url(#ar-hardware)"/>
+<polyline class="e" data-a="out" data-b="hout" points="555.5,508 556,551 556,675" marker-end="url(#ar-hardware)"/>
+<g class="b hw" data-n="enc" tabindex="0"><rect x="359" y="460" width="94" height="48" rx="6"/><text class="bt" x="406.0" y="481">CJMCU111</text><text class="bs" x="406.0" y="498">encodeur</text></g>
+<g class="b hw" data-n="but" tabindex="0"><rect x="67" y="460" width="138" height="48" rx="6"/><text class="bt" x="136.0" y="481">PushButton ×2</text><text class="bs" x="136.0" y="498">départ, sélection</text></g>
+<g class="b hw" data-n="ste" tabindex="0"><rect x="225" y="460" width="114" height="48" rx="6"/><text class="bt" x="282.0" y="481">SteamSwitch</text><text class="bs" x="282.0" y="498">antirebond</text></g>
+<g class="b hw" data-n="flo" tabindex="0"><rect x="1039" y="460" width="132" height="48" rx="6"/><text class="bt" x="1105.0" y="481">FlowSensor</text><text class="bs" x="1105.0" y="498">FlowInCorrection</text></g>
+<g class="b hw" data-n="pre" tabindex="0"><rect x="840" y="460" width="179" height="48" rx="6"/><text class="bt" x="929.5" y="481">PressureSensor</text><text class="bs" x="929.5" y="498">PressureFilter (Kalman)</text></g>
+<g class="b hw" data-n="tem" tabindex="0"><rect x="658" y="460" width="162" height="48" rx="6"/><text class="bt" x="739.0" y="481">TemperatureSensor</text><text class="bs" x="739.0" y="498">MAX31865</text></g>
+<g class="b hw" data-n="dim" tabindex="0"><rect x="1363" y="460" width="145" height="48" rx="6"/><text class="bt" x="1435.5" y="481">PumpDimmer</text><text class="bs" x="1435.5" y="498">niveau de la pompe</text></g>
+<g class="b hw" data-n="wat" tabindex="0"><rect x="1191" y="460" width="152" height="48" rx="6"/><text class="bt" x="1267.0" y="481">WaterLevel</text><text class="bs" x="1267.0" y="498">niveau du réservoir</text></g>
+<g class="b hw" data-n="out" tabindex="0"><rect x="473" y="460" width="165" height="48" rx="6"/><text class="bt" x="555.5" y="481">DigitalOutput ×3</text><text class="bs" x="555.5" y="498">chauffe, pompe, vanne</text></g>
+<g class="b hw" data-n="pin" tabindex="0"><rect x="917" y="198" width="158" height="48" rx="6"/><text class="bt" x="996.0" y="219">PinInterrupts</text><text class="bs" x="996.0" y="236">impulsions, encodeur</text></g>
+<g class="b hw" data-n="adc" tabindex="0"><rect x="1095" y="198" width="172" height="48" rx="6"/><text class="bt" x="1181.0" y="219">PressureAdc</text><text class="bs" x="1181.0" y="236">timer et convertisseur</text></g>
+<g class="b hw" data-n="i2c" tabindex="0"><rect x="1287" y="198" width="98" height="48" rx="6"/><text class="bt" x="1336.0" y="219">I2cBus</text><text class="bs" x="1336.0" y="236">bus partagé</text></g>
+<g class="b ui ref" data-n="inp" tabindex="0"><rect x="233" y="675" width="97" height="48" rx="6"/><text class="bt" x="281.5" y="696">UserInput</text><text class="bs" x="281.5" y="713">planche 5</text></g>
+<g class="b ctl ref" data-n="mc" tabindex="0"><rect x="1024" y="675" width="138" height="48" rx="6"/><text class="bt" x="1093.0" y="696">MachineControl</text><text class="bs" x="1093.0" y="713">planche 1</text></g>
+<g class="b ctl ref" data-n="fv" tabindex="0"><rect x="1999" y="675" width="105" height="48" rx="6"/><text class="bt" x="2051.5" y="696">FlowVolume</text><text class="bs" x="2051.5" y="713">planche 3</text></g>
+<g class="b ctl ref" data-n="act" tabindex="0"><rect x="595" y="236" width="138" height="48" rx="6"/><text class="bt" x="664.0" y="257">PumpController</text><text class="bs" x="664.0" y="274">planche 2</text></g>
+<g class="b ctl ref" data-n="hea" tabindex="0"><rect x="415" y="236" width="154" height="48" rx="6"/><text class="bt" x="492.0" y="257">HeaterController</text><text class="bs" x="492.0" y="274">planche 2</text></g>
+<g class="b mat" data-n="henc" tabindex="0"><rect x="775" y="10" width="138" height="48" rx="6"/><text class="bt" x="844.0" y="31">Encodeur</text><text class="bs" x="844.0" y="48">rotation et appui</text></g>
+<g class="b mat" data-n="hbut" tabindex="0"><rect x="17" y="252" width="94" height="32" rx="6"/><text class="bt" x="64.0" y="273">Boutons</text></g>
+<g class="b mat" data-n="hste" tabindex="0"><rect x="137" y="252" width="178" height="32" rx="6"/><text class="bt" x="226.0" y="273">Interrupteur vapeur</text></g>
+<g class="b mat" data-n="hflo" tabindex="0"><rect x="939" y="10" width="165" height="48" rx="6"/><text class="bt" x="1021.5" y="31">Débitmètres</text><text class="bs" x="1021.5" y="48">In (pompe), Out (OPV)</text></g>
+<g class="b mat" data-n="hpre" tabindex="0"><rect x="1130" y="10" width="122" height="48" rx="6"/><text class="bt" x="1191.0" y="31">Transducteur</text><text class="bs" x="1191.0" y="48">0 à 12 bar</text></g>
+<g class="b mat" data-n="htem" tabindex="0"><rect x="759" y="236" width="114" height="48" rx="6"/><text class="bt" x="816.0" y="257">Sonde PT100</text><text class="bs" x="816.0" y="274">MAX31865</text></g>
+<g class="b mat" data-n="hdim" tabindex="0"><rect x="1775" y="418" width="105" height="48" rx="6"/><text class="bt" x="1827.5" y="439">Dimmer</text><text class="bs" x="1827.5" y="456">adresse 0x50</text></g>
+<g class="b mat" data-n="hwat" tabindex="0"><rect x="1571" y="418" width="178" height="48" rx="6"/><text class="bt" x="1660.0" y="439">Capteur à ultrasons</text><text class="bs" x="1660.0" y="456">adresse 0x57</text></g>
+<g class="b mat" data-n="hout" tabindex="0"><rect x="473" y="675" width="165" height="48" rx="6"/><text class="bt" x="555.5" y="696">Relais et SSR</text><text class="bs" x="555.5" y="713">chauffe, pompe, vanne</text></g>
+<text class="gt" x="63" y="442">hw/drivers</text>
+<text class="gt" x="913" y="180">hw/platform</text>
+<g data-a="henc" data-b="pin"><text class="l" x="838.5" y="104.5" text-anchor="middle">GA, GB</text></g>
+<g data-a="pin" data-b="enc"><text class="l" x="427.0" y="355.5" text-anchor="middle">crans</text></g>
+<g data-a="henc" data-b="enc"><text class="l" x="363.0" y="224.5" text-anchor="middle">appui</text></g>
+<g data-a="enc" data-b="inp"><text class="l" x="351.0" y="617.5" text-anchor="middle">crans, appuis</text></g>
+<g data-a="hbut" data-b="but"><text class="l" x="35.5" y="355.5" text-anchor="middle">broche</text></g>
+<g data-a="but" data-b="inp"><text class="l" x="107.5" y="617.5" text-anchor="middle">appuis</text></g>
+<g data-a="hste" data-b="ste"><text class="l" x="197.5" y="355.5" text-anchor="middle">broche</text></g>
+<g data-a="ste" data-b="inp"><text class="l" x="227.0" y="617.5" text-anchor="middle">ouvert, fermé</text></g>
+<g data-a="hflo" data-b="pin"><text class="l" x="978.5" y="104.5" text-anchor="middle">impulsions</text></g>
+<g data-a="pin" data-b="flo"><text class="l" x="1013.0" y="355.5" text-anchor="middle">impulsions datées</text></g>
+<g data-a="flo" data-b="fv"><text class="l" x="2008.5" y="617.5" text-anchor="middle">ml In, Out</text></g>
+<g data-a="flo" data-b="mc"><text class="l" x="1039.5" y="617.5" text-anchor="middle">ml In, Out</text></g>
+<g data-a="mc" data-b="flo"><text class="l" x="1920.5" y="486.5" text-anchor="middle">bar</text></g>
+<g data-a="hpre" data-b="adc"><text class="l" x="1133.5" y="104.5" text-anchor="middle">0,5 à 4,5 V</text></g>
+<g data-a="adc" data-b="pre"><text class="l" x="894.0" y="355.5" text-anchor="middle">moyennes</text></g>
+<g data-a="pre" data-b="mc"><text class="l" x="912.5" y="617.5" text-anchor="middle">bar</text></g>
+<g data-a="htem" data-b="tem"><text class="l" x="721.5" y="355.5" text-anchor="middle">SPI</text></g>
+<g data-a="tem" data-b="mc"><text class="l" x="725.5" y="617.5" text-anchor="middle">°C</text></g>
+<g data-a="mc" data-b="dim"><text class="l" x="1989.0" y="486.5" text-anchor="middle">niveau %</text></g>
+<g data-a="wat" data-b="mc"><text class="l" x="1217.0" y="617.5" text-anchor="middle">eau %</text></g>
+<g data-a="i2c" data-b="hdim"><text class="l" x="1810.5" y="355.5" text-anchor="middle">I2C</text></g>
+<g data-a="i2c" data-b="hwat"><text class="l" x="1642.5" y="355.5" text-anchor="middle">I2C</text></g>
+<g data-a="act" data-b="out"><text class="l" x="620.5" y="355.5" text-anchor="middle">SSR, vanne</text></g>
+<g data-a="hea" data-b="out"><text class="l" x="495.5" y="355.5" text-anchor="middle">chauffe</text></g>
+<g data-a="out" data-b="hout"><text class="l" x="523.5" y="617.5" text-anchor="middle">broches</text></g>
+<defs><marker id="ar-hardware" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 1 10 5 0 9z"/></marker></defs></svg></div>
+<h3>8. Le pont ESP32</h3>
+<p>La réception USB, la balance, les poids, la mise à jour du R4 et la surveillance ont leur tâche. Le serveur web et le reste tournent dans loop().</p>
+<div class="scroll"><svg class="detail" style="width:1980px" viewBox="0 0 1980 931" role="img" aria-label="8. Le pont ESP32">
+<rect class="g br" x="10" y="147" width="1959.9833333333333" height="774" rx="10"/><polyline class="e" data-a="r4" data-b="usb" points="831,58 830.8,142 830.8,437" marker-end="url(#ar-bridge)" marker-start="url(#ar-bridge)"/>
+<polyline class="e" data-a="usb" data-b="rx" points="875.6,437 875.6,417 1332.8,417 1332.8,247 1797.7,247 1797.7,237" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="wr" data-b="usb" points="766.7,855 766.7,495 801,495 801,485" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="rx" data-b="fc" points="1883.7,237 1883.7,277 1826.3,277 1826.3,323" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="rx" data-b="ring" points="1855,237 1855,267 1632.3,267 1632.3,323" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="rx" data-b="st" points="1912.3,237 1912.3,825 1497,825 1497,855" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="rx" data-b="jr" points="1826.3,237 1826.3,257 1404.8,257 1404.8,437" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="sca" data-b="dot" points="366,58 366,124 431,124 431.4,142 431.4,437" marker-end="url(#ar-bridge)" marker-start="url(#ar-bridge)"/>
+<polyline class="e" data-a="st" data-b="dot" points="1434.5,855 1434.5,825 281,825 281,505 416.2,505 416.2,485" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="dot" data-b="wt" points="385.8,485 385.8,495 149,495 149,723" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="wt" data-b="wr" points="149,771 149,845 711.7,845 711.7,855" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="ut" data-b="usb" points="676.4,371 676.4,417 786.1,417 786.1,437" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="ut" data-b="wr" points="650.2,371 650.2,381 544.4,381 544.4,835 739.2,835 739.2,855" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="web" data-b="wr" points="1404.1,779 1404.1,845 821.7,845 821.7,855" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="ring" data-b="web" points="1664.3,371 1664.3,675 1477,675 1477,715" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="jr" data-b="wr" points="1366.3,485 1366.3,495 1201.3,495 1201.3,835 794.2,835 794.2,855" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="ring" data-b="jr" points="1600.3,371 1600.3,417 1443.3,417 1443.3,437" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="jr" data-b="web" points="1404.8,485 1404.8,505 1212.3,505 1212.3,665 1426.5,665 1426.5,715" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="jr" data-b="fs" points="1443.3,485 1443.3,571" marker-end="url(#ar-bridge)" marker-start="url(#ar-bridge)"/>
+<polyline class="e" data-a="fc" data-b="fs" points="1826.3,371 1826.3,551 1525.3,551 1525.3,571" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="fs" data-b="web" points="1443.3,619 1443.3,715" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="web" data-b="fs" points="1460.1,715 1460.1,665 1525.3,665 1525.3,619" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="web" data-b="ut" points="1392.9,715 1392.9,685 702.7,685 702.7,371" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="web" data-b="st" points="1465.7,779 1465.7,855" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="dot" data-b="web" points="446.6,485 446.6,515 383,515 383,705 1359.2,705 1359.2,715" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="log" data-b="web" points="1013.4,619 1013.4,675 1409.7,675 1409.7,715" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="page" data-b="web" points="1751.3,619 1751.3,685 1493.8,685 1493.8,715" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="nav" data-b="web" points="517,58 517.4,142 517.4,695 1376,695 1376,715" marker-end="url(#ar-bridge)" marker-start="url(#ar-bridge)"/>
+<polyline class="e" data-a="lw" data-b="log" points="1190.3,485 1190.3,551 1041.6,551 1041.6,571" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="dot" data-b="log" points="477,485 477,561 985.2,561 985.2,571" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="ntp" data-b="jr" points="1340,58 1340,124 1224,124 1223.8,142 1223.8,427 1366.3,427 1366.3,437" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="wifi" data-b="log" points="1022.8,485 1022.8,571" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="usb" data-b="log" points="860.7,485 860.7,551 1004,551 1004,571" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="pc" data-b="ota" points="1138,58 1137.8,142 1137.8,189" marker-end="url(#ar-bridge)"/>
+<polyline class="e" data-a="pc" data-b="web" points="1198,58 1198,74 1951,74 1951,142 1951,695 1510.6,695 1510.6,715" marker-end="url(#ar-bridge)"/>
+<g class="b br" data-n="usb" tabindex="0"><rect x="741.3166666666668" y="437" width="179" height="48" rx="6"/><text class="bt" x="830.8" y="458">UsbCdcHost</text><text class="bs" x="830.8" y="475">hôte USB, CdcDescriptor</text></g>
+<g class="b br" data-n="rx" tabindex="0"><rect x="1768.9833333333333" y="189" width="172" height="48" rx="6"/><text class="bt" x="1855.0" y="210">onR4Data</text><text class="bs" x="1855.0" y="227">SampleSplit, tâche USB</text></g>
+<g class="b br" data-n="wr" tabindex="0"><rect x="684.1500000000001" y="855" width="165" height="48" rx="6"/><text class="bt" x="766.7" y="876">writeToR4</text><text class="bs" x="766.7" y="893">un écrivain à la fois</text></g>
+<g class="b br" data-n="dot" tabindex="0"><rect x="355.4000000000001" y="437" width="152" height="48" rx="6"/><text class="bt" x="431.4" y="458">TimemoreDot</text><text class="bs" x="431.4" y="475">TimemoreDotProtocol</text></g>
+<g class="b br" data-n="st" tabindex="0"><rect x="1403.240909090909" y="855" width="125" height="48" rx="6"/><text class="bt" x="1465.7" y="876">scaleTask</text><text class="bs" x="1465.7" y="893">connexion, tare</text></g>
+<g class="b br" data-n="wt" tabindex="0"><rect x="86.5" y="723" width="125" height="48" rx="6"/><text class="bt" x="149.0" y="744">weightTask</text><text class="bs" x="149.0" y="761">poids, batterie</text></g>
+<g class="b br" data-n="ut" tabindex="0"><rect x="623.9000000000001" y="323" width="105" height="48" rx="6"/><text class="bt" x="676.4" y="344">updateTask</text><text class="bs" x="676.4" y="361">DfuProtocol</text></g>
+<g class="b br" data-n="ring" tabindex="0"><rect x="1536.3166666666666" y="323" width="192" height="48" rx="6"/><text class="bt" x="1632.3" y="344">Texte du R4</text><text class="bs" x="1632.3" y="361">console, réponse, version</text></g>
+<g class="b br" data-n="fc" tabindex="0"><rect x="1750.3166666666666" y="323" width="152" height="48" rx="6"/><text class="bt" x="1826.3" y="344">FastCurve</text><text class="bs" x="1826.3" y="361">échantillons 100 ms</text></g>
+<g class="b br" data-n="jr" tabindex="0"><rect x="1327.8166666666666" y="437" width="154" height="48" rx="6"/><text class="bt" x="1404.8" y="458">Copie du journal</text><text class="bs" x="1404.8" y="475">JournalReads</text></g>
+<g class="b br" data-n="web" tabindex="0"><rect x="1342.4075757575758" y="715" width="185" height="64" rx="6"/><text class="bt" x="1434.9" y="736">PieceWebServer</text><text class="bs" x="1434.9" y="753">HostName, ActionRequest,</text><text class="bs" x="1434.9" y="769">CommandKind, ListAnswer</text></g>
+<g class="b br" data-n="fs" tabindex="0"><rect x="1361.3166666666666" y="571" width="246" height="48" rx="6"/><text class="bt" x="1484.3" y="592">LittleFS</text><text class="bs" x="1484.3" y="609">FastFiles, journal, image R4, APK</text></g>
+<g class="b br" data-n="log" tabindex="0"><rect x="966.4166666666667" y="571" width="94" height="48" rx="6"/><text class="bt" x="1013.4" y="592">EventLog</text><text class="bs" x="1013.4" y="609">événements</text></g>
+<g class="b br" data-n="lw" tabindex="0"><rect x="1125.3166666666666" y="437" width="130" height="48" rx="6"/><text class="bt" x="1190.3" y="458">loopWatchTask</text><text class="bs" x="1190.3" y="475">LoopWatch</text></g>
+<g class="b br" data-n="wifi" tabindex="0"><rect x="940.3166666666667" y="437" width="165" height="48" rx="6"/><text class="bt" x="1022.8" y="458">keepWifi</text><text class="bs" x="1022.8" y="475">réseau, point d’accès</text></g>
+<g class="b br" data-n="ota" tabindex="0"><rect x="1061.8166666666666" y="189" width="152" height="48" rx="6"/><text class="bt" x="1137.8" y="210">ArduinoOTA</text><text class="bs" x="1137.8" y="227">mise à jour du pont</text></g>
+<g class="b br" data-n="page" tabindex="0"><rect x="1675.3166666666666" y="571" width="152" height="48" rx="6"/><text class="bt" x="1751.3" y="592">page.h</text><text class="bs" x="1751.3" y="609">journal_viewer.html</text></g>
+<g class="b mat" data-n="r4" tabindex="0"><rect x="784" y="10" width="94" height="48" rx="6"/><text class="bt" x="831.0" y="31">Nano R4</text><text class="bs" x="831.0" y="48">USB</text></g>
+<g class="b mat" data-n="sca" tabindex="0"><rect x="313" y="10" width="105" height="48" rx="6"/><text class="bt" x="365.5" y="31">Balance</text><text class="bs" x="365.5" y="48">Timemore Dot</text></g>
+<g class="b mat" data-n="ntp" tabindex="0"><rect x="1283" y="10" width="114" height="48" rx="6"/><text class="bt" x="1340.0" y="31">Serveur NTP</text><text class="bs" x="1340.0" y="48">heure</text></g>
+<g class="b br ref" data-n="nav" tabindex="0"><rect x="444" y="10" width="146" height="48" rx="6"/><text class="bt" x="517.0" y="31">Navigateur, app</text><text class="bs" x="517.0" y="48">planche 9</text></g>
+<g class="b mat" data-n="pc" tabindex="0"><rect x="1079" y="10" width="178" height="48" rx="6"/><text class="bt" x="1168.0" y="31">PC de développement</text><text class="bs" x="1168.0" y="48">tools/check.sh</text></g>
+<text class="gt" x="24" y="171">bridge/, XIAO ESP32-S3 Plus</text>
+<g data-a="r4" data-b="usb"><text class="l" x="795.0" y="104.5" text-anchor="middle">CDC, DFU</text></g>
+<g data-a="usb" data-b="rx"><text class="l" x="1282.8" y="351.5" text-anchor="middle">octets reçus</text></g>
+<g data-a="wr" data-b="usb"><text class="l" x="739.2" y="651.5" text-anchor="middle">lignes</text></g>
+<g data-a="rx" data-b="fc"><text class="l" x="1791.3" y="299.5" text-anchor="middle">lignes S</text></g>
+<g data-a="rx" data-b="ring"><text class="l" x="1608.3" y="299.5" text-anchor="middle">texte</text></g>
+<g data-a="rx" data-b="st"><text class="l" x="1892.3" y="537.5" text-anchor="middle">TARE</text></g>
+<g data-a="rx" data-b="jr"><text class="l" x="1373.3" y="351.5" text-anchor="middle">NEWSHOT</text></g>
+<g data-a="sca" data-b="dot"><text class="l" x="326.0" y="104.5" text-anchor="middle">Bluetooth</text></g>
+<g data-a="st" data-b="dot"><text class="l" x="219.5" y="651.5" text-anchor="middle">connexion, tare</text></g>
+<g data-a="dot" data-b="wt"><text class="l" x="87.5" y="599.5" text-anchor="middle">poids, batterie</text></g>
+<g data-a="wt" data-b="wr"><text class="l" x="129.0" y="811.5" text-anchor="middle">w, a</text></g>
+<g data-a="ut" data-b="usb"><text class="l" x="614.9" y="403.5" text-anchor="middle">bootloader, DFU</text></g>
+<g data-a="ut" data-b="wr"><text class="l" x="535.4" y="599.5" text-anchor="middle">v</text></g>
+<g data-a="web" data-b="wr"><text class="l" x="1365.1" y="811.5" text-anchor="middle">commandes</text></g>
+<g data-a="ring" data-b="web"><text class="l" x="1591.8" y="537.5" text-anchor="middle">réponses, /console</text></g>
+<g data-a="jr" data-b="wr"><text class="l" x="1192.3" y="651.5" text-anchor="middle">j</text></g>
+<g data-a="ring" data-b="jr"><text class="l" x="1557.8" y="403.5" text-anchor="middle">journal lu</text></g>
+<g data-a="jr" data-b="web"><text class="l" x="1278.3" y="599.5" text-anchor="middle">copie, R4 absent</text></g>
+<g data-a="jr" data-b="fs"><text class="l" x="1419.3" y="537.5" text-anchor="middle">copie</text></g>
+<g data-a="fc" data-b="fs"><text class="l" x="1749.8" y="465.5" text-anchor="middle">un fichier par café</text></g>
+<g data-a="fs" data-b="web"><text class="l" x="1381.8" y="651.5" text-anchor="middle">/fast, /app.apk</text></g>
+<g data-a="web" data-b="fs"><text class="l" x="1591.3" y="651.5" text-anchor="middle">APK, image du R4</text></g>
+<g data-a="web" data-b="ut"><text class="l" x="656.2" y="537.5" text-anchor="middle">image du R4</text></g>
+<g data-a="web" data-b="st"><text class="l" x="1445.7" y="811.5" text-anchor="middle">tare</text></g>
+<g data-a="dot" data-b="web"><text class="l" x="336.5" y="599.5" text-anchor="middle">état, poids</text></g>
+<g data-a="log" data-b="web"><text class="l" x="993.4" y="651.5" text-anchor="middle">/log</text></g>
+<g data-a="page" data-b="web"><text class="l" x="1742.3" y="651.5" text-anchor="middle">/</text></g>
+<g data-a="nav" data-b="web"><text class="l" x="496.0" y="104.5" text-anchor="middle">HTTP</text></g>
+<g data-a="lw" data-b="log"><text class="l" x="1140.3" y="537.5" text-anchor="middle">boucle figée</text></g>
+<g data-a="dot" data-b="log"><text class="l" x="434.5" y="537.5" text-anchor="middle">connexions</text></g>
+<g data-a="ntp" data-b="jr"><text class="l" x="1274.0" y="104.5" text-anchor="middle">date de la copie</text></g>
+<g data-a="wifi" data-b="log"><text class="l" x="995.3" y="537.5" text-anchor="middle">réseau</text></g>
+<g data-a="usb" data-b="log"><text class="l" x="818.2" y="537.5" text-anchor="middle">connexions</text></g>
+<g data-a="pc" data-b="ota"><text class="l" x="1072.0" y="104.5" text-anchor="middle">firmware du pont</text></g>
+<g data-a="pc" data-b="web"><text class="l" x="1896.0" y="104.5" text-anchor="middle">/update, /app</text></g>
+<defs><marker id="ar-bridge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 1 10 5 0 9z"/></marker></defs></svg></div>
+<h3>9. L’app Android et la page du journal</h3>
+<p>La même page sert à l’app, au navigateur par le pont, et au PC en USB. L’app lit la machine en USB ou par le pont, jamais les deux.</p>
+<div class="scroll"><svg class="detail" style="width:1554px" viewBox="0 0 1554 922" role="img" aria-label="9. L’app Android et la page du journal">
+<rect class="g br" x="251" y="10" width="1087.7" height="604" rx="10"/><polyline class="e" data-a="page" data-b="main" points="772,330 772,320 723.7,320 723.7,264 448.3,264 448.3,214" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="main" data-b="page" points="436.1,214 436.1,274 712.7,274 712.7,330" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="main" data-b="ml" points="468.6,166 468.6,156 439,156 439,110 354.5,110 354.5,100" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="ml" data-b="main" points="326,100 326,120 428,120 428,166" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="ml" data-b="r4" points="297.5,100 298,619 298,864" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="main" data-b="bl" points="484.9,214 484.9,234 1194.7,234 1194.7,434 1044.7,434 1044.7,444" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="bl" data-b="pont" points="1027.2,492 1027,619 1027,723" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="hw" data-b="bl" points="1009.7,378 1009.7,444" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="main" data-b="hw" points="472.7,214 472.7,244 1009.7,244 1009.7,330" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="main" data-b="sl" points="411.7,214 411.7,320 431.8,320 431.8,330" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="sl" data-b="main" points="399.5,330 399.5,214" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="sl" data-b="tp" points="391.4,378 391.4,444" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="sl" data-b="sca" points="415.7,378 415.7,398 478.4,398 478,619 478,635 312,635 312,848 408,848 408,864" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="main" data-b="au" points="460.5,214 460.5,254 900.7,254 900.7,548" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="bl" data-b="au" points="1001,492 1001,538 933.4,538 933.4,548" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="au" data-b="ins" points="917,596 917,619 917,635 779,635 779,723" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="main" data-b="bp" points="497.1,214 497.1,224 1268.2,224 1268.2,330" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="bp" data-b="pont" points="1268.2,378 1268,619 1268,696 1054,696 1054,723" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="main" data-b="sp" points="423.9,214 423.9,284 513.7,284 514,619 514,685 564,685 564,723" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="sl" data-b="sp" points="439.9,378 439.9,388 489.4,388 489,619 489,696 516,696 516,723" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="bl" data-b="sp" points="1053.5,492 1053,619 1053,635 1103,635 1103,685 612,685 612,723" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="nav" data-b="pont" points="1455,614 1455,707 1080,707 1080,723" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="pc" data-b="r4" points="99,771 99,837 274,837 274,864" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="pont" data-b="r4" points="1036,771 1036,787 361,787 361,837 323,837 323,864" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="pont" data-b="sca" points="1071,771 1071,837 443,837 443,864" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<g class="b br" data-n="page" tabindex="0"><rect x="653.3666666666667" y="330" width="178" height="48" rx="6"/><text class="bt" x="742.4" y="351">journal_viewer.html</text><text class="bs" x="742.4" y="368">dans l’app</text></g>
+<g class="b br" data-n="main" tabindex="0"><rect x="387.3" y="166" width="122" height="48" rx="6"/><text class="bt" x="448.3" y="187">MainActivity</text><text class="bs" x="448.3" y="204">AndroidSerial</text></g>
+<g class="b br" data-n="ml" tabindex="0"><rect x="269" y="52" width="114" height="48" rx="6"/><text class="bt" x="326.0" y="73">MachineLink</text><text class="bs" x="326.0" y="90">USB</text></g>
+<g class="b br" data-n="bl" tabindex="0"><rect x="974.7" y="444" width="105" height="48" rx="6"/><text class="bt" x="1027.2" y="465">BridgeLink</text><text class="bs" x="1027.2" y="482">HTTP</text></g>
+<g class="b br" data-n="hw" tabindex="0"><rect x="950.7" y="330" width="118" height="48" rx="6"/><text class="bt" x="1009.7" y="351">HomeWifi</text><text class="bs" x="1009.7" y="368">réseau du pont</text></g>
+<g class="b br" data-n="sl" tabindex="0"><rect x="367.1666666666667" y="330" width="97" height="48" rx="6"/><text class="bt" x="415.7" y="351">ScaleLink</text><text class="bs" x="415.7" y="368">Bluetooth</text></g>
+<g class="b br" data-n="tp" tabindex="0"><rect x="314.4166666666667" y="444" width="154" height="48" rx="6"/><text class="bt" x="391.4" y="465">TimemoreProtocol</text><text class="bs" x="391.4" y="482">trames</text></g>
+<g class="b br" data-n="au" tabindex="0"><rect x="868.0333333333334" y="548" width="98" height="48" rx="6"/><text class="bt" x="917.0" y="569">AppUpdate</text><text class="bs" x="917.0" y="586">APK du pont</text></g>
+<g class="b br" data-n="bp" tabindex="0"><rect x="1215.7" y="330" width="105" height="48" rx="6"/><text class="bt" x="1268.2" y="351">BridgePage</text><text class="bs" x="1268.2" y="368">page /status</text></g>
+<g class="b mat" data-n="sp" tabindex="0"><rect x="468" y="723" width="192" height="48" rx="6"/><text class="bt" x="564.0" y="744">SharedPreferences</text><text class="bs" x="564.0" y="761">journal, balance, adresse</text></g>
+<g class="b mat" data-n="ins" tabindex="0"><rect x="686" y="723" width="186" height="32" rx="6"/><text class="bt" x="779.0" y="744">Installateur Android</text></g>
+<g class="b mat" data-n="r4" tabindex="0"><rect x="249" y="864" width="98" height="48" rx="6"/><text class="bt" x="298.0" y="885">Nano R4</text><text class="bs" x="298.0" y="902">console USB</text></g>
+<g class="b br ref" data-n="pont" tabindex="0"><rect x="1001" y="723" width="105" height="48" rx="6"/><text class="bt" x="1053.5" y="744">Pont ESP32</text><text class="bs" x="1053.5" y="761">planche 8</text></g>
+<g class="b mat" data-n="sca" tabindex="0"><rect x="373" y="864" width="105" height="48" rx="6"/><text class="bt" x="425.5" y="885">Balance</text><text class="bs" x="425.5" y="902">Timemore Dot</text></g>
+<g class="b br" data-n="nav" tabindex="0"><rect x="1365" y="566" width="179" height="48" rx="6"/><text class="bt" x="1454.5" y="587">journal_viewer.html</text><text class="bs" x="1454.5" y="604">navigateur, par le pont</text></g>
+<g class="b br" data-n="pc" tabindex="0"><rect x="10" y="723" width="178" height="48" rx="6"/><text class="bt" x="99.0" y="744">journal_viewer.html</text><text class="bs" x="99.0" y="761">PC, Web Serial</text></g>
+<text class="gt" x="265" y="34">app/</text>
+<g data-a="page" data-b="main"><text class="l" x="808.7" y="306.5" text-anchor="middle">read, set, heat, tare</text></g>
+<g data-a="main" data-b="page"><text class="l" x="617.7" y="306.5" text-anchor="middle">journal, réglages, poids</text></g>
+<g data-a="main" data-b="ml"><text class="l" x="497.5" y="142.5" text-anchor="middle">j, h, s, poids</text></g>
+<g data-a="ml" data-b="main"><text class="l" x="370.5" y="142.5" text-anchor="middle">réponses, TARE</text></g>
+<g data-a="ml" data-b="r4"><text class="l" x="254.5" y="751.5" text-anchor="middle">USB direct</text></g>
+<g data-a="main" data-b="bl"><text class="l" x="1140.7" y="358.5" text-anchor="middle">j, h, s, tare</text></g>
+<g data-a="bl" data-b="pont"><text class="l" x="908.5" y="665.5" text-anchor="middle">/command /state /tare /app.apk</text></g>
+<g data-a="hw" data-b="bl"><text class="l" x="959.7" y="420.5" text-anchor="middle">réseau Wi-Fi</text></g>
+<g data-a="main" data-b="hw"><text class="l" x="959.7" y="306.5" text-anchor="middle">démarre, lie</text></g>
+<g data-a="main" data-b="sl"><text class="l" x="459.2" y="306.5" text-anchor="middle">tare, arrêt</text></g>
+<g data-a="sl" data-b="main"><text class="l" x="353.0" y="306.5" text-anchor="middle">poids, état</text></g>
+<g data-a="sl" data-b="tp"><text class="l" x="363.9" y="420.5" text-anchor="middle">trames</text></g>
+<g data-a="sl" data-b="sca"><text class="l" x="379.0" y="751.5" text-anchor="middle">Bluetooth direct</text></g>
+<g data-a="main" data-b="au"><text class="l" x="846.7" y="420.5" text-anchor="middle">mettre à jour</text></g>
+<g data-a="bl" data-b="au"><text class="l" x="984.5" y="524.5" text-anchor="middle">APK</text></g>
+<g data-a="au" data-b="ins"><text class="l" x="731.5" y="665.5" text-anchor="middle">APK vérifié</text></g>
+<g data-a="main" data-b="bp"><text class="l" x="1244.2" y="306.5" text-anchor="middle">ouvre</text></g>
+<g data-a="bp" data-b="pont"><text class="l" x="1235.5" y="665.5" text-anchor="middle">/status</text></g>
+<g data-a="main" data-b="sp"><text class="l" x="577.5" y="665.5" text-anchor="middle">dernier journal</text></g>
+<g data-a="sl" data-b="sp"><text class="l" x="430.5" y="665.5" text-anchor="middle">balance connue</text></g>
+<g data-a="bl" data-b="sp"><text class="l" x="1070.5" y="665.5" text-anchor="middle">adresse</text></g>
+<g data-a="nav" data-b="pont"><text class="l" x="1434.0" y="665.5" text-anchor="middle">HTTP</text></g>
+<g data-a="pc" data-b="r4"><text class="l" x="55.5" y="817.5" text-anchor="middle">USB direct</text></g>
+<g data-a="pont" data-b="r4"><text class="l" x="343.5" y="817.5" text-anchor="middle">USB</text></g>
+<g data-a="pont" data-b="sca"><text class="l" x="1031.0" y="817.5" text-anchor="middle">Bluetooth</text></g>
+<defs><marker id="ar-clients" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 1 10 5 0 9z"/></marker></defs></svg></div>
+<!-- /DETAIL -->
+</div>
+<p class="note">Une flèche va de celui qui donne ou demande vers celui qui reçoit. Trois choses utilisées partout ne sont pas dessinées : common/config (constantes), common/model (les types échangés, nommés sur les flèches) et les petits outils (FormatFixed, trace de la boucle, FadeCurve, positions et images de l’écran).</p>
 </main><script>{
 for(const s of document.querySelectorAll('svg')){let cur=null;
 const pick=n=>{cur=n===cur?null:n;s.classList.toggle('sel',!!cur);const near=new Set([cur]);
