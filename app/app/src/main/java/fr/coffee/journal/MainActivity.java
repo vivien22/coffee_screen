@@ -42,11 +42,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * plugged in (that also opens the app, see the manifest), or by AndroidSerial.connect() (the Connect button of the page, for an app
  * opened by hand). The page gets linkChanged(connected, message); once connected, read()
  * gives journalReceived(text) or journalFailed(message), settings() and set(name, value) give settingsReceived(text) or
- * settingsFailed(message). Nothing else is ever sent to the machine than j, s, "s <name> <value>" and the weights.
+ * settingsFailed(message); heat() asks for the temperature and the boiler (heatReceived(text)). Nothing else is ever sent to the machine than j, h, s,
+ * "s @<slot>" (the settings of one profile), "s <name> <value>" and the weights.
  *
  * The Bluetooth scale (a Timemore Dot, ScaleLink) is looked for and connected by itself from the start of the app (the permissions
  * are asked first). Each of its weights goes to the machine as "w <grams>" while the machine is connected (it stops the extraction on
- * them, src/volume/ScaleVolume.h); the page gets scaleChanged(state, grams, sending) and has a Tare button (AndroidSerial.tare()).
+ * them, machine/src/core/volume/ScaleVolume.h); the page gets scaleChanged(state, grams, sending) and has a Tare button (AndroidSerial.tare()).
  * The screen of the phone stays on while the scale is connected. When the machine asks for a tare (its line TARE), the scale is tared.
  *
  * Without the machine on the USB, the app uses the coffee bridge over the Wi-Fi (BridgeLink, an ESP32 plugged into the machine in
