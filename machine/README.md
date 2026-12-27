@@ -48,7 +48,8 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
 - **The pressure drawn in live**: during an extraction the screen shows the pressure and its curve, from the pre-infusion to the stop, then the whole
   curve with the result.
 - **Pressure and flow profiles**: "Flat" holds a pressure, "Adaptive" a ramp to 9 bar and then the flow through the puck. The profiles are JSON
-  files in the GaggiMate format ([profiles](docs/profiles/ARCHITECTURE.md)).
+  files in the GaggiMate format ([profiles](docs/profiles/ARCHITECTURE.md)), made in the **[profile editor](docs/DOCUMENTATION.md#profile-editor)** of the
+  journal page, phase by phase, with a chart of the setpoints.
 - **The pressure of "Flat" changed while it brews**: a turn of the knob moves it by 0.5 bar, for that coffee only.
 
 ### Temperature
@@ -72,6 +73,13 @@ through the In and the Out sensor is recorded every half second too. The machine
 ([The journal](docs/DOCUMENTATION.md#the-journal-of-the-last-extractions)), and [`web/journal_viewer.html`](../web/journal_viewer.html) draws the charts, with the curves of the flow In,
 the flow Out and the volume Out. An Android app ([`app/`](../app/) at the root of the repository) shows the same page on a phone plugged into the board by USB
 ([On a phone](docs/DOCUMENTATION.md#the-journal-on-a-phone)).
+
+<table>
+<tr>
+<td align="center" valign="top"><img src="docs/images/journal-page-example.png" width="400"><br><b>The journal</b>: an "Adaptive" coffee (from the simulator)</td>
+<td align="center" valign="top"><img src="docs/images/profile-editor.png" width="400"><br><b>The profile editor</b>: the same profile</td>
+</tr>
+</table>
 
 ### Safeties
 No-water detection (the pump stops and the screen says so), maximum duration of an extraction, probe fault detection

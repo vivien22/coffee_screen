@@ -579,7 +579,7 @@ extraction starts before that, the line comes at the start, before its `S 0`. Th
 
 ![the journal page](images/journal-page-example.png)
 
-*The page with its example (`web/journal_viewer.html#demo`), not a real coffee.*
+*A coffee with "Adaptive", made by the firmware on the simulator, not a real one. Dashed: the setpoint of the pressure.*
 
 **The simplest way: double-click `web/read_journal.bat`** (at the root of the repository, or open `web/journal_viewer.html` in Chrome or Edge). The page reads the USB serial
 port itself (Web Serial API), sends `j`, and draws the journal: the water of each extraction,
@@ -653,6 +653,10 @@ the phone. A debug APK is signed with the key of the computer that built it: one
 > phone in parallel (see the power supply note in the hardware section).
 
 #### Profile editor
+
+![the profile editor](images/profile-editor.png)
+
+*`adaptive.json` open, its third phase unfolded.*
 
 The tab **Profiles** of the same page (in a browser, from the disk or served by the bridge) makes the JSON file of a profile, phase by phase, with a chart of its
 setpoints. It works without the machine and **sends it nothing**: the profiles are compiled into the firmware. It offers what the
