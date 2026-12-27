@@ -109,7 +109,8 @@ void UserInterface::showHoldArc(uint32_t now, unsigned long held) {
     screen_.dropHoldArc();   // an extraction has taken the ring (or starts with it empty): leave it alone
     return;
   }
-  if (held >= ENCODER_HOLD_ARC_AFTER_MS && !screen_.profileScreen()) {   // no long push there (UserInput::pollEncoder)
+  const bool longPushWorks = !screen_.profileScreen() && !editor_.utility();   // (UserInput::encoderMoved(), toggleSettingsMode())
+  if (held >= ENCODER_HOLD_ARC_AFTER_MS && longPushWorks) {
     noteActivity(now);
     screen_.showHoldArc((float)(held - ENCODER_HOLD_ARC_AFTER_MS) / (float)(LONG_PUSH_MS - ENCODER_HOLD_ARC_AFTER_MS));
   } else {
@@ -174,14 +175,15 @@ void UserInterface::keepWhatIsSet() {
 
 // Long push of the encoder: into the settings mode, in NAVIGATION on the volume, and out of it (asked by the user 2026-12-08). Only
 // when nothing runs: not during an extraction, a flush or a warm up. The volume stays selected at the entry (asked by the user
-// 2026-12-06).
+// 2026-12-06). Not over a utility (decided by the user 2026-12-27): it has no settings, and those of the machine would come with the
+// temperature of the coffee under it.
 void UserInterface::toggleSettingsMode() {
   if (steamingOrCooldown()) {
     return;
   }
   if (input_.settingsMode()) {
     leaveSettingsMode();
-  } else if (atRest()) {
+  } else if (atRest() && !editor_.utility()) {
     input_.enterSettingsMode();   // the navigation: the volume is shown
     panel_.selectVolume();
     if (!editor_.volumeAvailable()) {

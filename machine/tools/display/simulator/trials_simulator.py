@@ -910,8 +910,25 @@ def clean_twice(sim, images):
         sim.go(5000)
     check(journal(sim)[0] == lines_before, "a line in the journal")
 
+    # No settings, and the select button only makes a flush: a double push, a long one, then a push that stops it (without the
+    # basket: at 100 % against it the pump would reach the overpressure safety)
+    sim.do("puck 0.02", "encoder long")
+    sim.go(1500)
+    check(sim.ask("g stop").strip().endswith("rest, profile Clean"), "the settings mode is open")
+    for pushes in (("select short", "select short"), ("select long",)):
+        for push in pushes:
+            sim.do(push)
+            sim.go(200)
+        sim.go(1000)
+        check("ERR no warm up" in sim.ask("g warm"), "%s: the console does not refuse the warm up" % pushes[0])
+        now = sim.go(0)
+        check(now["pump"] and now["state"] == FLUSHING, "%s: the flush does not go on" % pushes[0])
+        sim.do("select short")
+        check(not sim.go(500)["pump"], "%s: a push does not stop the flush" % pushes[0])
+        sim.go(1000)
+
     # The basket is forgotten: the programme does not go on
-    sim.do("puck 0.02", "start short")
+    sim.do("start short")
     check(sim.go(9000)["active"], "it ended before the end of the first phase")
     now = sim.go(2000)
     check(not now["active"] and not now["valve"] and not now["noWater"], "it goes on without the basket")

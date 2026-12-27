@@ -373,6 +373,10 @@ entries: add the new one and mark the old one superseded.
   - the user sees "No basket" in orange in place of the name. Not the blinking drop: it means the tank, and it asks for a push that clears it;
   - no settings, so a utility phase must have a duration and no target (refused by the converter and the editor otherwise);
   - `s` leaves it out of its profiles (the page and the app find them by slot) and says `UTILITY Clean` in a line of its own, which they ignore.
+- **2026-12-27, decided by the user: a utility has no settings mode and no warm up of the cup.** The long push of the encoder does nothing (as on the profile
+  screen: no arc of the hold), because the settings left would be those of the machine and the temperature, which would change the one of the coffee under it. The select button
+  makes a flush only: a long push and the second push of a double leave the flush that has just started alone. Refused in one place, `MachineControl::startWarm()`,
+  so `g warm` too.
 
 ## 3. Extraction, pre-infusion, flush and warm up
 

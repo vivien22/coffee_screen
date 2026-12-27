@@ -435,6 +435,9 @@ const char *ConsoleCommands::refusal(RemoteGesture gesture, Doing now) const {
   if (gesture == REMOTE_WARM && (now == DOING_SETTINGS || now == DOING_EDIT)) {
     return "settings mode";
   }
+  if (gesture == REMOTE_WARM && m_.host.interfaceState().draft.utility) {
+    return "no warm up with a cleaning program";   // (MachineControl::startWarm())
+  }
   if (gesture != REMOTE_FLUSH && m_.snapshot.settlePending) {
     return "last drops counted";   // (a flush may start then)
   }

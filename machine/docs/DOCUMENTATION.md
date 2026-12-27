@@ -269,8 +269,8 @@ draws only those that change.
 | **Turn to the right** at rest or over a result | Opens the [profile screen](#profiles-with-a-pressure-2026-12-06) |
 | **Turn to the left** at rest or over a result | Shows the [past coffees](#the-past-coffees), from the last one back |
 | **Push** of the select button | Flush of the grouphead, as soon as the button goes down; stops a flush or a warm up |
-| **Long push** (800 ms) or **double push** (second push within 350 ms of the release) of the select button | Warms the cup: the flush becomes a warm up, see [below](#flush-and-cup-warming) |
-| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs) in **navigation**, on the volume: its parameter is shown in large digits. While the encoder is held, the progress arc appears after 150 ms, empty, and is full at the 800 ms (gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. The filled ring then turns into the [ring of the settings mode](#the-ring-of-the-settings-mode), which says that the mode is on (the navigation otherwise looks like the ready screen) |
+| **Long push** (800 ms) or **double push** (second push within 350 ms of the release) of the select button | Warms the cup: the flush becomes a warm up, see [below](#flush-and-cup-warming). With ["Clean"](#the-cleaning-program) it stays a flush |
+| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs, and not with ["Clean"](#the-cleaning-program), which has no settings) in **navigation**, on the volume: its parameter is shown in large digits. While the encoder is held, the progress arc appears after 150 ms, empty, and is full at the 800 ms (gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. The filled ring then turns into the [ring of the settings mode](#the-ring-of-the-settings-mode), which says that the mode is on (the navigation otherwise looks like the ready screen) |
 | **Turn** in the settings mode (navigation) | Goes to the next / previous parameter, wrapping around (one notch back from the volume is the temperature); same list and availability as below (CAL only after an extraction, "Time" and "Manual" have their own lists). A quick turn selects at once but only the parameter finally reached is drawn: `NAVIGATION_SETTLE_MS` (70 ms) after the last notch the row that is left goes small, then the row reached fades in |
 | **Push** of the select button in the settings mode (navigation) | Starts the **edit** of the parameter shown, at the release: the ring becomes the gauge of its value, its row stays as it is, large and steady (it does not blink), and a turn changes the value; no flush, no warm up |
 | **Push** of the select button in the edit | Validates the parameter (saved and applied as always; CAL is applied and goes back to the volume) and goes back to the navigation, on the same parameter |
@@ -306,7 +306,7 @@ OK extraction
 | `g start` | start / stop button | starts an extraction, or resumes one that is paused; clears a no-water error (and starts nothing, as the button). Refused when something runs: sent twice, it never stops |
 | `g stop` | the same button | ends what runs: extraction, paused extraction (the button would resume it), flush, warm up, cooldown, calibration. It can start nothing: sent twice or just after the end, it does nothing |
 | `g flush` | select button, short push | starts a flush. Refused when something runs (`g stop` stops it). In the settings mode: starts the edit of the parameter, or validates it |
-| `g warm` | select button, long push | starts a warm up; a flush that runs becomes one. Refused when anything else runs, and in the settings mode |
+| `g warm` | select button, long push | starts a warm up; a flush that runs becomes one. Refused when anything else runs, in the settings mode, and with "Clean" |
 | `g turn <n>` | encoder, 1 to 20 detents | to the right, `-` to the left; one detent per pass, so that each sees what the one before did, as by hand. The first one to the right at rest opens the profile screen without changing the profile |
 | `g push` | encoder, short push | tare, choice of the profile, end of the settings mode or of the past coffees |
 | `g long` | encoder, long push | into the settings mode and out of it; nothing on the profile screen |
@@ -319,7 +319,7 @@ read on the machine after it: `OK <what the machine does now>` or `ERR <why not>
   changed; the names are those of the line `s`, and `cal`), `extraction` (`extraction, pressure 6.5 bar` while it can be turned), `paused, no water`, `flush`, `warm up`,
   `last drops counted`, `steaming, steamtemp 135`, `cooldown`, `calibration`, `no water error, volume 40`, `pressure lock, volume 40`, `standby`.
 - `g stop`: `OK stopped: <...>`, or `OK nothing to stop: <...>`.
-- Refusals: `ERR busy: <what runs>`, `ERR last drops counted` (start and warm up), `ERR tank empty`, `ERR steaming`, `ERR settings mode` (warm up),
+- Refusals: `ERR busy: <what runs>`, `ERR last drops counted` (start and warm up), `ERR tank empty`, `ERR steaming`, `ERR settings mode` (warm up), `ERR no warm up with a cleaning program`,
   `ERR no water error: g start clears it`, `ERR no water error cleared, nothing started`, `ERR pressure lock: restart the machine`,
   `ERR standby: woken, nothing else done`, `ERR nothing changed: <...>` (a turn at the limit of a value, a push with nothing to do),
   `ERR syntax: ...`, and `ERR not started` for anything else.
@@ -546,7 +546,8 @@ pump holds 9 bar against the blind basket for 10 s, then the valve lets that wat
   stay on. Only an overpressure is written, as for a flush.
 - **It is chosen for the moment:** after a standby or a restart the coffee profile used before is back, so that nobody starts a cleaning
   in place of a coffee in the morning. Nothing of the choice is written in the data flash.
-- **Settings:** it has none of its own. The settings mode then holds only the cup warming, the flush and the temperature (that of the coffee profile used before).
+- **Settings:** it has none, so the settings mode does not open: a long push of the encoder does nothing, without the arc of the hold. The boiler keeps the temperature of the coffee profile used before.
+- **Select button:** a flush, however it is pushed (short, long or double): no cup warming with Clean. A later push stops the flush, as ever. `g warm` answers `ERR no warm up with a cleaning program`.
   The line `s` has no profile Clean, but says `UTILITY Clean` while it is chosen.
 
 ### The journal of the last extractions

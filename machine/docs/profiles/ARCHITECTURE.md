@@ -57,7 +57,7 @@ The R4 has no JSON parser: the converter writes C++ tables, and `test/run.sh` ch
 - **`"adjustable": true`** in a phase (not GaggiMate, 2026-12-26): a turn of the encoder changes the pressure of that phase while it runs, 0.5 bar per
   notch, for the extraction in progress only. Accepted only when the pump holds a `pressure`; `true` or `false`, absent = `false`. Used by `flat.json` alone.
 - **`"utility": true`** (a key of GaggiMate): this is **not a coffee**. Everything follows from this one flag: listed after the coffees, no `slot` and no settings
-  (never written in the data flash), no journal, curve, tare, stop on the weight or the volume, last drops, learning, CAL nor result. Every phase needs a `duration` and
+  (never written in the data flash), no journal, curve, tare, stop on the weight or the volume, last drops, learning, CAL nor result, no settings mode and no warm up while it is chosen (the flush stays). Every phase needs a `duration` and
   has no target; `"menu": true` is refused. A phase whose pump runs must end at `UTILITY_PRESSURE_BAR` (5 bar) or more, else the program ends ("No basket"). It needs the pressure transducer. Used by `clean.json`.
 - **Our extensions of the format:** `slot`, `menu`, `adjustable`, the pump `constant-flow`, the target `resistance`. A GaggiMate file needs none but the
   `slot`; a file that uses the last two does not load on a GaggiMate.

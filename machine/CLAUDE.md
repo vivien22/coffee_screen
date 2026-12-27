@@ -161,6 +161,7 @@ Gestures
   the push: never put a wait between the button and the pump); something running = end it; no-water error = clear it; standby =
   wake only. Held longer: nothing more. While the water after the stop is counted, a push starts nothing.
 - Select button: the flush starts at the push; long push or double push = warm up of the cup; a push stops either.
+  With a `"utility"` profile ("Clean") every push of it is a flush (no warm up: `MachineControl::startWarm()`), and the long push of the encoder does nothing (no settings).
 - Encoder: a turn to the RIGHT at rest (also over the result) opens the profile screen, the first turn without changing the profile
   (both directions choose there); a short push there validates, a long one does nothing. A turn to the LEFT at rest (also over the
   result) recalls the last coffee that went to its end as its result looked, further left the ones before it, right back towards the

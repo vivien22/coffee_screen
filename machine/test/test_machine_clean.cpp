@@ -261,7 +261,7 @@ static void coffeeComesBack() {
   printf("the coffee comes back: ok\n");
 }
 
-// The settings are those of the coffee: the settings mode has only what is common, the console lists the coffee and says that the utility is chosen
+// The settings are those of the coffee: no settings mode, the console lists the coffee and says that the utility is chosen
 static void settingsAndConsole() {
   Machine r;
   r.chooseClean();
@@ -281,12 +281,30 @@ static void settingsAndConsole() {
   r.wait(3000);
   CHECK(inForce(r.m).volume == 33 && inForce(r.m).utility != 0);
 
-  std::string names;
-  toggleSettings(r.m);
-  for (int i = 0; i < 4; i++) { names += std::string(editor(r.m).activeName()) + " "; navigate(r.m, 1); }
-  CHECK(names == "warm flush temp warm ");
+  // no settings mode: the hold of the encoder draws no arc and opens nothing, by hand and from the console
+  bool arc = false;
+  encSet(0, 1);
+  for (int i = 0; i < 100; i++) { r.pass(); arc = arc || holdArcShown(screenOf(r.m)); }
+  encSet(1, 1);
+  r.wait(500);
+  CHECK(!arc && !inSettingsMode(r.m));
+  Serial.out.clear();
+  Serial.in = "g long\n";
+  r.pass();
+  SAYS_LINE(said(), "ERR nothing changed: rest, profile Clean\n");
+  CHECK(!inSettingsMode(r.m) && inForce(r.m).utility != 0);
+
+  // and it is there again with a coffee
+  turnActive(r.m, 1); turnActive(r.m, 1); r.wait(5000);
+  CHECK(inForce(r.m).utility == 0);
+  encSet(0, 1);
+  for (int i = 0; i < 100; i++) { r.pass(); arc = arc || holdArcShown(screenOf(r.m)); }
+  encSet(1, 1);
+  r.wait(500);
+  CHECK(arc && inSettingsMode(r.m));
   toggleSettings(r.m);
   r.wait(100);
+  r.chooseClean();
 
   Serial.out.clear();
   Serial.in = "g start\n";
@@ -298,15 +316,65 @@ static void settingsAndConsole() {
   r.pass();
   SAYS_LINE(said(), "ERR busy: Clean, 88 s left\n");
 
-  // the flush and the warm up are as ever once it is over
-  r.push();
-  r.pass();
-  pushSelect(r.m, PUSH_SHORT);
-  r.pass();
-  CHECK(r.m.snapshot().state == EXTRACTION_FLUSHING);
-  r.toItsEnd();
-  CHECK(!r.m.snapshot().noWaterError);
   printf("settings and console: ok\n");
+}
+
+// The select button through its pin: the flush as ever, but whatever the push it stays a flush
+static void flushOnly() {
+  Machine r;
+  r.chooseClean();
+  r.basket = FORGOTTEN;   // (the water runs)
+  auto flushing = [&]() { return PUMPON && r.m.snapshot().state == EXTRACTION_FLUSHING; };
+  auto select = [&](unsigned long ms) { pins[PIN_SELECT_BUTTON] = 0; r.wait(ms); pins[PIN_SELECT_BUTTON] = 1; r.wait(100); };
+
+  // to its end
+  const unsigned long start = t;
+  select(100);
+  CHECK(flushing());
+  r.toItsEnd();
+  CHECK(labs((long)(t - start) - inForce(r.m).flush * 1000L) < 200 && !r.m.snapshot().noWaterError);
+
+  // a second push, later: it stops
+  r.wait(1000);
+  select(100); r.wait(DOUBLE_PUSH_MS);
+  CHECK(flushing());
+  select(100);
+  CHECK(!PUMPON && !r.runs());
+
+  // a double push: the second one leaves it alone, a third one stops it, soon or late
+  for (unsigned long later : {0UL, 1000UL}) {
+    r.wait(1000);
+    select(100); select(100);
+    CHECK(flushing());
+    r.wait(later);
+    CHECK(flushing());
+    select(100);
+    CHECK(!PUMPON && !r.runs());
+  }
+
+  // a long push: a flush, to its end; released, the next push stops it
+  r.wait(1000);
+  select(LONG_PUSH_MS + 500);
+  CHECK(flushing());
+  select(100);
+  CHECK(!PUMPON && !r.runs());
+
+  // the console: refused at rest and over a flush, which goes on
+  r.wait(1000);
+  Serial.out.clear(); Serial.in = "g warm\n"; r.pass();
+  SAYS_LINE(said(), "ERR no warm up with a cleaning program\n");
+  CHECK(!PUMPON && !r.runs());
+  Serial.in = "g flush\n"; r.pass(); r.wait(500);
+  Serial.out.clear(); Serial.in = "g warm\n"; r.pass();
+  SAYS_LINE(said(), "ERR no warm up with a cleaning program\n");
+  CHECK(flushing());
+  r.toItsEnd();
+
+  // the coffee is back: so is the warm up
+  turnActive(r.m, 1); turnActive(r.m, 1); r.wait(5000);
+  select(LONG_PUSH_MS + 500);
+  CHECK(PUMPON && r.m.snapshot().state == EXTRACTION_WARMING);
+  printf("flush only: ok\n");
 }
 
 int main() {
@@ -317,6 +385,7 @@ int main() {
   safeties();
   coffeeComesBack();
   settingsAndConsole();
+  flushOnly();
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
   return fails != 0;
 }

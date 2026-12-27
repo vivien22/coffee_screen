@@ -491,7 +491,12 @@ void MachineControl::startFlush() {
 // The warm up replaces a flush that is running (the pump keeps running), or starts when nothing runs. It restarts the counters of the
 // water and clears the reason of the last end: not while the water of the last stop is still being counted (2 s), nor before the line of
 // the last extraction is made for the journal (a dimmer fault stops it after its step of the pass: the line comes in the next one).
+// No warm up with a utility (decided by the user 2026-12-27): there is no cup to warm, and the blind basket may be in place. Refused here, the one
+// way into it, so for the hand and for the console: a flush that runs goes on as a flush.
 void MachineControl::startWarm() {
+  if (settings_.utility) {
+    return;
+  }
   if (extraction_.settlePending() || journal_.waiting() || !(extraction_.isFlush() || readyForWater())) {
     return;
   }
