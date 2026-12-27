@@ -80,9 +80,9 @@ is lit while the heater is on. The parameter being edited is shown with **large 
 <td align="center"><img src="images/extraction-live.png" width="200"><br><b>A profile that asks for a pressure</b><br>its setpoint in grey under the line</td>
 </tr>
 <tr>
-<td align="center"><img src="images/auto-flushing.png" width="200"><br><b>Flushing</b><br>the tag blinks, countdown</td>
+<td align="center"><img src="images/auto-flushing.png" width="200"><br><b>Flushing over a result</b><br>the tag blinks, countdown</td>
 <td align="center"><img src="images/no-transducer.png" width="200"><br><b>Without the pressure transducer</b><br>the temperature stays, no graph</td>
-<td></td>
+<td align="center"><img src="images/flush-from-rest.png" width="200"><br><b>Flushing from rest</b><br>the volume is the water of the flush</td>
 </tr>
 </table>
 
@@ -515,10 +515,11 @@ drawn in another one, with the pump off; no block of the data flash is written i
 Neither is part of an extraction; both are asked with the select button when nothing runs (not in the steaming mode, nor
 after a no-water error), and a push of either button stops them.
 
-- **Flush** (push): pump on, valve open for the flush time; the duration field counts down with the tag FLUSH. The
-  values of the last extraction are kept and come back afterwards.
-- **Warm** (long or double push; the pump of the flush started by the push keeps running, the water of that flush is counted (without
-  being shown) and is part of the warm up volume, and the progress arc goes on from where it was; the duration also counts from the
+- **Flush** (push): pump on, valve open for the flush time; the duration field counts down with the tag FLUSH and the volume field shows
+  the water of the flush, from 0.0 ml, whatever the profile ("Manual", "Time" and "Clean" too). At its end the target comes back at once: that water counts for nothing. While weights arrive, the field
+  is the display of the scale as ever. Over the result of an extraction, its volume stays on the screen instead, and its duration comes back afterwards.
+- **Warm** (long or double push; the pump of the flush started by the push keeps running, the water of that flush is part of the warm up volume:
+  the number goes on without a jump, and so does the progress arc, from where it was; the duration also counts from the
   start of that flush;
   the tag WARM blinks after the duration): pump on, valve open until the warm up volume (In − Out, no loss removed) has entered, the pump
   stopping a little early as in an extraction. The screen follows the volume and the time as in AUTO; at the end the
@@ -1865,6 +1866,7 @@ and its dot `test_arc_progress` (at the tip at every step, the ring drawn step b
 `test_machine_arc` follows it over whole coffees of the machine (the first drops, the wait, each way to end, the scale lost and back, the probe fault, the
 overpressure) and `test_machine_arc_bare` is the same without the pressure transducer;
 `test_machine_clean` runs the cleaning program on the whole machine (its five cycles, what it must not keep, the basket forgotten, the tank empty, the choice that goes);
+`test_machine_flush` follows the water of a flush on the screen (from rest, over a result, into a warm up, with the scale);
 `test_machine_gestures` makes the gestures of the console line `g` in every state of the machine, and sends it noise;
 the whole interface in random walks `test_screen_walk` (the ring, the graph, the settings mode and what runs, mixed), and the ring of the settings mode `test_settings_ring` (the parts and the gap for every count, the gauge of every parameter, the time of
 its glide, the fade out of the part that is left, the whole ring never in the same pass as the rows, and the ring drawn step by step equal to a fresh one).

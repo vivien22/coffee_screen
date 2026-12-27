@@ -329,10 +329,6 @@ void ScreenController::clearHoldArc() {
   ring_.clearHold();
 }
 
-void ScreenController::startFlushArc() {
-  ring_.clear();
-}
-
 void ScreenController::showArcProgress(float done) {
   ring_.showProgress(done);
 }
@@ -638,6 +634,15 @@ void ScreenController::showExtractionStarted(bool keepArc) {
   dirty_ |= DIRTY_VOLUME | DIRTY_DURATION;
   if (!keepArc) {
     ring_.clear();   // the ring of the last extraction (if it is still there) goes, the new one starts empty
+  }
+}
+
+void ScreenController::showFlushStarted(bool overResult) {
+  ring_.clear();
+  if (!overResult) {
+    // The number, its unit and the zone of it change: the field is drawn whole, not rolled from the target ("40" would roll as 4.0)
+    setVolume(0, true);
+    dirty_ |= DIRTY_VOLUME;
   }
 }
 

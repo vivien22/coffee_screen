@@ -300,6 +300,8 @@ struct ModelControl : MachineRequests {
           s.phaseProgress = min(seconds / FLUSH_SECONDS, 1.0f);
           if (s.state == EXTRACTION_WARMING) {
             s.volumeTenths = 40 * seconds;
+          } else {
+            s.flushTenths = 70 * seconds;
           }
           break;
       }

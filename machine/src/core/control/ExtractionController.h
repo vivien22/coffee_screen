@@ -217,6 +217,10 @@ class ExtractionController {
     uint16_t volumeMl() const { return outcome_.wholeMl(); }   // the same, whole
     uint16_t durationSeconds() const { return outcome_.durationSeconds; }
 
+    // The water of the flush in progress (or of the last one), tenths of ml, counted every VOLUME_PERIOD_MS as the volume of an extraction.
+    // Apart from volumeTenths(): a flush leaves the values of the last extraction as they are.
+    uint16_t flushTenths() const { return flushTenths_; }
+
     // Seconds left in the timed phase in progress, rounded up (5, 4, 3, 2, 1), updated by
     // update(): PREINFUSION_WAIT, FLUSHING and MANUAL with a time (0 without time: nothing to count down), there those of
     // the whole programme. 0 in the other states. The screen shows it instead of the duration during these phases.
@@ -347,6 +351,7 @@ class ExtractionController {
     float phaseStartWaterMl_;   // In - Out when the current phase started: the "pumped" target counts from there
     uint32_t lastVolumeAt_;
     uint16_t phaseSecondsLeft_;
+    uint16_t flushTenths_ = 0;  // see flushTenths()
     uint16_t preinfusionTenths_;
     bool manual_;               // the extraction in progress (or the last one) is a MANUAL one
     NoFlowWatch noFlow_;        // the no-flow safety of the phases where the pump runs (waterMissing() decides what is done)

@@ -383,7 +383,7 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-05, asked by the user.** The flush and the warm up of the cup are NOT part of an extraction (no flush after it, no
   `FLUSH_WAIT`). Short push of the select button = flush (setting `flush`, 1..10 s, default 5); long or double push = warm up
   (setting `warm`, 30..100 ml, default 60, tag WARM; In - Out without loss, not journalled, no 30 s result: ready at once).
-- **2026-12-05, asked by the user.** A flush that becomes a warm up: the water of the flush is counted without being shown and is
+- **2026-12-05, asked by the user.** A flush that becomes a warm up: the water of the flush is counted without being shown (superseded on 2026-12-27, below: it is shown) and is
   part of the warm up volume, its time is part of the duration, and the arc goes on from where the flush had it.
 - **2026-12-05, asked by the user.** Pre-infusion Off / Auto: the setting is 0 = "Off", 1..50 = ml, 51 = "Auto"; the encoder goes
   Off, Auto, 1 ml... "Auto" ends when the puck resists: In - Out drops under 80 % of its peak for 0.3 s (60 % / 0.5 s until
@@ -445,6 +445,12 @@ entries: add the new one and mark the old one superseded.
   are done BEFORE the pump starts. Measured in the worst realistic case: 5 block operations, about 250 ms; 7 at most by the code.
 - **Limits.** `DURATION_MAX` 120 s. The result of an extraction stays 30 s (10 s before 2026-11-24, asked by the user), no
   blinking (asked by the user 2026-11-19), then the target volume and 0 s come back.
+
+- **2026-12-27, decided by the user on a mock-up: during a flush the volume field shows its water,** from 0.0 ml, for every profile. It replaced the target, which stood
+  still ("Manual" and "Time": 0). The water is In - Out, as the warm up counts it, so the number goes on when the flush becomes one. At the end the target comes
+  back at once: NO hold of the last value (refused by the user). Over a result the volume of the coffee stays. The water still counts for nothing.
+  With the scale connected the field stays its display, as during a warm up (decided by the user the same day).
+  Choice of the assistant: the field goes to 0.0 at once, without a fade, as at the start of an extraction.
 
 ## 4. Cup volume, loss and calibration (CAL)
 

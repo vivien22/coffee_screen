@@ -50,6 +50,7 @@ struct MachineSnapshot {
   bool utility = false;             // the profile that runs, or the last one that ran, is a utility ("Clean"): not a coffee, nothing to keep on the screen
   bool basketMissing = false;       // it ended because the blind basket is not there; until something else than a flush is started
   uint16_t volumeTenths = 0;        // in the cup, tenths of ml or of g
+  uint16_t flushTenths = 0;         // the water of the flush that runs, tenths of ml: volumeTenths stays the one of the last extraction
   uint16_t durationSeconds = 0;
   uint16_t phaseSecondsLeft = 0;    // the wait of the pre-infusion, the flush, the whole programme of a utility
   uint16_t preinfusionTenths = 0;   // tenths of ml left to send in the pre-infusion; "Auto": sent so far

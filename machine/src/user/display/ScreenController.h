@@ -146,9 +146,8 @@ class ScreenController {
     // The pump has stopped on the target: the circle closes with the time, full at totalMs
     void closeArc(uint32_t elapsedMs, uint32_t totalMs) { ring_.fill(ProgressRing::BY_TIME, elapsedMs, totalMs); }
 
-    // The arc of a flush or of a warm up: done goes from 0 to 1, call it on every pass. startFlushArc() empties the ring for a flush.
+    // The arc of a flush or of a warm up: done goes from 0 to 1, call it on every pass. 
     void showArcProgress(float done);
-    void startFlushArc();
     void clearArc() { ring_.clear(); }   // the end of an extraction, a flush or a warm up
 
     // The graph of the pressure of the extraction that runs (see showPressure(), live) or that has just ended, in place of the temperature
@@ -182,9 +181,13 @@ class ScreenController {
     // gives none of them while it is shown.
     void showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams, uint8_t number, const char *profile);
 
+    // A flush starts: the ring starts empty. overResult: the volume of the extraction stays on the screen; else the field starts again at 0,
+    // at once as for an extraction, and counts the water of the flush.
+    void showFlushStarted(bool overResult);
+
     // Flush: the "FLUSH" tag is shown after the duration. While waiting for the push the duration is
     // the one of the extraction; while flushing it counts down the seconds left in the flush and
-    // the tag blinks (flushing = true). The volume shown is the one of the extraction; inTenths: it is given in tenths, as its result.
+    // the tag blinks (flushing = true). volume: the water of the flush, or the result of the extraction it runs over; inTenths: it is given in tenths.
     void showFlush(uint16_t volume, uint16_t secondsLeft, bool flushing, bool inTenths = false);
 
     // Warm up of the cup: the volume and the duration, the "WARM" tag blinking after the duration.

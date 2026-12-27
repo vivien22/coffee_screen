@@ -195,7 +195,7 @@ Extraction
 - The cup of the flow sensors stays at 0 until the pressure has held 1 bar, only WHILE the extraction runs: once it has ended, its result
   (screen and journal) is In - Out - loss. If 1 bar was never held, that result is an estimate: no CAL, nothing learned, not even the
   stop delay (`FlowVolume::estimated()`).
-- The flush and the warm up are not part of an extraction. "Manual" and "Time" are profiles, not journalled: their curve is recorded in RAM only, for the graph on the screen.
+- The flush and the warm up are not part of an extraction. The volume field shows the water of a flush while it runs (`MachineSnapshot::flushTenths`), but over a result; the target is back at its end, without a hold. "Manual" and "Time" are profiles, not journalled: their curve is recorded in RAM only, for the graph on the screen.
 - The result stays 30 s, no blinking, then the target and 0 s come back. MANUAL: the volume at rest is 0.
 - During an extraction with the transducer the graph of its pressure is drawn in live, its width by steps (30, 45, 60, 90 s), under one row (the pressure, then the
   temperature small and dim) that replaces the name of the profile; the arc is there too. With the pump on, never a whole graph in a pass: `PressureGraph::drawPart()`.

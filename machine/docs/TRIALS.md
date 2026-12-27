@@ -23,7 +23,7 @@ Longest pass of the loop with the pump on: 44 ms in the extraction (5 passes of 
 
 ## On the simulator
 
-The 31 scripted trials pass (`--trials`). Tried besides, by hand:
+The 32 scripted trials pass (`--trials`). Tried besides, by hand:
 
 - the progress arc never goes back, stands still in WAIT and closes to the top (Ascaso and Adaptive with and without the scale, Bloom with it);
 - Flat follows the encoder from 1 to 9 bar and stops at both limits; Adaptive ignores it;
@@ -34,9 +34,10 @@ The 31 scripted trials pass (`--trials`). Tried besides, by hand:
 
 ## Left
 
-- The warm up to its end, and a flush stopped by hand, with water in the tank.
+- The warm up to its end, and a flush stopped by hand, with water in the tank. The number of the flush: is its water right against a weighed glass, does it move well.
 - A weighed Adaptive coffee, boiler hot: arc, live curve and drawing times, held flow, learned stop delays.
 - Flat turned during a real coffee, and at 1 bar; Bloom, the Auto pre-infusion and the first drop on a real puck; steam.
+- A flush with the blind basket still in place: at 100 % the pump may reach the 12 bar of the overpressure safety, which only a restart clears.
 - The cleaning program, with the blind basket: the time to reach 9 bar, the pressure held and the water that goes through the OPV, the release by the valve; then
   without the basket ("No basket" expected after 10 s: the pressure of the open grouphead must stay under the 5 bar of `UTILITY_PRESSURE_BAR`); then with the tank empty.
 - By hand and by eye: the encoder itself (the line `g` does not go through it), the edge of the screen when it changes.

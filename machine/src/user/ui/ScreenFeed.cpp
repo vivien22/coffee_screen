@@ -73,7 +73,7 @@ void ScreenFeed::showStart(const MachineSnapshot &s) {
   dropsWeighed_ = false;
   if (run == RUN_FLUSH) {
     resultBeforeFlush_ = shown_ == SHOWN_RESULT;   // the result on the screen comes back at the end of the flush
-    screen_.startFlushArc();             // the arc follows the time of the flush
+    screen_.showFlushStarted(resultBeforeFlush_);  // the arc follows its time; without a result, the volume its water
   } else {
     // The values start again at 0. A warm up that goes on from a flush keeps its arc
     screen_.showExtractionStarted(before == RUN_FLUSH && run == RUN_WARM);
@@ -111,12 +111,11 @@ void ScreenFeed::endResult(const MachineSnapshot &s) {
 }
 
 // The unit of the volume: "g" while the volume shown is a weight. An extraction (and its result, also during the flush after it):
-// weighed by the scale to its end or not. At rest: the scale is there, so the target is a weight. The warm up counts the water (ml).
+// weighed by the scale to its end or not. At rest: the scale is there, so the target is a weight. The warm up and the flush count the water (ml).
 void ScreenFeed::showUnit(const MachineSnapshot &s) {
-  const bool flush = s.state == EXTRACTION_FLUSHING;
-  const bool ofExtraction = s.active ? !flush || resultBeforeFlush_ : shown_ == SHOWN_RESULT;
-
-  if (ofExtraction) {
+  if (s.state == EXTRACTION_FLUSHING && !resultBeforeFlush_) {
+    screen_.showVolumeInGrams(false);
+  } else if (s.active || shown_ == SHOWN_RESULT) {
     screen_.showVolumeInGrams(s.weighed);
   } else if (shown_ == SHOWN_PAST_COFFEE) {
     screen_.showVolumeInGrams(pastGrams_);
@@ -204,10 +203,11 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   // after a flush without a result before it.
   const bool resultOver = shown_ == SHOWN_RESULT && (int32_t)(s.at - resultShownUntil_) >= 0;
   const bool pastOver = shown_ == SHOWN_PAST_COFFEE && !past.open;
-  const bool targetComesBack = resultOver || pastOver || (justStopped && !resultStarts);
+  const bool waterOver = justStopped && !resultStarts;
+  const bool targetComesBack = resultOver || pastOver || waterOver;
 
-  // (the number of a warm up fades out with its own unit: the one of the rest comes with the target)
-  if (!warmJustEnded) {
+  // (the water of a warm up, of a flush or of a utility fades out with its own unit: the one of the rest comes with the target)
+  if (!waterOver) {
     showUnit(s);
   }
   followScaleBattery(s);
@@ -228,8 +228,8 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
     }
     switch (state) {
       case EXTRACTION_FLUSHING:
-        // The seconds left, the tag FLUSH blinking; the volume field keeps what it showed
-        screen_.showFlush(resultBeforeFlush_ ? s.volumeTenths : editor_.readyVolume(), s.phaseSecondsLeft, true, resultBeforeFlush_);
+        // The seconds left, the tag FLUSH blinking; the volume of the coffee whose result was there, else the water of the flush
+        screen_.showFlush(resultBeforeFlush_ ? s.volumeTenths : s.flushTenths, s.phaseSecondsLeft, true, true);
         break;
       case EXTRACTION_WARMING:
         // The water and the time as in AUTO, the tag WARM blinking

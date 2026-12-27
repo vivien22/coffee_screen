@@ -364,6 +364,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.noWaterError = extraction_.hasNoWaterError();
   s.pressureLocked = extraction_.pressureLocked();
   s.volumeTenths = extraction_.volumeTenths();
+  s.flushTenths = extraction_.flushTenths();
   s.durationSeconds = extraction_.durationSeconds();
   s.utility = extraction_.profile().utility != 0;
   s.basketMissing = extraction_.endReason() == END_NO_BASKET;

@@ -217,6 +217,8 @@ void ExtractionController::startFlush(uint32_t now, uint16_t seconds) {
     return;
   }
   onDemand_.beginFlush(seconds, cup_.source().waterLiveMl());   // not a reset: the values of the last extraction are kept
+  flushTenths_ = 0;
+  lastVolumeAt_ = now;
   enterPhase(EXTRACTION_FLUSHING, now);
 }
 
@@ -396,8 +398,13 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
 
   updateCountdowns(now, flags);
 
-  if (flags & PHASE_FLUSH) {
-    return;   // the volume of the extraction is final
+  const bool volumeDue = (uint32_t)(now - lastVolumeAt_) >= VOLUME_PERIOD_MS;
+  if (flags & PHASE_FLUSH) {   // its own water: the volume of the extraction is final
+    if (volumeDue) {
+      lastVolumeAt_ = now;
+      flushTenths_ = (uint16_t)(onDemand_.flushedMl(cup_.source().waterLiveMl()) * 10.0f + 0.5f);
+    }
+    return;
   }
 
   ProfileTarget *volumetric = 0;
@@ -405,7 +412,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
     return;
   }
 
-  if ((uint32_t)(now - lastVolumeAt_) >= VOLUME_PERIOD_MS) {
+  if (volumeDue) {
     lastVolumeAt_ = now;
     outcome_.volumeMl = cupVolumeMl();
     predictWaterEnd(now, volumetric);

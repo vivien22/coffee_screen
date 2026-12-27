@@ -881,6 +881,30 @@ def right_profile(sim, images):
     return "each value is in the profile that its line names, whatever the one of the machine (the page itself is not here)"
 
 
+# The water of a flush in the volume field: it is always there, in ml, its number moves with the water, and the target is back after it
+def flush_shows_its_water(sim, images):
+    seen_ml = []
+    for profile in ("Ascaso", "Manual"):
+        fresh(sim)
+        choose(sim, profile)
+        sim.go(3000)
+        rest = rows(sim)[1]
+        sim.do("select short")
+        check(sim.go(100)["state"] == FLUSHING, "%s: no flush" % profile)
+        during = film(sim, 4500)
+        volume = [now[1] for _, now in during]
+        check(all(row.top > FADE_STEP for row in volume), "%s: the volume disappears during the flush" % profile)
+        check(sim.go(0)["state"] == FLUSHING, "%s: the flush is over" % profile)
+        held = rows(sim)[1]
+        check(held.unit == "ml", "%s: the unit is %r" % (profile, held.unit))
+        numbers = len({row.light for row in volume})
+        check(numbers >= 15, "%s: %d pictures of the number" % (profile, numbers))
+        seen_ml.append(numbers)
+        sim.go(4000)
+        check(abs(rows(sim)[1].light - rest.light) < 5, "%s: the target is not back" % profile)
+    return "the number moves (%d and %d pictures of it), always in ml; the target is back after it" % tuple(seen_ml)
+
+
 # The programme "Clean" as the user runs it: with detergent, then with clear water; then the blind basket forgotten. A puck that lets nothing through
 # is the blind basket (its first 40 ml fill it: more than the real one takes)
 def clean_twice(sim, images):
@@ -1067,7 +1091,7 @@ TRIALS = [
     ("new", adaptive_holds_the_flow),
     ("new", flat_turned),
     ("2.5", curves_kept), ("new", tail_of_the_graph), ("new", settings_end_the_result), ("3.1", quick_turn), ("3.2", quick_exit), ("3.3", recall_with_the_scale), ("3.4", recall_without_the_scale),
-    ("new", recall_of_the_complete_coffees), ("new", clean_twice),
+    ("new", recall_of_the_complete_coffees), ("new", clean_twice), ("new", flush_shows_its_water),
     ("3.5", err), ("3.6", power_up), ("4.1", right_profile), ("old", auto_preinfusion), ("old", bloom), ("old", first_drop),
     ("old", cup_moved), ("old", cup_lifted_after_the_stop), ("old", level_sensor),
 ]

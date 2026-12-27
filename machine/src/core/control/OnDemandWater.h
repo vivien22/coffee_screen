@@ -3,7 +3,7 @@
   extraction. The sequencer (ExtractionController) runs them as states of its own (FLUSHING, WARMING: the pump, the valve, the
   no-flow safety, the stop); here is what they count:
 
-    - the flush ends on its TIME; the water it sends is counted without being shown;
+    - the flush ends on its TIME; the water it sends is shown while it runs, and counts for nothing afterwards;
     - the warm up ends on its WATER (In - Out, no loss removed), a little before it as an extraction does (the water of the stop
       fills the rest);
     - a warm up that replaces a flush GOES ON from it: the water of the flush is part of the warm up, and its progress goes on from
