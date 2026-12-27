@@ -85,9 +85,9 @@ static void held(uint8_t slot) {
   const ActiveParameter parameter = activeParameter(r.m);
   const std::string others = flashBut(slot);
 
-  // A short push shows nothing and still edits
+  // A short push, even a slow one (0.35 s), shows nothing and still edits
   r.select(true);
-  for (int i = 0; i < 12; i++) { step(r.m, 10); CHECK(r.gauge() < 0); }
+  for (int i = 0; i < 35; i++) { step(r.m, 10); CHECK(r.gauge() < 0); }
   r.release();
   CHECK(editingParameter(r.m));
 
@@ -98,7 +98,7 @@ static void held(uint8_t slot) {
   CHECK(inSettingsMode(r.m) && !editingParameter(r.m) && !r.isDefault());
 
   // Given up: the ring has filled, goes back to its parts, and nothing else happens
-  r.hold(1575);
+  r.hold((SETTINGS_RESET_ARC_AFTER_MS + SETTINGS_RESET_HOLD_MS) / 2);
   CHECK(abs(r.gauge() - ARC_SEGMENTS / 2) <= 3);
   r.release();
   CHECK(r.gauge() < 0 && inSettingsMode(r.m) && !editingParameter(r.m) && !r.isDefault());

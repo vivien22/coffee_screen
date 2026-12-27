@@ -148,7 +148,7 @@ class ScreenController {
     // The pump has stopped on the target: the circle closes with the time, full at totalMs
     void closeArc(uint32_t elapsedMs, uint32_t totalMs) { ring_.fill(ProgressRing::BY_TIME, elapsedMs, totalMs); }
 
-    // The arc of a flush or of a warm up: done goes from 0 to 1, call it on every pass. 
+    // The arc of a flush or of a warm up: done goes from 0 to 1, call it on every pass.
     void showArcProgress(float done);
     void clearArc() { ring_.clear(); }   // the end of an extraction, a flush or a warm up
 
