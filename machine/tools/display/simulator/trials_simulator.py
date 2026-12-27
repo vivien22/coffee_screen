@@ -523,7 +523,7 @@ def flat_turned(sim, images):
 
 # With the encoder, as the user does, until the console says that this profile is the one in use
 def choose(sim, name):
-    for _ in range(7):
+    for _ in range(8):   # as many as the menu has
         if re.search(r"^PROFILE \d+ 1 %s\s*$" % name, sim.ask("s"), re.M):
             sim.go(4000)
             return
@@ -881,6 +881,51 @@ def right_profile(sim, images):
     return "each value is in the profile that its line names, whatever the one of the machine (the page itself is not here)"
 
 
+# The programme "Clean" as the user runs it: with detergent, then with clear water; then the blind basket forgotten. A puck that lets nothing through
+# is the blind basket (its first 40 ml fill it: more than the real one takes)
+def clean_twice(sim, images):
+    fresh(sim)
+    lines_before = journal(sim)[0]
+    sim.do("puck 1000", "turn 1")
+    for _ in range(12):   # to the last profile of the menu
+        sim.go(200)
+        if "profile Clean" in sim.ask("g turn 1"):
+            break
+    sim.go(4000)
+    check("UTILITY Clean" in sim.ask("s"), "Clean is not chosen")
+
+    for run in ("detergent", "clear water"):
+        sim.trace()
+        sim.do("start short")
+        check(sim.go_until(running, 2), "%s: it does not start" % run)
+        ended = sim.go_until(lambda now: not running(now), 100, 100)
+        check(ended and ended["seconds"] == 90, "%s: %s s" % (run, ended and ended["seconds"]))
+        trace = sim.trace()
+        ran = [line for line in trace if line["active"]]
+        cycles = sum(1 for one, two in zip(ran, ran[1:]) if two["valve"] and not one["valve"]) + 1
+        highest = max(line["bar"] for line in ran)
+        check(cycles == 5, "%s: %d cycles" % (run, cycles))
+        check(all(line["valve"] or not line["pump"] for line in ran), "%s: the pump runs against the closed valve" % run)
+        check(8.5 < highest < 10, "%s: %.1f bar" % (run, highest))
+        sim.go(5000)
+    check(journal(sim)[0] == lines_before, "a line in the journal")
+
+    # The basket is forgotten: the programme does not go on
+    sim.do("puck 0.02", "start short")
+    check(sim.go(9000)["active"], "it ended before the end of the first phase")
+    now = sim.go(2000)
+    check(not now["active"] and not now["valve"] and not now["noWater"], "it goes on without the basket")
+    check("no basket" in sim.ask("g stop"), "the console does not say why")
+
+    # The standby gives the coffee back
+    sim.ask("s standby 1")
+    check(sim.go_until(lambda now: now["standby"], 90, 1000), "no standby")
+    sim.do("encoder short")
+    sim.go(3000)
+    check("UTILITY" not in sim.ask("s"), "Clean is still chosen after the standby")
+    return "2 x 5 cycles at %.1f bar at most, nothing in the journal; without the basket it ends after 10 s; the coffee is back after the standby" % highest
+
+
 # ---------- The older ones ----------
 
 def auto_preinfusion(sim, images):
@@ -1005,7 +1050,7 @@ TRIALS = [
     ("new", adaptive_holds_the_flow),
     ("new", flat_turned),
     ("2.5", curves_kept), ("new", tail_of_the_graph), ("new", settings_end_the_result), ("3.1", quick_turn), ("3.2", quick_exit), ("3.3", recall_with_the_scale), ("3.4", recall_without_the_scale),
-    ("new", recall_of_the_complete_coffees),
+    ("new", recall_of_the_complete_coffees), ("new", clean_twice),
     ("3.5", err), ("3.6", power_up), ("4.1", right_profile), ("old", auto_preinfusion), ("old", bloom), ("old", first_drop),
     ("old", cup_moved), ("old", cup_lifted_after_the_stop), ("old", level_sensor),
 ]
