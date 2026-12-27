@@ -18,7 +18,7 @@ static std::string taken(){ std::string out; out.swap(Serial.out); return out; }
 
 // The text: units, rounding, negative values, "-", the first sample at 0, the period
 static void format(){
-  LiveSamples s; Serial.out.clear(); Serial.room=1<<20;
+  ConsoleEvents events; LiveSamples s(events); Serial.out.clear(); Serial.room=1<<20;
   float g=18.44f, bar=9.016f, set=9.04f, c=93.14f;
   s.begin(5000);
   s.update(5070,true,0.0f,0.0f,&g,&bar,85,&set,&c,40);          // the writes of the start took 70 ms: still the ms 0
@@ -45,7 +45,7 @@ static void format(){
 
 // No room, or not for the whole line: nothing goes out, nothing waits, the ms jump
 static void noRoom(){
-  LiveSamples s; Serial.out.clear(); Serial.room=1<<20;
+  ConsoleEvents events; LiveSamples s(events); Serial.out.clear(); Serial.room=1<<20;
   const std::string first="S 0 0 0 - - 0 - - 0\n";
   const auto at=[&](uint32_t now,bool consoleFree=true){ s.update(now,consoleFree,0,0,nullptr,nullptr,0,nullptr,nullptr,0); return taken(); };
   s.begin(0); CHECK(at(0)==first);

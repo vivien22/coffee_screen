@@ -650,7 +650,7 @@ alternate: the journal goes on in one, the screen draws in the next (`CoffeeMach
 answer to `p`, a TARE) first ends the journal line being written, then the journal goes on. A host that reads nothing for 2 s drops the
 rest of the journal.
 
-**The samples of an extraction** (`src/core/control/LiveSamples.h`, 2026-12-26). Without being asked, the machine prints its measures every
+**The samples of an extraction** (`src/core/control/LiveSamples.h`, their text `src/console/ConsoleEvents.h`, 2026-12-26). Without being asked, the machine prints its measures every
 100 ms (`LIVE_SAMPLE_MS`) while an extraction that goes to the journal runs, for the bridge to keep; the R4 keeps nothing of them. They cover the
 span of the [flow curves](#the-journal-of-the-last-extractions): from the push to the end of the drops, 90 s at most, nothing during a pause. One line each, whole numbers:
 
@@ -1919,7 +1919,7 @@ src/
       PastCoffees            the past coffees shown again at rest: the list, the one chosen, its readings of the data flash, one per pass
       JournalLines           the two places that make a line of the journal (extraction end, overpressure stop), pure functions
       FlowRecorder           the curve of the flow In and Out of an extraction
-      LiveSamples            the measures of an extraction printed on the console every 100 ms, for the bridge
+      LiveSamples            the measures of an extraction told every 100 ms, for the bridge (as lines: ConsoleEvents)
       PuckResistance.h       the end of an "Auto" pre-infusion: the puck resists (pure logic)
     volume/
       Volume                 where the water of an extraction is counted (the interface the sequencer asks)
@@ -1979,6 +1979,7 @@ src/
     SerialConsole          the commands of the USB serial line (j = journal, p = performance trace)
     RemoteSettings         the names and the limits of the settings of the line s (the phone)
     ConsoleCommands        the answers that need the machine (s settings, c calibration, o valve, g gestures, status lines); reads the snapshot and the settings in force, asks the control through ConsoleRequests (a change of the settings: the application, ConsoleHost)
+    ConsoleEvents          the lines the machine says by itself (TARE, the samples S, S END / S DROP, NEWSHOT), for the bridge and the app
   hw/                      the parts of the board
     drivers/
       CJMCU111               rotary encoder + push button (short, double, long push)
@@ -2013,6 +2014,7 @@ src/
       RemoteGesture          a gesture made from the console, and where the user is in the menus, for its answer
       LearnedValues          what the machine learned (stop delays, barloss, first drop of each profile), published by the control for the list of the console
       ConsoleRequests        what the console asks of the control (a learned value set, calibration of the pressure, valve, status lines of its drivers)
+      MachineEvents          what the control tells by itself: the tare asked of the scale, the samples of an extraction and their end, the journal changed
       PressureCalibrationStep.h  the names of the steps of the calibration of the pressure
 test/                      host tests (run.sh, stubs, mocks)
 tools/                     size and RAM budget (check_flash.sh), layers (check_layers.sh), profiles (profile_to_header.py)

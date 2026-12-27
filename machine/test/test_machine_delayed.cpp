@@ -156,7 +156,8 @@ struct TwoSides : Bench {
       seen_ = taken_.front();
     }
     const int late_;
-    MachineControl control_;
+    ConsoleEvents events_;
+    MachineControl control_{events_};
     MachineSnapshot seen_;
     std::deque<MachineSnapshot> taken_;
     Queue queue_;

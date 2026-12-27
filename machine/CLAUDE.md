@@ -63,6 +63,8 @@ dated notes, no history here.
   to know what a request it has just sent did. `display/` never changes the settings.
 - `console/ConsoleCommands` reads the snapshot and the settings in force, and asks through `model/ConsoleRequests.h`; a change of
   the settings goes through `ConsoleHost`.
+- What the control tells the bridge, the app or the scale by itself goes through `model/MachineEvents.h` (its lines: `console/ConsoleEvents`), never
+  printed from `core/`. The lines for a person (calibration, `HELD FLOW`, `CAL OPV stored`) are the exception.
 - `app/CoffeeMachine` is the ORDER of a pass and nothing else: a new decision goes to `MachineControl`, a new step is called from
   `CoffeeMachine::update()` at its place.
 - A value the screen needs is ONE field of the snapshot; an event to be seen once is a COUNT in the snapshot.

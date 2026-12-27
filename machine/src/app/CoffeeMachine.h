@@ -8,7 +8,8 @@
 
   The three do not know each other. The interface and the console see the control through its snapshot (model/MachineSnapshot.h) and
   its settings in force, read only, and ask through two narrow sets of requests the control answers (model/MachineRequests.h,
-  model/ConsoleRequests.h). The control knows neither of them.
+  model/ConsoleRequests.h). The control knows neither of them: what it tells by itself goes out through model/MachineEvents.h, which
+  events_ (console/ConsoleEvents.h) makes lines of the console.
 
   What is left here is what belongs to none of them alone:
     - the ORDER of a pass (update()): which step of which side runs when, and the mechanisms of the Nano R4 that go with it (the
@@ -27,6 +28,7 @@
 #include "../core/control/MachineControl.h"
 #include "../console/SerialConsole.h"
 #include "../console/ConsoleCommands.h"
+#include "../console/ConsoleEvents.h"
 #include "../common/model/MachineSnapshot.h"
 #include "../hw/platform/Perf.h"
 #include "../user/ui/UserInterface.h"
@@ -63,7 +65,8 @@ class CoffeeMachine : private ConsoleHost {
     bool gestureGoingOn() const override { return ui_.remotePending(); }
     InterfaceState interfaceState() const override { return ui_.state(); }
 
-    MachineControl control_;   // everything that measures, decides and drives (before ui_ and commands_, which refer to it)
+    ConsoleEvents events_;     // what the control tells by itself, as lines of the console (before control_, which refers to it)
+    MachineControl control_{events_};   // everything that measures, decides and drives (before ui_ and commands_, which refer to it)
     SerialConsole console_;    // the commands of the USB serial line (j = the journal, p = the performance trace)
     UserInterface ui_{control_, control_.snapshot()};   // the gestures, the settings mode, the draft of the settings and the screen
     // The answers to the serial commands (after everything it refers to)

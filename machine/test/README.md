@@ -20,7 +20,8 @@ stubs.
 `test_machine_r4.cpp` holds the scenarios that check a mechanism of the Nano R4 (one loop, its times, the blocks of its data flash):
 they go with the R4 at the ESP32 port. What the machine must do on any board is in `test_machine.cpp`. `test_machine_delayed.cpp`
 puts the control and the interface some passes apart, as two tasks will be: the usual sequences end the same, the hurried gestures that
-do not are written there. `test_machine_samples.cpp` follows the samples of an extraction on the console, `test_machine_arc.cpp` the progress arc from the
+do not are written there. `test_machine_samples.cpp` follows the samples of an extraction on the console,
+`test_machine_events.cpp` the lines the machine says by itself (text, order, moment), `test_machine_arc.cpp` the progress arc from the
 start button to the end of its circle (`test_machine_arc_bare.cpp`: the same without the pressure transducer). `test_machine_gestures.cpp` makes the gestures of the console line `g` in every state,
 `test_machine_clean.cpp` runs the cleaning program, `test_machine_flush.cpp` follows the water of a flush on the screen, `test_machine_reset.cpp` holds the select button until the profile has its defaults. They start with `test/stubs/MachineRig.h`: the machine, a screen that logs what is drawn, the helpers.
 

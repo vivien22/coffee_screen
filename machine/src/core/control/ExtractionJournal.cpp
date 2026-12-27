@@ -1,18 +1,13 @@
 // ExtractionJournal.cpp: see ExtractionJournal.h
 
 #include "ExtractionJournal.h"
-#include <stdio.h>
-#include "../../hw/platform/ConsoleOut.h"
 
 void ExtractionJournal::prepare() {
   if (writePending_) {
     write();                     // (the previous extraction is normally written long before)
   }
   journal_.flushCurve();         // the previous curve is in the EEPROM before its buffer is used again
-  if (samplesOpen_) {
-    consoleStart(false);         // the short wait, as for TARE: the pump is about to start
-    tellSamplesOver();           // before the first sample of the extraction that starts
-  }
+  tellSamplesOver(false);        // before the first sample of the extraction that starts; the pump is about to start, as for the tare
   writePending_ = false;         // if it could not be written, the extraction that starts does not wait: that line is lost, with its curve
 }
 
@@ -47,16 +42,13 @@ void ExtractionJournal::capture(const JournalEntry &entry) {
   samplesOpen_ = true;
 }
 
-void ExtractionJournal::tellSamplesOver() {
+void ExtractionJournal::tellSamplesOver(bool idle) {
   if (!samplesOpen_) {
     return;   // the journal changed for another reason (CAL)
   }
   samplesOpen_ = false;
-  char line[12] = "S DROP";
-  if (wentToItsEnd(entry_) && !writePending_) {   // (still pending: a line that could not be written has no number)
-    snprintf(line, sizeof(line), "S END %u", (unsigned)sequence_);
-  }
-  consolePrintWholeLine(line);
+  const bool kept = wentToItsEnd(entry_) && !writePending_;   // (still pending: a line that could not be written has no number)
+  events_.samplesOver(kept, sequence_, idle);
 }
 
 bool ExtractionJournal::write() {

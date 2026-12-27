@@ -8,8 +8,8 @@
     3. the pressure of the OPV ("c opv [count] save"), then its line "CAL OPV stored": said once it is in the flash (else an ERR line);
     4. the settings, SETTINGS_SAVE_DELAY_MS after the last change, so that a series of changes is written once;
     5. the pieces of the curve of the journal;
-    6. (no write) the end of the samples of an extraction ("S END <n>" / "S DROP"), then the line "NEWSHOT" for the bridge, which reads
-       the journal again;
+    6. (no write) the end of the samples of an extraction, then the journal that changed, told to whoever keeps a copy
+       (model/MachineEvents.h: the lines "S END <n>" / "S DROP" and "NEWSHOT" for the bridge, which reads the journal again);
     7. the cause of this start (BootLog.h), BOOT_LOG_WRITE_DELAY_MS after it.
 
   The journal and the learning are in control/, which storage/ does not include: they are seen through the two interfaces below.
@@ -25,6 +25,7 @@
 
 #pragma once
 #include <Arduino.h>
+#include "../../common/model/MachineEvents.h"
 #include "SettingsStore.h"
 
 // The journal of the last extractions, as far as its writes go (control/ExtractionJournal.h)
@@ -35,7 +36,7 @@ class JournalWrites {
     virtual bool curvePending() const = 0;   // pieces of a curve wait for stepCurve()
     virtual bool stepCurve() = 0;
     virtual bool takeChanged() = 0;          // true once after the journal changed
-    virtual void tellSamplesOver() = 0;      // a part of the answer that tells it: the line that ends the samples of the extraction, once
+    virtual void tellSamplesOver(bool idle) = 0;   // the samples of the extraction are over, told once. idle: see MachineEvents.h
   protected:
     ~JournalWrites() {}
 };
@@ -51,9 +52,9 @@ class LearnedWrites {
 
 class StorageScheduler {
   public:
-    // settings: those in force, which only change when they are validated
-    StorageScheduler(SettingsStore &store, const Settings &settings, JournalWrites &journal, LearnedWrites &learning)
-      : store_(store), settings_(settings), journal_(journal), learning_(learning) {}
+    // settings: those in force, which only change when they are validated. events: who is told that the journal has changed
+    StorageScheduler(SettingsStore &store, const Settings &settings, JournalWrites &journal, LearnedWrites &learning, MachineEvents &events)
+      : store_(store), settings_(settings), journal_(journal), learning_(learning), events_(events) {}
 
     // The settings are to be written, once they have not changed for SETTINGS_SAVE_DELAY_MS
     void saveSettings();
@@ -75,6 +76,7 @@ class StorageScheduler {
     const Settings &settings_;
     JournalWrites &journal_;
     LearnedWrites &learning_;
+    MachineEvents &events_;
 
     bool settingsPending_ = false;    // settings changed and not written yet
     uint32_t settingsChangedAt_ = 0;

@@ -11,7 +11,8 @@
 #include "../../hw/platform/FormatFixed.h"
 #include <math.h>
 
-MachineControl::MachineControl() :
+MachineControl::MachineControl(MachineEvents &events) :
+  events_(events),
   temperature_(PIN_MAX31865_CS),
   heater_(PIN_HEATER_RELAY),
   extraction_(PIN_PUMP_RELAY, PIN_VALVE_RELAY, flow_, cup_)
@@ -647,8 +648,8 @@ void MachineControl::startPushed() {
   // The pump starts AT ONCE (asked by the user 2026-12-21: the push must be felt, like a haptic feedback), whatever the scale reads.
   // The scale that is there and not at 0 is asked to tare in parallel: nothing falls into the cup for a while, the tared weight has
   // the time to come. Until it does the zero of the cup is the weight at the start; the cup counter takes the zero again on the tared
-  // weight (CupCounter::expectTare(), ScaleVolume.h), or keeps the first one if no tare comes. The line goes out BEFORE the writes of
-  // the start (a block of the data flash is ~50 ms each): the scale is being tared meanwhile. It is printed as with the pump on, which
+  // weight (CupCounter::expectTare(), ScaleVolume.h), or keeps the first one if no tare comes. It is asked BEFORE the writes of
+  // the start (a block of the data flash is ~50 ms each): the scale is being tared meanwhile. It is told as with the pump on, which
   // starts in this pass: a reader that stalls must not delay it more than any pass of an extraction may wait.
   const uint32_t now = millis();
   const bool tare = !settings_.utility && cup_.scaleReady(now) && fabsf(cup_.scaleGrams()) >= TARE_ZERO_G;
@@ -694,12 +695,10 @@ void MachineControl::tellHeldFlow() {
   consolePrintln(line);
 }
 
-// The bridge (or the phone app) reads the line and tares the scale; nothing comes back but the weights. Nobody reading: dropped.
-// idle: nothing runs and nothing is about to (which wait of the console applies, platform/ConsoleOut.h).
+// Nothing comes back but the weights (model/MachineEvents.h). idle: nothing runs and nothing is about to.
 void MachineControl::askTare(bool idle) {
   taresAsked_++;
-  consoleStart(idle);
-  consolePrintln("TARE");
+  events_.tareScale(idle);
 }
 
 // Short push of the encoder outside the settings mode and the profile screen: a tare, only at rest (the weight of a running extraction, or of

@@ -1,7 +1,7 @@
 /*
   SerialConsole: a few one-letter commands on the USB serial line of the machine (115200 baud), so that what is inside the
   machine can be read without flashing another program. It answers a command; by itself the machine only says TARE, NEWSHOT, HELD FLOW,
-  the "CAL ..." of a calibration that runs and, during an extraction, its samples "S ..." (core/control/LiveSamples.h), never inside another answer.
+  the "CAL ..." of a calibration that runs and, during an extraction, its samples "S ..." (ConsoleEvents.h), never inside another answer.
 
     j   prints the journal of the last extractions (the text that tools/journal/journal_view.py and web/journal_viewer.html read: "JOURNAL",
         one line per extraction, the last one first, then one "CURVE" line per extraction that has its flow curve, "END")

@@ -1,28 +1,20 @@
 /*
-  LiveSamples: the measures of an AUTO extraction, printed on the console while it runs, one line every LIVE_SAMPLE_MS, for the bridge that
-  keeps them (its curves are finer than the one of the journal). Nothing is kept here: a line is sent when it is due or never.
+  LiveSamples: the measures of an AUTO extraction, told while it runs, one sample every LIVE_SAMPLE_MS, for the bridge that
+  keeps them (its curves are finer than the one of the journal). Here is decided WHEN one is due; how it travels is MachineEvents'
+  (a line "S ..." of the console: console/ConsoleEvents.h). Nothing is kept here: a sample is sent when it is due or never.
 
-    S <ms> <in> <out> <bar> <g> <pump> <setpoint> <celsius> <heat>      e.g. "S 12300 5210 1874 902 184 85 90 931 40"
-      ms        since the start of the extraction, without its pauses; 0 for the first sample, whenever it is due: a new extraction.
-                It is lost like any other if the console is busy
-      in, out   the water that went through each sensor since the start, hundredths of ml (the sensors are read every FLOW_UPDATE_MS)
-      bar       hundredths of bar
-      g         the weight in the cup since the start, tenths of g, may be negative
-      pump      %
-      setpoint  of the pressure, tenths of bar
-      celsius   tenths of a degree
-      heat      the power asked of the heater, %
-    "-" for a value that does not exist: no recent weight, no transducer, no phase that regulates the pressure, no valid temperature.
-
-  It NEVER waits for the USB: the line goes out whole if there is room for it, else that sample is lost and the ms of the next one jump.
-  The end of the samples is said by ExtractionJournal ("S END <n>" / "S DROP").
+  The first sample has the ms 0, whenever it is due: a new extraction. The ms do not count the pauses.
+  The end of the samples is said by ExtractionJournal (MachineEvents::samplesOver()).
 */
 
 #pragma once
 #include <Arduino.h>
+#include "../../common/model/MachineEvents.h"
 
 class LiveSamples {
   public:
+    explicit LiveSamples(MachineEvents &events) : events_(events) {}
+
     void begin(uint32_t now) { startAt_ = now; nextMs_ = 0; }
     void skip(uint32_t ms) { startAt_ += ms; }   // a pause of the extraction: its time does not count
 
@@ -32,6 +24,7 @@ class LiveSamples {
                 const float *setpointBar, const float *celsius, uint8_t heaterPercent);
 
   private:
+    MachineEvents &events_;
     uint32_t startAt_ = 0;   // the start of the extraction, moved by its pauses
     uint32_t nextMs_ = 0;    // when the next sample is due, since startAt_ (0: the first one)
 };
