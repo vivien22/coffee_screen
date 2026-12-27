@@ -107,10 +107,9 @@ void showStandbyPicture() {
   drawIcon(WELCOME_X, WELCOME_Y, ICON_WELCOME, ICON_WELCOME_WIDTH, ICON_WELCOME_HEIGHT);
 }
 
-// The fixed icons: thermometer, drop and clock.
+// The fixed icons: thermometer and clock (the drop: drawDrop()).
 void drawIcons() {
   drawThermometer();
-  drawIcon(ICON_DROP_X,        ICON_DROP_Y,        ICON_DROP,        ICON_DROP_WIDTH,        ICON_DROP_HEIGHT);
   drawIcon(ICON_CLOCK_X,       ICON_CLOCK_Y,       ICON_CLOCK,       ICON_CLOCK_WIDTH,       ICON_CLOCK_HEIGHT);
 }
 

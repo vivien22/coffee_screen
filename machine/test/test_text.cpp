@@ -152,7 +152,7 @@ int main() {
   {
     const auto middle = [](const Ink &ink) { return ink.y0 + ink.y1; };   // (twice the middle)
     const auto numberIs = [&](int x, int cells, TextSize size) { return inkIn(0, 0, x + cells * (size == TEXT_SIZE_LARGE ? DIGIT_CELL_LARGE : DIGIT_CELL_SMALL), 240); };
-    beginDisplay(); drawIcons();
+    beginDisplay(); drawIcons(); drawDrop(true, DROP_EMPTY, 0);
     const int drop = middle(inkIn(ICON_DROP_X, ICON_DROP_Y, ICON_DROP_X + ICON_DROP_WIDTH, ICON_DROP_Y + ICON_DROP_HEIGHT));
     const int clock = middle(inkIn(ICON_CLOCK_X, ICON_CLOCK_Y, ICON_CLOCK_X + ICON_CLOCK_WIDTH, ICON_CLOCK_Y + ICON_CLOCK_HEIGHT));
     for (const TextSize size : {TEXT_SIZE_SMALL, TEXT_SIZE_LARGE}) {

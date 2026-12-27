@@ -134,7 +134,7 @@ int main() {
   CHECK(snapshot() == clear);
 
   // 4. The text of the screen is not touched by the erase of the ring (the screen is drawn, then the ring comes and goes)
-  drawIcons();
+  drawIcons(); drawDrop(true, DROP_EMPTY, 0);
   drawTemperature(92.4, TEXT_SIZE_SMALL);
   drawVolume(26, TEXT_SIZE_LARGE, PHASE_TAG_NONE, true);
   const Picture screen = snapshot();

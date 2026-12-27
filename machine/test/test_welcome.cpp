@@ -66,7 +66,7 @@ int main() {
   CHECK(outside(frameBuffer, 0, 0, 0, 0) == 0);
 
   // the three icons
-  drawIcons();
+  drawIcons(); drawDrop(true, DROP_EMPTY, 0);
   CHECK(differences(frameBuffer, RAW_THERMOMETER, ICON_THERMOMETER_X, ICON_THERMOMETER_Y, ICON_THERMOMETER_WIDTH, ICON_THERMOMETER_HEIGHT) == 0);
   CHECK(differences(frameBuffer, RAW_DROP, ICON_DROP_X, ICON_DROP_Y, ICON_DROP_WIDTH, ICON_DROP_HEIGHT) == 0);
   CHECK(differences(frameBuffer, RAW_CLOCK, ICON_CLOCK_X, ICON_CLOCK_Y, ICON_CLOCK_WIDTH, ICON_CLOCK_HEIGHT) == 0);

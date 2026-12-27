@@ -83,7 +83,7 @@ void endWelcome();
 // caller switches it off before and on after). The caller then draws the real screen again in full (clearScreen() first).
 void showStandbyPicture();
 
-// Draw the three icons (thermometer, drop, clock)
+// Draw the fixed icons, thermometer and clock (the drop: drawDrop())
 void drawIcons();
 void drawThermometer();   // the first one alone
 
