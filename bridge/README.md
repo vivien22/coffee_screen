@@ -233,6 +233,7 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
   this repository (the only copy); `web/bridge_shim.js` links it to the bridge; `tools/embed_page.py` puts both, compressed, into the
   firmware at every build. A change of the page changes the version of the bridge: `tools/check.sh deploy` (at the root) updates it.
 - **Bridge page:** http://coffee-screen.local/status shows the R4, the scale, the Wi-Fi, the R4 update and the journal as text.
+  At the bottom, the console of the R4 with the list of its commands: a click puts one in the field, `Send` sends it.
   The phone app opens it inside itself (its link "Coffee bridge: state and R4 update"), on the Wi-Fi as below, with its console; what asks
   for the update password (sending a firmware, cancelling a pending one) does not work there, and says so: from a PC.
 - **What makes the machine or the scale act** (`/command`, `/send`, `/tare`) wants a `POST` with the header `X-Coffee: 1`, for example

@@ -293,7 +293,8 @@ glitch filter, 30 ms, is not counted as cancelled: the start of every left turn 
 ### The gestures from afar (the console line `g`)
 
 Every gesture can be made from the serial console (asked by the user 2026-12-27), by the USB or through the bridge, without a password: **any
-device of the Wi-Fi can start the pump**.
+device of the Wi-Fi can start the pump**. From a browser or the phone app: the console of the bridge page, http://coffee-screen.local/status, whose list
+"Commands" has them all (a click puts the line in the field, `Send` sends it). From a PC:
 
 ```
 curl -X POST -H "X-Coffee: 1" "http://coffee-screen.local/command?c=g%20start"
