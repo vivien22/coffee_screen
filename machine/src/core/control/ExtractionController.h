@@ -124,10 +124,10 @@ class ExtractionController {
     float pressureTargetBar() const { return phase().pump.pressureBar; }   // what the setpoint goes to; only meaningful while adjustable
     uint8_t pressureTurns() const { return pressureTurns_; }               // the turns of this phase, one at a limit too; 0: none
 
-    // A manual extraction from the start (the "Manual" and "Time" profiles): the pump runs until a push, or until the duration of the
-    // phase of the profile when it has one
+    // A manual extraction from the start (the "Manual" and "Time" profiles, a utility): the phases follow one another on their duration, one
+    // without a duration runs until a push. A utility ends before if its blind basket is not there (END_NO_BASKET).
     void startManual(uint32_t pressTime, const ShotProfile &profile);
-    // The part (0..1) of the duration of a manual extraction that has one; -1 otherwise (the arc around the screen)
+    // The part (0..1) of the duration of a manual extraction that has one, all its phases together; -1 otherwise (the arc around the screen)
     float timedProgress(uint32_t now) const;
 
     // Normal end of the extraction, from PREINFUSION, PREINFUSION_WAIT or RUNNING: the pump is
@@ -218,8 +218,8 @@ class ExtractionController {
     uint16_t durationSeconds() const { return outcome_.durationSeconds; }
 
     // Seconds left in the timed phase in progress, rounded up (5, 4, 3, 2, 1), updated by
-    // update(): PREINFUSION_WAIT, FLUSHING and MANUAL with a time (0 without time: nothing to count down). 0 in the
-    // other states. The screen shows it instead of the duration during these phases.
+    // update(): PREINFUSION_WAIT, FLUSHING and MANUAL with a time (0 without time: nothing to count down), there those of
+    // the whole programme. 0 in the other states. The screen shows it instead of the duration during these phases.
     uint16_t phaseSecondsLeft() const { return phaseSecondsLeft_; }
 
     // Tenths of ml left to send in PREINFUSION, rounded up (0 only once the phase is over), updated by update(). In an "Auto" pre-infusion
@@ -280,6 +280,14 @@ class ExtractionController {
     void updateCountdowns(uint32_t now, uint8_t flags);
     bool targetVolumeReached(uint32_t now, uint16_t targetVolumeMl, ProfileTarget *&volumetric);
     bool tooLong(uint32_t elapsedSeconds);
+
+    // What the screen counts down, and its arc: the phase in progress, or all of them in a MANUAL extraction (which has no other end than
+    // their durations, so their sum is known)
+    uint32_t countedMs(uint32_t now) const;
+    uint32_t countedLimitMs() const;
+
+    // A utility whose pressure is up: the blind basket is there and holds it (UTILITY_PRESSURE_BAR)
+    bool basketHolds() const { return profile_.utility && pressureValid_ && pressureBar_ >= UTILITY_PRESSURE_BAR; }
 
     // Duration (ms) of the phase in progress, from the profile; 0 = no time limit
     uint32_t phaseLimitMs() const;

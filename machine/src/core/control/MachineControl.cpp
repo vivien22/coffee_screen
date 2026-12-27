@@ -365,6 +365,8 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.pressureLocked = extraction_.pressureLocked();
   s.volumeTenths = extraction_.volumeTenths();
   s.durationSeconds = extraction_.durationSeconds();
+  s.utility = extraction_.profile().utility != 0;
+  s.basketMissing = extraction_.endReason() == END_NO_BASKET;
   s.phaseSecondsLeft = extraction_.phaseSecondsLeft();
   s.preinfusionTenths = extraction_.preinfusionTenths();
   s.netVolumeMl = extraction_.netVolumeMl();
@@ -372,7 +374,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   if (state == EXTRACTION_FLUSHING || state == EXTRACTION_WARMING) {
     s.phaseProgress = extraction_.onDemandProgress(now);
   } else {
-    s.phaseProgress = extraction_.timedProgress(now);   // -1 but in "Time"
+    s.phaseProgress = extraction_.timedProgress(now);   // -1 but in "Time" and a utility
   }
 
   takePressureCurve(justStopped);
@@ -542,11 +544,12 @@ void MachineControl::startExtraction(uint32_t pressTime) {
   // The profile chosen at rest: the AUTO one (and "Constant Flow") with the pre-infusion, wait and flow limit of the menu, any other as its
   // JSON says (with the target volume of the menu). Each has its own learned stop delay, barloss and first drop: those of the last
   // extraction not written yet are written first (the pump does not run yet), then this profile's are given to the extraction.
-  const uint8_t profile = (uint8_t)settings.profile;
-  learning_.prepare(profile);
+  // A utility learns nothing: the values stay those of the coffee it was chosen over.
+  const uint8_t profile = settings.chosenProfile();
+  learning_.prepare((uint8_t)settings.profile);
   const ProfileStyle style = profileStyle(profile);
-  if (style == PROFILE_STYLE_MANUAL) {
-    extraction_.startManual(pressTime, makeManualProfile());
+  if (style == PROFILE_STYLE_MANUAL || style == PROFILE_STYLE_UTILITY) {
+    extraction_.startManual(pressTime, profileAt(profile));   // as its JSON says
   } else if (style == PROFILE_STYLE_TIME) {
     extraction_.startManual(pressTime, makeTimeProfile((uint16_t)settings.timeSeconds));
   } else if (profileAt(profile).menu) {
@@ -555,8 +558,9 @@ void MachineControl::startExtraction(uint32_t pressTime) {
   } else {
     extraction_.startProfile(pressTime, profileAt(profile));
   }
-  // The journal gets this extraction when its values are final. Not "Manual" nor "Time": their curve is only for the screen
-  if (!extraction_.isActive()) {
+  // The journal gets this extraction when its values are final. Not "Manual" nor "Time": their curve is only for the screen. Nothing at
+  // all of a utility, not even a curve: no line, so no sample for the bridge either
+  if (!extraction_.isActive() || settings.utility) {
     journal_.forget();
   } else if (extraction_.isManual()) {
     journal_.startUnkept(pressTime);
@@ -617,7 +621,7 @@ void MachineControl::startPushed() {
   // the start (a block of the data flash is ~50 ms each): the scale is being tared meanwhile. It is printed as with the pump on, which
   // starts in this pass: a reader that stalls must not delay it more than any pass of an extraction may wait.
   const uint32_t now = millis();
-  const bool tare = cup_.scaleReady(now) && fabsf(cup_.scaleGrams()) >= TARE_ZERO_G;
+  const bool tare = !settings_.utility && cup_.scaleReady(now) && fabsf(cup_.scaleGrams()) >= TARE_ZERO_G;
   if (tare) {
     askTare(false);
   }

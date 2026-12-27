@@ -14,7 +14,7 @@ enum ExtractionState : uint8_t {
   EXTRACTION_RUNNING,            // pump on, valve open: main extraction
   EXTRACTION_WARMING,            // pump on, valve open: water into the cup to warm it
   EXTRACTION_FLUSHING,           // pump on, valve open: the grouphead is rinsed
-  EXTRACTION_MANUAL,             // pump on, valve open, until stop(): MANUAL mode
+  EXTRACTION_MANUAL,             // pump on, valve open, until stop(): MANUAL mode. Or a utility profile: both follow its phases
   EXTRACTION_FINISHED,
   EXTRACTION_ERROR,              // extraction too long
   EXTRACTION_ERROR_NO_WATER      // no water entering the boiler: kept until clearError()

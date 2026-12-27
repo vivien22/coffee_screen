@@ -14,7 +14,7 @@
 //   PREINFUSION_WAIT   off   open   the wait time                RUNNING
 //                                   (both: the target volume, reached before the main phase: finish(), FINISHED)
 //   RUNNING            on    open   the target volume            finish(): FINISHED
-//   MANUAL             on    open   a push                       FINISHED
+//   MANUAL             on    open   a push                       FINISHED          (a utility: as its phases say, one after the other)
 //   WARMING            on    open   the warm up volume           FINISHED          (not in the profile)
 //   FLUSHING           on    open   the flush time               FINISHED          (not in the profile)
 //
@@ -139,7 +139,7 @@ void ExtractionController::startProfile(uint32_t pressTime, const ShotProfile &p
 }
 
 void ExtractionController::startManual(uint32_t pressTime, const ShotProfile &profile) {
-  if (profile.phaseCount == 0 || !beginExtraction_(pressTime, true)) {
+  if (profile.phaseCount == 0 || !beginExtraction_(pressTime, !profile.utility)) {   // (a utility: no cup to weigh)
     return;
   }
 
@@ -149,10 +149,18 @@ void ExtractionController::startManual(uint32_t pressTime, const ShotProfile &pr
 }
 
 float ExtractionController::timedProgress(uint32_t now) const {
-  if (state_ != EXTRACTION_MANUAL || phaseLimitMs() == 0) {
+  if (state_ != EXTRACTION_MANUAL || countedLimitMs() == 0) {
     return -1.0f;
   }
-  return timePart(phaseMs(now), phaseLimitMs());
+  return timePart(countedMs(now), countedLimitMs());
+}
+
+uint32_t ExtractionController::countedMs(uint32_t now) const {
+  return phaseMs(now) + (state_ == EXTRACTION_MANUAL ? profile_.secondsBefore(phaseIndex_) * 1000UL : 0);
+}
+
+uint32_t ExtractionController::countedLimitMs() const {
+  return state_ == EXTRACTION_MANUAL ? profile_.secondsBefore(profile_.phaseCount) * 1000UL : phaseLimitMs();
 }
 
 // The reason why the extraction ended, with the phase it was in: the first reason is kept
@@ -427,8 +435,9 @@ bool ExtractionController::waterMissing(uint32_t now) {
   }
 
   // A regulated pump held at 0 by its own regulation is not "no water". Only the regulated phases: a pump off by the profile has no
-  // flow check, and MANUAL, the warm up and the levels of a profile never give 0 while they run.
-  const bool pumpHeld = pumpRegulated() && pump_.level() == 0;
+  // flow check, and MANUAL, the warm up and the levels of a profile never give 0 while they run. Nor is a blind basket that holds the
+  // pressure: hardly any water has to flow for that.
+  const bool pumpHeld = pumpRegulated() && (pump_.level() == 0 || basketHolds());
   if (!noFlow_.missing(flow_.getVolumeIn(), now, pumpHeld)) {
     return false;
   }
@@ -505,6 +514,12 @@ bool ExtractionController::nextPhaseOrEnd(uint32_t now, uint8_t &flags, bool pha
   if (!phaseEnded) {
     return false;
   }
+  // The blind basket was forgotten: the water of this phase went straight to the tray, so would the next ones
+  if (!(flags & PHASE_FLUSH) && profile_.utility && phase().pumpRuns() && !basketHolds()) {
+    endedBy(END_NO_BASKET);
+    stop(EXTRACTION_ERROR);
+    return true;
+  }
   if (!(flags & PHASE_FLUSH) && (uint8_t)(phaseIndex_ + 1) < profile_.phaseCount) {
     enterProfilePhase(phaseIndex_ + 1, now);   // the next phase of the profile
     flags = flagsOf(state_);
@@ -526,7 +541,7 @@ void ExtractionController::updateCountdowns(uint32_t now, uint8_t flags) {
   if (state_ == EXTRACTION_PREINFUSION) {
     preinfusionTenths_ = preinfusionTenthsShown(phase(), cup_.source().waterMl() - phaseStartWaterMl_);   // "Auto": the water sent, counting up
   } else if (flags & PHASE_COUNTDOWN) {
-    phaseSecondsLeft_ = secondsLeftRoundedUp(phaseLimitMs(), phaseMs(now));
+    phaseSecondsLeft_ = secondsLeftRoundedUp(countedLimitMs(), countedMs(now));
   }
 }
 
@@ -657,14 +672,10 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
     pump_.run(valveOpen, 0);   // PREINFUSION_WAIT keeps it open: the pressure is held in the puck
   }
 
-  // What the screen shows at once: the volume of the pre-infusion, the duration of a phase with a countdown
   if (phase == EXTRACTION_PREINFUSION) {
-    preinfusionTenths_ = preinfusionTenthsShown(profile_.phases[phaseIndex_], 0.0f);   // nothing sent so far
-    puck_.begin(now);                                          // (used only by a phase that ends when the puck resists)
+    puck_.begin(now);   // (used only by a phase that ends when the puck resists)
   }
-  if (flags & PHASE_COUNTDOWN) {
-    phaseSecondsLeft_ = phaseDurationSeconds(phase);
-  }
+  updateCountdowns(now, flags);   // the screen shows at once the volume of the pre-infusion, the seconds of a phase with a countdown
 }
 
 // The pump of a phase starts (the valve opened first): its level from the regulation, the profile, or full for the flush and the warm up
@@ -711,7 +722,7 @@ uint32_t ExtractionController::resume(uint32_t now) {
 // The regulated pumps of the profiles (FLOW, PRESSURE, CONSTANT_FLOW): what the phase asks for, pump/PumpController.h does it
 
 bool ExtractionController::pumpRegulated() const {
-  if (!isActive() || isFlush() || isWarming() || manual_) {
+  if (!isActive() || isFlush() || isWarming()) {
     return false;
   }
   return PhaseSetpoint::regulated(phase());

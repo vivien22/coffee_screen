@@ -47,13 +47,15 @@ struct MachineSnapshot {
   bool endedOnTarget = false;       // the last extraction stopped by itself on its target, a volume or a weight
   bool noWaterError = false;        // the drop blinks (no water, a pause, the overpressure)
   bool pressureLocked = false;      // the overpressure safety: nothing starts any more, only a reboot clears it
+  bool utility = false;             // the profile that runs, or the last one that ran, is a utility ("Clean"): not a coffee, nothing to keep on the screen
+  bool basketMissing = false;       // it ended because the blind basket is not there; until something else than a flush is started
   uint16_t volumeTenths = 0;        // in the cup, tenths of ml or of g
   uint16_t durationSeconds = 0;
-  uint16_t phaseSecondsLeft = 0;    // the wait of the pre-infusion, the flush
+  uint16_t phaseSecondsLeft = 0;    // the wait of the pre-infusion, the flush, the whole programme of a utility
   uint16_t preinfusionTenths = 0;   // tenths of ml left to send in the pre-infusion; "Auto": sent so far
   float netVolumeMl = 0.0f;         // In - Out: what the arc of an extraction follows until the first drops are weighed...
   float lossMl = 0.0f;              // ...against the target plus this loss
-  // The part done of the flush or of the warm up (ExtractionController::onDemandProgress), or of the duration of "Time" (timedProgress),
+  // The part done of the flush or of the warm up (ExtractionController::onDemandProgress), or of the duration of "Time" and of a utility (timedProgress),
   // 0..1, for the arc; -1 for anything else (an extraction: see netVolumeMl and volumeTenths)
   float phaseProgress = -1.0f;
   // The pressure of the extraction in progress or of the last one, for the graph in live and the one of the result; "Manual"

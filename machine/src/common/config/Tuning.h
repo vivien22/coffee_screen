@@ -485,6 +485,11 @@
 // Keep NO_FLOW_MIN_ML well below the real flow x NO_FLOW_TIMEOUT_MS.
 #define NO_FLOW_TIMEOUT_MS           5000UL
 #define NO_FLOW_MIN_ML               2.0f
+// A utility ("Clean", a blind basket) moves almost no water by design: while the pressure is at UTILITY_PRESSURE_BAR or more, no flow is not
+// "no water". The same pressure says that the basket is there: a phase with the pump that ends under it ends the programme.
+// 5 bar is about half way between the two cases: 9 bar held by a blind basket, and under 2 bar for water that goes out freely (what the
+// pre-infusions show before the puck is full, PREINFUSION_AUTO_PRESSURE_BAR). Chosen by the assistant 2026-12-27, not measured yet.
+#define UTILITY_PRESSURE_BAR         5.0f
 // A pause for lack of water that nobody ends (the start button) ends the extraction in ERROR_NO_WATER after this long: the pump stays
 // off, the valve closes, and the standby can come again (a paused extraction counts as activity and keeps the boiler hot).
 #define NO_WATER_PAUSE_MAX_MS        300000UL   // 5 min
