@@ -31,8 +31,9 @@ def round_picture(img):
     return out
 
 
-src, dst = sys.argv[1], sys.argv[2]
-for name in sorted(os.listdir(src)):
-    if name.endswith(".rgb565"):
-        round_picture(load(os.path.join(src, name))).save(os.path.join(dst, name[:-7] + ".png"), optimize=True)
-        print(name[:-7])
+if __name__ == "__main__":   # (record_extraction.py takes its round look from here)
+    src, dst = sys.argv[1], sys.argv[2]
+    for name in sorted(os.listdir(src)):
+        if name.endswith(".rgb565"):
+            round_picture(load(os.path.join(src, name))).save(os.path.join(dst, name[:-7] + ".png"), optimize=True)
+            print(name[:-7])

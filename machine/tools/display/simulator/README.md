@@ -121,6 +121,15 @@ mathematical library that decides a pixel is the `atan2f` of the ring, and it do
 
 Run `full` after a change of the simulator itself: its clock (`board`, the loop of `simulator.cpp`), its costs (`pass_cost.cpp`).
 
+## The animated picture
+
+    sh machine/tools/display/simulator.sh --record
+
+Makes `docs/images/extraction.gif` again (`record_extraction.py`, Python with Pillow, about 10 s), the animation at the top of the two README
+pages: to run after a change of the display, as `render_screens.sh` for the still pictures. One coffee on the settings of a blank data flash
+(Ascaso, 40 ml, pre-infusion and wait), played about 3 times faster than real; the same file at each run. As the trials, it says nothing of a
+real coffee: the water and the puck are the simple model of `plant.cpp`.
+
 ## The trials
 
     sh machine/tools/display/simulator.sh --trials             all of them, about a minute
@@ -153,4 +162,5 @@ whether a change of the screen pleases the eye is seen on the machine.
 | `pc` | what Windows and Linux do differently |
 | `trace` | what changed in each pass, for a script |
 | `trials_simulator.py` | the trials |
+| `record_extraction.py` | the animated picture of an extraction |
 | `simulator_client.py` | the simulator driven by a script, step by step |

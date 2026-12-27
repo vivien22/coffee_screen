@@ -4,6 +4,10 @@
 
 **An open firmware that turns an espresso machine into a precise, programmable one, and the ESP32 bridge that puts it on the Wi-Fi.**
 
+<img src="machine/docs/images/extraction.gif" alt="One extraction on the round screen: pre-infusion, wait, then the live pressure graph, the volume and the progress arc up to the target, and the result" width="280">
+<br>
+<sub>One extraction, about 3 times faster than real.</sub>
+
 <img src="machine/docs/images/auto-ready.png" alt="Ready" width="200">
 <img src="machine/docs/images/auto-running.png" alt="Extraction in progress" width="200">
 <img src="machine/docs/images/steaming.png" alt="Steaming mode" width="200">

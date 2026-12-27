@@ -4,6 +4,7 @@
 #   PORT=8300 sh tools/display/simulator.sh   on another port
 #   sh tools/display/simulator.sh a_journal.txt   with that saved journal open (its path from machine/, or a whole one)
 #   sh tools/display/simulator.sh --build     only builds it
+#   sh tools/display/simulator.sh --record    builds it, then makes docs/images/extraction.gif again (record_extraction.py, Python with Pillow)
 #   sh tools/display/simulator.sh --check     builds it, then compares its screen with docs/images and replays two coffees (Python with Pillow; about 5 s)
 #   sh tools/display/simulator.sh --check full   the same, and two checks of the simulator itself, left out by default because they say little
 #                                             of the firmware: one second of the machine lasts one second, and the estimated time of a drawing
@@ -13,10 +14,10 @@
 set -e
 cd "$(dirname "$0")/../.."
 S=tools/display/simulator
-# Built in a folder per worktree (two of them may share $TMPDIR), and another one for --check and --trials: a simulator that is running keeps
+# Built in a folder per worktree (two of them may share $TMPDIR), and another one for --check, --trials and --record: a simulator that is running keeps
 # its program locked (Windows). Its settings and its past coffees are apart, where they have always been
 TREE=$(pwd -P | cksum); TREE=${TREE%% *}
-case "$1" in --check|--trials) B=${TMPDIR:-/tmp}/coffee_simulator_check_$TREE ;; *) B=${TMPDIR:-/tmp}/coffee_simulator_$TREE ;; esac
+case "$1" in --check|--trials|--record) B=${TMPDIR:-/tmp}/coffee_simulator_check_$TREE ;; *) B=${TMPDIR:-/tmp}/coffee_simulator_$TREE ;; esac
 KEPT=${TMPDIR:-/tmp}/coffee_simulator
 export PYTHONDONTWRITEBYTECODE=1   # (no folder of compiled Python among the sources)
 if [ "$1" = --check ] && { [ $# -gt 2 ] || { [ -n "$2" ] && [ "$2" != full ]; }; }; then
@@ -54,6 +55,7 @@ wait
 if [ -f "$B/failed" ]; then echo "these did not build:"; cat "$B/failed"; exit 1; fi
 (cd "$B" && g++ $OBJECTS -o "${PROGRAM##*/}" $LIBRARIES)
 [ "$1" = --build ] && exit 0
+[ "$1" = --record ] && exec "$PYTHON" $S/record_extraction.py "$PROGRAM" $S/page.html docs/images/extraction.gif
 [ "$1" = --check ] && exec "$PYTHON" $S/check_simulator.py "$PROGRAM" $S/page.html docs/images docs/calibration/journal_2026-12-22.txt $2
 if [ "$1" = --trials ]; then
   shift
