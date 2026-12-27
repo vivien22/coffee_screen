@@ -199,21 +199,34 @@ after an extraction and after a past coffee: nothing else draws or erases on its
 The thermometer, the drop and the clock are **16-level** masks (4 bits per pixel, `tools/display/icons_raw.h`, stored compressed in
 `IconsData.h`): their edges are as smooth as the text. So are the steam and the welcome picture.
 
-In AUTO mode a thin **arc of progress** runs along the edge of the round screen during the extraction: it starts at 12 o'clock, goes
-clockwise and is complete when the water that went through the machine (In - Out) reaches the target volume plus the loss, which is when
-the cup holds the target: it moves from the first millilitre, even while the cup is still at 0, and it **does not stop during the wait of the
-pre-infusion**: the seconds of the wait count as water at `ARC_WAIT_ML_PER_S` = 4 ml/s, so the circle is made of the target, the loss and
-the wait (`ARC_SEGMENTS` = 240 steps of 1.5 degree,
-`ARC_OUTER_RADIUS` and `ARC_WIDTH` in `Layout.h`; the machine gives the water with `ScreenController::showWaterSent()`). It is 8 px thick, in the color of the icons (`ARC_BRIGHTNESS_PERCENT` = 100 %), and the content of the screen stays 8 px from it, without exception (`CONTENT_RADIUS`, 104 px from the middle; all of it but the welcome picture was reduced to 88 % to leave it room). The arc is erased as soon as the extraction, the flush or the warm up ends, whether it reached its end or was interrupted: the result is shown without it. There is none in MANUAL mode (no target), nor in the steaming mode or its cooldown. The flush and the cup warming use the same arc, over their time and their water. The pixels of the edge are
+In AUTO mode a thin **arc of progress** runs along the edge of the round screen during the extraction: it starts at 12 o'clock and goes
+clockwise. **One circle for the whole coffee**, with or without the scale, whatever the profile (decided by the user 2026-12-27):
+
+- **The water first.** It follows the water that went through the machine (In - Out) against the target volume plus the loss, so it moves
+  from the first millilitre, even while the cup is still at 0. Without the scale it does so up to the target.
+- **Then the weight, with the scale.** From the first drops of the main extraction (`ARC_FIRST_DROPS_TENTHS`, 0.7 g in the cup) the weight fills what
+  is left of the circle, up to the target. The scale silent for a moment, the arc goes on with the cup the
+  machine estimates, then with the weight again; lost for good, the flow sensors take over to the end, from the place of the arc.
+- **The wait of the pre-infusion:** the arc stands still, nothing goes through. (The volume is counted every 250 ms: its last
+  count may move the arc once more as the wait begins.)
+- **The end.** Stopped on its target, the arc stays and closes steadily, by the time, while the last drops are counted (2 s, 5 s with
+  the scale): the dot is at the top when the curve of the pressure ends, the full circle stays `ARC_CLOSED_MS` = 0.3 s, then it is
+  erased. By the time and not by the weight, which may end at 39.3 g for 40. Stopped otherwise (the button, a duration), it stays where it is and goes with the end
+  of the curve. The cup taken off, a flush, the settings mode, a new coffee: it goes at once.
+
+The flush, the cup warming and "Time" use the same arc, over their time or their water; it is erased as soon as they end. There is none in "Manual"
+(no target), nor in the steaming mode or its cooldown.
+
+The arc is made of `ARC_SEGMENTS` = 240 steps of 1.5 degree (`ARC_OUTER_RADIUS` and `ARC_WIDTH` in `Layout.h`; `ScreenFeed` gives the water, the weight or the time of the end, `ProgressRing::fill()` places the arc). It is 8 px thick, in the color of the icons (`ARC_BRIGHTNESS_PERCENT` = 100 %), and the content of the screen stays 8 px from it, without exception (`CONTENT_RADIUS`, 104 px from the middle; all of it but the welcome picture was reduced to 88 % to leave it room). The pixels of the edge are
 blended with the background. It **never goes back**: the loss is an estimate that changes on the way (at 1 bar, at the first drop), so each new
-part of the water takes its share of what is left of the circle, and another estimate changes the speed of the arc, not its place. `update()` draws at most `ARC_SEGMENTS_PER_UPDATE` = 12 segments at a time, so a big jump never
+part of the water (then of the weight, then of the time) takes its share of what is left of the circle, and another estimate or another measure changes the speed of the arc, not its place. `update()` draws at most `ARC_SEGMENTS_PER_UPDATE` = 12 segments at a time, so a big jump never
 holds the main loop. The zones of the numbers are never erased over the ring (`eraseZone()` in `DisplayArc.cpp`). While the arc grows,
 the **whole circle is shown faint under it** (`ARC_TRACK_PERCENT` = 14 % of the color of the icons, `ARC_FAINT`), drawn with its
 first segment and erased with it.
 
 A small **cream dot** sits at the tip of the arc (`ARC_DOT_SIZE` = 7 px, 0 = none; asked by the user 2026-12-24): in the color of the digits, on the
 middle of the ring, with a contour of 1 px in the color of the faint circle that keeps it apart from the lit arc. It is there for all that has a
-progress arc (the extraction, the drops that complete a weighed one, the flush, the warm up, "Time", the hold of the encoder), from the first step to the full circle, and is erased with the arc.
+progress arc (the extraction, the last drops after its stop, the flush, the warm up, "Time", the hold of the encoder), from the first step to the full circle, and is erased with the arc.
 The gauge of the settings mode has the same one ([below](#the-ring-of-the-settings-mode)); the parts of its navigation have none. When the arc moves, the segments under the old and the new
 place of the dot are drawn again in the same windows (about 135 pixels in 15 windows a step, 27 in 7 without it); nothing is drawn while it does not move.
 
@@ -387,7 +400,7 @@ During these 30 s the temperature row gives its place to a small **graph of the 
 bar, 12 bar at the top, a dotted line at 9 bar), as wide as the round screen allows: it is cut by the circle of 104 px of radius
 of the content (`CONTENT_RADIUS`), 8 px from the ring, so its upper corners are missing (x 28 to 211, y 55 to 90). Its width is the whole recorded extraction, tail included (one sample every
 `CURVE_SAMPLE_MS`, 90 s at most). It is shown at the stop, with the room of the tail empty on the right. The tail then grows with each sample while
-the last drops are counted (2 s, 5 s with the scale), and what is already drawn does not move (asked by the user 2026-12-24). While it grows, a
+the last drops are counted (2 s, 5 s with the scale), and what is already drawn does not move (asked by the user 2026-12-24); the progress arc closes around it, in the same time. While it grows, a
 **cream dot** sits on its last sample (`GRAPH_DOT_SIZE` = 5 px, 0 = none, [picture](images/auto-result-tail.png)), cut by the same circle of 104 px; near 0 bar it goes up to 3 px under the graph.
 It goes when the curve is finished: a finished result and a past coffee have none. Only a count
 that ends early (the cup taken off the scale) has the graph drawn again, over the whole width. It does not fade: it is drawn, and erased, at once; the temperature row that
@@ -1044,10 +1057,8 @@ heater and the arc use In - Out as before.
   the slope of the weight over the last second. The weight comes late (the filter of the scale, Bluetooth, the phone: a few
   hundred ms) and the puck drips after the stop: the delay takes both and is **learned** the same way, with its own value
   (`SCALE_STOP_DELAY_*`, first 1.0 s, saved in the EEPROM), measured `SCALE_SETTLE_MS` (5 s) after the stop.
-- **The progress arc** of a weighed extraction: the pre-infusion in ml and its wait each have their own circle (from its start to
-  its end), an "Auto" pre-infusion has none, and the extraction follows the weight of the cup, the full circle at the target. The
-  pump stops a little before it: the arc stays and the drops go on filling it, as long as they are measured (`SCALE_SETTLE_MS`). Not when the result
-  shows the [graph of its pressure](#after-an-extraction): the arc is then erased at the stop, before the graph is drawn.
+- **The progress arc** of a weighed extraction: the water first, then the weight from the first drops, in one circle
+  ([Icons and progress arc](#icons-and-progress-arc)).
 - **The learning speed** of the stop delays is a setting of the app: `scalegain` for the scale (0.5), `flowgain` for the flow meters (0.3); 0 = no more learning.
 - **The learned delays can be read and changed** in the Settings tab of the app: `flowstop` (flow meters, 0 to 1.5 s) and `scalestop` (scale, 0 to 4 s), in seconds with two decimals (console: `s flowstop 0.45`). The loss counted from 1 bar (`barloss`, 0 to 25 ml, per profile, the one of "Water from 1 bar") is in the same list; it is shown in the page of the journal as "Loss with puck pressure detection". A value typed there is applied and written at once, then learning goes on from it; refused while anything runs, like the other settings.
 - **The cup moved on the scale during the extraction** (asked by the user 2026-12-19): the weight is disturbed when no weight
@@ -1468,7 +1479,7 @@ reaches it), output on **A7**.
 small and dim, "92 °C" in whole degrees, takes the place of the name of the profile; there is no thermometer and no heater dot. The progress arc goes
 on around it. Nobody knows how long the extraction will last, so the width of the graph goes by steps: it stands for 30 s, then 45, 60 and
 90 s (`LIVE_GRAPH_SECONDS`), the next one when the line reaches the right edge. After 90 s the curve is full and stays as it is. At the stop the graph takes its final width, the name
-comes back and the arc goes. The line starts 1 s after the start (two samples).
+comes back and [the arc closes](#icons-and-progress-arc). The line starts 1 s after the start (two samples).
 
 ![extraction with its graph in live](images/extraction-live.png)
 
@@ -1697,7 +1708,8 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `CALIBRATION_GAIN` | 0.75 | How far a weighing moves the loss (1 = it replaces it) |
 | `SETTINGS_RING_GLIDE_MS` | 250 | The time the gauge of the settings mode takes to grow from 0 when an edit starts, and to reach each new value (ms) |
 | `SETTINGS_RING_FADE_MS` | 300 | The fade out of the part of the ring that is left in the navigation of the settings mode (ms) |
-| `ARC_WAIT_ML_PER_S` | 4.0 | How fast the progress arc goes on during the wait of the pre-infusion (ml of water counted per second of wait) |
+| `ARC_FIRST_DROPS_TENTHS` | 7 | The weight in the cup from which the progress arc of a weighed extraction follows it, in place of the water (tenths of g) |
+| `ARC_CLOSED_MS` | 300 | How long the full circle stays, once the last drops are counted (ms) |
 | `ARC_SEGMENTS` / `ARC_SEGMENTS_PER_UPDATE` | 240 / 12 | Steps of the progress arc, and how many are drawn by one `update()` (see [Icons and progress arc](#icons-and-progress-arc)) |
 | `ARC_DOT_SIZE` | 7 | Diameter of the dot at the tip of the progress arc and of the gauge of the settings mode, px (8 at most, the width of the ring; 0 = no dot) |
 | `GRAPH_DOT_SIZE` | 5 | Diameter of the dot at the tip of the graph of the pressure while it grows (in live, then the tail of the result), px (0 = no dot) |
@@ -1777,7 +1789,9 @@ mock of the flow sensor in `test/mock`. The Arduino API that all the tests share
 `test_sim_*` tests use a flow simulator (`test/mock/FlowSimulator.h`, the simulated water follows the pump relay).
 
 The progress arc has `test_arc` (the ring between its two radii, each segment at its angle, the same pixels whatever the cuts, a clean erase),
-and its dot `test_arc_progress` (at the tip at every step, the ring drawn step by step equal to a fresh one, also on the hold and on the gauge of the settings mode in both ways, none on the parts, its cost),
+and its dot `test_arc_progress` (at the tip at every step, the ring drawn step by step equal to a fresh one, also on the hold and on the gauge of the settings mode in both ways, none on the parts, its cost; the water, the weight and the time that fill one circle without a jump).
+`test_machine_arc` follows it over whole coffees of the machine (the first drops, the wait, each way to end, the scale lost and back, the probe fault, the
+overpressure) and `test_machine_arc_bare` is the same without the pressure transducer;
 the whole interface in random walks `test_screen_walk` (the ring, the graph, the settings mode and what runs, mixed), and the ring of the settings mode `test_settings_ring` (the parts and the gap for every count, the gauge of every parameter, the time of
 its glide, the fade out of the part that is left, the whole ring never in the same pass as the rows, and the ring drawn step by step equal to a fresh one).
 The screen animations have their own tests: `test_roll` (the rolling digits), `test_fade` (fade out / fade in of a parameter or of

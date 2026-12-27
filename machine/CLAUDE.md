@@ -195,8 +195,8 @@ Extraction
   temperature small and dim) that replaces the name of the profile; the arc is there too. With the pump on, never a whole graph in a pass: `PressureGraph::drawPart()`.
   "Manual" and "Time" too. During a flush and a warm up the temperature row stays exactly as at rest, and no pressure is shown.
 - With the result, the graph of the pressure of that extraction replaces the temperature row: without a fade, with the room of its tail,
-  which grows with each sample until the last drops are counted (what is drawn does not move; a cream dot at its tip meanwhile, `GRAPH_DOT_SIZE`, none on a finished curve), over a grey area: the SETPOINT of its pressure (none where no phase regulates it). The arc erased and the
-  graph of a result drawn are two different passes, never with the pump on. The progress arc is erased before it is drawn, never on the screen with it. The row
+  which grows with each sample until the last drops are counted (what is drawn does not move; a cream dot at its tip meanwhile, `GRAPH_DOT_SIZE`, none on a finished curve), over a grey area: the SETPOINT of its pressure (none where no phase regulates it). The whole ring erased and the
+  graph of a result drawn are two different passes, never with the pump on. The progress arc stays around it while the last drops are counted. The row
   stays without a pressure to trust, on a probe fault ("ERR"). Entering the settings mode ends the
   whole result, graph and numbers, as the end of its 30 s (the count of the drops, the journal and CAL go on).
 - CAL is set in the settings mode only, right after the volume; validating a weight goes back to the volume. A CAL withdrawn is
@@ -210,9 +210,10 @@ Screen
   is the one of the "l" of "ml"; it moves with the "ml", and is still not redrawn when only the digits change. The units move as little as possible while a value is set. A number of the settings mode changes size around its middle.
 - The seconds roll, the volume does NOT. A change of parameter or mode fades out then in, uniform, no zoom, old and new never drawn
   together; while the parameters are scrolled in the settings mode there is NO fade out: the row left goes back to its small size at once, THEN the row reached fades in, never before (the part of the ring that is left keeps its fade out). Every timing of `UiConfig.h` was validated by the user on the real screen: ask before changing one.
-- The progress arc moves from the start, does not stop during the wait of the pre-infusion and never goes back within an extraction
-  (weighed: within a phase), whatever the estimate of the loss becomes; it is erased as soon as what ran
-  ends, with the cream dot at its tip (`ARC_DOT_SIZE`; the same on the hold of the encoder and at the tip of the gauge of an edit, none on the parts of the navigation). The ring must stay clear of everything (`eraseZone()` stops at its inner circle): everything stays 8 px from it, so within
+- The progress arc is one circle for the whole coffee (decided by the user 2026-12-27): the water from the start, then with the scale the weight from the
+  first drops. It stands still during the wait of the pre-infusion and never goes back nor jumps, whatever the estimate of the loss becomes. Stopped on the target it
+  closes, by the time, while the last drops are counted; stopped by the button it stays where it is until then; it goes at once when that count is cut short or
+  the result leaves the screen. The one of a flush, a warm up and "Time" is erased as soon as they end. It goes with the cream dot at its tip (`ARC_DOT_SIZE`; the same on the hold of the encoder and at the tip of the gauge of an edit, none on the parts of the navigation). The ring must stay clear of everything (`eraseZone()` stops at its inner circle): everything stays 8 px from it, so within
   104 px of the middle (`CONTENT_RADIUS`), without exception (decided by the user 2026-12-23); the graph of the result is cut there.
 - A window of the screen (`setAddrWindow()`) is always filled to its last pixel: after an unfinished one the board seems to lose the next (`unfinishedWindows()` in the tests).
 - The drop holds the level of the tank (the water that fills it, or a number: `waterlook`), nothing without the sensor. At 0 % it blinks as for the

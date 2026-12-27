@@ -486,7 +486,7 @@ entries: add the new one and mark the old one superseded.
   negative included, except while the target is set.
 - **2026-12-05, asked by the user.** Arc of a weighed extraction: its own circle for the pre-infusion in ml and for the wait, none
   in "Auto", then weight / target, kept after the stop while the drops are measured. The flow sensor mode keeps its single arc.
-  (Kept after the stop: superseded on 2026-12-23 when the result shows the graph of its pressure, see section 11.)
+  (Superseded on 2026-12-27: one circle for the whole coffee, end of the list of section 11.)
 - **2026-12-08, asked by the user.** Tare: the machine prints the console line `TARE`; the bridge or the app tares the scale. A
   short push of the encoder at rest asks one (nothing running, no drops measured).
 - **2026-12-21, asked by the user.** At the start button with the scale there and not within `TARE_ZERO_G` (0.5 g) of 0, `TARE` is
@@ -855,20 +855,20 @@ entries: add the new one and mark the old one superseded.
   is not redrawn when only the number changes; the units move as little as possible while a value is set (flicker). Exception since
   2026-12-24: PRE follows the "ml" while the water of the pre-infusion runs (below).
 - **2026-11-24, choices of the user.** Progress arc of an AUTO extraction: it must move from the start, not with the cup volume,
-  and it must NOT stop during the wait of the pre-infusion (the wait counts as water).
+  and it must NOT stop during the wait of the pre-infusion (the wait counts as water). (The wait: superseded on 2026-12-27, below.)
 - **2026-11-25.** Big changes of the screen (steaming, standby) fade the backlight out (150 ms), draw in the dark, fade in (250 ms).
   The backlight (D9) is driven by PWM only. Fast SPI output (`Screen::pushPixels()`).
 - **2026-12-05, asked by the user.** The ring is 8 px thick at 80 % of the brightness of the icons, and EVERYTHING else but the
   welcome picture is reduced to 88 % (12 px of room instead of 2). The flush and the warm up use the arc too. The arc is erased as
-  soon as an extraction, flush or warm up ends.
+  soon as an extraction, flush or warm up ends. (For an extraction: superseded on 2026-12-27, below.)
 - **2026-12-23, decided by the user: the progress arc never goes back within an extraction.** Seen on #245 (Adaptive, no scale, a puck
   used twice): in the middle of the extraction the arc went back to 0, then to about two thirds. Cause: the arc showed water / (target +
   loss + wait), and since `f1d57ca` (2026-12-13, the cup counted from 1 bar) the loss changes at 1 bar, from the setting to the water there
   is at that moment plus `barloss`: far more when the puck lets the water through. A shorter arc is erased and drawn again: the longest
   pass with the pump on (60 ms on #245; not measured alone). `c46c88d` (2026-12-22) had removed the step of the first drop, not this one.
-  Now each new part of the water takes its share of what is left of the circle (`ProgressRing::showWaterSent()`): another estimate changes
+  Now each new part of the water takes its share of what is left of the circle (`ProgressRing::fill()`): another estimate changes
   the speed of the arc, not its place. The same when the flow sensors take over from a lost scale. The volume and the stop are not
-  touched. With the scale each phase keeps its own circle (2026-12-05).
+  touched. With the scale each phase keeps its own circle (2026-12-05; superseded on 2026-12-27, below).
 - **2026-12-06, asked by the user.** The welcome picture (96 x 96, 2 s) is drawn from the Twemoji vector; the icon of the app is
   the same cup.
 - **2026-12-06, mockup validated by the user.** With the transducer, the top of the screen is compact during anything that runs: a
@@ -901,7 +901,7 @@ entries: add the new one and mark the old one superseded.
   end of this list) and 3 px per bar as before. The graph and its dotted line are cut by that circle (a clean edge), beyond the 100 px of the content. Why 110:
   the ring, from 112, stays its own. A curve starts and ends near 0 bar, so the wide bottom suits it; accepted: a high pressure in the
   first or the last few percent of the time is cut. (Its width and the 110: replaced the same day, see "one rule for the content".)
-- **2026-12-23, asked by the user after a try on the machine.** The progress arc is erased BEFORE the graph is drawn: the graph never
+- **2026-12-23, asked by the user after a try on the machine.** (Superseded on 2026-12-27, end of this list.) The progress arc is erased BEFORE the graph is drawn: the graph never
   shares the screen with it. For the graph only, this replaces the arc kept while the drops of a weighed extraction fall (2026-12-05,
   section 5); a weighed result without a graph (no pressure, "ERR") keeps it. A flush over the result has its arc as before, without the
   graph.
@@ -1053,7 +1053,7 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-26, asked by the user: the graph of the pressure is drawn in live during an extraction.** Chosen on animations, variant C of three: the
   graph at the place and in the look of the one of the result, under one row, "9.2 bar" in cream and "92 °C" small and dim, in place of the name of
   the profile and of the two compact rows. The arc stays on the screen with it: the rule "the graph never shares the screen with the arc"
-  (2026-12-23) is the one of the result only. The time scale goes by steps, 30, 45, 60 and 90 s, then the final width at the stop. A flush, a
+  (2026-12-23, superseded on 2026-12-27) is the one of the result only. The time scale goes by steps, 30, 45, 60 and 90 s, then the final width at the stop. A flush, a
   warm up, "Manual" and "Time" keep the compact rows, as their curve is not recorded ("Manual" and "Time": superseded by the next entry; a flush and a warm up: by the last one of this list). The user worried about the time of a drawing with the pump on: a whole graph is about 26 ms on the board, and the
   pump is regulated every 50 ms. So it is never drawn whole then: a sample draws its own columns, a step draws 8 parts of 24 px, one per pass
   (3 to 4 ms each on the board, an estimate from the 26 ms). By the costs of the simulator (a guess), a part is 1.9 ms, the longest pass of an extraction goes from 46 to 35 ms (its first one:
@@ -1080,6 +1080,21 @@ entries: add the new one and mark the old one superseded.
   the graph comes back, as everywhere the two replace each other at rest (before, the compact rows came and went without a fade).
   At 1 bar, on the simulator only (a puck of the model): the filling is slow, the pump settles at 47 to 48 % for about 0.9 ml/s, the coffee of 40 ml is ended by the
   120 s; no pause for lack of water. That margin is thin (it is told by less than 2 ml in 5 s). Not tried on the machine.
+- **2026-12-27, decided by the user on animations: one progress arc for the whole coffee,** with or without the scale, whatever the profile.
+  Until the first drops it follows the water sent against the target plus the loss; with the scale, from the first drops of the main extraction, the
+  weight fills what is left of the circle. It never goes back, never jumps and is not cleared between two phases. It replaces the circles per
+  phase of a weighed extraction (2026-12-05, section 5), of which "Adaptive" had none in its pre-infusion.
+- **2026-12-27, decided by the user: the arc stands still during the wait of the pre-infusion,** with and without the scale. It replaces the wait counted as
+  water at 4 ml/s (2026-11-24): nothing goes through then, and the arc now says so.
+- **2026-12-27, decided by the user: the arc closes after the stop.** Stopped on the target it goes on steadily, by the time, while the last drops are
+  counted (5 s with the scale, 2 s without): the dot is at the top when the curve ends, the circle stays full 0.3 s, then goes. By the time
+  because the weight does not always reach the target. Stopped by the button it stays where it is and goes with the end of the curve. The cup taken off, a flush, the settings mode, a
+  new coffee: gone at once. It replaces "the graph of a result never shares the screen with the arc" (2026-12-23). "Time" does not change (its arc
+  goes at the stop, no drops are counted) and "Manual" has none. By the costs of the simulator (a guess), the stop is one pass of 28 ms, the graph, in place of
+  two of 31 in a row (the ring erased, then the graph); the ring is erased (31 ms) after the count, the pump off.
+- **2026-12-27, choices of the assistant for that arc.** The first drops are 0.7 g in the cup (`ARC_FIRST_DROPS_TENTHS`), less being the noise of a cup that is
+  touched. The arc follows the cup of the machine, not the raw weight of the scale: a cup pressed or lifted does not move it. An extraction ended by a
+  duration, not by its target, keeps its arc as one stopped by the button. An end on the target within the pre-infusion counts no drops: its arc goes at once.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs). D and N, the
   last two, were cut out on 2026-12-23 with the label (O is in PROFILE).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first
