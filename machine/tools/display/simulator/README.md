@@ -136,6 +136,8 @@ real coffee: the water and the puck are the simple model of `plant.cpp`.
     sh machine/tools/display/simulator.sh --trials             all of them, about a minute
     sh machine/tools/display/simulator.sh --trials err tank    those with one of these words in their name
 
+Not at the same time as `--check` (so not during `tools/check.sh` either): the two build in the same folder, and one of them fails.
+
 The checklist of the trials on the machine (2026-12-24), for what can be tried without it: `trials_simulator.py` pushes, turns and switches as
 the user does, and judges what the firmware shows (the pixels, also in the middle of a drawing), drives (the pins at each pass), prints
 and writes in its journal. The clock is the one of the board, as fast as the PC can: 30 minutes of standby take some seconds. One line per trial, `ok` or

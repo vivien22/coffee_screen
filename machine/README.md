@@ -50,6 +50,8 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
 - **Pressure and flow profiles**: "Flat" holds a pressure, "Adaptive" a ramp to 9 bar and then the flow through the puck. The profiles are JSON
   files in the GaggiMate format ([profiles](docs/profiles/ARCHITECTURE.md)), made in the **[profile editor](docs/DOCUMENTATION.md#profile-editor)** of the
   journal page, phase by phase, with a chart of the setpoints.
+- **Cleaning program**: "Clean", the last profile of the list, does a backflush with a blind basket, five times 10 s at 9 bar
+  ([how to use it](docs/DOCUMENTATION.md#the-cleaning-program)).
 - **The pressure of "Flat" changed while it brews**: a turn of the knob moves it by 0.5 bar, for that coffee only.
 
 ### Temperature
@@ -129,7 +131,7 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 | **Input** | CJMCU-111 rotary encoder, a select push button (A5) and a push button to start / stop |
 | **Temperature** | MAX31865 amplifier + PT100 probe |
 | **Water** | pump relay, 3-way valve relay, two flow sensors (In, and Out on the return of the OPV valve) |
-| **Pressure** | transducer 0-12 bar, 0.5-4.5 V (optional: without it no graph, and no "Adaptive" nor "Flat") |
+| **Pressure** | transducer 0-12 bar, 0.5-4.5 V (optional: without it no graph, and no "Adaptive", "Flat" nor "Clean") |
 | **Heating** | boiler relay, driven by a model of the boiler |
 | **Power** | everything is powered by the external 5 V 2 A supply (the Nano, the screen, the sensors, the probe board) |
 

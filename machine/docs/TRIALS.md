@@ -1,6 +1,8 @@
 # Trials of 2026-12-27
 
-What was tried of the functions added since 2026-12-24, and what is left. Firmware of the machine: R4 `5ecbea7`, bridge `b1b7366`.
+What was tried of the functions added since 2026-12-24, and what is left. Firmware of these trials: R4 `5ecbea7`, bridge `b1b7366`.
+The machine now runs R4 `5789c94` and bridge `f769f78`: what came between (the cleaning program, the water of the flush on the screen, the defaults by a 3 s hold)
+is tried on the PC only.
 
 - **Machine:** the real one, driven by the console line `g` through the bridge. Boiler off, no coffee, no scale.
 - **Simulator:** the real firmware on a PC (`tools/display/simulator.sh`). The logic is proved; the hardware, the real puck and the look on the glass are not.
