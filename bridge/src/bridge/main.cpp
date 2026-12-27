@@ -50,6 +50,7 @@
 #include "JournalReads.h"
 #include "ListAnswer.h"
 #include "LoopWatch.h"
+#include "RoamRepeats.h"
 #include "SampleSplit.h"
 #include "page.h"      // the journal page, generated at the build (tools/embed_page.py)
 #include "version.h"   // BRIDGE_VERSION, generated at the build (tools/version.py)
@@ -1879,6 +1880,24 @@ static bool wifiBusy() {
   return updating || bridgeOtaRunning || (upload != 0 && millis() - upload < 60000);
 }
 
+// The scans that find nothing better, counted and not written each time (RoamRepeats.h)
+static RoamRepeats roamRepeats;
+static volatile bool wifiDropped = false;   // set by the Wi-Fi task: a loss, also one the loop has not seen
+
+static void logRoamCount(uint32_t count, uint32_t sinceMs) {
+  if (count > 0) {
+    logEvent("Wi-Fi: %lu more scans found nothing better in %lu h %02lu min", (unsigned long)count,
+             (unsigned long)(sinceMs / 3600000), (unsigned long)(sinceMs / 60000 % 60));
+  }
+}
+
+// Something else happened: what was counted is written, and the next scan is written in full
+static void endRoamRepeats() {
+  uint32_t sinceMs;
+  const uint32_t count = roamRepeats.end(millis(), sinceMs);
+  logRoamCount(count, sinceMs);
+}
+
 static void keepWifi() {
   enum Scan { NONE, TO_JOIN, TO_ROAM };
   static Scan scan = NONE;
@@ -1886,7 +1905,12 @@ static void keepWifi() {
   static uint32_t lastTryMs = 0;       // 0: nothing tried yet (start-up)
   static uint32_t lastRoamCheckMs = 0; // 0: not connected yet (the first check is 5 min after the connection)
   static bool preferredTried = false;  // the preferred one was asked and has not connected yet: the next try takes the best
+  static int roamRssi = 0;             // the bad signal that started the scan to roam
   const uint32_t now = millis();
+  if (wifiDropped) {
+    wifiDropped = false;
+    endRoamRepeats();
+  }
   if (scan == NONE) {
     if (WiFi.status() == WL_CONNECTED) {
       lostSinceMs = 0;
@@ -1905,7 +1929,7 @@ static void keepWifi() {
       }
       if (WiFi.scanNetworks(true) != WIFI_SCAN_FAILED) {   // asynchronous, and the connection stays up during it
         scan = TO_ROAM;
-        logEvent("Wi-Fi: bad signal %d dBm, looking for a better access point", rssi);
+        roamRssi = rssi;   // written with the result of the scan, if that one is written
       }
       return;
     }
@@ -1948,7 +1972,6 @@ static void keepWifi() {
   int bestRssi = -1000;
   int32_t bestChannel = 0;
   uint8_t bestBssid[6] = {0};
-  bool heard[KNOWN_NETWORKS] = {};
   int preferred = -1;   // the preferred access point, if this scan heard it
   int preferredRssi = -1000;
   int32_t preferredChannel = 0;
@@ -1963,10 +1986,6 @@ static void keepWifi() {
       if (WiFi.SSID(i) != knownNetworks[k].ssid) {
         continue;
       }
-      // every access point of a known network goes into the log, before the choice made among them
-      heard[k] = true;
-      logEvent("Wi-Fi: heard %s %d dBm, channel %d%s", knownNetworks[k].ssid, (int)WiFi.RSSI(i), (int)WiFi.channel(i),
-               connected && memcmp(WiFi.BSSID(i), currentBssid, 6) == 0 ? " (in use)" : "");
       if (memcmp(WiFi.BSSID(i), preferredBssid, 6) == 0) {
         preferred = (int)k;
         preferredRssi = WiFi.RSSI(i);
@@ -1980,19 +1999,51 @@ static void keepWifi() {
       }
     }
   }
-  WiFi.scanDelete();
-  for (size_t k = 0; k < KNOWN_NETWORKS; k++) {
-    if (!heard[k]) {
-      logEvent("Wi-Fi: %s not heard", knownNetworks[k].ssid);
+
+  // A scan to roam that finds nothing better is written the first time only; any other scan is written, and ends the series
+  bool write = true;
+  if (roaming && connected && best >= 0 && (memcmp(bestBssid, currentBssid, 6) == 0 || bestRssi < currentRssi + ROAM_MARGIN_DB)) {
+    uint32_t repeats, sinceMs;
+    const RoamRepeats::Line line = roamRepeats.stayed(millis(), repeats, sinceMs);
+    write = line == RoamRepeats::WRITE;
+    if (line == RoamRepeats::SUMMARY) {
+      logRoamCount(repeats, sinceMs);
+    }
+  } else {
+    endRoamRepeats();
+  }
+  if (write) {
+    if (roaming) {
+      logEvent("Wi-Fi: bad signal %d dBm, looking for a better access point", roamRssi);
+    }
+    // every access point of a known network goes into the log, before what is done with the choice made among them
+    bool heard[KNOWN_NETWORKS] = {};
+    for (int i = 0; i < count; i++) {
+      for (size_t k = 0; k < KNOWN_NETWORKS; k++) {
+        if (WiFi.SSID(i) != knownNetworks[k].ssid) {
+          continue;
+        }
+        heard[k] = true;
+        logEvent("Wi-Fi: heard %s %d dBm, channel %d%s", knownNetworks[k].ssid, (int)WiFi.RSSI(i), (int)WiFi.channel(i),
+                 connected && memcmp(WiFi.BSSID(i), currentBssid, 6) == 0 ? " (in use)" : "");
+      }
+    }
+    for (size_t k = 0; k < KNOWN_NETWORKS; k++) {
+      if (!heard[k]) {
+        logEvent("Wi-Fi: %s not heard", knownNetworks[k].ssid);
+      }
     }
   }
+  WiFi.scanDelete();
 
   if (roaming) {
     if (!connected) {
       return;   // lost during the scan: the loss path joins the best one
     }
     if (best < 0 || memcmp(bestBssid, currentBssid, 6) == 0 || bestRssi < currentRssi + ROAM_MARGIN_DB || wifiBusy()) {
-      logEvent("Wi-Fi: staying on %s (%d dBm), nothing heard %d dB better", WiFi.SSID().c_str(), currentRssi, ROAM_MARGIN_DB);
+      if (write) {
+        logEvent("Wi-Fi: staying on %s (%d dBm), nothing heard %d dB better", WiFi.SSID().c_str(), currentRssi, ROAM_MARGIN_DB);
+      }
       return;
     }
     logEvent("Wi-Fi: moving from %s (%d dBm) to %s (%d dBm)", WiFi.SSID().c_str(), currentRssi, knownNetworks[best].ssid, bestRssi);
@@ -2080,6 +2131,7 @@ void setup() {
         logEvent("Wi-Fi: lost its IP address");
         break;
       case ARDUINO_EVENT_WIFI_STA_DISCONNECTED: {
+        wifiDropped = true;
         static uint32_t lastMs = 0;
         static uint32_t suppressed = 0;
         if (lastMs != 0 && millis() - lastMs < 10000) {   // a lost access point is retried every second: not a line each time

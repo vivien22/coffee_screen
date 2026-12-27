@@ -338,7 +338,7 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
    and `WIFI_PASSWORD_2` if its password differs): with no order of preference, the bridge scans at start-up and after 10 s
    without a connection. It remembers, from one start to the next, the access point it was last connected to, and joins it again
    unless it is heard below -75 dBm while another is at least 10 dB better (or it did not connect at the previous try); without
-   one, it joins the known access point it hears best. Every access point heard of the known networks is written in the log. While connected, every 5 min and only when the signal is
+   one, it joins the known access point it hears best. Every access point heard of the known networks is written in the log (but for the repeats of a scan that finds nothing better: the first one only, then one line with their count before the next change, or every 6 h; `src/bridge/RoamRepeats.h`). While connected, every 5 min and only when the signal is
    bad (below -75 dBm), it scans again and moves to a known access point heard at least 10 dB better (never during an update of
    the R4 or of the bridge); a good signal is never left.
 2. First upload by USB: `pio run -e esp32s3_bridge -t upload`.
