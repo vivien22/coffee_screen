@@ -78,6 +78,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void activity(uint32_t at) override;
     void wake() override;
     void startPushed() override;   // extraction running: handleExtractionPush(); nothing running: the start, at once (and the tare if needed)
+    void stopAsked() override;     // the console: what runs is ended, on the real state; nothing else can come of it
     void selectPushed(bool warm) override;   // short (flush, or its stop), double or long (warm up)
     void tareAsked() override;     // short push of the encoder: a tare, when nothing runs and the scale is there
     void pastCoffeesTurned(int16_t older, bool overResult) override { pastCoffees_.turn(older, overResult, millis()); }
@@ -199,6 +200,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)
     uint8_t scaleBattery_ = 0;        // the battery of the scale (%), from its last line
     bool scaleBatteryKnown_ = false;  // a battery line was received: it is shown again when the scale goes
+    uint8_t taresAsked_ = 0;   // the lines TARE said (wraps around)
     uint8_t scaleBatteryLines_ = 0;   // how many were received (wraps around) and when the last one came: the interface sees the scale
     uint32_t scaleBatteryAt_ = 0;     // connect in the snapshot, and shows the battery a moment
     uint8_t settingsReplaced_ = 0;    // how many times the settings in force were replaced from the phone (wraps around): the snapshot

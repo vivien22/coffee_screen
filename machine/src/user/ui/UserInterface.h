@@ -45,6 +45,9 @@ class UserInterface : private UserInputHost {
     // Section 1 of the pass: the gestures, each handled at once (before the clock of the pass is read: see UserInput::poll()); then the
     // timeout of the settings mode
     void pollInputs() { input_.poll(*this); }
+    void remoteGesture(RemoteGesture gesture, int8_t steps) { input_.remote(gesture, steps); }   // the console: made by the next pollInputs()
+    bool remotePending() const { return input_.remotePending(); }
+    InterfaceState state() const;                // where the user is in the menus, for the answer of the console
     void checkSettingsTimeout(uint32_t now);
     void checkPastCoffeeTimeout(uint32_t now);   // the same for the past coffee on the screen
 

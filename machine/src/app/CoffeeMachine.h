@@ -58,6 +58,11 @@ class CoffeeMachine : private ConsoleHost {
     const Settings &settingsForChange() override;   // the draft is validated, then the settings in force are given
     bool applyRemoteSettings(const Settings &settings, bool boilerSwitched) override;   // in force and written, then the draft replaced
 
+    // A gesture made from the console (ConsoleHost): given to the interface, which makes it in section 1 of this very pass
+    void gesture(RemoteGesture gesture, int8_t steps) override { ui_.remoteGesture(gesture, steps); }
+    bool gestureGoingOn() const override { return ui_.remotePending(); }
+    InterfaceState interfaceState() const override { return ui_.state(); }
+
     MachineControl control_;   // everything that measures, decides and drives (before ui_ and commands_, which refer to it)
     SerialConsole console_;    // the commands of the USB serial line (j = the journal, p = the performance trace)
     UserInterface ui_{control_, control_.snapshot()};   // the gestures, the settings mode, the draft of the settings and the screen

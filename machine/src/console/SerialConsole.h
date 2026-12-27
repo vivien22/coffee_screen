@@ -43,6 +43,10 @@
         "open": the valve OPEN instead, no portafilter, the container on the scale under the grouphead.
         The console only collects the line, the machine answers with lines "CAL ..."
 
+    g   a gesture of the user (ConsoleCommands.h), a LINE: "g start", "g stop", "g flush", "g warm", "g turn <-20..20>", "g push", "g long",
+        "g steam 1|0". It RUNS THE PUMP: only an exact line acts, that began at the start of a line and did not stay unfinished for
+        GESTURE_LINE_MS. The console only collects it (takeGestureLine()), the machine answers "OK ..." or "ERR ..."
+
     s   the settings (console/RemoteSettings.h), a LINE: "s" and a newline prints the list, "s <name> <value>" changes one. The
         console only collects the line (takeSettingsLine()), the machine answers it
 
@@ -53,7 +57,7 @@
     a   the battery of the scale, a LINE: "a 80" (percent, 0 to 100). The ESP32 bridge sends it once when the scale is there, before
         its first weight (takeBattery()); the machine shows it for SCALE_BATTERY_SHOW_MS. Never answered, as w
 
-  "s <name> <value>", "c zero" and "c opv [count] save" write to the data flash; "o" moves the valve; "c opv", "c filter" and "c flow" run the pump. The other
+  "s <name> <value>", "c zero" and "c opv [count] save" write to the data flash; "o" moves the valve; "c opv", "c filter", "c flow" and "g" run the pump. The other
   letters only read. Use tools/journal/journal_view.py --port COM<n> for the charts.
 */
 
@@ -115,6 +119,14 @@ class SerialConsole {
       return line_;
     }
 
+    // The same for a line that started with g: a gesture (" start", " turn -3"). One that did not begin at the start of a line (noise before
+    // it) starts with '?' instead of its space: it is answered as an error, never made
+    const char *takeGestureLine() {
+      if (!lineReady_ || lineKind_ != 'g') return 0;
+      lineReady_ = false;
+      return line_;
+    }
+
     // True once for each weight line received ("w 36.4"), the last one when several came since the previous call: its grams
     bool takeWeight(float &grams) {
       if (!weightReady_) return false;
@@ -149,11 +161,12 @@ class SerialConsole {
 
     char line_[32] = {};
     uint8_t length_ = 0;
-    char collecting_ = 0;       // the letter of a line (s, c, o, w, a) was received: what follows is its line, not commands (0: commands;
+    char collecting_ = 0;       // the letter of a line (s, c, o, g, w, a) was received: what follows is its line, not commands (0: commands;
                                 // LINE_DROPPED: a line far too long, ignored up to its newline)
-    uint32_t droppedAt_ = 0;    // the last character of a dropped line (its end is not waited for ever)
+    uint32_t droppedAt_ = 0;    // the last character of a dropped line, or of a gesture (their end is not waited for ever)
+    bool noiseBefore_ = false;  // characters that are no command were read since the last newline: no gesture may follow them
     bool lineReady_ = false;
-    char lineKind_ = 0;         // the letter that started the line ready (s or c)
+    char lineKind_ = 0;         // the letter that started the line ready (s, c, o or g)
 
     float weight_ = 0.0f;       // the last weight line (see takeWeight())
     bool weightReady_ = false;

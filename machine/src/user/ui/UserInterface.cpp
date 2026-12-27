@@ -77,6 +77,9 @@ void UserInterface::userEvent(const UserEvent &event) {
     case USER_START:
       handleStartButton();
       break;
+    case USER_STOP:
+      requests_.stopAsked();
+      break;
     case USER_STEAM_ON:
     case USER_STEAM_OFF:
       requests_.steamSwitched(event.type == USER_STEAM_ON);
@@ -84,6 +87,10 @@ void UserInterface::userEvent(const UserEvent &event) {
     default:   // USER_ACTIVITY: nothing more
       break;
   }
+}
+
+InterfaceState UserInterface::state() const {
+  return {screen_.profileScreen(), input_.settingsMode(), input_.editing(), editor_.activeName(), editor_.calibrationValue(), editor_.settings()};
 }
 
 void UserInterface::noteActivity(uint32_t at) {

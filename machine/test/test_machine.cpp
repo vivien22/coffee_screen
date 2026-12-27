@@ -3324,6 +3324,7 @@ struct RequestLog : MachineRequests {
   void activity(uint32_t) override {}
   void wake() override { log+="wake "; }
   void startPushed() override { log+="start "; }
+  void stopAsked() override { log+="stop "; }
   void selectPushed(bool warm) override { log+=warm?"warm ":"flush "; }
   void tareAsked() override { log+="tare "; }
   void pastCoffeesTurned(int16_t older, bool overResult) override { char s[24]; snprintf(s,24,"past%d%s ",older,overResult?"r":""); log+=s; }

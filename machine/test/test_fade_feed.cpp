@@ -79,6 +79,7 @@ struct FedInterface : MachineRequests {
   void activity(uint32_t) override {}
   void wake() override {}
   void startPushed() override {}
+  void stopAsked() override {}
   void selectPushed(bool) override {}
   void tareAsked() override {}
   void pastCoffeesTurned(int16_t, bool) override {}

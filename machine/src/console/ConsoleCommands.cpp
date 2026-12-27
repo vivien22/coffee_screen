@@ -266,6 +266,255 @@ void ConsoleCommands::handleValveLine(const char *line) {
   consolePrintln(open ? "VALVE open" : "VALVE closed");
 }
 
+// ------------------------------------------------------------
+// The gestures of the user from the console (line g, asked by the user 2026-12-27), so that the machine can be driven from afar. The gesture
+// goes to the interface, which makes it as the hand does: what it may do is decided there and in the control. Only what a gesture must do
+// OTHERWISE from afar is refused here: nobody sees the machine, so nothing is a toggle. A start starts, a stop stops.
+
+struct GestureLine {
+  const char *text;   // what follows the letter, exactly
+  RemoteGesture gesture;
+};
+static const GestureLine GESTURE_LINES[] = {
+  {" start",   REMOTE_START},
+  {" stop",    REMOTE_STOP},
+  {" flush",   REMOTE_FLUSH},
+  {" warm",    REMOTE_WARM},
+  {" push",    REMOTE_PUSH},
+  {" long",    REMOTE_LONG},
+  {" steam 1", REMOTE_STEAM_ON},
+  {" steam 0", REMOTE_STEAM_OFF},
+};
+
+// " turn 3", " turn -3", " turn +3": one or two digits and nothing after them. 0: it does not read so.
+static int8_t parseTurn(const char *line) {
+  if (strncmp(line, " turn ", 6) != 0) {
+    return 0;
+  }
+  const char *text = line + 6;
+  const bool left = *text == '-';
+  if (*text == '-' || *text == '+') {
+    text++;
+  }
+  int8_t steps = 0;
+  uint8_t digits = 0;
+  while (*text >= '0' && *text <= '9' && digits < 2) {
+    steps = steps * 10 + (*text++ - '0');
+    digits++;
+  }
+  if (digits == 0 || *text != '\0' || steps > GESTURE_TURN_MAX) {
+    return 0;
+  }
+  return left ? -steps : steps;
+}
+
+void ConsoleCommands::handleGestureLine(const char *line) {
+  RemoteGesture gesture = REMOTE_NONE;
+  for (const GestureLine &known : GESTURE_LINES) {
+    if (strcmp(line, known.text) == 0) {
+      gesture = known.gesture;
+    }
+  }
+  const int8_t steps = parseTurn(line);
+  if (steps != 0) {
+    gesture = REMOTE_TURN;
+  }
+  if (gesture == REMOTE_NONE) {
+    char error[80];
+    snprintf(error, sizeof(error), "ERR syntax: g start|stop|flush|warm|push|long|turn <1 to %d, - = left>|steam 1|0", GESTURE_TURN_MAX);
+    consolePrintln((const char *)error);
+    return;
+  }
+
+  if (gesture_ != REMOTE_NONE) {
+    sayGesture();   // the coffee that the turn before asked for is not read yet: this line does not wait for it
+  }
+  before_ = doing();
+  describe(textBefore_);
+  taresBefore_ = m_.snapshot.taresAsked;
+
+  const bool runs = before_ >= DOING_PAUSED;
+  const bool goesOn = (gesture == REMOTE_START && before_ == DOING_PAUSED) ||   // the coffee that waits for water is resumed
+                      (gesture == REMOTE_WARM && before_ == DOING_FLUSH);       // the flush becomes a warm up, as under a long push
+  if (gesture == REMOTE_STOP && !runs) {
+    answer("OK nothing to stop: ", textBefore_);
+  } else if ((gesture == REMOTE_START || gesture == REMOTE_FLUSH || gesture == REMOTE_WARM) && runs && !goesOn) {
+    answer("ERR busy: ", textBefore_);
+  } else if (gesture == REMOTE_STEAM_ON && before_ == DOING_STEAMING) {
+    answer("OK ", textBefore_);
+  } else {
+    gesture_ = gesture;
+    m_.host.gesture(gesture, steps);
+  }
+}
+
+void ConsoleCommands::answerGesture() {
+  if (gesture_ == REMOTE_NONE || m_.host.gestureGoingOn()) {
+    return;
+  }
+  // The past coffee that a turn reached is read once the turns have paused (PAST_COFFEE_SETTLE_MS): only then is it known which one it is
+  if (gesture_ == REMOTE_TURN && m_.snapshot.pastCoffee.open && !m_.snapshot.pastCoffee.ready) {
+    return;
+  }
+  consoleStart(m_.control.flashQuiet());   // the state now: the gesture may have started the pump
+  sayGesture();
+}
+
+// What came of the gesture: read on the machine as it is after it, never supposed
+void ConsoleCommands::sayGesture() {
+  const RemoteGesture gesture = gesture_;
+  gesture_ = REMOTE_NONE;
+  const Doing now = doing();
+  char text[DOING_SIZE];
+  describe(text);
+
+  const bool wokeUp = before_ == DOING_STANDBY && now != DOING_STANDBY;
+  const bool inSettings = before_ == DOING_EDIT || before_ == DOING_SETTINGS;
+  switch (gesture) {
+    case REMOTE_STOP:
+      answer(now >= DOING_PAUSED ? "ERR not stopped: " : "OK stopped: ", text);
+      return;
+
+    case REMOTE_STEAM_ON:
+      if (now == DOING_STEAMING) {
+        answer("OK ", text);
+      } else if (now < DOING_PAUSED && !m_.snapshot.settlePending && m_.snapshot.tankEmpty) {
+        answer("ERR tank empty");
+      } else {
+        answer("OK steaming asked, it waits for the end of: ", text);
+      }
+      return;
+
+    case REMOTE_STEAM_OFF:
+      answer("OK steam off: ", text);
+      return;
+
+    case REMOTE_START:
+    case REMOTE_FLUSH:
+    case REMOTE_WARM:
+      if (now == (gesture == REMOTE_START ? DOING_EXTRACTION : gesture == REMOTE_WARM ? DOING_WARM : DOING_FLUSH)) {
+        answer("OK ", text);
+        return;
+      }
+      if (gesture != REMOTE_FLUSH || !inSettings) {
+        answer("ERR ", refusal(gesture, now));
+        return;
+      }
+      break;   // the select button in the settings mode: an edit starts or is validated
+
+    default:
+      break;
+  }
+
+  if (wokeUp) {
+    answer("ERR ", refusal(gesture, now));
+  } else if (gesture == REMOTE_PUSH && m_.snapshot.taresAsked != taresBefore_) {
+    answer("OK tare asked");
+  } else {
+    answer(strcmp(text, textBefore_) != 0 ? "OK " : "ERR nothing changed: ", text);
+  }
+}
+
+// Why the gesture did not do what it is for. The control does not say it (its requests answer nothing): it is read on the state.
+const char *ConsoleCommands::refusal(RemoteGesture gesture, Doing now) const {
+  if (before_ == DOING_STANDBY) {
+    return "standby: woken, nothing else done";
+  }
+  if (now == DOING_STEAMING) {
+    return "steaming";
+  }
+  if (now == DOING_LOCKED) {
+    return "pressure lock: restart the machine";
+  }
+  if (now == DOING_NO_WATER) {
+    return "no water error: g start clears it";
+  }
+  if (before_ == DOING_NO_WATER) {
+    return "no water error cleared, nothing started";
+  }
+  if (gesture == REMOTE_WARM && (now == DOING_SETTINGS || now == DOING_EDIT)) {
+    return "settings mode";
+  }
+  if (gesture != REMOTE_FLUSH && m_.snapshot.settlePending) {
+    return "last drops counted";   // (a flush may start then)
+  }
+  if (m_.snapshot.tankEmpty) {
+    return "tank empty";
+  }
+  return "not started";
+}
+
+ConsoleCommands::Doing ConsoleCommands::doing() const {
+  const MachineSnapshot &s = m_.snapshot;
+  if (s.standby)     return DOING_STANDBY;   // first: whatever else is true, the next gesture only wakes
+  if (s.steaming)    return DOING_STEAMING;
+  if (s.calibrating) return DOING_CALIBRATION;
+  if (s.cooldown)    return DOING_COOLDOWN;
+  if (s.active) {
+    return s.noWaterError ? DOING_PAUSED : s.state == EXTRACTION_FLUSHING ? DOING_FLUSH : s.state == EXTRACTION_WARMING ? DOING_WARM : DOING_EXTRACTION;
+  }
+  if (s.pressureLocked) return DOING_LOCKED;
+  if (s.noWaterError)   return DOING_NO_WATER;
+
+  const InterfaceState ui = m_.host.interfaceState();
+  if (ui.settingsMode)   return ui.editing ? DOING_EDIT : DOING_SETTINGS;
+  if (s.settlePending)   return DOING_DROPS;
+  if (ui.profileScreen)  return DOING_PROFILES;
+  if (s.pastCoffee.open) return DOING_PAST_COFFEE;
+  return DOING_REST;
+}
+
+void ConsoleCommands::describe(char (&text)[DOING_SIZE]) const {
+  static const char *const WORDS[] = {   // in the order of Doing
+    "standby", "steaming, ", "pressure lock, ", "no water error, ", "last drops counted", "edit ", "settings ", "choosing profile ", "past coffee",
+    "rest, profile ",
+    "paused, no water", "extraction", "warm up", "flush", "cooldown", "calibration"
+  };
+  const Doing now = doing();
+  const InterfaceState ui = m_.host.interfaceState();
+  const size_t used = snprintf(text, DOING_SIZE, "%s", WORDS[now]);
+  char *more = text + used;
+  const size_t room = DOING_SIZE - used;
+
+  switch (now) {
+    case DOING_STEAMING:
+      remoteSettingText(ui.draft, "steamtemp", more, room);
+      break;
+    case DOING_EDIT:
+    case DOING_SETTINGS:
+    case DOING_NO_WATER:   // a turn changes the parameter selected there too
+    case DOING_LOCKED:
+      if (!remoteSettingText(ui.draft, ui.parameter, more, room)) {
+        snprintf(more, room, "%s %d", ui.parameter, ui.cupGrams);
+      }
+      break;
+    case DOING_PROFILES:
+    case DOING_REST:
+      snprintf(more, room, "%s", profileAt((uint8_t)ui.draft.profile).shortName);
+      break;
+    case DOING_PAST_COFFEE:
+      if (m_.snapshot.pastCoffee.ready) {
+        snprintf(more, room, " #%u", (unsigned)m_.snapshot.pastCoffee.number);
+      }
+      break;
+    case DOING_EXTRACTION:
+      if (m_.snapshot.pressureAdjustable) {
+        char bar[8];
+        formatFixed(bar, sizeof(bar), m_.snapshot.pressureTargetBar, 1);
+        snprintf(more, room, ", pressure %s bar", bar);
+      }
+      break;
+    default:
+      break;
+  }
+}
+
+void ConsoleCommands::answer(const char *head, const char *text) {
+  char line[96];
+  snprintf(line, sizeof(line), "%s%s", head, text);
+  consolePrintln((const char *)line);
+}
+
 // "c zero": the control takes the zero or refuses it (MachineControl::zeroPressure()), what came of it is said here
 void ConsoleCommands::zeroPressure() {
   const PressureZeroAnswer zero = m_.control.zeroPressure();

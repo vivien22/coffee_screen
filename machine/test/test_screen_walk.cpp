@@ -151,6 +151,13 @@ struct ModelControl : MachineRequests {
     }
   }
 
+  void stopAsked() override {
+    if (s.active || s.cooldown) {
+      s.cooldown = false;
+      stop();
+    }
+  }
+
   void selectPushed(bool warm) override {
     if (s.steaming || s.cooldown || s.noWaterError) {
       return;

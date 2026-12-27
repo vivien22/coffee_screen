@@ -72,6 +72,9 @@ void CoffeeMachine::update() {
   // ----- 4. What the screen shows: fed by the snapshot alone (ui/UserInterface.h), then drawn -----
   updateScreen(now);
 
+  // ----- The answer to a gesture of the console: what the machine is AFTER it (the snapshot, the interface), the steaming mode included -----
+  commands_.answerGesture();
+
   perfEndTasks(pumpPass);
   if (pumpPass) {
     control_.notePumpPass(passStart);   // the longest of an extraction goes to its line of the journal
@@ -84,17 +87,24 @@ void CoffeeMachine::updateConsole() {
   {
     TaskScope task(TASK_CONSOLE);
     console_.update(control_.journal(), control_.flashQuiet(), !oddPass_);   // answers a command of the serial line (reads only)
-    if (const char *line = console_.takeSettingsLine()) {
+    // A turn of the line g lasts one pass per detent: the lines that follow wait for its end (at most GESTURE_TURN_MAX passes), they were
+    // written for what the machine is after it
+    const bool turning = ui_.remotePending();
+    if (const char *line = turning ? nullptr : console_.takeSettingsLine()) {
       consoleStart(control_.flashQuiet());
       commands_.handleSettingsLine(line);
     }
-    if (const char *line = console_.takeCalibrationLine()) {
+    if (const char *line = turning ? nullptr : console_.takeCalibrationLine()) {
       consoleStart(control_.flashQuiet());
       commands_.handleCalibrationLine(line, millis());
     }
-    if (const char *line = console_.takeValveLine()) {
+    if (const char *line = turning ? nullptr : console_.takeValveLine()) {
       consoleStart(control_.flashQuiet());
       commands_.handleValveLine(line);
+    }
+    if (const char *line = turning ? nullptr : console_.takeGestureLine()) {
+      consoleStart(control_.flashQuiet());
+      commands_.handleGestureLine(line);   // made in section 1 of this pass, answered at its end
     }
     float grams;
     if (console_.takeWeight(grams)) {

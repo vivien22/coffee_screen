@@ -46,6 +46,7 @@ struct MachineSnapshot {
   uint16_t settleMs = 0;            // ...for this long, from the stop, if nothing cuts it short (the cup taken off the scale, a flush)
   bool endedOnTarget = false;       // the last extraction stopped by itself on its target, a volume or a weight
   bool noWaterError = false;        // the drop blinks (no water, a pause, the overpressure)
+  bool pressureLocked = false;      // the overpressure safety: nothing starts any more, only a reboot clears it
   uint16_t volumeTenths = 0;        // in the cup, tenths of ml or of g
   uint16_t durationSeconds = 0;
   uint16_t phaseSecondsLeft = 0;    // the wait of the pre-infusion, the flush
@@ -77,6 +78,7 @@ struct MachineSnapshot {
   // (it wraps around); whoever shows it keeps the count it handled last and acts when the two differ. Read late, or twice, the event is
   // still seen exactly once: nothing has to be told to the interface at the moment the line comes.
   uint8_t scaleBatteryLines = 0;
+  uint8_t taresAsked = 0;           // an event too: a tare was asked of the scale (the line TARE), a count that wraps around
   uint32_t scaleBatteryAt = 0;      // millis() when the last one came: what it is shown from
 
   // ----- Modes -----

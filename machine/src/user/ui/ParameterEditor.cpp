@@ -24,6 +24,20 @@ bool ParameterEditor::available(ActiveParameter parameter) const {
   }
 }
 
+const char *ParameterEditor::activeName() const {
+  switch (active_) {
+    case PARAMETER_VOLUME:           return timed() ? "time" : "volume";
+    case PARAMETER_PREINFUSION:      return "preml";
+    case PARAMETER_FLOW_LIMIT:       return "flowlimit";
+    case PARAMETER_PRESSURE:         return "pressure";
+    case PARAMETER_PREINFUSION_WAIT: return "prewait";
+    case PARAMETER_WARM:             return "warm";
+    case PARAMETER_FLUSH:            return "flush";
+    case PARAMETER_CALIBRATION:      return "cal";
+    default:                         return "temp";
+  }
+}
+
 ActiveParameter ParameterEditor::next() const {
   ActiveParameter next = active_;
   do {

@@ -52,5 +52,8 @@ void printRemoteSettings(const Settings &settings, const LearnedDelay *delays = 
 // "OK <name> <value>", or "ERR unknown name" when there is no such setting
 void printRemoteSetting(const Settings &settings, const char *name);
 
+// "<name> <value>" alone, as that line has it. false (and nothing written): there is no such setting
+bool remoteSettingText(const Settings &settings, const char *name, char *text, size_t size);
+
 // The same for a stop delay: "OK <name> <seconds>"
 void printRemoteDelay(const char *name, float seconds);

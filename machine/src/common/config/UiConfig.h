@@ -7,6 +7,7 @@
 
 // ---------- CJMCU-111 rotary encoder ----------
 #define ENCODER_STEP      1     // value change per detent
+#define GESTURE_TURN_MAX  20    // detents of one console line "g turn <n>", made one per pass
 #define LONG_PUSH_MS      800   // a push held this long (ms) is a long push (reported before the release):
                                 // warm up (select), settings mode (encoder)
 #define DOUBLE_PUSH_MS    350   // max delay (ms) from the release of a push to the next one for a double push

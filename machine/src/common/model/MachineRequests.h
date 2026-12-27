@@ -21,6 +21,7 @@ class MachineRequests {
     virtual void wake() = 0;                  // the first action in standby: it only wakes the machine
 
     virtual void startPushed() = 0;           // the start / stop button: start, stop, resume, clear an error... as the state says
+    virtual void stopAsked() = 0;             // from the console: ends what runs, a paused extraction too. Never starts, resumes nor clears anything
     virtual void selectPushed(bool warm) = 0;   // the select button outside the settings mode: flush (or its stop); warm: the warm up
     virtual void tareAsked() = 0;             // a tare of the scale, at rest
     // The past coffees (model/PastCoffee.h): older = how many further back (negative: towards the most recent, past it: closed); overResult:

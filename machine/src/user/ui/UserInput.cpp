@@ -28,6 +28,7 @@ void UserInput::send(UserInputHost &host, UserEventType type, uint32_t at, int32
 
 // The encoder is polled on every pass: its debounce / click state machine needs it.
 void UserInput::poll(UserInputHost &host) {
+  pollRemote(host);   // first: the console judged it on this very state, a "g start" can then only start. The hand comes after and has the last word
   pollEncoder(host);
   send(host, USER_ENCODER_HOLD, millis(), (int32_t)encoder_.holdProgressMs());   // (LONG_PUSH_MS at most: 0 once the long push fired)
   pollSelectButton(host);
@@ -39,17 +40,20 @@ bool UserInput::settingsTimedOut(uint32_t now, uint32_t lastActivityAt) const {
   return settingsMode_ && (uint32_t)(now - lastActivityAt) >= SETTINGS_MODE_TIMEOUT_MS;
 }
 
-// The turns of the encoder and its pushes: the long one enters and leaves the settings mode, a short one only leaves it, or leaves
-// the profile screen with the profile shown (the long one does nothing there), or elsewhere tares the scale. While the machine is in
-// standby, the first action only wakes it up: it is not handled.
 void UserInput::pollEncoder(UserInputHost &host) {
   byte leftSteps = 0;
   byte rightSteps = 0;
   PushEvent pushEvent = PUSH_NONE;
 
-  if (!encoder_.update(leftSteps, rightSteps, pushEvent)) {
-    return;
+  if (encoder_.update(leftSteps, rightSteps, pushEvent)) {
+    encoderMoved(host, leftSteps, rightSteps, pushEvent);
   }
+}
+
+// The turns of the encoder and its pushes: the long one enters and leaves the settings mode, a short one only leaves it, or leaves
+// the profile screen with the profile shown (the long one does nothing there), or elsewhere tares the scale. While the machine is in
+// standby, the first action only wakes it up: it is not handled.
+void UserInput::encoderMoved(UserInputHost &host, byte leftSteps, byte rightSteps, PushEvent pushEvent) {
   const bool profileScreen = host.profileScreen();
   const bool push = pushEvent == PUSH_LONG || (pushEvent != PUSH_NONE && (settingsMode_ || profileScreen));
   const bool tarePush = pushEvent == PUSH_SHORT && !push;   // elsewhere a short push tares the scale (asked by the user 2026-12-08)
@@ -150,6 +154,10 @@ void UserInput::pollStartButton(UserInputHost &host) {
   if (startButton_.update(now) != BUTTON_PUSH) {
     return;   // a push held longer does nothing more
   }
+  startPushed(host, now);
+}
+
+void UserInput::startPushed(UserInputHost &host, uint32_t now) {
   send(host, USER_BUTTON, now);   // any action but a turn at rest brings the usual screen back
   send(host, host.inStandby() ? USER_WAKE : USER_START, now);
 }
@@ -162,4 +170,41 @@ void UserInput::pollSteamSwitch(UserInputHost &host) {
     return;
   }
   send(host, event == SWITCH_CLOSED ? USER_STEAM_ON : USER_STEAM_OFF, now);
+}
+
+// A push of the select button made from the console: a flush or a warm up at once, without the wait of a hold nor a second push to come. In
+// the settings mode the short one starts or validates the edit, as the release of the button does; the long one means nothing there.
+void UserInput::selectPushed(UserInputHost &host, UserEventType event) {
+  const uint32_t now = millis();
+  selectClicked_ = false;         // a push of the hand before this one must not pair with the next one...
+  selectHold_ = SELECT_NOTHING;   // ...nor a button still held turn this flush into a warm up
+  send(host, USER_BUTTON, now);
+  send(host, host.inStandby() ? USER_WAKE : event, now);
+}
+
+// The gesture of the console: the same events as those of the hand, by the same functions
+void UserInput::pollRemote(UserInputHost &host) {
+  const RemoteGesture gesture = remote_;
+  if (gesture == REMOTE_TURN) {
+    const int8_t step = remoteSteps_ > 0 ? 1 : -1;
+    remoteSteps_ = host.inStandby() ? 0 : remoteSteps_ - step;   // the first action only wakes: the rest of the turn is dropped with it
+    if (remoteSteps_ == 0) {
+      remote_ = REMOTE_NONE;
+    }
+    encoderMoved(host, step < 0, step > 0, PUSH_NONE);
+    return;
+  }
+
+  remote_ = REMOTE_NONE;
+  switch (gesture) {
+    case REMOTE_START:     startPushed(host, millis());                      break;
+    case REMOTE_STOP:      send(host, USER_STOP, millis());                  break;
+    case REMOTE_FLUSH:     selectPushed(host, USER_SELECT_SHORT);            break;
+    case REMOTE_WARM:      selectPushed(host, USER_SELECT_WARM);             break;
+    case REMOTE_PUSH:      encoderMoved(host, 0, 0, PUSH_SHORT);             break;
+    case REMOTE_LONG:      encoderMoved(host, 0, 0, PUSH_LONG);              break;
+    case REMOTE_STEAM_ON:  send(host, USER_STEAM_ON, millis());              break;
+    case REMOTE_STEAM_OFF: send(host, USER_STEAM_OFF, millis());             break;
+    default:               break;   // no gesture waits
+  }
 }

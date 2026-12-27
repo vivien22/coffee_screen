@@ -362,6 +362,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.settleMs = (uint16_t)extraction_.settleMs();
   s.endedOnTarget = extraction_.endReason() == END_TARGET;
   s.noWaterError = extraction_.hasNoWaterError();
+  s.pressureLocked = extraction_.pressureLocked();
   s.volumeTenths = extraction_.volumeTenths();
   s.durationSeconds = extraction_.durationSeconds();
   s.phaseSecondsLeft = extraction_.phaseSecondsLeft();
@@ -389,6 +390,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.scaleBatteryKnown = scaleBatteryKnown_;
   s.scaleBatteryLines = scaleBatteryLines_;
   s.scaleBatteryAt = scaleBatteryAt_;
+  s.taresAsked = taresAsked_;
 
   s.steaming = modes_.steaming();
   s.cooldown = modes_.cooldown();
@@ -625,6 +627,17 @@ void MachineControl::startPushed() {
   }
 }
 
+// The stop asked from the console. The push of the button is a toggle: sent twice, or just after the end, it would start a coffee nobody
+// stands by, and over a pause it resumes. This one is decided on the real state and has no way to start the pump: with nothing to end it
+// does nothing. A paused extraction ends as one stopped by hand (its line of the journal, no CAL).
+void MachineControl::stopAsked() {
+  if (stopCalibration("asked")) {
+    return;
+  }
+  modes_.stopCooldown();    // (nothing when none runs)
+  handleExtractionPush();   // (the same: it only knows how to end)
+}
+
 // What the last phase of "Adaptive" holds, and why: the flow of the puck at the end of the phase before, or the default one when that phase
 // did not hold its pressure. Only for whoever reads the console: no program waits for this line, and the journal does not keep it.
 void MachineControl::tellHeldFlow() {
@@ -650,6 +663,7 @@ void MachineControl::tellHeldFlow() {
 // The bridge (or the phone app) reads the line and tares the scale; nothing comes back but the weights. Nobody reading: dropped.
 // idle: nothing runs and nothing is about to (which wait of the console applies, platform/ConsoleOut.h).
 void MachineControl::askTare(bool idle) {
+  taresAsked_++;
   consoleStart(idle);
   consolePrintln("TARE");
 }

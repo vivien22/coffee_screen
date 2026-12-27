@@ -319,15 +319,23 @@ void printRemoteSettings(const Settings &settings, const LearnedDelay *delays, u
   consolePrintln("END");
 }
 
-void printRemoteSetting(const Settings &settings, const char *name) {
+bool remoteSettingText(const Settings &settings, const char *name, char *text, size_t size) {
   const RemoteItem *item = findItem(name);
   if (!item) {
+    return false;
+  }
+  char value[8];
+  formatValue(value, sizeof(value), valueOf(settings, *item), item->scale);
+  snprintf(text, size, "%s %s", item->name, value);
+  return true;
+}
+
+void printRemoteSetting(const Settings &settings, const char *name) {
+  char line[40] = "OK ";
+  if (!remoteSettingText(settings, name, line + 3, sizeof(line) - 3)) {
     consolePrintln("ERR unknown name");
     return;
   }
-  char value[8], line[40];
-  formatValue(value, sizeof(value), valueOf(settings, *item), item->scale);
-  snprintf(line, sizeof(line), "OK %s %s", item->name, value);
   consolePrintln((const char *)line);
 }
 

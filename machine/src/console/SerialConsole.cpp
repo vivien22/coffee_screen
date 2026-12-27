@@ -54,6 +54,9 @@ static const uint32_t JOURNAL_SLICE_US = 2000;   // per pass
 // may have no newline at all, and the bridge sends j, p and v without one: nothing received for this long ends the drop too.
 static const char LINE_DROPPED = '!';
 static const uint32_t LINE_DROP_MS = 500;
+// A gesture left without its newline is forgotten after this long: a "g start" cut in the middle must not start the pump when any newline
+// comes much later. Long enough for a line typed by hand, a character at a time.
+static const uint32_t GESTURE_LINE_MS = 5000;
 
 static const uint32_t JOURNAL_STALL_MS = 2000;   // nothing read by the host for this long: the rest of the journal is dropped
 static SerialConsole *journalConsole = nullptr;  // the console whose journal finishJournalLine() ends
@@ -227,11 +230,16 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
   if (collecting_ == LINE_DROPPED && (uint32_t)(millis() - droppedAt_) >= LINE_DROP_MS) {
     collecting_ = 0;   // the line that was dropped never ended: what comes now is something else
   }
-  while (Serial.available() > 0) {
+  if (collecting_ == 'g' && (uint32_t)(millis() - droppedAt_) >= GESTURE_LINE_MS) {
+    collecting_ = 0;
+  }
+  // (a line that the machine has not taken yet, because a turn of the line g goes on, is not written over)
+  while (!lineReady_ && Serial.available() > 0) {
     const int command = Serial.read();
     if (collecting_ == LINE_DROPPED) {
       if (command == '\n' || command == '\r') {
         collecting_ = 0;
+        noiseBefore_ = false;
       }
       droppedAt_ = millis();
     } else if (collecting_) {
@@ -239,6 +247,7 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
         line_[length_] = '\0';
         const char kind = collecting_;
         collecting_ = 0;
+        noiseBefore_ = false;
         if (kind == 'w') {
           // A weight: kept for the machine, the reading goes on (they come ~10 a second, no answer is sent)
           float grams;
@@ -263,6 +272,9 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
       }
       if (length_ < sizeof(line_) - 1) {
         line_[length_++] = (char)command;
+        if (collecting_ == 'g') {
+          droppedAt_ = millis();
+        }
       } else {
         collecting_ = LINE_DROPPED;   // far too long: noise, dropped with what follows up to its newline
         droppedAt_ = millis();
@@ -277,6 +289,13 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
     } else if (command == 'o' || command == 'O') {
       collecting_ = 'o';   // the valve by hand (" 1" open, " 0" close), taken by takeValveLine()
       length_ = 0;
+    } else if (command == 'g' || command == 'G') {
+      collecting_ = 'g';   // a gesture, taken by takeGestureLine()
+      droppedAt_ = millis();
+      length_ = 0;
+      if (noiseBefore_) {
+        line_[length_++] = '?';   // the middle of something else: no gesture reads so
+      }
     } else if (command == 'w' || command == 'W') {
       collecting_ = 'w';   // no trace of this command: it comes 10 times a second
       length_ = 0;
@@ -329,7 +348,8 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
       encoderAsked_ = true;
     } else if (command == 'h' || command == 'H') {
       heatAsked_ = true;
+    } else {
+      noiseBefore_ = command != '\n' && command != '\r';   // any other character is ignored: a newline after the letter, or noise
     }
-    // any other character (a newline after the letter, noise) is ignored
   }
 }

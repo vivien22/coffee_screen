@@ -32,6 +32,7 @@ class ParameterEditor final : public DraftView {
     // Values that come from outside (the phone): they replace the working ones
     void replace(const Settings &settings) { settings_ = settings; }
     void select(ActiveParameter parameter) { active_ = parameter; }
+    const char *activeName() const;   // the parameter selected, by its name on the console (RemoteSettings.cpp; "cal" is not in that list)
     bool volumeAvailable() const { return available(PARAMETER_VOLUME); }   // not with "Manual"
 
     // The parameter after the selected one in the cycle of the parameters, skipping CAL when there is none:

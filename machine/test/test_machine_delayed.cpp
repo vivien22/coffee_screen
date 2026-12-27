@@ -98,6 +98,7 @@ class Queue : public MachineRequests {
     void activity(uint32_t at) override { send([=] { control_.activity(at); }); }
     void wake() override { send([=] { control_.wake(); }); }
     void startPushed() override { send([=] { control_.startPushed(); }); }
+    void stopAsked() override { send([=] { control_.stopAsked(); }); }
     void selectPushed(bool warm) override { send([=] { control_.selectPushed(warm); }); }
     void tareAsked() override { send([=] { control_.tareAsked(); }); }
     void pastCoffeesTurned(int16_t older, bool overResult) override { send([=] { control_.pastCoffeesTurned(older, overResult); }); }
