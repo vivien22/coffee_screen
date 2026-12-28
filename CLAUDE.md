@@ -15,6 +15,9 @@ drift apart):
 - `docs/`: the documents about all the parts together. `architecture_fr.html`: the block diagrams of the software (machine, bridge, app, scale), in
   French. Its simple diagram is drawn by hand; the detailed ones are built by `architecture_build.js` (node, elkjs) from its lists of blocks and links: a block
   or a link of the code that changes is changed in those lists, and the page built again. What concerns one part stays in its folder (`machine/docs/`).
+  `architecture_esp32_fr.html`: the same for the port to the ESP32, what is written and what is only designed (drawn apart), and the decisions left
+  to the owner; the whole page is built by `architecture_esp32_build.js` (node, elkjs) from `architecture_esp32_content.js`, never edited by hand: a piece
+  of the port that is written changes its state there, a decision that is taken moves to the list of the decided ones.
 
 The rules below apply to both; the rules of a part apply inside its folder.
 
