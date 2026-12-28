@@ -149,7 +149,7 @@ void CoffeeMachine::takeFromLink() {
 void CoffeeMachine::tellLink() {
   if (link_ != nullptr) {
     const MachineSnapshot &machine = control_.snapshot();
-    link_->machineIs({control_.flashQuiet(), machine.machineOff, machine.temperatureValid, machine.celsius, control_.settings().boiler});
+    link_->machineIs({control_.flashQuiet(), machine.machineOff, machine.temperatureValid, machine.celsius, control_.settings().boiler, machine.probeSilent});
   }
 }
 
@@ -170,6 +170,7 @@ uint32_t CoffeeMachine::updateInputs() {
 
   ui_.checkSettingsTimeout(now);
   ui_.checkPastCoffeeTimeout(now);
+  ui_.checkProfileChoice();
   return now;
 }
 

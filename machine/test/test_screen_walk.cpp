@@ -113,7 +113,7 @@ struct ModelControl : MachineRequests {
 
   void stop(bool onTarget = false) {
     const bool shot = s.state <= EXTRACTION_RUNNING;
-    s.active = s.noWaterError = s.stepPumps = false;
+    s.active = s.noWaterError = s.stepPumps = s.programmePaused = false;
     s.step = s.stepCount = 0;
     s.phaseProgress = -1;
     s.state = EXTRACTION_FINISHED;
@@ -137,7 +137,11 @@ struct ModelControl : MachineRequests {
   void activity(uint32_t when) override { s.lastActivityAt = when; }
   void wake() override { s.standby = false; }
   void tareAsked() override {}
-  void settingsValidated(const Settings &) override {}
+  void settingsValidated(const Settings &settings) override {
+    if (s.programmePaused && !settings.utility) {
+      stop();
+    }
+  }
   void lossReset() override { s.settingsLossMl = DEFAULT_LOSS_ML; }
   void cupWeightEntered(uint8_t, bool) override { s.calOffered = false; }
 
@@ -149,6 +153,10 @@ struct ModelControl : MachineRequests {
       s.cooldown = false;
     } else if (s.noWaterError) {
       s.noWaterError = false;
+    } else if (s.active && s.state == EXTRACTION_MANUAL) {   // the programme of "Clean": paused, then resumed where it was
+      phaseAt = s.programmePaused ? t - pausedAfter : phaseAt;
+      pausedAfter = t - phaseAt;
+      s.programmePaused = !s.programmePaused;
     } else if (s.active) {
       stop();
     } else if (cleaning()) {
@@ -174,7 +182,7 @@ struct ModelControl : MachineRequests {
       return;
     }
     if (s.active && !warm) {
-      if (s.state > EXTRACTION_RUNNING) {
+      if (s.state > EXTRACTION_RUNNING && (s.state != EXTRACTION_MANUAL || s.programmePaused)) {
         stop();
       }
     } else if (s.active) {
@@ -227,7 +235,7 @@ struct ModelControl : MachineRequests {
     int coffees = 0;   // started so far
 
   private:
-    unsigned long phaseAt = 0, sampleAt = 0, readAt = 0;
+    unsigned long phaseAt = 0, pausedAfter = 0, sampleAt = 0, readAt = 0;
     int place = 0;   // among the past coffees
     int samplesToCome = 0;
     static const int LIVE_TOTAL = 60;
@@ -270,7 +278,7 @@ struct ModelControl : MachineRequests {
     }
 
     void runPhase() {
-      if (!s.active || s.noWaterError) {
+      if (!s.active || s.noWaterError || s.programmePaused) {
         return;
       }
       // The curve grows while the shot runs, in a width that goes by steps
@@ -311,7 +319,7 @@ struct ModelControl : MachineRequests {
           s.step = min(1 + (int)(seconds / 3), 5);
           s.stepPumps = seconds - 3 * (s.step - 1) < 1.5f;
           s.phaseSecondsLeft = max(90 - (int)(6 * seconds), 0);
-          s.phaseProgress = min(seconds / 15, 1.0f);
+          s.phaseProgress = min(fmodf(seconds, 1.5f) / 1.2f, 1.0f);   // a circle for each
           break;
         default:   // a flush or a warm up
           s.phaseSecondsLeft = max(FLUSH_SECONDS - (int)seconds, 0);
@@ -498,6 +506,7 @@ struct Walk {
     ui.pollInputs();
     ui.checkSettingsTimeout(t);
     ui.checkPastCoffeeTimeout(t);
+    ui.checkProfileChoice();
     control.step();
     ui.showMachine();
     ui.showStatus();
@@ -599,7 +608,7 @@ struct Walk {
 
   void settle() {
     while (!hand.empty()) pass(3);
-    if (control.s.active && control.s.state > EXTRACTION_RUNNING) {
+    if (control.s.active && control.s.state > EXTRACTION_RUNNING && !control.s.programmePaused) {
       control.stop();   // a flush or a warm up has a tag that blinks: the fresh drawing would not have the same half of it
     }
     control.frozen = true;
@@ -616,7 +625,7 @@ struct Walk {
   const char *ending() const {
     const MachineSnapshot &s = control.s;
     return s.standby ? "standby" : screen.steaming() || screen.coolingDown() ? "steaming"
-         : s.active ? "running" : control.cleaning() && !s.pastCoffee.ready ? "rest of Clean" : settingsModeOn(screen) ? "settings" : s.pastCoffee.ready ? "past coffee" : "rest or result";
+         : s.programmePaused ? "paused Clean" : s.active ? "running" : control.cleaning() && !s.pastCoffee.ready ? "rest of Clean" : settingsModeOn(screen) ? "settings" : s.pastCoffee.ready ? "past coffee" : "rest or result";
   }
 
   private:
@@ -644,15 +653,18 @@ int main(int argc, char **argv) {
     walk.settle();
     endings[walk.ending()]++;
   }
-  if (argc == 1) {   // one in 40000: the arc still has steps to draw in the very pass of a stop, which draws the graph of the result
-    Walk walk(903841);
+  // Rare ones: the arc still has steps to draw in the very pass of a stop, which draws the graph of the result (one in 40000); "Clean" given up in
+  // a pause that began just after a change of phase, its arc back at 0 (one in 10000)
+  for (int number : {903841, 10311}) {
+    if (argc > 1) break;
+    Walk walk(number);
     walk.walk();
     walk.settle();
   }
   pixelSent() = nullptr;
 
   CHECK(unfinishedWindows() == 0);
-  CHECK(walks < WALKS || endings.size() == 7);   // (no kind of screen was missed)
+  CHECK(walks < WALKS || endings.size() == 8);   // (no kind of screen was missed)
   for (const auto &ending : endings) printf("%d %s, ", ending.second, ending.first.c_str());
   printf("\n");
   if (fails == 0) printf("test_screen_walk: ALL OK\n");

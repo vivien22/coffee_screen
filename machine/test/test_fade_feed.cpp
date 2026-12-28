@@ -485,7 +485,7 @@ static void stops(MachineSnapshot &s) {
   s.active = false;
   s.state = EXTRACTION_FINISHED;
   s.step = s.stepCount = 0;
-  s.stepPumps = false;
+  s.stepPumps = s.programmePaused = false;
 }
 
 // The screen drawn step by step is the one drawn at once
@@ -803,6 +803,57 @@ static void probeFaultLeavingClean() {
   }
 }
 
+// From a phase of "Clean" to the next: the arc goes back to 0 while the tag fades, each frame being a ring of one lit arc from 12 o'clock with its dot (the
+// one a fresh drawing gives), and in the end the whole screen is the one of a fresh drawing
+static void arcFromPhaseToPhase() {
+  const auto ringOnly = [](const Picture &p) {
+    Picture ring(p);
+    for (int i = 0; i < 240 * 240; i++) {
+      const double r = hypot(i % 240 - 119.5, i / 240 - 119.5);
+      if (r <= ARC_OUTER_RADIUS - ARC_WIDTH - 0.6) ring[i] = COLOR_BG;
+    }
+    return ring;
+  };
+  for (bool pumps : {true, false}) {
+    FedInterface m(clean());
+    m.run(1000);
+    programme(m.s, 2, pumps);
+    m.s.phaseSecondsLeft = 60;
+    for (int ms = 0; ms <= 2000; ms++) { m.s.phaseProgress = ms / 2000.0f; m.run(1); }
+    m.run(ARC_CLOSED_MS);
+    CHECK(arcDrawn(UserInterfaceTestAccess::screen(m.ui)) == ARC_SEGMENTS);
+
+    programme(m.s, pumps ? 2 : 3, !pumps);
+    int before = ARC_SEGMENTS, frames = 0, emptyAt = -1;
+    for (int ms = 0; ms < 1500; ms++) {
+      m.s.phaseProgress = ms / 9700.0f;
+      m.run(1);
+      const int shown = arcDrawn(UserInterfaceTestAccess::screen(m.ui));
+      if (emptyAt < 0 && shown <= 2) emptyAt = ms;
+      if (shown == before) continue;
+      CHECK(before - shown <= ARC_SEGMENTS_PER_UPDATE && (emptyAt >= 0 || shown < before));
+      before = shown;
+      frames++;
+      const Picture now = picture();
+      eraseArc();
+      ProgressRing fresh;
+      fresh.showStep(1.0f);   // (its faint circle comes with its first segments)
+      fresh.step(ARC_SEGMENTS, false);
+      fresh.showStep((shown + 0.4f) / ARC_SEGMENTS);
+      fresh.step(ARC_SEGMENTS, false);
+      CHECK(ringOnly(picture()) == ringOnly(now));
+      std::copy(now.begin(), now.end(), frameBuffer);
+    }
+    CHECK(frames >= ARC_SEGMENTS / ARC_SEGMENTS_PER_UPDATE && emptyAt >= 0 && emptyAt < 600);
+    while (!tagVisible(UserInterfaceTestAccess::screen(m.ui))) m.run(1);
+    sameAsFresh(m);
+    stops(m.s);
+    m.s.phaseProgress = -1.0f;
+    m.run(1000);
+    CHECK(picture() == lookFrom(clean(), REST));
+  }
+}
+
 // The recall opened, closed and started from at any moment of a fade: one layout at a time, and in the end the picture of a fresh drawing
 static void layoutsAtAnyMoment() {
   const auto dropIn = [](int left, int top) {   // the lowest rows of its outline
@@ -834,10 +885,59 @@ static void layoutsAtAnyMoment() {
   }
 }
 
+// The pause: the tag alone changes, by the fade of the row; over the profile screen and back on Clean the same picture, on a coffee nothing of it
+static void pauseOfClean() {
+  for (bool pumps : {true, false}) {
+    FedInterface m(clean());
+    m.run(1000);
+    programme(m.s, 3, pumps);
+    m.s.phaseSecondsLeft = 45;
+    m.s.phaseProgress = 0.4f;
+    m.run(3000);
+    const Picture runs = picture();
+    m.s.programmePaused = true;
+    rowFades(m);
+    const Picture paused = picture();
+    CHECK(paused != runs && onlyCleanLayout(paused));
+    for (int i = 0; i < 240 * 240; i++) CHECK(paused[i] == runs[i] || inCounterRow(i));
+    m.run(20000);
+    CHECK(picture() == paused);
+
+    UserInterfaceTestAccess::adjustActiveParameter(m.ui, 1);
+    m.run(1000);
+    CHECK(UserInterfaceTestAccess::screen(m.ui).profileScreen() && picture() != paused);
+    sameAsFresh(m);
+    UserInterfaceTestAccess::adjustActiveParameter(m.ui, 1);
+    m.run(1000);
+    UserInterfaceTestAccess::adjustActiveParameter(m.ui, -1);
+    m.run(PROFILE_NAME_SHOW_MS + 2000);
+    CHECK(!UserInterfaceTestAccess::screen(m.ui).profileScreen() && picture() == paused);
+    sameAsFresh(m);
+
+    m.s.programmePaused = false;
+    rowFades(m);
+    CHECK(picture() == runs);
+
+    // Given up for another profile: the usual rest screen of a coffee
+    m.s.programmePaused = true;
+    m.run(1000);
+    UserInterfaceTestAccess::adjustActiveParameter(m.ui, 1);
+    UserInterfaceTestAccess::adjustActiveParameter(m.ui, 1);
+    m.run(PROFILE_NAME_SHOW_MS + 200);
+    stops(m.s);
+    m.s.phaseProgress = -1.0f;
+    m.run(2000);
+    CHECK(!onlyCleanLayout(picture()));
+    sameAsFresh(m);
+  }
+}
+
 int main() {
   cleanHasNoTemperature();
   dropOfClean();
   steamingOverClean();
+  arcFromPhaseToPhase();
+  pauseOfClean();
   probeFaultOverClean();
   probeFaultLeavingClean();
   layoutsAtAnyMoment();

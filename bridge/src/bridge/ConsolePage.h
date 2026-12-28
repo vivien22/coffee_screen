@@ -39,7 +39,7 @@
   "<tr><td><code>c stop</code><td>stops the calibration" \
   "<tr><td><code>d</code><td>pump dimmer: I2C, frequency, level, errors" \
   "<tr><td><code>e</code><td>encoder push counters (then reset)" \
-  "<tr><td><code>g start</code><td>start button: starts an extraction, or resumes a paused one; never stops - <b>runs the pump</b>" \
+  "<tr><td><code>g start</code><td>start button: starts an extraction, or resumes what is paused (Clean too); never stops nor pauses - <b>runs the pump</b>" \
   "<tr><td><code>g stop</code><td>ends what runs (extraction, flush, warm up, cooldown, calibration); never starts anything" \
   "<tr><td><code>g flush</code><td>flush; in the settings mode: edit / validate the value - <b>runs the pump</b>" \
   "<tr><td><code>g warm</code><td>warm up of the cup - <b>runs the pump</b>" \

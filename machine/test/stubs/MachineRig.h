@@ -33,9 +33,7 @@
 #include "src/hw/platform/Perf.h"
 static const unsigned long RESULT_MS = EXTRACTION_RESULT_DISPLAY_MS;   // how long the values of an extraction stay on the screen (Config.h)
 // The MAX31865 answers the RTD register: the probe is at 93 degrees (PT100, Callendar-Van Dusen) unless a test sets another one
-static uint16_t rtdRegister=0; static int byteIndex=0;
-static uint8_t answer(uint8_t v){ if(v==0x01){ byteIndex=0; return 0; } if(v!=0) { byteIndex=-1; return 0; }
-  if(byteIndex<0) return 0; return byteIndex++==0 ? (uint8_t)(rtdRegister>>8) : (uint8_t)rtdRegister; }
+#include "FakeMax31865.h"   // rtdRegister, answer(), fakeProbe
 static void probeAt(double celsius){
   const double A=3.9083e-3,B=-5.775e-7; const double r=RNOMINAL*(1+A*celsius+B*celsius*celsius);
   rtdRegister=(uint16_t)(((uint16_t)(r/RREF*32768.0+0.5))<<1);

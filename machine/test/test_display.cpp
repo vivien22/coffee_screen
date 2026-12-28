@@ -123,7 +123,7 @@ int main() {
   // The layout of a utility: the same property among its steps, "3/5", the water of its flush and its time
   for (int n = 0; n < 400; n++, sequences++) {
     const auto drawRandomSteps = [](int &tag, int &count, bool whole) {
-      const int newTag = PHASE_TAG_STEPS + rand() % 3, newCount = rand() % 4 ? count : 1 + rand() % 9;
+      const int newTag = PHASE_TAG_STEPS + rand() % 4, newCount = rand() % 4 ? count : 1 + rand() % 9;
       const bool redraw = whole || newTag != tag || newCount != count || rand() % 4 == 0;
       tag = newTag; count = newCount;
       const int step = rand() % (count + 1);

@@ -62,11 +62,11 @@ ScreenFeed::Run ScreenFeed::runOf(ExtractionState state) {
 }
 
 // Something has started since the last pass shown: the machine does not say it, the snapshot does. Nothing ran before, or something else
-// did (a flush that became a warm up; a flush stopped and an extraction started within one pass).
+// did (a flush that became a warm up; a flush stopped and an extraction started within one pass; "Manual" started in place of a paused "Clean").
 void ScreenFeed::showStart(const MachineSnapshot &s) {
   const Run before = wasExtracting_ ? runOf(lastState_) : RUN_NONE;
   const Run run = runOf(s.state);
-  if (!s.active || run == before) {
+  if (!s.active || (run == before && s.utility == lastUtility_)) {
     return;
   }
 
@@ -226,8 +226,10 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
     const bool shotPhase = state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT || state == EXTRACTION_RUNNING;
     if (shotPhase) {
       showShotArc(s);
+    } else if (s.phaseProgress >= 0.0f && s.stepCount > 0) {
+      screen_.showStepProgress(s.phaseProgress);   // the phase of a utility
     } else if (s.phaseProgress >= 0.0f) {
-      screen_.showArcProgress(s.phaseProgress);   // the time of the flush, the water of the warm up, the duration of "Time" and of a utility
+      screen_.showArcProgress(s.phaseProgress);   // the time of the flush, the water of the warm up, the duration of "Time"
     }
     switch (state) {
       case EXTRACTION_FLUSHING:
@@ -249,7 +251,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
       case EXTRACTION_MANUAL:
         // A utility: its steps, and the time left of the whole programme. "Manual" and "Time": the volume and the time that has passed
         if (s.utility) {
-          screen_.showSteps(s.step, s.stepCount, s.stepPumps, s.phaseSecondsLeft);
+          screen_.showSteps(s.step, s.stepCount, s.stepPumps, s.programmePaused, s.phaseSecondsLeft);
         } else {
           screen_.showExtractionProgress(s.volumeTenths, s.durationSeconds);
         }
@@ -280,6 +282,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   wasExtracting_ = extracting;
   if (extracting) {
     lastState_ = s.state;
+    lastUtility_ = s.utility;
   }
 
   if (targetComesBack) {

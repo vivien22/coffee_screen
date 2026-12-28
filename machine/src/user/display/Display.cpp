@@ -156,6 +156,7 @@ static const char *tagCodes(PhaseTag tag) {
     case PHASE_TAG_LIMIT:              return "85<56";
     case PHASE_TAG_WARM:               return "341<";
     case PHASE_TAG_STEPS_PUMP:         return "09<0";
+    case PHASE_TAG_STEPS_PAUSE:        return "049:2";
     case PHASE_TAG_PREINFUSION:
     case PHASE_TAG_PREINFUSION_TENTHS: return "012";     // PRE
     case PHASE_TAG_CALIBRATION:        return "=48";     // CAL

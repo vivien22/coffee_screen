@@ -32,8 +32,9 @@ class HeaterController {
     //   inflowMlPerSec  the water entering the boiler (0 when nothing flows)
     //   waterEnding   the water is about to stop: no more heat for it (control/WaterEnd.h)
     //   cooldown      the water is the one of a cooldown (BoilerControl::step())
+    //   probeSilent   the temperature is too old (SafetyRules::probeSilentHeaterOff()): relay off, and the model goes on without it
     void update(uint32_t now, bool probeValid, bool heatAllowed, float temperature, float inflowMlPerSec, bool waterEnding = false,
-                bool cooldown = false);
+                bool cooldown = false, bool probeSilent = false);
 
     bool isOn() const { return on_; }
 
@@ -43,7 +44,7 @@ class HeaterController {
   private:
     friend struct HeaterControllerTestAccess;   // the host tests (test/stubs/HeaterControllerTestAccess.h)
 
-    void runModel(uint32_t now, float temperature, float inflowMlPerSec, bool waterEnding, bool cooldown);
+    void runModel(uint32_t now, float temperature, float inflowMlPerSec, bool waterEnding, bool cooldown, bool probeSilent);
     void setRelay(bool on);
 
     DigitalOutput relay_;         // the relay of the heater, active high

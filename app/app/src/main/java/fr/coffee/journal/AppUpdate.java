@@ -27,7 +27,7 @@ final class AppUpdate {
     /** The MD5 of the APK installed, "" if it cannot be read (then nothing is offered). */
     static String installedMd5(Context context) {
         try (InputStream in = new FileInputStream(context.getApplicationInfo().sourceDir)) {
-            return copy(in, null);
+            return copy(in, null, null);
         } catch (IOException e) {
             return "";
         }
@@ -35,9 +35,11 @@ final class AppUpdate {
 
     /**
      * Downloads the APK of the bridge into an install session and commits it: the answer of the installer comes to the broadcast
-     * action given. An APK that is not the announced one (a cut download, another one sent meanwhile) is thrown away.
+     * action given. An APK that is not the announced one (a cut download, another one sent meanwhile) is thrown away. The listener is
+     * told the share received, on this thread.
      */
-    static void install(Context context, BridgeLink bridge, String md5, String action) throws IOException {
+    static void install(Context context, BridgeLink bridge, String md5, String action, DownloadProgress.Listener listener)
+            throws IOException {
         PackageInstaller installer = context.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(context.getPackageName());
@@ -45,7 +47,7 @@ final class AppUpdate {
         boolean committed = false;
         try (PackageInstaller.Session session = installer.openSession(id)) {
             try (OutputStream out = session.openWrite("app.apk", 0, -1)) {
-                if (!bridge.downloadApp(out).equals(md5)) {
+                if (!bridge.downloadApp(out, listener).equals(md5)) {
                     throw new IOException("the download is not complete");
                 }
                 session.fsync(out);
@@ -61,15 +63,20 @@ final class AppUpdate {
         }
     }
 
-    /** Copies the stream (out may be null) and returns the MD5 of what was read. */
-    static String copy(InputStream in, OutputStream out) throws IOException {
+    /** Copies the stream (out and progress may be null) and returns the MD5 of what was read. */
+    static String copy(InputStream in, OutputStream out, DownloadProgress progress) throws IOException {
         try {
             MessageDigest digest = MessageDigest.getInstance("MD5");
             byte[] buffer = new byte[8192];
+            long received = 0;
             for (int n; (n = in.read(buffer)) > 0; ) {
                 digest.update(buffer, 0, n);
                 if (out != null) {
                     out.write(buffer, 0, n);
+                }
+                if (progress != null) {
+                    received += n;
+                    progress.received(received, System.nanoTime() / 1_000_000);
                 }
             }
             return String.format(Locale.ROOT, "%032x", new BigInteger(1, digest.digest()));

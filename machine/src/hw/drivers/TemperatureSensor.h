@@ -23,6 +23,16 @@ class TemperatureSensor {
     // must stay off until the next reboot.
     bool isValid() const { return valid_; }
 
+    // How long ago the last good reading was (ms; an hour at most, 0 before the first one). The value of celsius() is that old, and isValid()
+    // says nothing of it. To be asked in every pass, after update(): the hour is what keeps the wrap of millis() from making an old reading a new one.
+    uint32_t sinceReading(uint32_t now);
+
+    // The longest time between two good readings since the last call, the one going on included (ms), for the command p; then starts again
+    uint32_t takeLongestGap();
+
+    // How many readings since the start were dropped because the chip had lost its configuration: it was set again each time (command p)
+    uint16_t configsLost() const { return configsLost_; }
+
     // Filtered temperature (degrees C), meaningful when isValid().
     double celsius() const { return filtered_; }
 
@@ -54,6 +64,9 @@ class TemperatureSensor {
     bool filterInitialized_;
     double filtered_;
     uint32_t lastFilterAt_;
+    uint32_t goodAt_ = 0;       // the last good reading (sinceReading())
+    uint32_t longestGapMs_ = 0;
+    uint16_t configsLost_ = 0;
     uint32_t lastSampleAt_;     // the last reading, or the restart of the conversion by a diagnosis
 
     // Since the last takeDiagnosis()

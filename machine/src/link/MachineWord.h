@@ -14,10 +14,12 @@ class MachineWord {
   public:
     void set(const MachineNow &now) {
       const int degrees = now.temperatureValid ? heatDegrees(now.celsius) : 0;
-      word_.store((uint32_t)(uint16_t)(int16_t)degrees | (now.temperatureValid ? VALID : 0) | (now.boiler ? BOILER : 0) | (now.machineOff ? OFF : 0));
+      word_.store((uint32_t)(uint16_t)(int16_t)degrees | (now.temperatureValid ? VALID : 0) | (now.boiler ? BOILER : 0) | (now.machineOff ? OFF : 0) |
+                  (now.probeSilent ? PROBE_SILENT : 0));
     }
 
     bool machineOff() const { return (word_.load() & OFF) != 0; }
+    bool probeSilent() const { return (word_.load() & PROBE_SILENT) != 0; }
 
     // The answer to the console command h
     void heat(char *line, size_t size) const {
@@ -26,6 +28,6 @@ class MachineWord {
     }
 
   private:
-    static const uint32_t VALID = 1UL << 16, BOILER = 1UL << 17, OFF = 1UL << 18;
+    static const uint32_t VALID = 1UL << 16, BOILER = 1UL << 17, OFF = 1UL << 18, PROBE_SILENT = 1UL << 19;
     std::atomic<uint32_t> word_{0};
 };

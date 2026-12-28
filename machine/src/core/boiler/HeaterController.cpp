@@ -25,7 +25,7 @@ void HeaterController::setSetpoint(float celsius) {
 
 // The steps are due every SENSOR_PERIOD_MS on a fixed grid: a late pass does not slow the model down, the steps it missed are made at
 // once with the same measures. After HEATER_MAX_LATE_MS these say nothing of what happened meanwhile: the model starts again.
-void HeaterController::runModel(uint32_t now, float temperature, float inflowMlPerSec, bool waterEnding, bool cooldown) {
+void HeaterController::runModel(uint32_t now, float temperature, float inflowMlPerSec, bool waterEnding, bool cooldown, bool probeSilent) {
   if (running_) {
     if (on_) {
       onMs_ += (uint32_t)(now - passAt_);
@@ -52,12 +52,13 @@ void HeaterController::runModel(uint32_t now, float temperature, float inflowMlP
   steppedAt_ = now;
   onMs_ = 0;
   while (steps-- > 0) {
-    duty_ = control_.step(temperature, inflowMlPerSec, applied, !waterEnding, cooldown);
+    duty_ = control_.step(temperature, inflowMlPerSec, applied, !waterEnding, cooldown, !probeSilent);
   }
 }
 
 // One pass. The relay is on for part of each window (time-proportional control), or off whatever the model asks.
-void HeaterController::update(uint32_t now, bool probeValid, bool heatAllowed, float temperature, float inflowMlPerSec, bool waterEnding, bool cooldown) {
+void HeaterController::update(uint32_t now, bool probeValid, bool heatAllowed, float temperature, float inflowMlPerSec, bool waterEnding, bool cooldown,
+                              bool probeSilent) {
   if (!probeValid) {
     running_ = false;
     dutyPercent_ = 0;
@@ -65,7 +66,7 @@ void HeaterController::update(uint32_t now, bool probeValid, bool heatAllowed, f
     return;
   }
 
-  runModel(now, temperature, inflowMlPerSec, waterEnding, cooldown);
+  runModel(now, temperature, inflowMlPerSec, waterEnding, cooldown, probeSilent);
 
   if ((uint32_t)(now - windowStart_) >= (uint32_t)HEATER_WINDOW_MS) {
     windowStart_ = now;
@@ -75,7 +76,7 @@ void HeaterController::update(uint32_t now, bool probeValid, bool heatAllowed, f
   if (fullPowerBelow_ > 0.0f && setpoint_ - temperature > fullPowerBelow_) {
     duty = 1.0f;
   }
-  if (!heatAllowed || !(temperature <= setpoint_ + HEATER_OVERHEAT_C)) {
+  if (!heatAllowed || probeSilent || !(temperature <= setpoint_ + HEATER_OVERHEAT_C)) {
     duty = 0.0f;
   }
   const uint32_t onTimeMs = (uint32_t)(duty * HEATER_WINDOW_MS + 0.5f);

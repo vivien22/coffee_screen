@@ -32,7 +32,9 @@ class BoilerControl {
     // applied: the part (0..1) of the last step the heater was really on; heatWater: false = the water is about to stop, nothing more
     // is heated for it (its cold still counts in the model). Returns the power to apply, 0..1.
     // cooldown: the water is the one of a cooldown, d takes the error (until the next water that is not).
-    float step(float probeC, float flowMlPerSec, float applied, bool heatWater, bool cooldown = false);
+    // probeKnown: false = probeC is too old. The model goes on alone, on the power and the water: corrected with a temperature that stands still it
+    // would learn a loss that does not exist, and ask for a wrong power once the probe is back. Nothing starts on such a temperature either (0).
+    float step(float probeC, float flowMlPerSec, float applied, bool heatWater, bool cooldown = false, bool probeKnown = true);
 
   private:
     friend struct BoilerControlTestAccess;   // the host tests (test/stubs/BoilerControlTestAccess.h)

@@ -44,7 +44,10 @@ void BoilerControl::followWater(float flowMlPerSec, bool cooldown) {
   }
 }
 
-float BoilerControl::step(float probeC, float flowMlPerSec, float applied, bool heatWater, bool cooldown) {
+float BoilerControl::step(float probeC, float flowMlPerSec, float applied, bool heatWater, bool cooldown, bool probeKnown) {
+  if (!started_ && !probeKnown) {
+    return 0.0f;
+  }
   if (!started_) {   // everything at the temperature of the probe, no heat and no water on their way
     started_ = true;
     x_[0] = x_[1] = x_[2] = x_[3] = probeC;
@@ -60,7 +63,7 @@ float BoilerControl::step(float probeC, float flowMlPerSec, float applied, bool 
   duties_[HEAT_DELAY_STEPS] = applied;
   followWater(flowMlPerSec, cooldown);
   advance(x_, duties_[0], flows_[0]);
-  const float error = probeC - x_[3];
+  const float error = probeKnown ? probeC - x_[3] : 0.0f;
   for (int i = 0; i < 4; i++) {
     x_[i] += L[i] * error;
   }

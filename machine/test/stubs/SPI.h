@@ -5,5 +5,6 @@
 struct SPISettings { SPISettings(unsigned long,int,int){} };
 // transfer() returns 0, or what the test decides with hook
 struct SPIClass { uint8_t (*hook)(uint8_t) = nullptr;
-  void begin(){} void beginTransaction(SPISettings){} void endTransaction(){} uint8_t transfer(uint8_t v){return hook ? hook(v) : 0;} };
+  void begin(){} int position = 0;   // the bytes since the start of the transaction, the one of transfer() included: 1 = the address
+  void beginTransaction(SPISettings){ position = 0; } void endTransaction(){} uint8_t transfer(uint8_t v){position++; return hook ? hook(v) : 0;} };
 extern SPIClass SPI;

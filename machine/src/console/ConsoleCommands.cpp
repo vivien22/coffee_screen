@@ -26,7 +26,7 @@ void ConsoleCommands::answerPressure() {
 void ConsoleCommands::answerRequests(uint32_t now) {
   if (m_.console.perfAsked()) {
     consoleStart(m_.control.flashQuiet());
-    char probe[160];
+    char probe[240];
     m_.control.probeDiagnosis(probe, sizeof(probe));   // after the line of the performance trace: the probe, then the restarts
     consolePrintln((const char *)probe);
     for (uint8_t i = 0; m_.control.probeOutOfRangeLine(i, probe, sizeof(probe)); i++) {
@@ -502,7 +502,7 @@ ConsoleCommands::Doing ConsoleCommands::doing() const {
   if (s.calibrating) return DOING_CALIBRATION;
   if (s.cooldown)    return DOING_COOLDOWN;
   if (s.active) {
-    return s.noWaterError ? DOING_PAUSED : s.state == EXTRACTION_FLUSHING ? DOING_FLUSH : s.state == EXTRACTION_WARMING ? DOING_WARM : DOING_EXTRACTION;
+    return s.noWaterError || s.programmePaused ? DOING_PAUSED : s.state == EXTRACTION_FLUSHING ? DOING_FLUSH : s.state == EXTRACTION_WARMING ? DOING_WARM : DOING_EXTRACTION;
   }
   if (s.pressureLocked) return DOING_LOCKED;
   if (s.noWaterError)   return DOING_NO_WATER;
@@ -560,6 +560,13 @@ void ConsoleCommands::describe(char (&text)[DOING_SIZE]) const {
         snprintf(more, room, ", pressure %s bar", bar);
       } else if (m_.snapshot.utility) {   // not a coffee: said by its name
         snprintf(text, DOING_SIZE, "%s, %u s left", profileAt(ui.draft.chosenProfile()).shortName, (unsigned)m_.snapshot.phaseSecondsLeft);
+      }
+      break;
+    case DOING_PAUSED:
+      if (m_.snapshot.programmePaused && ui.profileScreen) {
+        snprintf(text, DOING_SIZE, "paused, choosing profile %s", profileAt(ui.draft.chosenProfile()).shortName);
+      } else if (m_.snapshot.programmePaused) {
+        snprintf(text, DOING_SIZE, "paused, %s, %u s left", profileAt(ui.draft.chosenProfile()).shortName, (unsigned)m_.snapshot.phaseSecondsLeft);
       }
       break;
     default:

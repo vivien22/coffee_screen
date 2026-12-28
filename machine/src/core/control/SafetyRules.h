@@ -15,11 +15,13 @@
     contactsHeaterOff()  updateHeater(), every pass                   the heater is off until the buttons are read again
     pressureLostRefused()   startPushed()                             no other extraction starts; the one that runs goes on
     probeFaultRefused()     startPushed()                             the same, until a reboot; a utility starts
+    probeSilentHeaterOff()  updateHeater(), every pass                the heater is off until the probe is read again; nothing else changes. A chip that
+                                                                      lost its configuration counts as not read (TemperatureSensor::sample())
 
   The safeties that are NOT here: each keeps a state or a time of its own, or is a step of a sequence, and is simpler to read where it is.
 
     the water does not come in     NoFlowWatch.h (the rule), ExtractionController::waterMissing() (what is done: a pause, or an error);
-                                   a pause nobody ends: ExtractionController::pauseExpired()
+                                   a pause nobody ends, that one or the one of a utility by the hand: ExtractionController::pauseExpired()
     an extraction too long         ExtractionController::tooLong() (DURATION_MAX)
     the blind basket forgotten     ExtractionController::nextPhaseOrEnd() (END_NO_BASKET)
     no warm up with a utility      MachineControl::startWarm()
@@ -31,7 +33,8 @@
     the calibration (line c)       pump/PressureCalibration: its own ceiling (PRESSURE_CAL_STOP_BAR), no water, transducer lost, times
     the cooldown of the boiler     boiler/BoilerCooldown: no water, no probe, its largest volume and time
     the probe                      drivers/TemperatureSensor::fail(): one faulty reading, until a reboot; what it refuses: probeFaultRefused()
-    the heater                     boiler/HeaterController::update(): off without a valid probe, or HEATER_OVERHEAT_C over the setpoint
+    the heater                     boiler/HeaterController::update(): off without a valid probe, or HEATER_OVERHEAT_C over the setpoint; it carries
+                                   out probeSilentHeaterOff() too
     the machine switched off       MachineSwitch.h, MachineControl::checkMachineSwitch(): everything stops, a restart when it is switched on again
     a restart by the network       MachineControl::restartAtRest(): never over a fault that it would clear (faultLatched()), only on the ESP32
     the machine forgotten          MachineModes: the timeout of the steaming mode, the standby
@@ -109,4 +112,9 @@ class SafetyRules {
     // The probe failed: the heater is off until a reboot (TemperatureSensor::fail()). The coffee in progress goes to its end, a pause included; no other
     // starts (the owner, 2026-12-28). A utility, a flush and a warm up do: they need no heat.
     static bool probeFaultRefused(bool probeValid, bool utility) { return !probeValid && !utility; }
+
+    // The probe is good but has not been read for PROBE_SILENT_MS: its temperature is too old to heat on (the owner, 2026-12-28), and HEATER_OVERHEAT_C would
+    // see nothing. Not a fault: nothing is latched, no coffee is stopped nor refused, and the heating comes back with the next reading.
+    // sinceReadingMs: TemperatureSensor::sinceReading()
+    static bool probeSilentHeaterOff(bool probeValid, uint32_t sinceReadingMs) { return probeValid && sinceReadingMs > PROBE_SILENT_MS; }
 };

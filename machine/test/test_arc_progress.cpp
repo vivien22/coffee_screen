@@ -235,6 +235,62 @@ static void dotGoesWithItsArc() {
   CHECK(picture() == clear);
 }
 
+// One circle after another ("Clean"): from any place the arc goes back to the new one by "most" segments a pass, never erased. At every pass the dot is at
+// the tip and the ring is the one of a fresh drawing (the faint circle alone at 0), then it grows again; the end erases it all at once
+static void circleAfterCircle() {
+  const Picture clear = picture();
+  for (int from : {ARC_SEGMENTS, 100, 7}) for (int to : {0, 1, 5}) {
+    ProgressRing ring;
+    const auto show = [&](int segments) { ring.showStep((segments + 0.4f) / ARC_SEGMENTS); };
+    show(1);
+    ring.step(ARC_SEGMENTS_PER_UPDATE, false);
+    show(0);
+    ring.step(ARC_SEGMENTS_PER_UPDATE, false);
+    const Picture empty = picture();   // the faint circle alone
+    CHECK(empty != clear && dotOnlyAt(0));
+    show(from);
+    ring.step(ARC_SEGMENTS, false);
+    CHECK(picture() == freshRing(from, false));
+
+    show(to);
+    CHECK(!ring.changesAtOnce(false));
+    int shown = from, passes = 0;
+    long most = 0;
+    while (shown != to && passes < 100) {
+      pixelsSent = 0;
+      ring.step(ARC_SEGMENTS_PER_UPDATE, false);
+      passes++;
+      most = max(most, pixelsSent);
+      shown = max(shown - ARC_SEGMENTS_PER_UPDATE, to);
+      CHECK(dotOnlyAt(shown) && picture() == (shown > 0 ? freshRing(shown, false) : empty));
+    }
+    CHECK(shown == to && most < 1000);   // (a whole ring: some 5700 pixels)
+    pixelsSent = 0;
+    ring.step(ARC_SEGMENTS_PER_UPDATE, false);
+    CHECK(pixelsSent == 0);
+    show(to + 9);
+    ring.step(ARC_SEGMENTS_PER_UPDATE, false);
+    CHECK(picture() == freshRing(to + 9, false));
+
+    ring.clear();
+    CHECK(ring.changesAtOnce(false));
+    ring.step(ARC_SEGMENTS_PER_UPDATE, false);
+    CHECK(picture() == clear);
+  }
+
+  // Ended with the arc back at 0 (paused just after the change of phase, then given up): the faint circle goes too
+  ProgressRing ring;
+  ring.showStep(0.5f);
+  ring.step(ARC_SEGMENTS, false);
+  ring.showStep(0.0f);
+  ring.step(ARC_SEGMENTS, false);
+  CHECK(picture() != clear);
+  ring.clear();
+  CHECK(ring.changesAtOnce(false));
+  ring.step(ARC_SEGMENTS_PER_UPDATE, false);
+  CHECK(picture() == clear && !ring.changesAtOnce(false));
+}
+
 static void testDot() {
   void (*const before)(int16_t, int16_t, uint16_t) = pixelSent();
   pixelSent() = countPixel;
@@ -246,6 +302,7 @@ static void testDot() {
   }
   glideWithDot();
   dotGoesWithItsArc();
+  circleAfterCircle();
   pixelSent() = before;
 }
 

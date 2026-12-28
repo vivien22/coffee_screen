@@ -26,6 +26,8 @@ static void addTarget(ProfilePhase &phase, uint8_t type, float value) {
 int main() {
   // the part of a time, never over 1
   CHECK(near(timePart(0, 4000), 0) && near(timePart(1000, 4000), 0.25f) && near(timePart(4000, 4000), 1) && near(timePart(9000, 4000), 1));
+  CHECK(near(timePartClosed(0, 4000, 300), 0) && near(timePartClosed(1850, 4000, 300), 0.5f) && near(timePartClosed(3700, 4000, 300), 1));
+  CHECK(near(timePartClosed(4000, 4000, 300), 1) && near(timePartClosed(150, 300, 300), 0.5f) && near(timePartClosed(100, 200, 300), 0.5f));   // too short to stay closed
 
   // the seconds left, rounded up: 5 for the whole first second, 1 to the very end, then 0
   CHECK(secondsLeftRoundedUp(5000, 0) == 5 && secondsLeftRoundedUp(5000, 999) == 5 && secondsLeftRoundedUp(5000, 1000) == 4);

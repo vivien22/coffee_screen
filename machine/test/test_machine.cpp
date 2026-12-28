@@ -277,7 +277,8 @@ static void boilerOff(){
   Serial.out.clear(); Serial.in="s boiler 0\n"; step(m,20); CHECK(Serial.out=="OK boiler 0\n");
   bool on=false; for(int i=0;i<100;i++){ step(m,100); on=on||HEATERON; }
   CHECK(!on && EEPROM.mem[BOILER_ADDRESS]==BOILER_OFF);
-  { CoffeeMachine r; t=1000; r.begin(); bool rOn=false; for(int i=0;i<50;i++){ step(r,100); rOn=rOn||HEATERON; } CHECK(!rOn); }   // after a restart too
+  { const unsigned long now=t;                              // (the first machine goes on after it: its clock does not go back)
+    CoffeeMachine r; t=1000; r.begin(); bool rOn=false; for(int i=0;i<50;i++){ step(r,100); rOn=rOn||HEATERON; } CHECK(!rOn); t=now; }   // after a restart too
   Serial.out.clear(); Serial.in="s boiler 1\n"; step(m,20); CHECK(Serial.out=="OK boiler 1\n");
   for(int i=0;i<20;i++) step(m,100);
   CHECK(HEATERON && EEPROM.mem[BOILER_ADDRESS]==0xFF);

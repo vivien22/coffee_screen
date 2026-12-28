@@ -152,6 +152,9 @@ float ExtractionController::timedProgress(uint32_t now) const {
   if (state_ != EXTRACTION_MANUAL || countedLimitMs() == 0) {
     return -1.0f;
   }
+  if (profile_.utility) {
+    return phaseLimitMs() == 0 ? -1.0f : timePartClosed(phaseMs(now), phaseLimitMs(), ARC_CLOSED_MS);
+  }
   return timePart(countedMs(now), countedLimitMs());
 }
 
@@ -421,17 +424,22 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   tooLong(elapsedSeconds);   // the last step: nothing follows
 }
 
-// The pause for lack of water: nothing runs and nothing counts until resume(), so the pass is over (true). A pause nobody ends stops
+// The pause for lack of water, or by the hand: nothing runs and nothing counts until resume(), so the pass is over (true). A pause nobody ends stops
 // the extraction after NO_WATER_PAUSE_MAX_MS.
 bool ExtractionController::pauseExpired(uint32_t now) {
   if (!paused_) {
     return false;
   }
   if ((uint32_t)(now - pausedAt_) >= NO_WATER_PAUSE_MAX_MS) {
+    if (pausedByHand_) {
+      endedBy(END_USER);
+      stop(EXTRACTION_FINISHED);
+      return true;
+    }
     endedBy(END_NO_WATER);              // nobody came back: the extraction ends, the standby can come
     stop(EXTRACTION_ERROR_NO_WATER);    // the valve closes (the pump is already off)
   }
-  return true;   // no water: nothing runs, nothing counts until resume()
+  return true;
 }
 
 // ----- No-flow safety: the pump runs but the water does not enter the boiler (NoFlowWatch.h says so, this decides) -----
@@ -521,8 +529,9 @@ bool ExtractionController::nextPhaseOrEnd(uint32_t now, uint8_t &flags, bool pha
   if (!phaseEnded) {
     return false;
   }
-  // The blind basket was forgotten: the water of this phase went straight to the tray, so would the next ones
-  if (!(flags & PHASE_FLUSH) && profile_.utility && phase().pumpRuns() && !basketHolds()) {
+  // The blind basket was forgotten: the water of this phase went straight to the tray, so would the next ones. A phase cut by a pause may have had no
+  // time to build its pressure again: the next one tells
+  if (!(flags & PHASE_FLUSH) && profile_.utility && phase().pumpRuns() && !phaseCut_ && !basketHolds()) {
     endedBy(END_NO_BASKET);
     stop(EXTRACTION_ERROR);
     return true;
@@ -662,6 +671,7 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
   phaseStartedAt_ = now;
   waterEnd_.reset();
   pressureTurns_ = 0;
+  phaseCut_ = false;
   phaseStartWaterMl_ = cup_.source().waterMl();   // the "pumped" target of this phase counts from here
   pump_.newPhase();                          // a CONSTANT_FLOW pump measures its flow in each phase (see beginRegulation() for a pause)
 
@@ -700,10 +710,23 @@ void ExtractionController::startPhasePump(ExtractionState phase, uint32_t now, b
 // the valve stays as it is, nothing else changes. The drop blinks (hasNoWaterError()) until resume() (the start button).
 void ExtractionController::pause(uint32_t now) {
   paused_ = true;
+  pausedByHand_ = false;
   pausedAt_ = now;
   waterEnd_.reset();   // judged afresh after it
   outcome_.degraded = true;   // its loss is not a normal one: no CAL
   pump_.stopPump();
+}
+
+// The programme of a utility paused by the start button (the header says how)
+bool ExtractionController::pauseProgramme(uint32_t now) {
+  if (state_ != EXTRACTION_MANUAL || !profile_.utility || paused_) {
+    return false;
+  }
+  paused_ = pausedByHand_ = phaseCut_ = true;
+  pausedAt_ = now;
+  waterEnd_.reset();
+  pump_.run(false, 0);   // the pump first, then the valve: as at the end of a phase that pushes
+  return true;
 }
 
 // The extraction goes on where it stopped, in the same phase: its time, the duration and the maximum duration do not count the pause,
@@ -721,7 +744,7 @@ uint32_t ExtractionController::resume(uint32_t now) {
   if (state_ == EXTRACTION_PREINFUSION) {
     puck_.begin(now);   // "Auto": the pump starts again, the puck is judged afresh
   }
-  startPhasePump(state_, now, (flagsOf(state_) & PHASE_VALVE) != 0, true);
+  startPhasePump(state_, now, (flagsOf(state_) & PHASE_VALVE) != 0, true);   // (level 0 in the WAIT of a utility: it stays off)
   return pausedMs;
 }
 

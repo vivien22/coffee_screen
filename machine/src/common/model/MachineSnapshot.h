@@ -27,6 +27,7 @@ struct MachineSnapshot {
   bool temperatureValid = false;    // false: the probe failed (ERR on the screen, the heater is off, no other coffee starts: SafetyRules::probeFaultRefused())
   float celsius = 0.0f;             // the temperature SHOWN: the probe minus the offset of the settings (tempOffset)
   bool heaterOn = false;            // the relay of the heater (the dot of the screen)
+  bool probeSilent = false;         // the probe has not been read for PROBE_SILENT_MS: no heat until it is. Not a fault: the screen says nothing of it
 
   // ----- Pressure -----
   bool pressurePresent = false;     // the transducer is read (PRESSURE_SENSOR)
@@ -53,6 +54,7 @@ struct MachineSnapshot {
   uint8_t step = 0;                 // the step in progress, from 1; in a phase with the pump off, the one just done
   uint8_t stepCount = 0;            // how many the programme has
   bool stepPumps = false;           // the pump pushes in the phase in progress; false: a pause between two steps
+  bool programmePaused = false;     // stopped by the start button, which resumes it: the step, the time and the arc stand still
   bool basketMissing = false;       // it ended because the blind basket is not there; until something else than a flush is started
   uint16_t volumeTenths = 0;        // in the cup, tenths of ml or of g
   uint16_t flushTenths = 0;         // the water of the flush that runs, tenths of ml: volumeTenths stays the one of the last extraction
@@ -61,7 +63,7 @@ struct MachineSnapshot {
   uint16_t preinfusionTenths = 0;   // tenths of ml left to send in the pre-infusion; "Auto": sent so far
   float netVolumeMl = 0.0f;         // In - Out: what the arc of an extraction follows until the first drops are weighed...
   float lossMl = 0.0f;              // ...against the target plus this loss
-  // The part done of the flush or of the warm up (ExtractionController::onDemandProgress), or of the duration of "Time" and of a utility (timedProgress),
+  // The part done of the flush or of the warm up (ExtractionController::onDemandProgress), of the duration of "Time", or of the phase of a utility (timedProgress),
   // 0..1, for the arc; -1 for anything else (an extraction: see netVolumeMl and volumeTenths)
   float phaseProgress = -1.0f;
   // The pressure of the extraction in progress or of the last one, for the graph in live and the one of the result; "Manual"

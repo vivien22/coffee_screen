@@ -246,7 +246,7 @@ int main() {
   }
   // The layout of a utility. The steps, "3/5" in large digits: digits and slash clear of one another, in their zone; the tag between the two
   // rows, under the middle of the counter, touching neither zone
-  for (const PhaseTag tag : {PHASE_TAG_STEPS, PHASE_TAG_STEPS_PUMP, PHASE_TAG_STEPS_WAIT}) {
+  for (const PhaseTag tag : {PHASE_TAG_STEPS, PHASE_TAG_STEPS_PUMP, PHASE_TAG_STEPS_WAIT, PHASE_TAG_STEPS_PAUSE}) {
     for (int step = 0; step <= 9; step++) {
       beginDisplay(); drawSteps((uint8_t)step, 9, tag, true);
       const int slash = UTILITY_NUMBER_X + DIGIT_CELL_LARGE + UTILITY_SLASH_DX, total = slash + 13 + UTILITY_SLASH_DX;
@@ -260,7 +260,8 @@ int main() {
       const Ink label = inkIn(0, zoneEnd, 240, 240);
       CHECK(label.valid == (tag != PHASE_TAG_STEPS));
       if (label.valid) {
-        CHECK(label.y0 > UTILITY_TAG_ZONE_Y && label.y1 < tagEnd && tagEnd < UTILITY_TIME_ZONE_Y && zoneEnd < UTILITY_TAG_ZONE_Y);
+        const int top = UTILITY_TAG_ZONE_Y + (tag == PHASE_TAG_STEPS_PAUSE ? 0 : 1);   // (the round "S" is one row taller, as in "FLUSH")
+        CHECK(label.y0 >= top && label.y1 < tagEnd && tagEnd < UTILITY_TIME_ZONE_Y && zoneEnd < UTILITY_TAG_ZONE_Y);
         CHECK(std::abs(label.x0 + label.x1 - UTILITY_NUMBER_X - UTILITY_COUNTER_END) <= 3);
       }
       CHECK(farFromTheRing());

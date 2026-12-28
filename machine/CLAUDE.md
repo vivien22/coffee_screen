@@ -75,7 +75,7 @@ dated notes, no history here.
 - The state of the drawing (the screen, the brightness of the texts, the cache of the arc) is private to its file of `display/`:
   no `extern` variable there; the screen is reached by `screen()` (`Screen.h`), from the files of `display/` only.
 - The model of the boiler never stops while the probe is valid: do not skip `heater_.update()` in a new state, pass `heatAllowed`
-  false. A state where water goes through the boiler must give its flow, and say whether it is a cooldown.
+  false (`probeSilent` true when its temperature is too old: the model goes on without it). A state where water goes through the boiler must give its flow, and say whether it is a cooldown.
 - The R4 mechanisms (`oddPass_`, `PerfScope` / `TaskScope`, `platformTrace`, the journal sent in pieces) stay until the ESP32 port.
   Do not simulate tasks, queues or mutexes on the R4. Adafruit GFX is kept on the ESP32: the core of `ScreenController` stays as
   it is, nothing more leaves it. `ProfileScreen`, `ProgressRing` and `PressureGraph` are classes of their own, which it owns: it decides
@@ -162,10 +162,12 @@ The current behaviour, in short; `docs/DOCUMENTATION.md` describes it in full an
 
 Gestures
 - Start / stop button: nothing running = keep what was being set, select the volume, START AT ONCE (the pump in the very pass of
-  the push: never put a wait between the button and the pump); something running = end it; no-water error = clear it; standby =
+  the push: never put a wait between the button and the pump); something running = end it, but the program of a `"utility"` ("Clean"), which it PAUSES and the next push resumes (`pauseProgramme()`: pump off, valve
+  closed; decided by the user 2026-12-28); no-water error = clear it; standby =
   wake only. Held longer: nothing more. While the water after the stop is counted, a push starts nothing.
 - Select button: the flush starts at the push; long push or double push = warm up of the cup; a push stops either.
   With a `"utility"` profile ("Clean") every push of it is a flush (no warm up: `MachineControl::startWarm()`), and the long push of the encoder does nothing (no settings).
+  In its pause this button ends it, without a flush, and so does another profile: a turn to the right opens the profile screen, whose choice is validated when it closes (`checkProfileChoice()`), a turn to the left does nothing.
 - Encoder: a turn to the RIGHT at rest (also over the result) opens the profile screen, the first turn without changing the profile
   (both directions choose there); a short push there validates, a long one does nothing. A turn to the LEFT at rest (also over the
   result) recalls the last coffee that went to its end as its result looked, further left the ones before it, right back towards the
@@ -230,7 +232,7 @@ Screen
 - The progress arc is one circle for the whole coffee (decided by the user 2026-12-27): the water from the start, then with the scale the weight from the
   first drops. It stands still during the wait of the pre-infusion and never goes back nor jumps, whatever the estimate of the loss becomes. Stopped on the target it
   closes, by the time, while the last drops are counted; stopped by the button it stays where it is until then; it goes at once when that count is cut short or
-  the result leaves the screen. The one of a flush, a warm up and "Time" is erased as soon as they end. It goes with the cream dot at its tip (`ARC_DOT_SIZE`; the same on the hold of the encoder and at the tip of the gauge of an edit, none on the parts of the navigation). The ring must stay clear of everything (`eraseZone()` stops at its inner circle): everything stays 8 px from it, so within
+  the result leaves the screen. The one of a flush, a warm up and "Time" is erased as soon as they end. A `"utility"` has a circle per phase, closed `ARC_CLOSED_MS` before its end, that unwinds a few segments a pass (`showStep()`). It goes with the cream dot at its tip (`ARC_DOT_SIZE`; the same on the hold of the encoder and at the tip of the gauge of an edit, none on the parts of the navigation). The ring must stay clear of everything (`eraseZone()` stops at its inner circle): everything stays 8 px from it, so within
   104 px of the middle (`CONTENT_RADIUS`), without exception (decided by the user 2026-12-23); the graph of the result is cut there.
 - A window of the screen (`setAddrWindow()`) is always filled to its last pixel: after an unfinished one the board seems to lose the next (`unfinishedWindows()` in the tests).
 - The drop holds the level of the tank (the water that fills it, or a number: `waterlook`), nothing without the sensor. At 0 % it blinks as for the
@@ -255,7 +257,7 @@ Steaming, cooldown, standby
 
 - The limits in force: the coffee temperature is set between `BREWING_TEMPERATURE_MIN` and `_MAX` (85 to 100 °C), the steaming one by hand
   up to `TEMPERATURE_MAX` 150, `DURATION_MAX` 120 s, the no-flow safety,
-  the overpressure lock (`PRESSURE_MAX_BAR`, only a reboot clears it), `HEATER_OVERHEAT_C`, the silent dimmer, the watchdog.
+  the overpressure lock (`PRESSURE_MAX_BAR`, only a reboot clears it), `HEATER_OVERHEAT_C`, no heat with a probe not read for 1 s (`PROBE_SILENT_MS`: not a fault, it comes back with the reading), the silent dimmer, the watchdog.
 - Where each safety is in the code: the list in the header of `src/core/control/SafetyRules.h`; keep it complete.
 - The user does NOT want other safety limits: no cap of the steaming setpoint, no over-temperature cut-off. Do not add them.
 - The pump never depends on the temperature (no "no pump under 70 degrees"). Only a probe fault refuses a new coffee.

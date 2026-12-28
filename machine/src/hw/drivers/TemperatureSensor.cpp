@@ -18,6 +18,8 @@ static const uint8_t CONFIG_FAULT_CLEAR  = 0x02;
 static const uint8_t CONFIG_FAULT_TEST   = 0x04;   // automatic fault detection cycle (D3:D2 = 01); both bits go back to 0 at its end
 static const uint8_t CONFIG_FAULT_CYCLE  = 0x0C;
 static const uint8_t CONFIG_FILTER_50HZ  = 0x01;   // rejects the 50 Hz of the mains (France), instead of 60 Hz
+// The bits that keep what was written; the others (1-shot, fault detection, fault clear) go back to 0 by themselves
+static const uint8_t CONFIG_KEPT = CONFIG_BIAS | CONFIG_AUTO_CONVERT | CONFIG_3WIRE | CONFIG_FILTER_50HZ;
 
 // Temperature of a platinum RTD from its resistance: polynomial of degree 2 fitted on the
 // Callendar-Van Dusen equation between 0 and 200 degrees C (it replaces the exact formula and its
@@ -60,10 +62,15 @@ static uint8_t readRegister8(uint8_t csPin, uint8_t reg) {
   return value;
 }
 
-static uint16_t readRegister16(uint8_t csPin, uint8_t reg) {
+// The configuration and the RTD value of the same moment, in one transfer: the chip moves to the next address after each byte while CS stays low
+// (datasheet, "Address and Data Bytes"). 4 bytes, 32 us at 1 MHz.
+static_assert(REG_RTD_MSB == REG_CONFIG + 1, "the RTD value must follow the configuration");
+
+static uint16_t readRtd(uint8_t csPin, uint8_t &config) {
   SPI.beginTransaction(SPISettings(MAX31865_SPI_HZ, MSBFIRST, SPI_MODE1));
   digitalWrite(csPin, LOW);
-  SPI.transfer(reg);
+  SPI.transfer(REG_CONFIG);
+  config = SPI.transfer(0);
   const uint8_t high = SPI.transfer(0);
   const uint8_t low = SPI.transfer(0);
   digitalWrite(csPin, HIGH);
@@ -73,6 +80,12 @@ static uint16_t readRegister16(uint8_t csPin, uint8_t reg) {
 
 static uint8_t baseConfig() {
   return CONFIG_BIAS | CONFIG_AUTO_CONVERT | CONFIG_FILTER_50HZ | (RTD_THREE_WIRE ? CONFIG_3WIRE : 0);
+}
+
+// The filter must not change while the chip converts: first set without the conversion, then the conversion
+static void writeConfig(uint8_t csPin) {
+  writeRegister(csPin, REG_CONFIG, (uint8_t)(baseConfig() & ~CONFIG_AUTO_CONVERT));
+  writeRegister(csPin, REG_CONFIG, baseConfig() | CONFIG_FAULT_CLEAR);
 }
 
 // ------------------------------------------------------------
@@ -95,9 +108,7 @@ void TemperatureSensor::begin() {
   digitalWrite(csPin_, HIGH);
   SPI.begin();
 
-  // The filter must not change while the chip converts: first set without the conversion, then the conversion
-  writeRegister(csPin_, REG_CONFIG, (uint8_t)(baseConfig() & ~CONFIG_AUTO_CONVERT));
-  writeRegister(csPin_, REG_CONFIG, baseConfig() | CONFIG_FAULT_CLEAR);
+  writeConfig(csPin_);
   delay(100);   // bias settling + first conversion (setup only)
   sample(millis());
 }
@@ -111,11 +122,12 @@ void TemperatureSensor::update(uint32_t now) {
   sample(now);
 }
 
-// One reading: resistance -> degrees, validity check (fault flag, plausible range), then a low-pass filter.
+// One reading: resistance -> degrees, validity check (fault flag, plausible range, configuration), then a low-pass filter.
 void TemperatureSensor::sample(uint32_t now) {
   lastSampleAt_ = now;
 
-  const uint16_t rtdRegister = readRegister16(csPin_, REG_RTD_MSB);
+  uint8_t config;
+  const uint16_t rtdRegister = readRtd(csPin_, config);
   lastRtd_ = rtdRegister;
   if (readings_ < 0xFFFF) {
     readings_++;
@@ -148,6 +160,20 @@ void TemperatureSensor::sample(uint32_t now) {
     return;
   }
 
+  // A chip that has lost its configuration no longer converts (or not as asked), and gives its last value for ever: a temperature that looks good. It is
+  // not used, and the chip is set again; the heater goes off if that lasts (SafetyRules::probeSilentHeaterOff()). After the two faults, on purpose: a
+  // reading that is wrong in itself stays a fault, whatever the configuration. So does a chip that restarted (all its registers at 0) or
+  // does not answer. What this does not see: a chip that is stuck with the right configuration.
+  if (((config ^ baseConfig()) & CONFIG_KEPT) != 0) {
+    readings_--;   // (not one: minTenths_ and maxTenths_ start at the first good one)
+    if (configsLost_ < 0xFFFF) {
+      configsLost_++;
+    }
+    writeConfig(csPin_);
+    lastSampleAt_ = millis();   // a whole period for the first conversion, as in testInputs()
+    return;
+  }
+
   const int16_t tenths = (int16_t)(raw * 10.0f + 0.5f);
   const bool first = readings_ - faults_ - outOfRange_ == 1;   // the first accepted reading since the last diagnosis
   if (first || tenths < minTenths_) {
@@ -157,8 +183,32 @@ void TemperatureSensor::sample(uint32_t now) {
     maxTenths_ = tenths;
   }
 
+  const uint32_t gap = sinceReading(now);   // (before the filter, which knows whether there was a reading before)
+  if (gap > longestGapMs_) {
+    longestGapMs_ = gap;
+  }
   filtered_ = filter(raw, now);
+  goodAt_ = now;
   valid_ = !failed_;
+}
+
+static const uint32_t OLDEST_READING_MS = 3600000UL;
+
+uint32_t TemperatureSensor::sinceReading(uint32_t now) {
+  if (!filterInitialized_) {   // never a good reading yet
+    return 0;
+  }
+  if ((uint32_t)(now - goodAt_) > OLDEST_READING_MS) {
+    goodAt_ = now - OLDEST_READING_MS;
+  }
+  return now - goodAt_;
+}
+
+uint32_t TemperatureSensor::takeLongestGap() {
+  const uint32_t current = sinceReading(millis());
+  const uint32_t longest = current > longestGapMs_ ? current : longestGapMs_;
+  longestGapMs_ = 0;
+  return longest;
 }
 
 // The automatic fault detection of the MAX31865: it checks the voltages of the inputs (open or shorted probe, wrong wiring). The

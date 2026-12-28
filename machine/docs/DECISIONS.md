@@ -405,6 +405,20 @@ entries: add the new one and mark the old one superseded.
   are not at the same places, a fade row by row would have both layouts on the screen.
 - **2026-12-28, decided by the user: "Clean" says nothing of a probe fault.** Its screen has no temperature, so no "ERR", and nothing takes its place (refused: words in place of the
   name): cleaning needs no heat. The heater is off and the fault latched as ever; "ERR" is there as soon as something else is shown: a coffee profile, a past coffee, the steaming screen.
+- **2026-12-28, asked by the user: the arc of "Clean" makes a circle for each phase, PUMP and WAIT alike** (before: one for the 90 s). The time in digits stays the one of the whole
+  programme. Choices of the assistant: the circle is full 0.3 s before the end of its phase (`ARC_CLOSED_MS`, as after a coffee), so the change of the tag and the return to 0 are the same moment;
+  it goes back by unwinding, 12 segments a pass, not by the erasing of the ring, which takes two whole rings in a row with the pump on.
+- **2026-12-28, asked by the user: the start button PAUSES "Clean", the next push resumes it** where it stopped (before: it ended it). Decided by the user: the select button ends a paused Clean,
+  and so does another profile; the profile screen closed on Clean leaves it paused. Coffees, "Manual", "Time", the flush and the warm up end on the start button as ever.
+  Choices of the assistant:
+  - the pause has the valve closed, as the WAIT phases: no pressure is held in the basket for as long as nobody comes;
+  - the other profile counts when its screen CLOSES, not at each turn: the turns pass over other profiles, and Clean may be the one come back to. The control ends the program when it is given another
+    profile (`MachineControl::settingsValidated()`), whoever gives it;
+  - the select button on that screen, with another profile: it ends the program and no flush starts, the blind basket may still be there;
+  - a turn to the left does nothing: a past coffee would take the screen of the program that waits;
+  - a pressure phase that was paused does not judge the basket: its last second may be too short to build 5 bar;
+  - a forgotten pause ends after the 5 min of the pause for lack of water, without an error: nothing is wrong with the machine;
+  - `g start` resumes but never pauses: sent twice it must not undo itself.
 
 - **2026-12-27, decided by the user: the profile "Const Flow" is removed, its pump mode is KEPT.** `"constant-flow"` (`PROFILE_PUMP_CONSTANT_FLOW`, its constants, the
   rules of the converter and of the editor, its tests) has no user in the menu, on purpose: it may serve a profile to come. Do not clean it up as dead code. Its tests run on
@@ -789,6 +803,17 @@ entries: add the new one and mark the old one superseded.
   a coffee could be started with a boiler that cools). "Manual" and "Time" are coffees too. "Clean", the flush and the warm up still start, they need no heat; a coffee paused for lack of
   water is resumed, it is the one in progress. Written as the pressure lost: `SafetyRules::probeFaultRefused()`, asked by `startPushed()`, for both boards; nothing more on the screen,
   "ERR" says why, and `g start` answers it.
+- **2026-12-28, decided by the owner, coded the same day: no heat when the probe has not been read for 1 s** (`PROBE_SILENT_MS`, `SafetyRules::probeSilentHeaterOff()`),
+  in every mode, on both boards. It is not a probe fault: nothing is latched, no coffee is stopped nor refused, nothing is said on the screen, and the heat comes back in the
+  pass of the next reading. The model of the boiler goes on alone meanwhile, told that the relay is off: corrected with a temperature that stands still it
+  would learn a loss that does not exist. Simulated, the power asked at the return is within 0.03 of the one of a regulation that saw everything, after 2 to 60 s without a reading.
+  With one loop the probe is read in the pass where it is due: only the command `p` sent again and again (it puts the next reading off by 250 ms), or once to
+  a reader that lets the console wait its whole second, makes such a silence. The rule is for the two tasks of the ESP32. It sees a reading that does not COME, not a loop that hangs (the watchdog does).
+- **2026-12-29, asked by the owner: a MAX31865 that no longer converts and gives its last value for ever is seen.** Its configuration is read with each value, in the same
+  transfer (one byte more, 8 µs by calculation), and compared on the bits that keep what was written (`CONFIG_KEPT`). Different: the value is not used, the chip is set again as at the
+  start, and it is read a whole period later. It is not a fault; if it lasts, the 1 s rule above cuts the heater. A reading that is wrong in itself (fault bit, value out of range) comes
+  first and stays a latched fault, whatever the configuration: a chip that restarted, is absent, or a bus that is stuck, as before.
+  Not seen: a chip stuck with the right configuration. Checked in the datasheet (Maxim, "Address and Data Bytes", Tables 1 and 2); tried on the PC only.
 
 - **2026-12-24, found by a review; never seen on the machine.** After the command `p`, the probe is read again one period (250 ms) after the
   restart of its conversion. The diagnosis stops the conversion, and the register could be read later in the same pass, before the first
@@ -1442,7 +1467,7 @@ entries: add the new one and mark the old one superseded.
   blanked first, and each line of the journal keeps the name of its profile. `PROFILE_SLOTS` stays 9 until the owner finds one is missing.
   A GaggiMate file that lacks something is completed on the page, with the agreement of the user; the machine stays strict.
 - **2026-12-28, decided by the owner, for the ESP32.** The heater goes off when the probe has not been read for 1 s (the screen shares its bus), and
-  comes back with the readings.
+  comes back with the readings. Coded the same day: section 8.
 - **2026-12-28, decided by the owner, for the ESP32.** The control and the display are two tasks: copies and one queue between them, one lock for
   the SPI bus, for which the control never waits. The start button is read by the control. One loop first, the tasks last
   (`ARCHITECTURE.md`, section 7).
@@ -1461,27 +1486,35 @@ entries: add the new one and mark the old one superseded.
   never paired is only connected at rest, because its keys are written in the flash; one already paired comes back during a coffee, as with the bridge.
   The code of the bridge is used where it is (`bridge/lib`, the headers of `bridge/src/bridge`), not copied nor moved: one copy, and the bridge in service
   serves the same thing.
-- **2026-12-28, choices of the assistant, to confirm by the owner: the network (`link/`).**
+- **2026-12-28, accepted by the owner, for the ESP32: the network (`link/`).** Choices of the assistant at first.
   - Its name is `coffee-screen-esp32` as long as the bridge answers to `coffee-screen`: two boards of one name on a network hide each other.
+  - A line of the network that may start water is refused (503) when the server was busy for the last 2 s: it would act late. What stops always passes.
+  - A network lost during a coffee is joined again only after it.
+  - No restart by the network while the drop of the no-water error blinks, nor with a fault that only a restart clears.
+  - An update that starts but does not join the network is replaced by the USB port, for the first trials. Whether the machine goes back by itself
+    to the previous firmware later stays open.
+- **2026-12-28, accepted by the owner, for the ESP32: the profiles and the file system.** Choices of the assistant at first.
+  - A file system that cannot be mounted is formatted after 3 tries: the journal and the profiles are then lost, not the settings.
+  - The routes of the profiles have no password, `X-Coffee` only, as the other actions.
+  - A removed profile stays removed: it is marked, else the one of the firmware would come back. "Ascaso" (`current_auto`) can be replaced, never removed.
+- **2026-12-28, choices of the assistant, to confirm by the owner: the network (`link/`).**
   - It restarts the board only when nobody has touched the machine for 10 s and nothing runs (`RESTART_IDLE_MS`), also with the machine off.
   - A console line of the network waits behind one half typed on the USB port, which is dropped after 5 s.
   - `/state` has one more key, `machineOff`; every key of the bridge is kept, for the app and the page.
   - No scan of the Wi-Fi during a coffee, unlike the bridge: the scale shares the radio.
   - An update is accepted only if the image says it is for this machine (`COFFEE_BOARD=`), since the bridge has the same board. By `/update` only, no ArduinoOTA.
-  - No return to the previous firmware by itself when the new one does not join the network, as on the bridge.
-  - No restart by the network while the drop of the no-water error blinks, nor with a fault that only a restart clears.
-  - What starts the pump, and the tare, are refused (503) when the server was busy for the last 2 s; one answer lasts 60 s at most.
-  - A network lost during a coffee is joined again after it.
+  - The tare is refused too (503) when the server was busy for the last 2 s; one answer lasts 60 s at most.
+- **2026-12-29, decided by the owner, for the ESP32: the history of the journal and its curves is NOT carried over from the R4** at the port. The settings and
+  the learned values are (`tools/mapping/flash_backup.py`). The journal of the ESP32 starts empty; the one of the R4 stays as text in the folder of
+  the backup, to be read. Nothing is to be written to import it.
 - **2026-12-28, choices of the assistant, to confirm by the owner: the profiles kept on the ESP32** (`ARCHITECTURE.md`, section 7, step 4).
-  - One file per place, and the profiles of the firmware wherever there is no file: a new firmware can still bring one. A removed one is marked, else it would come back.
+  - One file per place, and the profiles of the firmware wherever there is no file: a new firmware can still bring one.
   - A file that cannot be used any more (refused, damaged, gone) gives the profile of the firmware if it is the same one, nothing otherwise. Its place, settings and learned values are kept
     until it is sent again or removed.
-  - A file system that cannot be mounted is formatted after 3 tries: the journal and the profiles are then lost, not the settings.
-  - 9 slots and 3 utilities at most. `current_auto` can be replaced, never removed.
+  - 9 slots and 3 utilities at most.
   - A change is refused, not queued, when the machine is in use for more than 5 s. "Clean" chosen counts as in use.
   - After a change, the weight of CAL is no longer offered for the last coffee: its profile may be gone.
   - Stricter than the converter: the defaults must fit in the limits of the settings; "Manual" and "Time" keep one phase.
-  - No password, `X-Coffee` only, as for the settings.
   - A profile of the firmware that was removed or replaced comes back only by sending its JSON (`docs/profiles`).
   - With `"menu": true`, a phase "brew" is needed: the pre-infusion can be switched off. The converter of the R4 does not ask it.
   - The settings blanked just before a cut stay blank, even if the old profile is still there: a profile with its defaults rather than with the values of another.

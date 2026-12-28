@@ -50,6 +50,8 @@ class UserInterface : private UserInputHost {
     InterfaceState state() const;                // where the user is in the menus, for the answer of the console
     bool showsRest() const;   // no value nor profile being set, no result nor past coffee on the screen
     void checkSettingsTimeout(uint32_t now);
+    // The profile chosen during the pause of a utility is validated when the profile screen has closed, by itself or not (or when the pause is over)
+    void checkProfileChoice();
     void checkPastCoffeeTimeout(uint32_t now);   // the same for the past coffee on the screen
 
     // Section 4 of the pass, in this order: what the machine is, its extraction; its status; the drawing of what changed. followMachine() is called
@@ -112,6 +114,7 @@ class UserInterface : private UserInputHost {
     ScreenFeed feed_{screen_, editor_, input_};   // the screen fed by the snapshot (and what only the screen keeps)
 
     uint32_t lastActionAt_ = 0;    // the last action of the user: the snapshot does not have those of this pass yet
+    bool choiceWaits_ = false;     // a profile was chosen in the draft during the pause of a utility: not validated yet
     bool calOfferSeen_ = false;    // calOffered of the last snapshot followed: CAL enters and leaves the cycle when it changes
     bool turnedBack_ = false;      // the last turn over the past coffees went to the right...
     uint32_t pastTurnedAt_ = 0;    // ...at that time: what follows without a pause is the same gesture (turnPastCoffees())

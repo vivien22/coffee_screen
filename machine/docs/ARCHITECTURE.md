@@ -237,7 +237,7 @@ the sensors started under it (ending with the first snapshot), the first screen.
    writes of the start, and nothing waits for the tared weight.
 6. **The extraction and a calibration never own the pump together**: the control refuses on its real state.
 7. **The heater model never stops** while the probe is valid: `heater_.update()` is called in every state, with `heatAllowed` false
-   where it must not heat, and a state where water goes through the boiler gives its flow.
+   where it must not heat, `probeSilent` true where the temperature is too old to correct the model, and a state where water goes through the boiler gives its flow.
 8. **The journal and the screen take turns** while a journal is sent (`oddPass_`): together they could make a pass longer than the
    period of the pump regulation.
 
@@ -247,7 +247,7 @@ The list with one line for each, and who carries it out, is the header of `contr
 
 - **`control/SafetyRules`** (pure functions, one per rule, tested alone by `test_safety_rules`): the overpressure and the transducer over its range
   while the pump runs, a utility on a pressure that cannot be trusted (running, or refused at its start), a flush against the blind basket, the empty
-  tank, the dimmer that is silent. `MachineControl` gives the measures at the place of each in the pass and carries the verdict out: `checkPressure()` and
+  tank, the dimmer that is silent, the probe that is not read any more. `MachineControl` gives the measures at the place of each in the pass and carries the verdict out: `checkPressure()` and
   `checkUtilityPressure()` in step 3 (every mode), `checkDimmerFault()` in step 4, the two others where something starts.
 - **Left where they are**, because each has a state or a time of its own, or is a step of a sequence: `NoFlowWatch` and the steps of
   `ExtractionController` (no water, pause, `DURATION_MAX`, basket forgotten), the lock of `PumpController`, `PressureSensor` (how many windows make an
@@ -449,7 +449,8 @@ returns at once (accepted / refused, saved / not saved, the zero of the transduc
 
 ### Target module map and order of the steps
 
-PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (**OPEN 6**).
+PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (**OPEN 6**), but for the split in two tasks, control and display,
+decided on 2026-12-28 (end of this section).
 
 | Task | What runs in it | What changes |
 |---|---|---|
@@ -565,6 +566,8 @@ uses them are those of the R4.
 - *A medium that does not work* does not stop the machine: its zones are blank, and nothing is written there.
 - *The access to NVS and LittleFS* is behind `platform/xiao_s3/FlashMedium.h`. `test/test_xiao_flash.cpp` puts a false one there, and cuts the power
   at each of its operations. It proves our order of the writes, not NVS nor LittleFS.
+- *From the R4* come the settings and the learned values (`tools/mapping/flash_backup.py`), not the history: the journal and its curves start empty (decided by
+  the owner 2026-12-29).
 - *Before the first flash of the board:* the table of the partitions goes by the USB. An update over the Wi-Fi does not change it.
 - *To measure on the board:* the longest write in NVS and in LittleFS (both cores stop), above all `saveSettingsNow()` and `flushCurve()` before the pump
   starts: 100 ms of stop read as a pressure fault, which ends "Clean" in error when it starts right after a change; that the pressure comes back
@@ -684,7 +687,8 @@ new image in it, then send only the bands that changed. No flicker to avoid any 
 - *The probe on the same SPI bus:* it is read every 250 ms (`SENSOR_PERIOD_MS`), 3 bytes at 1 MHz (about 0.03 ms). A reading some ms late does not
   matter to the boiler; what matters is that the task that reads it also takes the pressure (windows of 20 ms), sets the pump (every 50 ms) and
   carries the safeties. So the control NEVER waits for the bus: if the screen holds it, the probe is read in a next pass.
-- *No reading for 1 s: the heater goes off* (**decided by the owner 2026-12-28**), and comes back with the readings. It is not a fault of the probe, which
+- *No reading for 1 s: the heater goes off* (**decided by the owner 2026-12-28, coded the same day** for both boards: `SafetyRules::probeSilentHeaterOff()`, asked by
+  `MachineControl::updateHeater()` in every pass, so also when the reading was skipped), and comes back with the readings. It is not a fault of the probe, which
   lasts until a reboot: `TemperatureSensor::isValid()` must stay true then, a false one refuses the next coffee (`SafetyRules::probeFaultRefused()`). At full power the boiler gains about 1.1 °C per second, and `HEATER_OVERHEAT_C` sees nothing with an old temperature.
 - *How the screen leaves the bus:* rule 3 just below.
 - *Until then:* `ScreenController` is not cut up. If the fades of the rows change before the port, they are the one part worth a class of its own.
@@ -703,3 +707,5 @@ Everything runs in one loop first (steps 1 to 4), so that a fault of the port is
 *The start button is read by the control*, not by the display: a display that hangs must not keep the pump running, so its push STOPS whatever happens.
 **To design at step 5:** a push that STARTS while a setting is being edited. Today the interface validates the draft before the push
 (`UserInterface`, `validateDraft()`), so that the coffee starts with it, and at once (invariant 5); the order of the two must stay the same.
+**Also to design at step 5:** the list of the profiles. The display reads it (names, `profileAt()`) and the control replaces a profile of it when the
+network sends one (`CoffeeMachine::changeProfile()`): with two tasks the display needs its own copy (D27 of `docs/architecture_esp32_fr.html`).

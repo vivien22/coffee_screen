@@ -10,9 +10,10 @@ struct Rig {
   CoffeeMachine m;
   bool water = true;
   bool transducer = true;   // false: its wire is off
+  bool silent = false;      // the probe is not read: a command p in every pass puts its next reading off again and again (testInputs())
   float bar = 6.0f;         // while the pump runs
 
-  explicit Rig(uint8_t profile) {
+  explicit Rig(uint8_t profile, unsigned long startsAt = 1000) {
     memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
     SettingsStore store;
     store.load();
@@ -26,12 +27,14 @@ struct Rig {
     stubWaterSensor = StubWaterSensor();
     Serial.in.clear();
     Serial.room = 1 << 20;
-    t = 1000;
+    t = startsAt;
+    fakeProbe = FakeMax31865();
     m.begin();
     wait(500);
     Serial.out.clear();
   }
   void pass() {
+    if (silent && Serial.in.empty()) Serial.in = "p\n";
     const bool runs = PUMPON && water;
     if (runs) flowOf(m).in += ML_PER_PASS;
     flowOf(m).rate = runs ? 300 : 0;
@@ -304,9 +307,154 @@ static void cleaningAndWater() {
   printf("Clean, flush and warm up: ok\n");
 }
 
+// ---------- The probe is good but not read (decided by the owner 2026-12-28): the heater alone waits for it ----------
+
+// No reading for `gap` ms, from one in this very pass to the next. Returns how long after the first the heater was found off; 0: it stayed on
+static unsigned long noReadingFor(Rig &r, unsigned long gap) {
+  while (probeOf(r.m).sinceReading(t) != 0) r.pass();
+  const unsigned long from = t;
+  CHECK(HEATERON && !r.m.snapshot().probeSilent);
+  unsigned long cutAfter = 0;
+  while (t - from < gap - 20) {
+    r.silent = t + 20 - from <= gap - 260;   // the reading comes 250 ms after the last command p
+    r.pass();
+    if (cutAfter == 0 && !HEATERON) cutAfter = t - from;
+    if (cutAfter != 0) CHECK(!HEATERON && !r.m.snapshot().heaterOn);
+    CHECK(probeOf(r.m).sinceReading(t) == t - from && r.m.snapshot().probeSilent == (t - from > 1000) && r.m.snapshot().temperatureValid);
+  }
+  r.pass();
+  CHECK(probeOf(r.m).sinceReading(t) == 0 && HEATERON && !r.m.snapshot().probeSilent);   // on again in the pass of the reading
+  return cutAfter;
+}
+
+static std::string gapSaid(Rig &r) {
+  const std::string text = r.say("p");
+  const size_t at = text.find(" | longest gap ");
+  CHECK(at != std::string::npos && text.find("PROBE ok | ") < at);
+  return at == std::string::npos ? "" : text.substr(at + 3, text.find('\n', at) - at - 3);
+}
+
+static void heaterWaitsForTheProbe() {
+  enum Where { REST, STEAM, CLEAN, WARM, COFFEE, WRAP, WHERES };
+  for (int where = 0; where < WHERES; where++) {
+    Rig r(profileIndexOfSlot(AUTO), where == WRAP ? 0xFFFFFFFFul - 9000 : 1000);
+    probeAt(60.0);   // full power
+    if (where == STEAM) pins[PIN_STEAM_SWITCH] = 0;
+    if (where == CLEAN) { r.bar = 9.0f; r.chooseClean(); r.push(); CHECK(r.runs()); }
+    if (where == WARM) SAYS(r.say("g warm"), "OK warm up");
+    if (where == COFFEE) r.push();
+    r.wait(6000);
+    CHECK(isSteaming(r.m) == (where == STEAM));
+    gapSaid(r);
+    calls.clear();
+    CHECK(noReadingFor(r, 900) == 0);
+    CHECK(noReadingFor(r, 1000) == 0);
+    SAYS(gapSaid(r), "longest gap 1000 ms | heater cuts since the start: 0");
+    CHECK(noReadingFor(r, 1100) == 1020);   // the first pass over 1 s
+    CHECK(noReadingFor(r, 9000) == 1020);
+    SAYS(gapSaid(r), "longest gap 9000 ms | heater cuts since the start: 2");
+    // (40 ms: this p comes 2 passes after the reading; the p sent in every pass start the longest gap again, the one going on is told whole)
+    SAYS(gapSaid(r), "longest gap 40 ms | heater cuts since the start: 2");
+    CHECK(!has("temperr(0,0,0,0)"));
+    if (where == WRAP) CHECK((uint32_t)t < 0x80000000u);
+  }
+
+  // At the start: nothing before the first pass, then the reading of the start lasts 1 s as any other
+  probeAt(60.0);
+  t += 5000;
+  Serial.in.clear();
+  CoffeeMachine m;
+  m.begin();
+  CHECK(!HEATERON);
+  const unsigned long from = t;
+  bool heated = false;
+  while (t - from < 3000) { Serial.in = "p\n"; step(m, 20); heated = heated || HEATERON; CHECK(t - from <= 1000 || !HEATERON); }
+  CHECK(heated && m.snapshot().temperatureValid);
+
+  // A fault is still a fault, found at the end of a silence, and a silence after it is nothing more
+  Rig r(profileIndexOfSlot(AUTO));
+  r.silent = true;
+  r.wait(3000);
+  CHECK(r.m.snapshot().probeSilent && r.m.snapshot().temperatureValid && !HEATERON);
+  r.silent = false;
+  calls.clear();
+  r.loseProbe();
+  r.wait(1000);
+  CHECK(!r.m.snapshot().temperatureValid && !r.m.snapshot().probeSilent && !HEATERON && has("temperr(0,0,0,0)"));
+  r.push();
+  CHECK(!r.runs() && !PUMPON);
+  r.silent = true;
+  r.wait(3000);
+  CHECK(!r.m.snapshot().probeSilent && !r.m.snapshot().temperatureValid);
+  printf("the heater waits for the probe: ok\n");
+}
+
+// The chip that loses its configuration and gives its last value for ever: set again, or the heater goes off
+static void configurationLost() {
+  for (bool coffee : {false, true}) {
+    Rig r(profileIndexOfSlot(AUTO));
+    probeAt(60.0);
+    if (coffee) r.push();
+    r.wait(3000);
+    calls.clear();
+    // once: one reading missed, the heater does not see it
+    while (probeOf(r.m).sinceReading(t) != 0) r.pass();
+    fakeProbe.config = 0x81;
+    for (int i = 0; i < 50; i++) { r.pass(); CHECK(HEATERON); }
+    CHECK(gapSaid(r) == "longest gap 520 ms | heater cuts since the start: 0" && probeOf(r.m).configsLost() == 1);
+    // for good: off after 1 s, no fault, no coffee lost; then it comes back by itself
+    while (probeOf(r.m).sinceReading(t) != 0) r.pass();
+    const unsigned long from = t;
+    fakeProbe.config = 0x81;
+    fakeProbe.deaf = true;
+    while (t - from < 5000) { r.pass(); CHECK(HEATERON == (t - from <= 1000) && r.m.snapshot().temperatureValid && r.runs() == coffee); }
+    const std::string text = r.say("p");
+    CHECK(text.find("PROBE ok | config 0x81 ") != std::string::npos && text.find(" | config lost: 20 | longest gap ") != std::string::npos);
+    if (!coffee) { r.push(); CHECK(r.runs()); }
+    fakeProbe.deaf = false;
+    r.wait(600);
+    CHECK(HEATERON && !r.m.snapshot().probeSilent && !has("temperr(0,0,0,0)"));
+    // the chip restarts: a fault, as before
+    fakeProbe.config = 0;
+    fakeProbe.held = 0;
+    r.wait(600);
+    CHECK(!HEATERON && !r.m.snapshot().temperatureValid && r.runs());
+  }
+  printf("the configuration lost: ok\n");
+}
+
+// A coffee started and run to its end without a reading is the same to the pass, and so is its line; the next one starts
+static void coffeeWithoutReadings() {
+  for (uint8_t profile = 0; profile < profileCount(); profile++) {
+    const uint8_t slot = profileAt(profile).slot;
+    if (profileAt(profile).utility || slot == MANUAL || slot == TIME) continue;
+    const Coffee healthy = coffee(profile, NEVER);
+    Rig r(profile);
+    r.silent = true;
+    r.wait(3000);
+    CHECK(r.m.snapshot().probeSilent && !HEATERON);
+    calls.clear();
+    r.push();
+    CHECK(r.runs() && PUMPON);
+    const unsigned long start = t;
+    while (r.runs() && t - start < 200000) { r.pass(); CHECK(!HEATERON); }
+    CHECK(t - start == healthy.ms);
+    CHECK(heaterModelWater(r.m) > 20);   // the model of the boiler has followed the water all along
+    r.wait(12000);
+    Journal journal;
+    JournalEntry line = {};
+    CHECK(journalLines() == 1 && journal.read(0, line) && memcmp(&line, &healthy.line, sizeof(line)) == 0);
+    CHECK(resultShown(r.m) && !has("temperr(0,0,0,0)"));
+    r.push();
+    CHECK(r.runs() && PUMPON);
+  }
+  printf("coffees without a reading: ok\n");
+}
+
 int main() {
   SPI.hook = answer;
   coffeeGoesToItsEnd(); noOtherCoffee(); refusedAsBefore(); pausedCoffee(); cleaningAndWater();
+  heaterWaitsForTheProbe(); configurationLost(); coffeeWithoutReadings();
   stubPressureCount = 0;
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
   return fails != 0;
