@@ -105,6 +105,7 @@ class ExpanderInputs {
     // ---------- What the loop sees ----------
     uint16_t closed() const { return closed_; }   // one bit per contact
     bool known() const { return known_; }         // read well once since the start
+    bool machineOff() const { return known_ && !(closed_ & 1u << PIN_MACHINE_ON); }   // (nothing read yet: on)
     bool lost(uint32_t now) const { return (uint32_t)(now - lastGoodAt_) >= LOST_MS; }
 
     // The loop starts without a first reading: a steam switch found closed later is its position at power-up, not a move that starts the steaming mode

@@ -2,9 +2,9 @@
 
 #include "ParameterPanel.h"
 
-void ParameterPanel::begin(const Settings &settings) {
+void ParameterPanel::begin(const Settings &settings, bool dark) {
   editor_.begin(settings);
-  screen_.begin(editor_);
+  screen_.begin(editor_, dark);
 }
 
 void ParameterPanel::select(ActiveParameter parameter, bool animate) {

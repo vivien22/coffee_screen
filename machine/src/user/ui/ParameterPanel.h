@@ -24,7 +24,7 @@ class ParameterPanel {
     ParameterPanel(ParameterEditor &editor, ScreenController &screen) : editor_(editor), screen_(screen) {}
 
     // The saved settings, the volume selected; the welcome picture is shown (ScreenController::begin())
-    void begin(const Settings &settings);
+    void begin(const Settings &settings, bool dark = false);
 
     // The parameter after the selected one in the cycle (ParameterEditor::next()), with its fade
     void selectNextParameter();

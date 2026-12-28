@@ -24,11 +24,14 @@ void StorageScheduler::saveOpvPressure(float bar) {
 }
 
 void StorageScheduler::run(uint32_t now, bool quiet) {
-  if (!quiet) {
-    return;
+  if (quiet) {
+    step(now, false);
   }
+}
+
+bool StorageScheduler::step(uint32_t now, bool atOnce) {
   if (retryWait_ && (uint32_t)(now - failedAt_) < FLASH_RETRY_MS) {
-    return;   // a block could not be written a moment ago: what waits is asked again later, not in every pass
+    return true;   // a block could not be written a moment ago: what waits is asked again later, not in every pass
   }
   retryWait_ = false;
   bool written = true;   // what this pass has to write, if anything, is in the flash
@@ -46,7 +49,7 @@ void StorageScheduler::run(uint32_t now, bool quiet) {
     snprintf(line, sizeof(line), stored ? "CAL OPV stored: %s bar" : "ERR CAL OPV not stored: the EEPROM did not take %s bar", bar);
     consoleStart(true);
     consolePrintln((const char *)line);
-  } else if (settingsPending_ && (int32_t)(now - settingsChangedAt_) >= (int32_t)SETTINGS_SAVE_DELAY_MS) {
+  } else if (settingsPending_ && (atOnce || (int32_t)(now - settingsChangedAt_) >= (int32_t)SETTINGS_SAVE_DELAY_MS)) {
     // (signed: a change made in this very pass can be a millisecond later than its `now`)
     written = store_.save(settings_);
     settingsPending_ = !written;
@@ -55,8 +58,10 @@ void StorageScheduler::run(uint32_t now, bool quiet) {
   } else if (journal_.takeChanged()) {   // the line and its curve are in the flash: whoever keeps a copy reads them now
     journal_.tellSamplesOver(true);
     events_.journalChanged();
-  } else if (bootLogPending() && now >= BOOT_LOG_WRITE_DELAY_MS) {
+  } else if (bootLogPending() && (atOnce || now >= BOOT_LOG_WRITE_DELAY_MS)) {
     written = bootLogWrite();   // the cause of this start, once the board has run a while (BootLog.h)
+  } else {
+    return false;
   }
 
   // Each owner kept what it could not write (it is still pending): the next try comes FLASH_RETRY_MS later
@@ -64,4 +69,5 @@ void StorageScheduler::run(uint32_t now, bool quiet) {
     retryWait_ = true;
     failedAt_ = now;
   }
+  return true;
 }

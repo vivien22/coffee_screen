@@ -11,6 +11,7 @@
 #include "../../hw/platform/Contacts.h"
 #include "../../hw/platform/ConsoleOut.h"
 #include "../../hw/platform/FormatFixed.h"
+#include "../../hw/platform/Platform.h"
 #include <math.h>
 
 MachineControl::MachineControl(MachineEvents &events) :
@@ -34,6 +35,15 @@ void MachineControl::beginOutputs() {
 
 void MachineControl::loadSettings() {
   settings_ = store_.load();
+}
+
+bool MachineControl::beginSwitch() {
+  platformContactBegin(PIN_START_BUTTON);   // (any of them: it waits for the first reading of the expander, 100 ms at most)
+  switch_.begin(platformMachineOff());
+  if (switch_.off()) {
+    modes_.switchOff(millis());
+  }
+  return switch_.off();
 }
 
 // The sensors start while the welcome picture is shown (the probe waits 100 ms): the screen stays dark for less time afterwards.
@@ -112,6 +122,44 @@ void MachineControl::checkContactsFault() {
     modes_.stopCooldown();
     stopCalibration("the buttons do not answer");
     extraction_.pumpFault(END_BUTTONS);
+  }
+}
+
+// The ON/OFF switch, on a board that stays powered with the machine off (decided by the owner 2026-12-28). On the Nano R4 it never moves.
+//   OFF: what runs ends as if stopped by hand, the valve closes, no heat, the screen goes dark, no gesture does anything. The loop goes on: the last
+//        drops are counted, the journal and the settings are written, the console answers.
+//   ON:  the board restarts, so that a fault that lasts until a reboot (probe, overpressure, transducer) is cleared by the switch, as on the
+//        Nano R4. The journal line of a coffee cut a moment ago first gets its last drops (a few seconds), then updateStorage() writes what waits, one
+//        block per pass, and restarts the board. Off again before that: no restart, the writes go on as at rest.
+// The buttons lost are not an OFF: the switch keeps its last position (platformMachineOff()).
+void MachineControl::checkMachineSwitch(uint32_t now) {
+  if (switch_.update(platformMachineOff(), now)) {
+    if (!modes_.switchedOff()) {
+      stopAsked();
+      openValve(false);
+      modes_.switchOff(now);
+    }
+    restartWaits_ = false;
+    return;
+  }
+  if (modes_.switchedOff() && !extraction_.settlePending() && !restartWaits_) {
+    restartWaits_ = true;
+    restartAskedAt_ = now;
+  }
+}
+
+// screenQuiet does not count before a restart: the screen is dark, and nothing runs with the machine off.
+void MachineControl::updateStorage(uint32_t now, bool screenQuiet) {
+  if (!restartWaits_) {
+    storage_.run(now, flashQuiet() && screenQuiet);
+    return;
+  }
+  const bool left = storage_.drain(now);
+  if (left && (uint32_t)(now - restartAskedAt_) >= MACHINE_RESTART_WAIT_MS) {
+    saveSettingsNow();   // what fails may be the journal alone, which the settings wait behind: they are not stored in the same place
+    platformRestart();
+  } else if (!left) {
+    platformRestart();
   }
 }
 
@@ -418,6 +466,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.steaming = modes_.steaming();
   s.cooldown = modes_.cooldown();
   s.standby = modes_.standby();
+  s.machineOff = modes_.switchedOff();
   s.screenOff = modes_.screenOff();
   s.lastActivityAt = modes_.lastActivityAt();
 
@@ -497,7 +546,7 @@ bool MachineControl::tankEmpty() {
 }
 
 bool MachineControl::waterRefused() {
-  return tankEmpty() || platformContactsLost();
+  return tankEmpty() || platformContactsLost() || modes_.switchedOff();
 }
 
 // A flush or a warm up can start (what was being set was validated by the interface, before the push)
@@ -609,7 +658,7 @@ void MachineControl::startExtraction(uint32_t pressTime) {
 //   an extraction waits for water (paused): it goes on;
 //   something is running: it is ended (extraction, MANUAL, flush, warm up);
 //   after a no-water error: the error is cleared, nothing is started;
-//   nothing is running and the tank is empty, or the buttons are lost: nothing (waterRefused());
+//   nothing is running and the tank is empty, the buttons are lost or the machine is off: nothing (waterRefused());
 //   nothing is running and the pressure was lost since the start: nothing (SafetyRules::pressureLostRefused());
 //   nothing is running: an extraction starts, in this very pass (what was being set was validated by the interface, before the push).
 void MachineControl::startPushed() {
@@ -828,7 +877,7 @@ bool MachineControl::openValve(bool open) {
     }
     return true;
   }
-  if (valveTaken()) {
+  if (valveTaken() || modes_.switchedOff()) {
     return false;
   }
   manualValve_ = true;

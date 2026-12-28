@@ -7,7 +7,7 @@
 #include "FadeCurve.h"
 
 // Starts the screen with the settings of the editor (begun by the machine: the volume is selected) and every field is drawn.
-void ScreenController::begin(const DraftView &draft) {
+void ScreenController::begin(const DraftView &draft, bool dark) {
   draft_ = &draft;
   profile_.begin(draft);
   shown_ = draft.active();
@@ -17,8 +17,12 @@ void ScreenController::begin(const DraftView &draft) {
   dirty_ = DIRTY_ALL_VALUES;
 
   beginDisplay();
-  beginWelcome();                // the welcome picture is shown (the backlight goes on)
-  backlight_.reset(255);   // beginDisplay() switched it off, beginWelcome() on
+  if (dark) {
+    backlight_.reset(0);
+  } else {
+    beginWelcome();          // the welcome picture is shown (the backlight goes on)
+    backlight_.reset(255);   // beginDisplay() switched it off, beginWelcome() on
+  }
   welcomeStartedAt_ = millis();
 }
 

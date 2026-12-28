@@ -29,7 +29,8 @@ class ScreenController {
     // do what has to be done at start-up (it takes place while the picture is shown), then finishWelcome(),
     // update() and show().
     // draft: the settings being edited, owned by the machine and already begun; the screen keeps a reference and only reads it.
-    void begin(const DraftView &draft);
+    // dark: nothing is shown, the backlight stays off (the machine is switched off: show() is not called either).
+    void begin(const DraftView &draft, bool dark = false);
 
     // Waits until the welcome picture has been shown WELCOME_MS since begin(), clears it in the dark, and draws the
     // icons. Blocks for the rest of that time: call it once, at start-up.

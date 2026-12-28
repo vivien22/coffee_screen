@@ -73,6 +73,8 @@ struct ShotLearningTestAccess {
   static float barLoss(const ShotLearning &learning) { return learning.barLoss_; }
   // A learned stop delay waits to be written: forced, to have a write pending at a chosen pass
   static void setStopDelayPending(ShotLearning &learning) { learning.stopDelayPending_ = true; }
+  // The same for the one of the scale, which a whole weighed extraction would teach
+  static void setScaleStopDelayPending(ShotLearning &learning) { learning.scaleStopDelayPending_ = true; }
 };
 
 // ----- The writes that wait -----

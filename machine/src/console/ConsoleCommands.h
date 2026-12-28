@@ -81,6 +81,7 @@ class ConsoleCommands {
       DOING_PAUSED, DOING_EXTRACTION, DOING_WARM, DOING_FLUSH, DOING_COOLDOWN, DOING_CALIBRATION   // something runs, from DOING_PAUSED on
     };
     static const size_t DOING_SIZE = 40;
+    const char *offReason() const;   // why nothing is done with the machine off
     Doing doing() const;
     void describe(char (&text)[DOING_SIZE]) const;   // the same in words, with what a gesture may change (a value, a profile)
     const char *refusal(RemoteGesture gesture, Doing now) const;   // why the water it asks for does not run

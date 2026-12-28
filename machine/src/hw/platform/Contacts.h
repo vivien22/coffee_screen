@@ -8,6 +8,9 @@
 
   platformContactsLost(): the expander has given no good reading for 500 ms (ExpanderInputs::LOST_MS). The buttons read open whatever the hand does, so the
   start button cannot stop the pump: the control stops it, starts nothing and does not heat (SafetyRules::contactsFault(), contactsHeaterOff()). Never on the Nano R4, where a button is a pin.
+
+  platformMachineOff(): the ON/OFF switch of the machine is open, as last read well. An expander that does not answer is not a switch that moves: the
+  last position stands, and before any reading the machine is on. Always false on the Nano R4, which the switch powers.
 */
 
 #pragma once
@@ -17,13 +20,17 @@
 void platformContactBegin(uint8_t pin);
 bool platformContactClosed(uint8_t pin);
 bool platformContactsLost();
+bool platformMachineOff();
 #else
 inline void platformContactBegin(uint8_t pin) { pinMode(pin, INPUT_PULLUP); }
 inline bool platformContactClosed(uint8_t pin) { return digitalRead(pin) == LOW; }
 #ifdef ARDUINO_STUB
 extern bool stubContactsLost;   // the host tests lose the expander of the XIAO
 inline bool platformContactsLost() { return stubContactsLost; }
+extern bool stubMachineOff;     // ...and open the ON/OFF switch
+inline bool platformMachineOff() { return stubMachineOff; }
 #else
 inline bool platformContactsLost() { return false; }
+inline bool platformMachineOff() { return false; }
 #endif
 #endif

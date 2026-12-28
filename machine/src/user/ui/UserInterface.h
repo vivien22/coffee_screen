@@ -39,7 +39,7 @@ class UserInterface : private UserInputHost {
 
     // In begin() of the machine: the draft from the saved settings and the welcome picture, then (a snapshot was taken) the end of the
     // picture, the buttons and the first screen, lit
-    void begin(const Settings &settings);
+    void begin(const Settings &settings, bool dark = false);   // dark: the machine is switched off, no picture
     void showFirstScreen();
 
     // Section 1 of the pass: the gestures, each handled at once (before the clock of the pass is read: see UserInput::poll()); then the
@@ -83,7 +83,7 @@ class UserInterface : private UserInputHost {
     void handlePush(PushEvent pushEvent);   // select button. short (flush; settings mode: start / validate the edit), double or long (warm up)
     void keepWhatIsSet();           // before a start, a flush or a warm up: what was being set is validated, the volume is selected
     void toggleSettingsMode();        // long push of the encoder
-    void leaveSettingsMode();         // long push of the encoder, or timeout
+    void leaveSettingsMode();         // long push of the encoder, timeout, or the machine switched off
     void endSettingsMode();           // the mode ends, for the gestures and on the screen
     void navigateSettings(int16_t steps);   // settings mode, navigation: a turn goes to the next / previous parameter (wraps around)
     void resetProfile();              // settings mode, navigation, select button held: the defaults of the profile

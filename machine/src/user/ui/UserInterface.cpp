@@ -3,8 +3,8 @@
 #include "UserInterface.h"
 #include "../../common/config/Config.h"
 
-void UserInterface::begin(const Settings &settings) {
-  panel_.begin(settings);   // the welcome picture is shown from here, for WELCOME_MS
+void UserInterface::begin(const Settings &settings, bool dark) {
+  panel_.begin(settings, dark);   // the welcome picture is shown from here, for WELCOME_MS
 }
 
 void UserInterface::showFirstScreen() {
@@ -19,7 +19,9 @@ void UserInterface::showFirstScreen() {
   screen_.update(millis());
 
   // Everything is drawn (icons, mode letter, the three values): only now does the backlight come on
-  screen_.show();
+  if (!snapshot_.machineOff) {
+    screen_.show();
+  }
 }
 
 // ------------------------------------------------------------
@@ -413,6 +415,11 @@ void UserInterface::followMachine() {
   if (s.steaming && !screen_.steaming()) {   // the steaming mode starts: the settings mode is over, what was being set is validated
     endSettingsMode();
     validateDraft();
+  }
+
+  // The machine is switched off (a board that stays powered): the same. The restart, when it is switched on again, writes what is in force.
+  if (s.machineOff && input_.settingsMode()) {
+    leaveSettingsMode();
   }
   panel_.followModes(s);
 }

@@ -10,6 +10,9 @@
 // button, closing it is handled at once (the position of the switch says what is wanted). Opening it leaves the steaming mode,
 // and withdraws a request that was still waiting.
 void MachineModes::steamSwitched(bool closed) {
+  if (switchedOff_) {
+    return;   // the position of the switch at the restart is not a move
+  }
   wakeUp();
   steamAsked_ = closed;
   if (!steamAsked_ && steaming_) {
@@ -117,6 +120,9 @@ float MachineModes::inflowMlPerSec() const {
 // again, it can come late.
 // The time since the standby began needs none: standbySince_ is always the `now` of an earlier pass.
 void MachineModes::updateStandby(uint32_t now) {
+  if (switchedOff_) {
+    return;
+  }
   const Settings &settings = m_.settings;
   const int32_t standbyAfter = (int32_t)settings.standbyMinutes * 60000L;
   if (m_.extraction.isActive()) {
@@ -133,6 +139,23 @@ void MachineModes::updateStandby(uint32_t now) {
 
 // The end of the standby: the heater works again (and the real screen comes back: ParameterPanel::followModes()).
 void MachineModes::wakeUp() {
+  if (switchedOff_) {
+    return;
+  }
   standby_ = false;
   screenOff_ = false;
+}
+
+// The machine is switched off. The steaming mode ends without its cooldown: the pump has no mains, and nothing may start it.
+void MachineModes::switchOff(uint32_t now) {
+  stopCooldown();
+  steamAsked_ = false;
+  if (steaming_) {
+    steaming_ = false;
+    m_.host.applySetpoint();
+  }
+  standby_ = true;
+  screenOff_ = true;
+  standbySince_ = now;
+  switchedOff_ = true;
 }

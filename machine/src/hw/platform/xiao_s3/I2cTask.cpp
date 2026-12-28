@@ -322,3 +322,8 @@ bool platformContactsLost() {
   Lock locked;
   return inputs.lost(millis());
 }
+
+bool platformMachineOff() {
+  Lock locked;
+  return inputs.machineOff();
+}

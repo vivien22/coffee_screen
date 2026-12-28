@@ -19,6 +19,9 @@ enum ResetCause : uint8_t { RESET_POWER_ON = 1, RESET_LOW_VOLTAGE, RESET_WATCHDO
 // The cause of this start, from the reset status flags of the microcontroller, which are cleared: call it once, at start-up.
 uint8_t platformResetCause();
 
+// Restarts the board and does not return; the cause of that start is RESET_SOFTWARE. The three SSRs must be off, nothing may wait for the flash.
+void platformRestart();
+
 // ---------- Trace for a restart by the watchdog ----------
 // Where the loop is and the last command of the console, in a register that a reset does not clear: after a restart by the watchdog
 // they say where the loop was blocked (storage/BootLog.h). platformTraceRead() gives (command << 4) | step, as they were left.
