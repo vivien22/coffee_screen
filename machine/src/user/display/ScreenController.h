@@ -168,8 +168,9 @@ class ScreenController {
     uint32_t takeRingMicros();   // the same for the ring: all it took since the last call
 
     // The programme of a utility: the volume field shows its steps, "3/5", with the tag "PUMP" while the pump pushes and "WAIT" in the pause
-    // after it; the duration counts down the seconds left. At rest the field shows "0/5" (showReady()), and never what the scale says.
-    void showSteps(uint8_t step, uint8_t count, bool pumping, uint16_t secondsLeft);
+    // after it ("PAUSE" for both while the start button holds it); the duration counts down the seconds left. At rest the field shows "0/5"
+    // (showReady()), and never what the scale says.
+    void showSteps(uint8_t step, uint8_t count, bool pumping, bool paused, uint16_t secondsLeft);
 
     // Pre-infusion: the volume field counts down the water left to send (tenths of ml), with the "PRE" tag;
     // the duration of the extraction runs as usual.
@@ -254,7 +255,7 @@ class ScreenController {
     }
 
     void setTarget();
-    static bool stepsTag(uint8_t tag) { return tag == PHASE_TAG_STEPS || tag == PHASE_TAG_STEPS_PUMP || tag == PHASE_TAG_STEPS_WAIT; }
+    static bool stepsTag(uint8_t tag) { return tag >= PHASE_TAG_STEPS && tag <= PHASE_TAG_STEPS_PAUSE; }
     bool stepsShown() const { return stepsTag(volumeTagShown_); }
     // The unit, the weight or the battery changed: nothing to draw in the layout of a utility, which shows none of them
     void volumeChanged(uint8_t flag) { dirty_ |= utilityLayout() ? DIRTY_NONE : flag; }

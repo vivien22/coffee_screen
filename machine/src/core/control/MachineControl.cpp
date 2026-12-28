@@ -461,6 +461,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.step = programme ? profile.pumpPhasesBefore((uint8_t)(phase + 1)) : 0;
   s.stepCount = programme ? profile.pumpPhasesBefore(profile.phaseCount) : 0;
   s.stepPumps = programme && profile.phases[phase].pumpRuns();
+  s.programmePaused = extraction_.programmePaused();
   s.basketMissing = extraction_.endReason() == END_NO_BASKET;
   s.phaseSecondsLeft = extraction_.phaseSecondsLeft();
   s.preinfusionTenths = extraction_.preinfusionTenths();
@@ -522,6 +523,9 @@ void MachineControl::steamSwitched(bool closed) {
 // The draft becomes the settings in force, here only. The losses stay those of the control, which corrects them with the weighings: the
 // draft gets them with the next snapshot, so it may still hold the old ones (the settings that follow a weight of CAL, always).
 void MachineControl::settingsValidated(const Settings &settings) {
+  if (extraction_.programmePaused() && settings.chosenProfile() != settings_.chosenProfile()) {
+    handleExtractionPush();   // the paused programme of a utility is given up for another profile (asked by the user 2026-12-28): nothing could resume it
+  }
   const bool otherProfile = settings.profile != settings_.profile;
   if (otherProfile) {
     settings_.switchProfile(settings.profile);   // the loss of the profile left goes to its place
@@ -549,7 +553,8 @@ void MachineControl::lossReset() {
   cup_.setLossMl(settings_.loss);
 }
 
-// A push of the select button outside the settings mode (a double or a long one: warm). Short = flush (or stops the flush / warm up), warm =
+// A push of the select button outside the settings mode (a double or a long one: warm). Short = flush (or stops the flush / warm up, or ends the programme of
+// a utility that is paused: the start button would resume it), warm =
 // warm up of the cup. Nothing in the steaming mode and its cooldown.
 void MachineControl::selectPushed(bool warm) {
   if (stopCalibration("button")) {
@@ -560,8 +565,8 @@ void MachineControl::selectPushed(bool warm) {
   }
   if (warm) {
     startWarm();
-  } else if (extraction_.isFlush() || extraction_.isWarming()) {
-    extraction_.stop(EXTRACTION_FINISHED);
+  } else if (extraction_.isFlush() || extraction_.isWarming() || extraction_.programmePaused()) {
+    handleExtractionPush();
   } else {
     startFlush();
   }
@@ -683,7 +688,9 @@ void MachineControl::startExtraction(uint32_t pressTime) {
 
 // The push of the start / stop button:
 //   an extraction waits for water (paused): it goes on;
-//   something is running: it is ended (extraction, MANUAL, flush, warm up);
+//   the programme of a utility: it is paused, the next push resumes it (asked by the user 2026-12-28); the select button ends it then, and so does
+//   another profile (settingsValidated());
+//   something else is running: it is ended (extraction, MANUAL, flush, warm up);
 //   after a no-water error: the error is cleared, nothing is started;
 //   nothing is running and the tank is empty, the buttons are lost or the machine is off: nothing (waterRefused());
 //   nothing is running and the pressure was lost since the start: nothing (SafetyRules::pressureLostRefused());
@@ -696,7 +703,7 @@ void MachineControl::startPushed() {
   if (stopCalibration("button")) {
     return;   // the push stops the calibration, nothing else
   }
-  // An AUTO / profile extraction that waits for water (the tank was empty): it goes on where it stopped
+  // An AUTO / profile extraction that waits for water (the tank was empty), or a programme paused below: it goes on where it stopped
   if (extraction_.paused()) {
     if (platformContactsLost()) {
       return;   // it stays paused: nothing could stop the pump (checkContactsFault() would end it at once)
@@ -719,7 +726,9 @@ void MachineControl::startPushed() {
       break;
 
     default:
-      handleExtractionPush();
+      if (!extraction_.pauseProgramme(millis())) {
+        handleExtractionPush();
+      }
       return;
   }
   // The water after the stop of the last extraction is still counted (STOP_SETTLE_MS, SCALE_SETTLE_MS): nothing starts before its line

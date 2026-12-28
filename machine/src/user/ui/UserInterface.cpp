@@ -49,9 +49,11 @@ void UserInterface::userEvent(const UserEvent &event) {
       break;
     case USER_BUTTON:
       screen_.leaveProfileScreen();   // any action but a turn at rest brings the usual screen back
+      checkProfileChoice();           // before what this push does: it finds the profile that was on the screen
       break;
     case USER_PROFILE_CHOSEN:
       screen_.leaveProfileScreen();   // the profile shown is the one chosen
+      checkProfileChoice();
       break;
     case USER_SETTINGS_TOGGLE:
       toggleSettingsMode();
@@ -144,6 +146,9 @@ void UserInterface::handlePush(PushEvent pushEvent) {
       }
       return;
     }
+    if (snapshot_.programmePaused && !editor_.utility()) {
+      return;   // the profile this push chose has just ended the programme (checkProfileChoice()): no water with it, the blind basket may be there
+    }
     // Not over something that runs (the push stops it, or the warm up replaces the flush), nor for a warm up that will be refused: the
     // water of the last stop is still counted
     if (atRest() && !(warm && snapshot_.settlePending)) {
@@ -217,6 +222,15 @@ void UserInterface::checkSettingsTimeout(uint32_t now) {
   }
 }
 
+// In the pause of a utility the profiles turn past without a word to the control: it ends the programme for good when another one is validated
+// (MachineControl::settingsValidated()), and the user may come back to the one that is paused. The choice is the one the screen closes on.
+void UserInterface::checkProfileChoice() {
+  if (choiceWaits_ && !(screen_.profileScreen() && snapshot_.programmePaused)) {
+    choiceWaits_ = false;
+    validateDraft();
+  }
+}
+
 // PAST_COFFEE_SHOW_MS after the last action the rest screen comes back
 void UserInterface::checkPastCoffeeTimeout(uint32_t now) {
   if (snapshot_.pastCoffee.open && (uint32_t)(now - lastActionAt_) >= PAST_COFFEE_SHOW_MS) {
@@ -247,10 +261,17 @@ bool UserInterface::turnPastCoffees(int16_t delta) {
 // allows it ("Flat", asked by the user 2026-12-26); in any other phase or profile it does nothing.
 // At rest and over the result of an extraction (outside the settings mode, nothing running, no error) a turn to the left shows the past
 // coffees (turnPastCoffees()), a turn to the right chooses the profile (asked by the user 2026-12-06, and over the result 2026-12-08: it
-// ends the display of the result, and CAL is set in the settings mode only). On the profile screen both directions choose. The target volume is set in the settings mode only.
+// ends the display of the result, and CAL is set in the settings mode only). In the pause of a utility the profiles only (asked by the user 2026-12-28):
+// a past coffee would take the screen of the programme that waits. On the profile screen both directions choose. The target volume is set in the settings mode only.
 void UserInterface::adjustActiveParameter(int16_t delta) {
   if (snapshot_.pressureAdjustable) {
     requests_.pressureTurned(delta / ENCODER_STEP);   // in notches
+    return;
+  }
+  if (snapshot_.programmePaused) {
+    if ((screen_.profileScreen() || delta > 0) && panel_.selectProfile(delta)) {
+      choiceWaits_ = true;
+    }
     return;
   }
 

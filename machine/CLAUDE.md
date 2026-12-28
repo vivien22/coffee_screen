@@ -162,10 +162,12 @@ The current behaviour, in short; `docs/DOCUMENTATION.md` describes it in full an
 
 Gestures
 - Start / stop button: nothing running = keep what was being set, select the volume, START AT ONCE (the pump in the very pass of
-  the push: never put a wait between the button and the pump); something running = end it; no-water error = clear it; standby =
+  the push: never put a wait between the button and the pump); something running = end it, but the program of a `"utility"` ("Clean"), which it PAUSES and the next push resumes (`pauseProgramme()`: pump off, valve
+  closed; decided by the user 2026-12-28); no-water error = clear it; standby =
   wake only. Held longer: nothing more. While the water after the stop is counted, a push starts nothing.
 - Select button: the flush starts at the push; long push or double push = warm up of the cup; a push stops either.
   With a `"utility"` profile ("Clean") every push of it is a flush (no warm up: `MachineControl::startWarm()`), and the long push of the encoder does nothing (no settings).
+  In its pause this button ends it, without a flush, and so does another profile: a turn to the right opens the profile screen, whose choice is validated when it closes (`checkProfileChoice()`), a turn to the left does nothing.
 - Encoder: a turn to the RIGHT at rest (also over the result) opens the profile screen, the first turn without changing the profile
   (both directions choose there); a short push there validates, a long one does nothing. A turn to the LEFT at rest (also over the
   result) recalls the last coffee that went to its end as its result looked, further left the ones before it, right back towards the

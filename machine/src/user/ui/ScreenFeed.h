@@ -77,6 +77,7 @@ class ScreenFeed {
 
     bool wasExtracting_ = false;                    // to show the final values of an extraction
     ExtractionState lastState_ = EXTRACTION_IDLE;   // state seen while the extraction was active (to know what started or ended)
+    bool lastUtility_ = false;                      // ...and whether it was a utility
     Shown shown_ = SHOWN_TARGET;      // the target, the values of an extraction still on the screen, or a past coffee
     bool resultBeforeFlush_ = false;  // a result was shown when the flush started: it comes back at its end. Beside shown_, not in it:
                                       // while the flush runs nothing of the rest is shown, but its screen keeps that volume and unit

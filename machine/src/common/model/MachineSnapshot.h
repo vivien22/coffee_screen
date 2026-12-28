@@ -53,6 +53,7 @@ struct MachineSnapshot {
   uint8_t step = 0;                 // the step in progress, from 1; in a phase with the pump off, the one just done
   uint8_t stepCount = 0;            // how many the programme has
   bool stepPumps = false;           // the pump pushes in the phase in progress; false: a pause between two steps
+  bool programmePaused = false;     // stopped by the start button, which resumes it: the step, the time and the arc stand still
   bool basketMissing = false;       // it ended because the blind basket is not there; until something else than a flush is started
   uint16_t volumeTenths = 0;        // in the cup, tenths of ml or of g
   uint16_t flushTenths = 0;         // the water of the flush that runs, tenths of ml: volumeTenths stays the one of the last extraction

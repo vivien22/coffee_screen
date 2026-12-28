@@ -752,13 +752,14 @@ void ScreenController::showExtractionProgress(uint16_t volumeTenths, uint16_t du
   showExtractionValues(volumeTenths, PHASE_TAG_NONE, durationSeconds, PHASE_TAG_NONE);
 }
 
-// The programme of a utility: the step in progress, tag "PUMP", or the one just done, tag "WAIT"; the time left.
-void ScreenController::showSteps(uint8_t step, uint8_t count, bool pumping, uint16_t secondsLeft) {
+// The programme of a utility: the step in progress, tag "PUMP", or the one just done, tag "WAIT" ("PAUSE" for both while it is paused); the time left.
+void ScreenController::showSteps(uint8_t step, uint8_t count, bool pumping, bool paused, uint16_t secondsLeft) {
   if (count != stepCount_) {
     stepCount_ = count;
     dirty_ |= DIRTY_VOLUME;
   }
-  showExtractionValues(step, pumping ? PHASE_TAG_STEPS_PUMP : PHASE_TAG_STEPS_WAIT, secondsLeft, PHASE_TAG_NONE, false);
+  const PhaseTag tag = paused ? PHASE_TAG_STEPS_PAUSE : pumping ? PHASE_TAG_STEPS_PUMP : PHASE_TAG_STEPS_WAIT;
+  showExtractionValues(step, tag, secondsLeft, PHASE_TAG_NONE, false);
 }
 
 // Pre-infusion: the water left to send ("Auto": sent), tag "PRE".
