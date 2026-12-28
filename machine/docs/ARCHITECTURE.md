@@ -566,6 +566,8 @@ uses them are those of the R4.
 - *A medium that does not work* does not stop the machine: its zones are blank, and nothing is written there.
 - *The access to NVS and LittleFS* is behind `platform/xiao_s3/FlashMedium.h`. `test/test_xiao_flash.cpp` puts a false one there, and cuts the power
   at each of its operations. It proves our order of the writes, not NVS nor LittleFS.
+- *From the R4* come the settings and the learned values (`tools/mapping/flash_backup.py`), not the history: the journal and its curves start empty (decided by
+  the owner 2026-12-29).
 - *Before the first flash of the board:* the table of the partitions goes by the USB. An update over the Wi-Fi does not change it.
 - *To measure on the board:* the longest write in NVS and in LittleFS (both cores stop), above all `saveSettingsNow()` and `flushCurve()` before the pump
   starts: 100 ms of stop read as a pressure fault, which ends "Clean" in error when it starts right after a change; that the pressure comes back

@@ -926,7 +926,7 @@ other than the nominal one (`c zero` again). `s opv <bar>` sets the pressure of 
 
 **From the R4 to the ESP32** (not tried on a board yet): `save <folder>` as above, through the bridge, then `restore <folder> --port COM<n>` with the ESP32
 plugged in the computer by its USB. It needs pyserial (the python of PlatformIO has it). Take the zero of the pressure there (`c zero`): its converter
-is another one. The journal of the R4 stays as text in the folder.
+is another one. The journal of the R4 and its curves are not carried over (decided by the owner 2026-12-29): they stay as text in the folder.
 
 **A change of the layout of the ENTRIES** (2026-12-23: 49 entries of 20 bytes, the cup in tenths, in place of 50 of 19 bytes): the firmware
 would misread the old ones, and its next extraction would write in the middle of them. The data flash is read, saved, converted on the PC

@@ -1500,6 +1500,9 @@ entries: add the new one and mark the old one superseded.
   - No scan of the Wi-Fi during a coffee, unlike the bridge: the scale shares the radio.
   - An update is accepted only if the image says it is for this machine (`COFFEE_BOARD=`), since the bridge has the same board. By `/update` only, no ArduinoOTA.
   - The tare is refused too (503) when the server was busy for the last 2 s; one answer lasts 60 s at most.
+- **2026-12-29, decided by the owner, for the ESP32: the history of the journal and its curves is NOT carried over from the R4** at the port. The settings and
+  the learned values are (`tools/mapping/flash_backup.py`). The journal of the ESP32 starts empty; the one of the R4 stays as text in the folder of
+  the backup, to be read. Nothing is to be written to import it.
 - **2026-12-28, choices of the assistant, to confirm by the owner: the profiles kept on the ESP32** (`ARCHITECTURE.md`, section 7, step 4).
   - One file per place, and the profiles of the firmware wherever there is no file: a new firmware can still bring one.
   - A file that cannot be used any more (refused, damaged, gone) gives the profile of the firmware if it is the same one, nothing otherwise. Its place, settings and learned values are kept
