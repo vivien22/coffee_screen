@@ -102,7 +102,7 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 | Hold or double push the select button | warms the cup with water (a push stops it) |
 | Hold the knob | opens the settings mode (an arc fills while you hold): turn to pick a setting, push the select button to edit it and again to validate; the ring around the screen shows where you are in the list, then the value between its limits while you edit it; push the knob or double push the select button (or wait 5 s) to leave |
 | Hold the select button 3 s in the settings mode, while picking | puts the settings of the chosen profile back to their defaults (the ring fills while you hold; let go before the end to change nothing) |
-| Press the start button | starts the extraction; during it, ends it; clears the "no water" error |
+| Press the start button | starts the extraction; during it, ends it (the cleaning program "Clean": pauses it, the next press resumes it); clears the "no water" error |
 | Close / open the steam switch | enters / leaves the steaming mode |
 
 <table>

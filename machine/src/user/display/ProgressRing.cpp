@@ -12,7 +12,8 @@ bool ProgressRing::changesAtOnce(bool settingsMode) const {
   switch (onScreen_) {
     case SETTINGS: return true;   // the mode is left: erased...
     case LEAVING:  return left_.level == 255 || arcTarget_ > 0;   // ...or the first step of its fade, where the faint circle goes
-    default:       return arcTarget_ < arcShown_ && !circles_;
+    // (no arc wanted over a faint circle that has none left: showStep() went back to 0, then the end came)
+    default:       return !circles_ && (arcTarget_ < arcShown_ || (arcTarget_ == 0 && shown_[0] != ARC_OFF));
   }
 }
 

@@ -277,6 +277,18 @@ static void circleAfterCircle() {
     ring.step(ARC_SEGMENTS_PER_UPDATE, false);
     CHECK(picture() == clear);
   }
+
+  // Ended with the arc back at 0 (paused just after the change of phase, then given up): the faint circle goes too
+  ProgressRing ring;
+  ring.showStep(0.5f);
+  ring.step(ARC_SEGMENTS, false);
+  ring.showStep(0.0f);
+  ring.step(ARC_SEGMENTS, false);
+  CHECK(picture() != clear);
+  ring.clear();
+  CHECK(ring.changesAtOnce(false));
+  ring.step(ARC_SEGMENTS_PER_UPDATE, false);
+  CHECK(picture() == clear && !ring.changesAtOnce(false));
 }
 
 static void testDot() {
