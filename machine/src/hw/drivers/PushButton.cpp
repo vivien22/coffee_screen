@@ -2,16 +2,17 @@
 
 #include "PushButton.h"
 #include "../../common/config/Config.h"
+#include "../platform/Contacts.h"
 
 void PushButton::begin() {
-  pinMode(pin_, INPUT_PULLUP);
-  raw_ = down_ = (digitalRead(pin_) == LOW);   // a button that is held at power-up does nothing
+  platformContactBegin(pin_);
+  raw_ = down_ = platformContactClosed(pin_);   // a button that is held at power-up does nothing
   longGiven_ = true;                           // (nor its long push)
   pushGiven_ = false;                          // (nor its release)
 }
 
 ButtonEvent PushButton::update(uint32_t now) {
-  const bool pushed = (digitalRead(pin_) == LOW);
+  const bool pushed = platformContactClosed(pin_);
   if (pushed != raw_) {
     raw_ = pushed;
     changedAt_ = now;

@@ -2,14 +2,15 @@
 
 #include "SteamSwitch.h"
 #include "../../common/config/Config.h"
+#include "../platform/Contacts.h"
 
 void SteamSwitch::begin() {
-  pinMode(pin_, INPUT_PULLUP);
-  raw_ = closed_ = (digitalRead(pin_) == LOW);   // the position at power-up is not a move
+  platformContactBegin(pin_);
+  raw_ = closed_ = platformContactClosed(pin_);   // the position at power-up is not a move
 }
 
 SwitchEvent SteamSwitch::update(uint32_t now) {
-  const bool closed = (digitalRead(pin_) == LOW);
+  const bool closed = platformContactClosed(pin_);
   if (closed != raw_) {
     raw_ = closed;
     changedAt_ = now;
