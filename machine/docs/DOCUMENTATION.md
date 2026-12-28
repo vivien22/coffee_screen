@@ -1999,6 +1999,7 @@ src/
     SerialConsole          the commands of the USB serial line (j = journal, p = performance trace)
     RemoteSettings         the names and the limits of the settings of the line s (the phone)
     ConsoleCommands        the answers that need the machine (s settings, c calibration, o valve, g gestures, status lines); reads the snapshot and the settings in force, asks the control through ConsoleRequests (a change of the settings: the application, ConsoleHost)
+    LateLine.h             may a line start the pump or open the valve: the web server does not give those late
     ConsoleEvents          the lines the machine says by itself (TARE, the samples S, S END / S DROP, NEWSHOT), for the bridge and the app
   link/                    the ESP32 only (port in progress): what the bridge does for the R4
     LinkXiao               what the application gives and takes, model/MachineLink.h
@@ -2016,6 +2017,7 @@ src/
     ConsoleRing.h, ConsoleTee.h, CommandAnswer.h   what the console says, for the web server, and where an answer ends (pure logic)
     MachineWord.h          what is told of the machine without the console (pure logic)
     ScaleFeed.h            the battery before the weights, a tare sent at once or never (pure logic)
+    HeldServer.h           how long a request may have waited behind another (pure logic)
     FlashGate.h            may a task write in the flash now
   hw/                      the parts of the board
     drivers/
