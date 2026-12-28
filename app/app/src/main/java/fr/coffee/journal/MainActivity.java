@@ -1,6 +1,5 @@
 package fr.coffee.journal;
 
-import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.PendingIntent;
@@ -10,7 +9,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageInstaller;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.hardware.usb.UsbDevice;
@@ -35,7 +33,6 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The page web/journal_viewer.html of the repository, with this class as its serial line. The machine is connected when it is
@@ -43,16 +40,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * opened by hand). The page gets linkChanged(connected, message); once connected, read()
  * gives journalReceived(text) or journalFailed(message), settings() and set(name, value) give settingsReceived(text) or
  * settingsFailed(message); heat() asks for the temperature and the boiler (heatReceived(text)). Nothing else is ever sent to the machine than j, h, s,
- * "s @<slot>" (the settings of one profile), "s <name> <value>" and the weights.
- *
- * The Bluetooth scale (a Timemore Dot, ScaleLink) is looked for and connected by itself from the start of the app (the permissions
- * are asked first). Each of its weights goes to the machine as "w <grams>" while the machine is connected (it stops the extraction on
- * them, machine/src/core/volume/ScaleVolume.h); the page gets scaleChanged(state, grams, sending) and has a Tare button (AndroidSerial.tare()).
- * The screen of the phone stays on while the scale is connected. When the machine asks for a tare (its line TARE), the scale is tared.
+ * "s @<slot>" (the settings of one profile) and "s <name> <value>".
  *
  * Without the machine on the USB, the app uses the coffee bridge over the Wi-Fi (BridgeLink, an ESP32 plugged into the machine in
- * place of the phone): looked for when the page opens, and by Connect. The bridge holds the scale itself: the scale of the phone is
- * stopped meanwhile, and the state and the weight of the bridge are shown instead (polled); the Tare button tares through it. The
+ * place of the phone): looked for when the page opens, and by Connect. The bridge alone holds the Bluetooth scale, the app never
+ * does: through the bridge its state and weight are shown (polled, scaleChanged()), the Tare button tares through it
+ * (AndroidSerial.tare()) and the screen of the phone stays on while the scale is connected. By the USB there is no scale. The
  * bridge also keeps an APK of this app: when it is not the one installed, the page offers to install it (AppUpdate). The page of the
  * bridge itself is opened over the journal (BridgePage).
  */
@@ -66,7 +59,6 @@ public class MainActivity extends Activity {
     private static final String KEY_TIME = "time";
     private static final String JOURNAL = "j";
     private static final String SETTINGS = "s";
-    private static final int ASK_BLUETOOTH = 1;
 
     private FrameLayout root;
     private WebView web;
@@ -78,15 +70,6 @@ public class MainActivity extends Activity {
     private boolean heatAsked = false;   // an h is waiting for its answer (UI thread)
     private boolean pageReady = false;       // the page can be told about the link (UI thread, as the next one)
     private boolean pluggedIn = false;       // the board was plugged in and is not connected yet: connect once the page is there
-
-    // The scale: its weights are written by their own thread, never behind a command (a journal takes seconds). Only the last weight
-    // waits: one write at a time, the older ones are dropped.
-    private ScaleLink scale;
-    private volatile MachineLink weightLink;   // the link while it is open (set by the thread "serial")
-    private final ExecutorService weights = Executors.newSingleThreadExecutor();
-    private final AtomicBoolean weightQueued = new AtomicBoolean(false);
-    private volatile float latestWeight;
-    private String scaleState = "off";         // UI thread
 
     // The coffee bridge over the Wi-Fi: its commands go by the thread "serial", its state is polled on the thread "poller"
     private static final long POLL_MS = 500;
@@ -143,6 +126,7 @@ public class MainActivity extends Activity {
 
         wifi = new HomeWifi(this);
         wifi.start();
+        preferences().edit().remove("scaleAddress").apply();   // left by the versions that held the scale (before 2026-12-28)
 
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);   // the only page is ours, from the assets
@@ -178,7 +162,6 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 pageReady = true;
-                call("scaleChanged(" + JSONObject.quote(scaleState) + ", null, false)");   // the scale started before the page
                 if (!pluggedIn && MachineLink.find(MainActivity.this) == null) {
                     connectBridge(true);   // the machine is not on the USB: the bridge, if it is on this Wi-Fi
                 }
@@ -187,26 +170,6 @@ public class MainActivity extends Activity {
         });
         web.loadUrl("file:///android_asset/journal_viewer.html");
         plugged(getIntent());   // opened by plugging the board in
-
-        scale = new ScaleLink(this, new ScaleLink.Listener() {
-            @Override
-            public void onScaleState(String state) {
-                scaleState = state;
-                if (state.equals("connected")) {
-                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                } else {
-                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                }
-                call("scaleChanged(" + JSONObject.quote(state) + ", null, false)");
-            }
-
-            @Override
-            public void onWeight(float grams) {
-                sendWeight(grams);
-                call("scaleChanged(" + JSONObject.quote(scaleState) + ", " + grams + ", " + (weightLink != null) + ")");
-            }
-        }, preferences());
-        startScale();
     }
 
     // ------------------------------------------------------------ the board plugged in
@@ -235,79 +198,12 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Back to the app: a scale not connected is looked for afresh (Android slows down or stops a search left in the background), a
-    // connected one is asked to be fast again
-    @Override
-    protected void onRestart() {
-        super.onRestart();
-        scale.refresh();
-    }
-
-    // ------------------------------------------------------------ the scale
-
-    private static String[] bluetoothPermissions() {
-        if (Build.VERSION.SDK_INT >= 31) {
-            return new String[] {Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT};
-        }
-        return new String[] {Manifest.permission.ACCESS_FINE_LOCATION};   // a Bluetooth search needs it before Android 12
-    }
-
-    // The scale starts once the permissions are there (asked the first time)
-    private void startScale() {
-        for (String permission : bluetoothPermissions()) {
-            if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(bluetoothPermissions(), ASK_BLUETOOTH);
-                return;
-            }
-        }
-        scale.start();
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
-        super.onRequestPermissionsResult(requestCode, permissions, results);
-        // No results: a second ask while the question is still open (leaveBridge()), it is the first one that gets the answer.
-        // Through the bridge: it holds the scale, leaveBridge() starts the one of the phone.
-        if (requestCode != ASK_BLUETOOTH || results.length == 0 || polled != null) {
-            return;
-        }
-        for (int result : results) {
-            if (result != PackageManager.PERMISSION_GRANTED) {
-                scaleState = "no Bluetooth permission";
-                call("scaleChanged(" + JSONObject.quote(scaleState) + ", null, false)");
-                return;
-            }
-        }
-        scale.start();
-    }
-
-    // The weight goes to the machine if it is connected: the last one only, on the thread "weights"
-    private void sendWeight(float grams) {
-        latestWeight = grams;
-        if (weightLink == null || !weightQueued.compareAndSet(false, true)) {
-            return;   // not connected, or a write is already waiting: it will take this weight
-        }
-        weights.execute(() -> {
-            weightQueued.set(false);
-            MachineLink target = weightLink;
-            if (target != null) {
-                try {
-                    target.sendWeight(latestWeight);
-                } catch (IOException ignored) {
-                    // the machine is busy or gone: the next weight comes 100 ms later, a lost line is seen by the commands
-                }
-            }
-        });
-    }
-
     @Override
     protected void onDestroy() {
-        scale.stop();
         wifi.stop();
         polled = null;
         main.removeCallbacksAndMessages(null);
         poller.shutdown();
-        weights.shutdown();
         unregisterReceiver(usbReceiver);
         unregisterReceiver(installReceiver);
         serial.execute(this::closeLink);
@@ -339,8 +235,7 @@ public class MainActivity extends Activity {
         serial.execute(() -> {
             try {
                 closeLink();
-                link = MachineLink.open(this, device, () -> runOnUiThread(() -> scale.tare()));
-                weightLink = link;
+                link = MachineLink.open(this, device);
                 runOnUiThread(() -> linkChanged(true, ""));
             } catch (Exception e) {
                 runOnUiThread(() -> linkChanged(false, "Cannot connect: " + e.getMessage()));
@@ -356,7 +251,6 @@ public class MainActivity extends Activity {
     }
 
     private void closeLink() {
-        weightLink = null;
         if (link != null) {
             link.close();
             link = null;
@@ -390,7 +284,6 @@ public class MainActivity extends Activity {
             }
             bridge = found;
             runOnUiThread(() -> {
-                scale.stop();   // the bridge holds the scale: the phone leaves it alone
                 polled = found;
                 pollFailures = 0;
                 poll();
@@ -405,9 +298,7 @@ public class MainActivity extends Activity {
         appNotice("", false);
         main.removeCallbacksAndMessages(null);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (!isDestroyed()) {
-            startScale();   // the scale of the phone again
-        }
+        call("document.getElementById('weight').hidden=true");   // no scale without the bridge
     }
 
     private void poll() {
@@ -690,7 +581,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Before the page is loaded its functions do not exist: nothing is sent (the state of the scale is sent once it is there)
+    // Before the page is loaded its functions do not exist: nothing is sent
     private void call(String javascript) {
         if (pageReady && !isDestroyed()) {
             web.evaluateJavascript(javascript, null);
@@ -724,14 +615,13 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 BridgeLink target = polled;
                 if (target == null) {
-                    scale.tare();
                     return;
                 }
                 poller.execute(() -> {
                     try {
                         target.tare();
                     } catch (IOException ignored) {
-                        // no scale on the bridge: nothing to tare, as with the scale of the phone
+                        // no scale on the bridge: nothing to tare
                     }
                 });
             });

@@ -1098,22 +1098,22 @@ the update.**
 
 ### With the Bluetooth scale (Timemore Dot)
 
-The Android app (`app/`) looks for the Timemore Dot by itself from its start (Bluetooth permissions asked the first
-time, the address of the scale remembered), connects to it, and once the machine is connected (Connect) sends it every weight of
-the scale on the serial line: `w 36.4` (grams), about 10 a second. The machine never answers these lines. While the scale is
-connected the app shows its weight in large digits at the top in the middle, with "sent to the machine" (or "the machine is not
-connected"); the header shows the state of the scale (searching, connecting...). Under the weight a **Tare** button tares the
-scale (during a weighed extraction a tare makes the machine go on with the flow sensors: tare before). The screen of the phone
-stays on while the scale is connected.
+The bridge (`bridge/`) alone holds the Timemore Dot: it looks for it, connects to it and sends the machine every weight of
+the scale on the serial line: `w 36.4` (grams), about 10 a second. The machine never answers these lines. The Android app
+(`app/`) never connects to the scale (decided 2026-12-28): connected to the machine through the bridge, it shows the weight of
+the bridge's scale in large digits at the top in the middle while the scale is connected (with "the machine is not connected"
+if the R4 is not there), and under it a **Tare** button that tares through the bridge (during a weighed extraction a tare makes
+the machine go on with the flow sensors: tare before). The screen of the phone stays on meanwhile. Plugged into the board by
+USB, the app shows no scale and the machine counts with its flow sensors.
 
 An AUTO extraction started while weights arrive (one less than `SCALE_TIMEOUT_MS` ago) is **stopped on the weight in the cup**
-(`volume/ScaleVolume.h`): the weight at the start is the zero (the cup can be on the scale, tared or not; the app never tares by
+(`volume/ScaleVolume.h`): the weight at the start is the zero (the cup can be on the scale, tared or not; the bridge never tares by
 itself; the tare the machine asks at the start button moves the zero to the tared weight, see "The tare from the machine" below),
 the target volume of the screen is then grams. The flow sensors keep counting beside it: the pre-infusion (in ml or Auto), the
 heater and the arc use In - Out as before.
 
 - **The stop before the target** works as above, on the weight: `weight + delay x flow into the cup >= target`, the flow being
-  the slope of the weight over the last second. The weight comes late (the filter of the scale, Bluetooth, the phone: a few
+  the slope of the weight over the last second. The weight comes late (the filter of the scale, Bluetooth, the bridge: a few
   hundred ms) and the puck drips after the stop: the delay takes both and is **learned** the same way, with its own value
   (`SCALE_STOP_DELAY_*`, first 1.0 s, saved in the EEPROM), measured `SCALE_SETTLE_MS` (5 s) after the stop.
 - **The progress arc** of a weighed extraction: the water first, then the weight from the first drops, in one circle
@@ -1132,11 +1132,11 @@ heater and the arc use In - Out as before.
   measure (nothing learned), the result stays the last good weight.
 - **The battery of the scale first:** when the scale connects, the volume field shows its battery ("80 %") for
   `SCALE_BATTERY_SHOW_MS` = 1 s, then the weight; when it disconnects, the last battery received is shown again for as long (not over an extraction nor the settings). The bridge sends the console line
-  `a <percent>` (0 to 100, never answered) before the first weight, which waits for it 1.5 s at most. Over the USB of a phone there is
-  no battery line: the weight shows at once.
+  `a <percent>` (0 to 100, never answered) before the first weight, which waits for it 1.5 s at most. Without that line the
+  weight shows at once.
 - **The screen is the display of the scale:** while weights arrive (a gap of `WEIGHT_DISPLAY_TIMEOUT_MS` = 2 s ends it) the
   volume field shows the weight of the scale as it is, to the tenth, negative too ("36.4 g", "-152.3 g"; small digits from
-  100 g, no decimal from 1000 g): at rest, during the extraction and after it. Tare the scale (button of the app) to read the
+  100 g, no decimal from 1000 g): at rest, during the extraction and after it. Tare the scale (button of the journal page) to read the
   coffee alone. If the scale goes while the result of a weighed coffee is shown, the weight of that coffee takes its place, to the tenth
   too. The target is shown while it is set: in the settings mode, and `WEIGHT_TARGET_SHOW_MS` = 2 s after a turn of
   the encoder. The countdown of the pre-infusion in ml (tag PRE), the settings and the steaming screen keep their place. The
@@ -1149,7 +1149,7 @@ heater and the arc use In - Out as before.
   profile screen as usual). The loss still matters for the extractions without the scale.
 - The warm up of the cup counts the water, never the weight. A manual extraction keeps the weight.
 - **The tare from the machine** (asked by the user 2026-12-08): the machine prints the console line `TARE`, and whoever holds the
-  scale (the ESP32 bridge `bridge/`, or the app) tares it. Two moments:
+  scale (the ESP32 bridge `bridge/`) tares it. Two moments:
   - **at the start button**, when the scale is there and does not read about 0 (`TARE_ZERO_G` 0.5 g): the tare is asked and
     **the pump starts at once, in the very pass of the push** (asked by the user 2026-12-21: the push must be felt at once;
     nothing falls into the cup for the first seconds of a coffee, so the tare runs in parallel). The line `TARE` goes out before
@@ -1174,9 +1174,6 @@ heater and the arc use In - Out as before.
   than "ml" (`VOLUME_GRAM_BASELINE`) and the volume zone goes down to y 147 for its tail.
 
   ![Extraction weighed by the scale](images/auto-running-weighed.png)
-
-Not tested on the real scale yet: the delay of the Dot through the phone, the Dot's behaviour with the app (the frames are those
-of `bridge/lib/TimemoreDot`, cross-checked byte for byte).
 
 ---
 
@@ -1931,7 +1928,7 @@ src/
                                on them; owned by MachineControl, given by reference to ExtractionController and ShotLearning
       FlowVolume             source: the flow sensors, (In - Out) - loss
       ScaleVolume            source: the cup weighed by the Bluetooth scale
-      Scale                  the weights sent by the phone app
+      Scale                  the weights sent by the bridge
       FirstDrop.h            the delay from 1 bar to the first drop, learned (pure logic)
       StopDelay              the stop before the target and the delay it learns (pure logic)
       LossCalibration        the loss corrected by a weighing of the cup, CAL or the scale (pure logic)

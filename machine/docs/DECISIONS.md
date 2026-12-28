@@ -734,6 +734,12 @@ entries: add the new one and mark the old one superseded.
   - no line for the double push of the select button: it gives nothing that the others do not.
 - **2026-12-27 (checked).** The bridge needed no change: it sends a line once, or not at all when the R4 is not there, and never keeps nor repeats it
   (`bridge/test/test_command_once.cpp`, on the functions of its `main.cpp`).
+- **2026-12-28, decided by the owner.** The Android app never connects to the scale: only the bridge holds the Timemore Dot.
+  The Dot talks to one device at a time, and the app, which looked for it as soon as it opened, could take it from the bridge; the
+  Bluetooth decoding existed twice, and that of the app had no test. `ScaleLink`, `TimemoreProtocol` and the Bluetooth and
+  location permissions of the app are removed. Through the bridge the app shows the weight and tares as before; by the USB to
+  the R4 no weight reaches the machine, which counts with its flow sensors. The line `w` stays: the bridge sends it. The firmware
+  comments that still name the phone app are left as they are, to make no new version to flash for a comment.
 
 ## 8. Boiler regulation
 

@@ -155,7 +155,7 @@ streams on an encrypted link: bonding, no PIN), subscribes to `FFF1`, then sends
 It never tares by itself.
 
 The overload byte (byte 8 of the weight report, `Reading::flags`) is 1 when the positive or negative limit of the scale is
-exceeded (official protocol); the library drops such a sample, as the phone app does.
+exceeded (official protocol); the library drops such a sample.
 
 If the scale reports that its unit is no longer the gram, the library drops the samples and writes "gram" again (every second until
 the scale confirms). This has not been tried on a real Dot yet. The "standard mode" command (type `08`) is not in the official
@@ -180,8 +180,8 @@ bonding (nothing in its code: on Android the pairing may happen by itself when t
 
 ## Troubleshooting
 
-- **Nothing is found**: the scale must be on and not connected to a phone (a Dot talks to one device at a time). Close the app on
-  the phone. If it advertises without a name, give its address to `begin("aa:bb:cc:dd:ee:ff")`.
+- **Nothing is found**: the scale must be on and not connected to a phone (a Dot talks to one device at a time). Close the official
+  Timemore app on the phone. If it advertises without a name, give its address to `begin("aa:bb:cc:dd:ee:ff")`.
 - **"Securing the link failed"**: the ESP32 may keep pairing keys that the scale no longer knows (after a factory reset of the
   scale). Send `f` in the monitor (or call `forgetBonds()`), then switch the scale off and on.
 - **It connects but no weight comes**: the link is probably not encrypted. Look at the log; tell me what it says.

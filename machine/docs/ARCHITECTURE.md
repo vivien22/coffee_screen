@@ -118,7 +118,7 @@ two sides at once. It decides nothing about the pump, the valve, the heater or t
                      └──(ConsoleHost)──> CoffeeMachine ─────┘  (and the draft of the interface)
                                               └──(a gesture, line g)──> UserInterface, as one of the hand
 
-   MachineControl ──(MachineEvents)──> ConsoleEvents ──> the USB: the bridge or the phone app (tare, samples, journal changed)
+   MachineControl ──(MachineEvents)──> ConsoleEvents ──> the USB: the bridge (tare, samples, journal changed)
 ```
 
 **The snapshot** (`model/MachineSnapshot.h`). Plain values of what is shown and of what the gestures and the console are judged

@@ -151,14 +151,14 @@ const PANELS = [
     ["lw", "log", "boucle figée"], ["dot", "log", "connexions"], ["ntp", "jr", "date de la copie"], ["wifi", "log", "réseau"], ["usb", "log", "connexions"], ["pc", "ota", "firmware du pont"], ["pc", "web", "/update, /app"]] },
 
 { id: "clients", title: "L’app Android et la page du journal",
-  text: "La même page sert à l’app, au navigateur par le pont, et au PC en USB. L’app lit la machine en USB ou par le pont, jamais les deux.",
+  text: "La même page sert à l’app, au navigateur par le pont, et au PC en USB. L’app lit la machine en USB ou par le pont, jamais les deux. Seul le pont tient la balance : en USB, la machine compte avec ses débitmètres.",
   nodes: { page: ["br", "journal_viewer.html", "dans l’app"], main: ["br", "MainActivity", "AndroidSerial"], ml: ["br", "MachineLink", "USB"], bl: ["br", "BridgeLink", "HTTP"], hw: ["br", "HomeWifi", "réseau du pont"],
-    sl: ["br", "ScaleLink", "Bluetooth"], tp: ["br", "TimemoreProtocol", "trames"], au: ["br", "AppUpdate", "APK du pont"], bp: ["br", "BridgePage", "page /status"], sp: ["mat", "SharedPreferences", "journal, balance, adresse"], ins: ["mat", "Installateur Android", ""],
+    au: ["br", "AppUpdate", "APK du pont"], bp: ["br", "BridgePage", "page /status"], sp: ["mat", "SharedPreferences", "journal, adresse"], ins: ["mat", "Installateur Android", ""],
     r4: ["mat", "Nano R4", "console USB"], pont: ["br+ref", "Pont ESP32", "bridge"], sca: ["mat", "Balance", "Timemore Dot"], nav: ["br", "journal_viewer.html", "navigateur, par le pont"], pc: ["br", "journal_viewer.html", "PC, Web Serial"] },
-  groups: [["br", "app/", ["page", "main", "ml", "bl", "hw", "sl", "tp", "au", "bp"]]],
-  links: [["page", "main", "read, set, heat, tare"], ["main", "page", "journal, réglages, poids"], ["main", "ml", "j, h, s, poids"], ["ml", "main", "réponses, TARE"], ["ml", "r4", "USB direct", "<>"],
-    ["main", "bl", "j, h, s, tare", "<>"], ["bl", "pont", "/command /state /tare /app.apk", "<>"], ["hw", "bl", "réseau Wi-Fi"], ["main", "hw", "démarre, lie"], ["main", "sl", "tare, arrêt"], ["sl", "main", "poids, état"], ["sl", "tp", "trames", "<>"], ["sl", "sca", "Bluetooth direct", "<>"],
-    ["main", "au", "mettre à jour"], ["bl", "au", "APK"], ["au", "ins", "APK vérifié"], ["main", "bp", "ouvre"], ["bp", "pont", "/status", "<>"], ["main", "sp", "dernier journal", "<>"], ["sl", "sp", "balance connue", "<>"], ["bl", "sp", "adresse", "<>"],
+  groups: [["br", "app/", ["page", "main", "ml", "bl", "hw", "au", "bp"]]],
+  links: [["page", "main", "read, set, heat, tare"], ["main", "page", "journal, réglages, poids"], ["main", "ml", "j, h, s"], ["ml", "main", "réponses"], ["ml", "r4", "USB direct", "<>"],
+    ["main", "bl", "j, h, s, tare", "<>"], ["bl", "pont", "/command /state /tare /app.apk", "<>"], ["hw", "bl", "réseau Wi-Fi"], ["main", "hw", "démarre, lie"],
+    ["main", "au", "mettre à jour"], ["bl", "au", "APK"], ["au", "ins", "APK vérifié"], ["main", "bp", "ouvre"], ["bp", "pont", "/status", "<>"], ["main", "sp", "dernier journal", "<>"], ["bl", "sp", "adresse", "<>"],
     ["nav", "pont", "HTTP", "<>"], ["pc", "r4", "USB direct", "<>"], ["pont", "r4", "USB", "<>"], ["pont", "sca", "Bluetooth", "<>"]] },
 ];
 
