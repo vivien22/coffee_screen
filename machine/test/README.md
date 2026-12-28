@@ -25,6 +25,14 @@ do not are written there. `test_machine_samples.cpp` follows the samples of an e
 start button to the end of its circle (`test_machine_arc_bare.cpp`: the same without the pressure transducer). `test_machine_gestures.cpp` makes the gestures of the console line `g` in every state,
 `test_machine_clean.cpp` runs the cleaning program, `test_machine_flush.cpp` follows the water of a flush on the screen, `test_machine_reset.cpp` holds the select button until the profile has its defaults. They start with `test/stubs/MachineRig.h`: the machine, a screen that logs what is drawn, the helpers.
 
+`test_profile_json.cpp` reads the JSON profiles as the ESP32 will (`tools/profile_json`, not used by the Nano R4): each file of
+`docs/profiles` gives the profile of `Profiles.h`, both sides of the limits, the slots, and texts made to break it. `run.sh` builds it with the
+address and undefined behaviour sanitizers when the compiler has them (the CI); MinGW has only the second, so each text also ends at a memory page
+that cannot be read. Then `profile_json_compare.py` (needs `python3`) gives some 28000 profiles to this reader and to
+`tools/profile_to_header.py`, those of `web/test_profile_editor.js` included (needs `node`): both must take the same ones and make the same
+profile of them. `GAGGIMATE=<a clone of the GaggiMate repository> ./test/run.sh test_profile_json` adds the profiles of a GaggiMate. A new
+rule of the converter goes into `ProfileReader.cpp` too: this comparison fails until it does.
+
 ## How a test reaches the firmware
 
 No test redefines the keywords `private` or `protected` (`run.sh` refuses it): what a test may touch is explicit, small and named.

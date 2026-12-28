@@ -1417,6 +1417,11 @@ entries: add the new one and mark the old one superseded.
 - **On the ESP32 the profiles are JSON files kept on the machine** (decided by the user 2026-12-24): it reads them directly to describe
   its profiles, and the editor of the journal page (the tab Profiles) changes them there. On the R4 they stay compiled in (`Profiles.h`),
   and the editor only makes the file. What it asks of the port is in `ARCHITECTURE.md`, section 7.
+- **2026-12-28, decided by the owner, for the ESP32.** The slot of a removed profile may be given to another one (never before): its values are
+  blanked first, and each line of the journal keeps the name of its profile. `PROFILE_SLOTS` stays 9 until the owner finds one is missing.
+  A GaggiMate file that lacks something is completed on the page, with the agreement of the user; the machine stays strict.
+- **2026-12-28, decided by the owner, for the ESP32.** The heater goes off when the probe has not been read for 1 s (the screen shares its bus), and
+  comes back with the readings.
 
 ## 14. Tried and dropped
 
