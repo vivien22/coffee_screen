@@ -64,6 +64,11 @@ if [ $PYTHON = yes ]; then
 else
   echo "skip profiles: no python3, Profiles.h is not compared with docs/profiles"
 fi
+# The backup of the settings, through the USB port of the ESP32
+if [ $# -gt 0 ]; then :
+elif [ $PYTHON = yes ]; then echo "flash_backup: $(python3 test/flash_backup_test.py)"   # (set -e: a failure stops here, its error shown)
+else echo "skip flash_backup: no python3"
+fi
 # The two queues, filled by the loop below: the arguments of each job, ended by a NUL (no path nor option is read as shell code)
 : >"$B/objects.queue"
 : >"$B/tests.queue"

@@ -1,28 +1,46 @@
 #!/usr/bin/env python3
-"""Carries the settings and what the machine learned over a change of the layout of the data flash (storage/FlashMap.h), through the
-console of the machine as the bridge gives it (POST /command?c=...): the firmware has no migration.
+"""Carries the settings and what the machine learned over a change of the layout of the data flash (storage/FlashMap.h), or from the R4 to the
+ESP32, through the console of the machine: the firmware has no migration. The R4 is asked through the bridge (POST /command?c=...), the
+ESP32 through its USB port (--port).
 
     python tools/mapping/flash_backup.py save <folder>      BEFORE flashing: the answers of the machine, as text files (a folder
                                                             that already holds a backup is refused)
     (flash the new firmware: its zones take their defaults)
     python tools/mapping/flash_backup.py restore <folder>   AFTER: every value is set again, then read back and compared
 
+From the R4 to the ESP32: save <folder> with the bridge, then restore <folder> --port COM<n> with the ESP32 plugged in the computer (the
+name of its port: python -m serial.tools.list_ports). --port also goes with save.
+
 What is carried: every line SET of "s" and of "s @<slot>" for each profile (the settings, the stop delays, the losses, the first drop)
 and the pressure of the OPV shown by "b". What is only kept as text: the journal (j), the log of the restarts (p), the version (v).
 The settings of the water tank (tankfull, tankempty, waterlook) are listed, so carried, only when their sensor is detected: keep it
 plugged for both steps.
-Not carried: the profile chosen on the machine (turn the encoder), the zero of the pressure when it is not the nominal one (c zero),
-and the values a profile does not list (it does not use them). The values are those the console prints (two decimals for the delays).
-The machine must be at rest. Standard library only. The bridge: the environment variable BRIDGE (default coffee-screen.local).
+Not carried: the profile chosen on the machine (turn the encoder), the zero of the pressure when it is not the nominal one (c zero;
+to be taken on the ESP32 in any case, its converter is another one), and the values a profile does not list (it does not use them). The values are those the console prints (two decimals for the delays).
+The machine must be at rest. The bridge: the environment variable BRIDGE (default coffee-screen.local). Standard library only, and
+pyserial for --port (pip install pyserial, or the python of PlatformIO, which has it). Tests: test/flash_backup_test.py.
 """
 import os
 import re
 import sys
+import time
 import urllib.parse
 import urllib.request
 
+try:
+    import serial   # pyserial, for --port only
+except ImportError:
+    serial = None
+
 BRIDGE = os.environ.get("BRIDGE", "coffee-screen.local")
 UNFINISHED = "nothing was saved, or the restore is not finished nor verified. Run it again"
+
+
+ANSWER_TIMEOUT_S = 30    # as the request to the bridge
+QUIET_S = 0.4            # an answer without the line END is over when nothing came for this long (FREE_ANSWER_QUIET_MS of the bridge)
+FIRST_ANSWER_S = 2       # the ESP32 may miss the first command: it only sees that a computer reads once it has taken something
+
+usb = None               # the port of --port, open; None: through the bridge
 
 
 def whole(name, text):
@@ -34,8 +52,64 @@ def whole(name, text):
     return True
 
 
+def open_usb(port):
+    """Opens the port of the ESP32 without restarting it: on its USB, RTS resets the chip and DTR chooses the bootloader"""
+    global usb
+    if serial is None:
+        sys.exit("--port needs pyserial: pip install pyserial")
+    usb = serial.Serial()
+    usb.port, usb.baudrate, usb.timeout, usb.write_timeout = port, 115200, 0.05, 5
+    usb.dtr = usb.rts = False
+    try:
+        usb.open()
+        usb.write(b"\n")   # ends what another program may have left without its newline
+        for _ in range(3):
+            if usb_answer("v", FIRST_ANSWER_S) is not None:
+                return
+    except OSError as error:   # (those of pyserial too)
+        sys.exit("%s cannot be used (%s): is it the port of the machine, and closed in the other tools?" % (port, error))
+    sys.exit("No answer from %s: is it the machine on this port?" % port)
+
+
+def usb_answer(text, timeout):
+    """The answer to one line, None when it is not whole after `timeout` seconds. A list (s, j) ends with its line END, or is an error."""
+    a_list = re.match(r"(s|s @\d+|j)$", text) is not None
+    usb.reset_input_buffer()
+    usb.write((text + "\n").encode("ascii"))
+    received = b""
+    start = last = time.monotonic()
+    while time.monotonic() - start < timeout:
+        more = usb.read(4096)
+        if more:
+            received += more
+            last = time.monotonic()
+        answer = received.decode("utf-8", "replace").replace("\r", "")
+        if not answer.strip() or not answer.endswith("\n"):
+            continue
+        if a_list and not answer.startswith("ERR"):
+            if answer.endswith("\nEND\n"):
+                return answer
+        elif time.monotonic() - last >= QUIET_S:
+            return answer
+    return None
+
+
 def command(text):
-    """The whole answer of the machine. The bridge also gives a cut one, with the status 206: it is refused like no answer."""
+    """The whole answer of the machine, or the end of the program"""
+    if usb is None:
+        return bridge_command(text)
+    problem = "nothing, or cut"
+    try:
+        answer = usb_answer(text, ANSWER_TIMEOUT_S)
+        if answer is not None:
+            return answer
+    except OSError as error:
+        problem = error
+    sys.exit("STOPPED, no whole answer to '%s' (%s): %s" % (text, problem, UNFINISHED))
+
+
+def bridge_command(text):
+    """The same through the bridge. It also gives a cut answer, with the status 206: it is refused like no answer."""
     url = "http://%s/command?c=%s" % (BRIDGE, urllib.parse.quote(text))
     request = urllib.request.Request(url, data=b"", headers={"X-Coffee": "1"}, method="POST")
     try:
@@ -135,7 +209,17 @@ def restore(folder):
     sys.exit(1 if different or cut else 0)
 
 
-if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] not in ("save", "restore"):
+def main(arguments):
+    port = None
+    if len(arguments) == 4 and arguments[2] == "--port":
+        port = arguments.pop()
+        arguments.pop()
+    if len(arguments) != 2 or arguments[0] not in ("save", "restore"):
         sys.exit(__doc__)
-    (save if sys.argv[1] == "save" else restore)(sys.argv[2])
+    if port:
+        open_usb(port)
+    (save if arguments[0] == "save" else restore)(arguments[1])
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

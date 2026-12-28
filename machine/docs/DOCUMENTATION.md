@@ -892,6 +892,10 @@ every profile, the pressure of the OPV, and the journal as text), `python tools/
 value again, reads them back and says what differs. An answer cut on the way stops both, with an error. Not carried: the profile chosen (turn the encoder) and a zero of the pressure
 other than the nominal one (`c zero` again). `s opv <bar>` sets the pressure of the OPV that `b` shows (it is not in the list of `s`).
 
+**From the R4 to the ESP32** (not tried on a board yet): `save <folder>` as above, through the bridge, then `restore <folder> --port COM<n>` with the ESP32
+plugged in the computer by its USB. It needs pyserial (the python of PlatformIO has it). Take the zero of the pressure there (`c zero`): its converter
+is another one. The journal of the R4 stays as text in the folder.
+
 **A change of the layout of the ENTRIES** (2026-12-23: 49 entries of 20 bytes, the cup in tenths, in place of 50 of 19 bytes): the firmware
 would misread the old ones, and its next extraction would write in the middle of them. The data flash is read, saved, converted on the PC
 and written back BEFORE the new firmware runs. The console of the machine gives no raw access, so a small sketch takes the place of the
