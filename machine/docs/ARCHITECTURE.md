@@ -452,7 +452,7 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 | Task | What runs in it | What changes |
 |---|---|---|
 | control | `control/`, `pump/`, `boiler/`, `volume/`, `storage/`: the regulations and every write of what the machine keeps | the code is unchanged but for the steps below; the requests come in by a queue, copies go out: the snapshot with the samples of its curves, the settings in force and the learned values (the console reads both by reference) |
-| interface | `ui/`, `display/`: the gestures and the screen | the code is unchanged but for the buttons and the steam switch, which `ui/UserInput` reads itself: on the expander they come from whoever owns the I2C bus; reads the copy |
+| interface | `ui/`, `display/`: the gestures and the screen | the code is unchanged but for the buttons and the steam switch, which `ui/UserInput` reads itself: on the expander they come from the control, which owns the I2C bus and acts on the start button itself (below); reads the copy |
 | link | `link/`, a new layer owned by `app/`: the scale, the Wi-Fi, the web server, the updates of the app and of the firmware | replaces the bridge |
 
 - **`link/`** may include `config model platform storage console`, never `control` or `ui` (a new line of `tools/check_layers.sh`). The scale
@@ -524,7 +524,7 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 3. The ON/OFF contact (after OPEN 1 and 2).
 4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5).
    Then the profiles read from their JSON files, with the checks of the converter in the firmware, and the tab Profiles that writes them.
-5. The interface in its own task, last, once the transactions of the shared SPI bus are short.
+5. The interface in its own task, last, once the transactions of the shared SPI bus are short: "The control and the display, two tasks" below.
 
 **An alternative for the order: the machine alone first, the present bridge kept.** PROPOSED BY THE REVIEW of 2026-12-27, **not decided** (part of
 **OPEN 6**). The steps above are unchanged; it says when step 4 begins, and what is in service until then.
@@ -552,6 +552,20 @@ new image in it, then send only the bands that changed. No flicker to avoid any 
   carries the safeties. So the control NEVER waits for the bus: if the screen holds it, the probe is read in a next pass.
 - *No reading for 1 s: the heater goes off* (**decided by the owner 2026-12-28**), and comes back with the readings. It is not a fault of the probe, which
   lasts until a reboot. At full power the boiler gains about 1.1 °C per second, and `HEATER_OVERHEAT_C` sees nothing with an old temperature.
-- *How the screen leaves the bus* is **still studied with the owner.** Proposed: bands of about 10 lines (1 ms by calculation), and the screen
-  that lets the probe pass between two bands when the control asks for it.
+- *How the screen leaves the bus:* rule 3 just below.
 - *Until then:* `ScreenController` is not cut up. If the fades of the rows change before the port, they are the one part worth a class of its own.
+
+**The control and the display, two tasks.** **DECIDED BY THE OWNER 2026-12-28.** The control measures, decides and drives; the display (the interface)
+draws and takes the gestures. A long drawing no longer delays the control. The seams exist already: the snapshot one way, the requests the other.
+Everything runs in one loop first (steps 1 to 4), so that a fault of the port is not mixed with one of the tasks. Three rules keep it simple:
+
+1. *Nothing is shared, all is copied.* The control publishes a copy of its state, the samples of its curves included; the display never reads a
+   variable of the control.
+2. *The requests go through one queue*, in their order; the control decides, as today.
+3. *One lock, for the SPI bus.* The display takes it for one band (about 10 lines, 1 ms by calculation) and gives it back. The control tries to take it
+   WITHOUT waiting: taken, the probe is read in a next pass. At worst it waits for the end of an image (some 25 to 50 ms, to measure), for a
+   reading every 250 ms and a heater that goes off after 1 s.
+
+*The start button is read by the control*, not by the display: a display that hangs must not keep the pump running, so its push STOPS whatever happens.
+**To design at step 5:** a push that STARTS while a setting is being edited. Today the interface validates the draft before the push
+(`UserInterface`, `validateDraft()`), so that the coffee starts with it, and at once (invariant 5); the order of the two must stay the same.

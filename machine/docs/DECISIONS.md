@@ -1422,6 +1422,9 @@ entries: add the new one and mark the old one superseded.
   A GaggiMate file that lacks something is completed on the page, with the agreement of the user; the machine stays strict.
 - **2026-12-28, decided by the owner, for the ESP32.** The heater goes off when the probe has not been read for 1 s (the screen shares its bus), and
   comes back with the readings.
+- **2026-12-28, decided by the owner, for the ESP32.** The control and the display are two tasks: copies and one queue between them, one lock for
+  the SPI bus, for which the control never waits. The start button is read by the control. One loop first, the tasks last
+  (`ARCHITECTURE.md`, section 7).
 
 ## 14. Tried and dropped
 
