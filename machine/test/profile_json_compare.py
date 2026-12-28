@@ -226,11 +226,28 @@ def make_cases(folder):
     add("spaces", b"\r\n\t " + good.encode() + b" \r\n\t")
     add("another space", b"\x0c" + good.encode())
 
-    # the characters: those that leave something, a few of the others beside them
-    kept = [chr(code) for code in range(0x80, 0x110000)
-            if not 0xD800 <= code < 0xE000 and unicodedata.normalize("NFKD", chr(code)).encode("ascii", "ignore")]
+    # the characters: those that leave something, a few of the others beside them. New ones come with each version of Unicode: only those that
+    # both this Python and the table of the reader know are compared, so that a newer Python does not fail for a character of its own
+    with open(os.path.join(HERE, "../tools/profile_json/AsciiFoldTable.h"), encoding="ascii") as handle:
+        table = handle.read()
+    version = [int(part) for part in re.search(r"Unicode ([0-9.]+)\)", table).group(1).split(".")]
+    newer = [int(part) for part in unicodedata.unidata_version.split(".")] > version
+    ones, several = table.split("ASCII_FOLD_SEVERAL[]")
+    in_table = {int(value, 16) >> 8 for value in re.findall(r"0x([0-9A-F]+)", ones)} | {int(value, 16) for value in re.findall(r"0x([0-9A-F]+)", several)}
+
+    def leaves(code):
+        return bool(unicodedata.normalize("NFKD", chr(code)).encode("ascii", "ignore"))
+
+    def compared(code):
+        if 0xD800 <= code < 0xE000 or unicodedata.category(chr(code)) == "Cn":
+            return False
+        return not newer or code in in_table or not leaves(code)
+
+    kept = [code for code in range(0x80, 0x110000) if compared(code) and leaves(code)]
+    if len(kept) < 2000:
+        raise SystemExit(f"FAIL: only {len(kept)} characters to compare, the table was not read")
     for first in range(0, len(kept), 10):
-        text = "".join(character + chr(ord(character) + 1 if not 0xD800 <= ord(character) + 1 < 0xE000 else 0xE000) for character in kept[first:first + 10])
+        text = "".join(chr(code) + chr(code + 1 if compared(code + 1) else 0xE000) for code in kept[first:first + 10])
         add(f"the characters from U+{ord(text[0]):04X}", json.loads(good) | {"label": text, "shortName": "a"})
     return known
 
