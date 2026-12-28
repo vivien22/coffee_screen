@@ -1,0 +1,396 @@
+"""tools/esp32_deploy.py against a false board on this PC: its web server (with the real curl), then its USB port and a false esptool. What the real board,
+its Wi-Fi and its USB do is not proven. Run by test/run.sh; alone: python test/esp32_deploy_test.py"""
+import contextlib
+import hashlib
+import http.server
+import io
+import json
+import os
+import re
+import struct
+import sys
+import tempfile
+import threading
+import types
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+import esp32_deploy as tool
+
+OLD, NEW = "aaaaaaa 2026-12-01 10:00", "bbbbbbb 2026-12-29 10:00"
+PASSWORD = "se'cr\\et"
+MARK = b"COFFEE_BOARD=xiao_s3\0"
+
+
+def image_of(version, mark=MARK):
+    return b"\xe9" + b"." * 5000 + mark + b"COFFEE_VERSION=" + version.encode() + b"\0" + b"." * 5000
+
+
+class Board:
+    """The web server of the machine (link/WebXiao.cpp): Digest with a number good for one request, and the rules of /update"""
+
+    def __init__(self, version=OLD):
+        self.version, self.password = version, PASSWORD
+        self.usb = "none, the machine is this board"
+        self.in_use = False            # 409
+        self.never_rests = False       # the image is kept, the restart does not come
+        self.refuses_image = False     # the old one starts again
+        self.dies = False              # nothing after the update
+        self.cut = None                # "before" or "after" the image is kept: no answer
+        self.waiting = None
+        self.silent = 0                # /state without an answer, as many times
+        self.received, self.nonces, self.asked = [], set(), 0
+
+    def state(self):
+        if self.silent:
+            self.silent -= 1
+            return None
+        answer = {"r4": True, "usb": self.usb, "updating": self.waiting is not None, "bridgeVersion": self.version, "r4Version": self.version}
+        if "this board" in self.usb:
+            answer["machineOff"] = False
+        if self.waiting and not self.never_rests:   # it restarts after this answer
+            if not self.refuses_image:
+                self.version = self.waiting
+            self.waiting, self.silent = None, 99999 if self.dies else 2
+        return json.dumps(answer, separators=(",", ":"))   # (as the board: check.sh reads it with sed)
+
+    def proven(self, header, method, path):
+        part = dict((name, quoted or plain) for name, quoted, plain in re.findall(r'(\w+)=(?:"([^"]*)"|([^\s,]+))', header or ""))
+        if not (header or "").startswith("Digest") or part.get("nonce") not in self.nonces:
+            return False
+        self.nonces.clear()
+
+        def md5(text):
+            return hashlib.md5(text.encode()).hexdigest()
+        return part["response"] == md5(":".join([md5("admin:coffee:" + self.password), part["nonce"], part["nc"], part["cnonce"], part["qop"],
+                                                 md5(method + ":" + path)]))
+
+    def update(self, body):
+        """(status, text), None: the connection is cut"""
+        image = body.split(b"\r\n\r\n", 1)[1].rsplit(b"\r\n--", 1)[0]
+        self.received.append(image)
+        if self.cut == "before":
+            return None
+        if self.in_use:
+            return 409, "Refused: the machine is in use, send it again when it is at rest.\n"
+        if MARK not in image:
+            return 400, "Refused: not the firmware of this machine.\n"
+        self.waiting = re.search(rb"COFFEE_VERSION=([^\0]+)\0", image).group(1).decode()
+        return None if self.cut == "after" else (202, "STARTED: %s is received\n" % self.waiting)
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    board = None
+
+    def log_message(self, *_):
+        pass
+
+    def say(self, status, text, headers=()):
+        self.send_response(status)
+        for name, value in headers:
+            self.send_header(name, value)
+        self.send_header("Content-Length", str(len(text)))
+        self.end_headers()
+        self.wfile.write(text.encode())
+
+    def do_GET(self):
+        text = self.board.state()
+        if text is None:
+            self.close_connection = True
+        else:
+            self.say(200, text)
+
+    def do_POST(self):
+        board = self.board
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if not board.proven(self.headers.get("Authorization"), "POST", self.path):
+            board.asked += 1
+            nonce = "%032x" % board.asked
+            board.nonces = {nonce}
+            self.say(401, "", [("WWW-Authenticate", 'Digest realm="coffee", qop="auth", nonce="%s", opaque="00"' % nonce)])
+            return
+        answer = board.update(body)
+        if answer is None:
+            self.close_connection = True
+        else:
+            self.say(*answer)
+
+
+def run(*arguments):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = tool.main(list(arguments))
+    text = out.getvalue()
+    assert text.count("\n") >= 1 and text.split()[0] == {0: "ok", 1: "FAIL", 2: "WAIT"}[code], (code, text)
+    assert PASSWORD not in text
+    return code, text
+
+
+def write(folder, name, data):
+    path = os.path.join(folder, name)
+    with open(path, "wb") as file:
+        file.write(data)
+    return path
+
+
+# ---------------------------------------------------------------- By the Wi-Fi
+
+def test_wifi(folder):
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    host = "127.0.0.1:%d" % server.server_port
+    commands = []
+    really = tool.subprocess.run
+
+    def watched(command, **options):
+        commands.append(command)
+        return really(command, **options)
+    tool.subprocess = types.SimpleNamespace(run=watched, PIPE=-1, STDOUT=-2, DEVNULL=-3)
+    tool.POLL_S, tool.UPDATE_S = 0.02, 1
+
+    def update(*more, version=OLD, **settings):
+        Handler.board = board = Board(version)
+        for name, value in settings.items():
+            assert hasattr(board, name)
+            setattr(board, name, value)
+        return (board,) + run("wifi", host, *more)
+
+    board, code, text = update()
+    assert code == 0 and "updated (%s -> %s)" % (OLD, NEW) in text and board.version == NEW, text
+    assert board.received[-1] == image_of(NEW)
+    assert commands and not any(PASSWORD in word for command in commands for word in command), "the password is in the arguments"
+
+    # the same version: nothing is sent, unless forced
+    board, code, text = update(version=NEW)
+    assert code == 0 and "already runs" in text and not board.received
+    board, code, text = update("force", version=NEW)
+    assert code == 0 and board.received and "does not prove" in text
+
+    # not the machine, or a board that does not say what it is: nothing is sent, even forced
+    for settings in ({"usb": "connected"}, {"usb": "0000:0000 connected"}, {"silent": 99}):
+        for more in ((), ("force",)):
+            board, code, text = update(*more, **settings)
+            assert code == 1 and "nothing was sent" in text and not board.received, (settings, text)
+    board, code, text = update(silent=2)
+    assert code == 0, "one answer lost is not a board that is away"
+
+    board, code, text = update(password="another")
+    assert code == 1 and "password is refused" in text and not board.received
+
+    # in use: before, or once the image is received; and one already waits
+    board, code, text = update(in_use=True)
+    assert code == 2 and "in use" in text and board.version == OLD
+    board, code, text = update(never_rests=True)
+    assert code == 2 and "is received" in text and board.version == OLD
+    board, code, text = update(waiting=OLD, never_rests=True)
+    assert code == 2 and not board.received
+
+    # cut, without the image or with it
+    board, code, text = update(cut="before")
+    assert code == 1 and "cut" in text and board.version == OLD
+    board, code, text = update(cut="after")
+    assert code == 0 and board.version == NEW
+
+    # it restarts with the old one, or not at all
+    board, code, text = update(refuses_image=True)
+    assert code == 1 and "runs '%s', not '%s'" % (OLD, NEW) in text
+    board, code, text = update(dies=True)
+    assert code == 1 and "has not answered since" in text
+
+    # what was built is not the machine
+    write(folder, "firmware.bin", image_of(NEW, b"bridgeVersion"))
+    board, code, text = update()
+    assert code == 1 and not board.received
+    write(folder, "firmware.bin", image_of(NEW))
+    server.shutdown()
+
+
+# ---------------------------------------------------------------- By the USB
+
+def table(*rows):
+    data = b"".join(struct.pack("<HBBII16sI", 0x50AA, kind, subtype, offset, size, name.encode(), 0) for name, kind, subtype, offset, size in rows)
+    return data + b"\xeb\xeb" + b"\xff" * (0xC00 - len(data) - 2)
+
+
+def rows_of_csv():
+    """partitions_xiao_s3.csv, the real one: what is checked is this map"""
+    kinds = {"nvs": 2, "ota": 0, "ota_0": 0x10, "ota_1": 0x11, "spiffs": 0x82, "coredump": 3}
+    with open(os.path.join(tool.MACHINE, "partitions_xiao_s3.csv"), encoding="utf-8") as file:
+        cells = [[cell.strip() for cell in line.split(",")] for line in file if line.strip() and line[0] != "#"]
+    return [(name, 1 if kind == "data" else 0, kinds[subtype], int(offset, 16), int(size, 16)) for name, kind, subtype, offset, size in cells]
+
+
+OURS = rows_of_csv()
+BRIDGE = [row for row in OURS if row[0] != "machine" and row[0] != "spiffs"] + [("spiffs", 1, 0x82, 0xC90000, 0x360000)]
+
+
+class Flash:
+    """A board on a USB port: its flash, that a false esptool reads and writes by whole sectors, and its console"""
+
+    def __init__(self, rows=(), app=b""):
+        self.memory = bytearray(b"\xff" * 0x1000000)
+        if rows:
+            self.memory[0x8000:0x8C00] = table(*rows)
+            for name, kind, _, offset, size in rows:
+                if kind == 1:
+                    self.memory[offset:offset + size] = (name.encode() * size)[:size]
+        self.memory[0x10000:0x10000 + len(app)] = app
+        self.writes, self.starts, self.running, self.fails, self.mute = 0, 0, False, None, False
+
+    def esptool(self, command, **_):
+        assert command[:len(tool.ESPTOOL)] == tool.ESPTOOL and command[command.index("--chip") + 1] == "esp32s3"
+        self.running = False
+        for name in ("read_flash", "write_flash"):
+            if self.fails == name and name in command:
+                return types.SimpleNamespace(returncode=2, stdout=b"Connecting...\nA fatal error occurred: could not open\n")
+        assert not any("erase" in word for word in command)
+        if "read_flash" in command:
+            address, size, path = command[command.index("read_flash") + 1:]
+            with open(path, "wb") as file:
+                file.write(self.memory[int(address, 16):int(address, 16) + int(size, 16)])
+        else:
+            self.writes += 1
+            pieces = command[command.index("16MB") + 1:]
+            for address, path in zip(pieces[::2], pieces[1::2]):
+                with open(path, "rb") as file:
+                    data = file.read()
+                address = int(address, 16)
+                end = (address + len(data) + 0xFFF) // 0x1000 * 0x1000
+                self.memory[address:end] = data + b"\xff" * (end - address - len(data))
+        return types.SimpleNamespace(returncode=0, stdout=b"")
+
+
+class Port:
+    boards = {}      # by port
+
+    def __init__(self):
+        self.dtr = self._rts = True
+        self.waiting, self.opened = b"", False
+
+    @property
+    def rts(self):
+        return self._rts
+
+    @rts.setter
+    def rts(self, value):
+        if self.opened and self._rts and not value:   # the pulse that starts the program
+            board = self.boards[self.port]
+            board.running, board.starts = True, board.starts + 1
+        self._rts = value
+
+    def open(self):
+        assert not self.dtr and not self._rts
+        self.opened = True
+
+    def close(self):
+        self.opened = False
+
+    def reset_input_buffer(self):
+        self.waiting = b""
+
+    def write(self, data):
+        board = self.boards[self.port]
+        if data == b"v\n" and board.running and not board.mute:
+            runs = re.search(rb"COFFEE_VERSION=([^\0]+)\0", bytes(board.memory[0x10000:0x20000]))
+            self.waiting = b"VERSION " + runs.group(1) + b"\r\nUPTIME 1\r\n"
+
+    def read(self, _):
+        piece, self.waiting = self.waiting, b""
+        return piece
+
+
+def test_usb(folder):
+    sys.path.insert(0, os.path.join(tool.MACHINE, "tools", "mapping"))
+    import flash_backup
+    flash_backup.QUIET_S, flash_backup.FIRST_ANSWER_S = 0.01, 0.05
+    tool.USB_START_S = 1
+    tool.time = types.SimpleNamespace(monotonic=tool.time.monotonic, sleep=lambda _: None)
+    write(folder, "partitions.bin", table(*OURS))
+    write(folder, "bootloader.bin", b"\xe9boot" * 3000)
+    tool.BOOT_APP0 = write(folder, "boot_app0.bin", b"\x01" * 0x2000)
+
+    def flash(boards, *arguments, others=()):
+        Port.boards = boards
+        ports = [types.SimpleNamespace(device=name, vid=0x303A, serial_number="chip " + name, description="USB") for name in boards]
+        ports += [types.SimpleNamespace(device=name, vid=0x2341, serial_number="R4", description="Nano R4") for name in others]
+        tool.serial = types.SimpleNamespace(Serial=Port, tools=types.SimpleNamespace(list_ports=types.SimpleNamespace(comports=lambda: ports)))
+        tool.subprocess = types.SimpleNamespace(run=lambda command, **_: boards[command[command.index("--port") + 1]].esptool(command),
+                                                PIPE=-1, STDOUT=-2)
+        return run("usb", *arguments)
+
+    def kept(board, before, rows):
+        for name, kind, subtype, offset, size in rows:
+            if kind == 1 and subtype not in (0, 3) and board.memory[offset:offset + size] != before[offset:offset + size]:
+                return False
+        return True
+
+    # a new board, then the machine updated: its data are the same bytes
+    board = Flash()
+    code, text = flash({"COM7": board}, others=["COM3"])
+    assert code == 0 and "it runs " + NEW in text and "no data" in text and board.starts == 1, text
+    board = Flash(OURS, image_of(OLD))
+    before = bytes(board.memory)
+    code, text = flash({"COM7": board})
+    assert code == 0 and "not touched" in text and "machine 0xc90000-0xca0000" in text and kept(board, before, OURS), text
+    assert board.memory[0x10000:0x10000 + len(image_of(NEW))] == image_of(NEW) and board.memory[0xE000:0x10000] == b"\x01" * 0x2000
+
+    def refused(words, boards, *arguments, **options):
+        code, text = flash(boards, *arguments, **options)
+        assert code == 1 and words in text, text
+        assert not any(board.writes for board in boards.values()), "something was written"
+
+    # which board: several, none, not an ESP32, the bridge, another program
+    refused("several ESP32", {"COM7": Flash(OURS), "COM8": Flash(BRIDGE)})
+    refused("several ESP32", {"COM7": Flash(OURS), "COM8": Flash(BRIDGE)}, "force")
+    refused("no ESP32", {}, others=["COM3"])
+    refused("not the port of an ESP32", {"COM7": Flash(OURS)}, "COM3", others=["COM3"])
+    refused("not the port of an ESP32", {"COM7": Flash(OURS)}, "COM9")
+    bridge = b"\xe9" + b"." * 6000 + b'"bridgeVersion":"%s"'
+    refused("is the BRIDGE", {"COM8": Flash(BRIDGE, bridge)})
+    refused("is the BRIDGE", {"COM8": Flash(BRIDGE, bridge)}, "force")   # (the port is not named)
+    refused("is the BRIDGE", {"COM8": Flash(BRIDGE, bridge)}, "COM8")
+    assert flash({"COM8": Flash(BRIDGE, bridge)}, "COM8", "force")[0] == 0
+    refused("another program", {"COM7": Flash(BRIDGE, b"demo")})
+    assert flash({"COM7": Flash(BRIDGE, b"demo")}, "com7")[0] == 0
+    two = {"COM7": Flash(OURS), "COM8": Flash(BRIDGE, bridge)}
+    assert flash(two, "COM7")[0] == 0 and two["COM7"].writes == 1 and two["COM8"].writes == 0
+
+    # the layout changes
+    moved = [(name, kind, subtype, offset, 0x340000 if name == "spiffs" else size) for name, kind, subtype, offset, size in OURS]
+    refused("layout", {"COM7": Flash(moved)})
+    refused("layout", {"COM7": Flash(moved)}, "COM7")
+    code, text = flash({"COM7": Flash(moved)}, "COM7", "force")
+    assert code == 0 and "are lost: spiffs" in text
+
+    # a piece that would reach the data, whatever the reason
+    write(folder, "bootloader.bin", b"\xe9" * 0x8001)
+    refused("does not fit", {"COM7": Flash(OURS)})
+    write(folder, "bootloader.bin", b"\xe9boot")
+    over = [(name, kind, subtype, 0x9000, 0x6000) if name == "nvs" else (name, kind, subtype, offset, size) for name, kind, subtype, offset, size in OURS]
+    write(folder, "partitions.bin", table(*over))
+    refused("would erase nvs", {"COM7": Flash()})
+    write(folder, "partitions.bin", table(*OURS))
+    with open(os.path.join(folder, "firmware.bin"), "ab") as file:
+        file.write(b"." * 0x640000)
+    refused("does not fit", {"COM7": Flash(OURS)})
+    write(folder, "firmware.bin", image_of(NEW))
+
+    # esptool fails, the board says nothing afterwards, no pyserial
+    board = Flash(OURS)
+    board.fails = "read_flash"
+    refused("esptool failed", {"COM7": board})
+    board.fails = "write_flash"
+    assert "esptool failed" in flash({"COM7": board})[1]
+    board.fails, board.mute = None, True
+    code, text = flash({"COM7": board})
+    assert code == 1 and "does not say its version" in text
+    tool.serial = None
+    assert "pyserial" in run("usb")[1]
+
+
+with tempfile.TemporaryDirectory() as build:
+    tool.BUILD = build
+    tool.SECRETS = write(build, "wifi_secrets.h", b'#define WIFI_SSID "x"\n#define OTA_PASSWORD  "' + PASSWORD.encode() + b'"\n')
+    write(build, "firmware.bin", image_of(NEW))
+    test_wifi(build)
+    test_usb(build)
+print("ALL OK")

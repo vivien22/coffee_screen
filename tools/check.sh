@@ -16,6 +16,10 @@
 #                                      Machine off: the R4 is written later by the bridge (line WAIT, exit status 2 instead of 0)
 #                                      A failed upload of the bridge is tried a second time; after an upload, the bridge must say it runs
 #                                      the version built (waited for, BRIDGE_UPDATE_S seconds at most)
+#   sh tools/check.sh deploy esp32 [force]             the ESP32 that is the machine (the port), by the Wi-Fi; only when it is named: a plain "deploy" never looks for it.
+#                                      Exit status 2: put off, the machine is in use
+#   sh tools/check.sh deploy esp32 usb [COM7] [force]  the same by the USB: the first time, or a board that no longer joins the network. The settings, the profiles and the
+#                                      journal are not touched. "force" there: machine/tools/esp32_deploy.py
 #
 # The paths of the PC come from the environment, or from tools/check.local.sh (not committed) if it exists, e.g.:
 #   PIO=/c/Users/me/.platformio/penv/Scripts/pio.exe        (default: pio)
@@ -24,6 +28,7 @@
 #   JBR="C:/Program Files/Android/Android Studio/jbr"       (the Java of Android Studio, for the app)
 #   EXTRA_PATH=/c/.../mingw64/bin                            (g++ and cppcheck for the host tests)
 #   BRIDGE=coffee-screen.local                               (the address of the bridge on the Wi-Fi, the default)
+#   ESP32=coffee-screen-esp32.local                          (the one of the ESP32 that is the machine, the default)
 cd "$(dirname "$0")/.." || exit 1
 ROOT=$PWD
 [ -f tools/check.local.sh ] && . tools/check.local.sh
@@ -31,6 +36,7 @@ PIO=${PIO:-pio}
 CHROME=${CHROME:-chrome}
 ADB=${ADB:-adb}
 BRIDGE=${BRIDGE:-coffee-screen.local}
+ESP32=${ESP32:-coffee-screen-esp32.local}
 R4_UPDATE_S=${R4_UPDATE_S:-180}   # how long deploy waits for the end of the update of the R4
 BRIDGE_UPDATE_S=${BRIDGE_UPDATE_S:-60}   # how long deploy waits for the bridge to answer again after an upload, failed or not
 [ -n "$EXTRA_PATH" ] && export PATH="$PATH:$EXTRA_PATH"
@@ -54,23 +60,35 @@ built() { sed -n "s/.*$2 \"\(.*\)\".*/\1/p" "$1" 2>/dev/null; }
 r4_built() { built machine/src/version_generated.h FIRMWARE_VERSION; }
 bridge_built() { built bridge/src/bridge/version.h BRIDGE_VERSION; }
 tree_version() { python3 tools/version.py "$1" | tr -d '\r'; }
-state() { curl -s -m 5 "http://$BRIDGE/state"; }
+state() { curl -s -m 5 "http://${1:-$BRIDGE}/state"; }
+is_machine() { case "$1" in *'the machine is this board'*) return 0 ;; esac; return 1; }   # the /state of the ESP32 that is the machine: the bridge is the same board
 dirty() { case "$1" in *+dirty*) return 0 ;; esac; return 1; }   # two uncommitted changes have the SAME version
 field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p"; }
 
 # The pathspecs of a part, as its platformio.ini gives them to tools/version.py (custom_version_paths): one list for both
-paths() { awk '/^custom_version_paths/ {on=1; next} on && /^[ \t]+[^ \t]/ {print $1; next} on {exit}' "$1/platformio.ini" | tr -d '\r'; }
+# ($2: of that env, not of the first one that has some)
+paths() { awk -v env="${2:+[env:$2]}" '{sub(/\r$/, "")} env != "" {if ($0 == env) env = ""; next} /^custom_version_paths/ {on=1; next} on && /^[ \t]+[^ \t]/ {print $1; next} on {exit}' "$1/platformio.ini"; }
+
+# As tools/version.py, which only knows the default env of a part (a change of that file would change the version of every firmware)
+esp32_tree_version() {
+  set -f
+  # shellcheck disable=SC2046
+  set -- $(paths machine xiao_s3)
+  set +f
+  dirt=; git diff --quiet HEAD -- "$@" || dirt=+dirty
+  git log -1 --format='%h %cd' --abbrev=7 --date=format:'%Y-%m-%d %H:%M' -- "$@" | sed "s/ /$dirt /"
+}
 
 # "up to date", or how many commits of that part the running firmware is behind (its hash taken from the version)
-compare() {   # name, running version, built version, part folder
-  if [ -z "$2" ]; then echo "?    $1: the bridge does not say what runs (not answering at $BRIDGE?)"; return; fi
+compare() {   # name, running version, built version, part folder, its env if it is not the default one
+  if [ -z "$2" ]; then echo "?    $1: it does not say what runs"; return; fi
   if [ "$2" = "$3" ] && dirty "$2"; then echo "?    $1 runs $2: uncommitted changes, maybe not the present ones"; return; fi
   if [ "$2" = "$3" ]; then echo "ok   $1 runs $2: up to date"; return; fi
   hash=${2%% *}; hash=${hash%+dirty}
   if git merge-base --is-ancestor "$hash" HEAD 2>/dev/null; then   # in the history of this tree (not a hash of the old repositories)
     set -f   # the pathspecs are not globs of the shell
     # shellcheck disable=SC2046
-    n=$(git rev-list --count "$hash..HEAD" -- $(paths "$4"))
+    n=$(git rev-list --count "$hash..HEAD" -- $(paths "$4" "$5"))
     set +f
     echo "OLD  $1 runs $2, this tree builds $3 ($n commit(s) of $4 since)"
   else
@@ -83,10 +101,24 @@ versions() {
   # the R4 off (the machine switched off): the bridge only knows the version it saw last, "unknown" after its own restart
   if echo "$s" | grep -q '"r4":false'; then
     echo "?    R4 not connected to the bridge (machine off?): last version seen $(echo "$s" | field r4Version), this tree builds $(tree_version machine)"
+  elif [ -z "$s" ]; then
+    echo "?    R4, bridge: the bridge does not say what runs (not answering at $BRIDGE?)"
+  elif is_machine "$s"; then
+    echo "?    R4, bridge: $BRIDGE is the ESP32 that is the machine, not the bridge"
   else
     compare R4 "$(echo "$s" | field r4Version)" "$(tree_version machine)" machine
   fi
-  compare bridge "$(echo "$s" | field bridgeVersion)" "$(tree_version bridge)" bridge
+  if [ -n "$s" ] && ! is_machine "$s"; then compare bridge "$(echo "$s" | field bridgeVersion)" "$(tree_version bridge)" bridge; fi
+
+  s=$(state "$ESP32")
+  if [ -z "$s" ]; then
+    echo "?    ESP32 (the machine without the R4) does not answer at $ESP32 (not in service?), this tree builds $(esp32_tree_version)"
+  elif ! is_machine "$s"; then
+    echo "?    ESP32: $ESP32 is not the machine (the bridge?)"
+  else
+    compare ESP32 "$(echo "$s" | field r4Version)" "$(esp32_tree_version)" machine xiao_s3
+    case "$s" in *'"updating":true'*) echo "WAIT ESP32: a new firmware is received, the machine restarts with it at rest" ;; esac
+  fi
 }
 
 if [ "$1" = versions ]; then versions; exit 0; fi
@@ -96,16 +128,22 @@ trap keep_failure EXIT
 # "force": write even what runs the same version, because what a firmware is built from can change without moving the version
 # (wifi_secrets.h is ignored by git)
 mode=$1
-force=; parts=
+force=; parts=; usb=; port=
 if [ "$mode" = deploy ]; then
   shift
   for word in "$@"; do
     case "$word" in
       force) force=1 ;;
       r4|bridge|app) parts="$parts $word" ;;
-      *) echo "FAIL deploy: unknown word '$word' (r4, bridge, app, force)"; exit 1 ;;
+      esp32) parts="$parts $word" ;;
+      usb) usb=1 ;;
+      [Cc][Oo][Mm][0-9]*|/dev/*) port=$word ;;
+      *) echo "FAIL deploy: unknown word '$word' (r4, bridge, app, force; esp32, usb, COM<n>)"; exit 1 ;;
     esac
   done
+  if [ -n "$usb$port" ] && { [ -z "$usb" ] || [ "$parts" != " esp32" ]; }; then
+    echo "FAIL deploy: by the USB, only the ESP32: deploy esp32 usb [COM<n>] [force]"; exit 1
+  fi
   parts=${parts:-r4 bridge app}
 fi
 wants() { case " $parts " in *" $1 "*) return 0 ;; esac; return 1; }
@@ -268,6 +306,8 @@ why=; dirty "$version" && why=" (uncommitted changes: always written)"
 [ -n "$force" ] && why=" (forced)"
 if ! wants r4; then
   echo "skip R4 (not asked)"
+elif is_machine "$s"; then
+  echo "FAIL R4 flash: $BRIDGE is the ESP32 that is the machine, not the bridge: nothing was sent"; status=1
 elif [ -z "$force" ] && [ "$running" = "$version" ] && ! dirty "$version"; then
   echo "ok   R4 already runs $version (not flashed)"
 else
@@ -330,6 +370,10 @@ if ! wants bridge; then
   echo "skip bridge (not asked)"
 elif [ -z "$force" ] && [ "$running" = "$version" ] && ! dirty "$version"; then
   echo "ok   bridge already runs $version (not updated)"
+elif ! wait_bridge; then   # the board must say what it is: the ESP32 that is the machine is the same one
+  echo "FAIL bridge OTA: no answer from $BRIDGE: nothing was sent"; status=1
+elif is_machine "$now"; then
+  echo "FAIL bridge OTA: $BRIDGE is the ESP32 that is the machine, not the bridge: nothing was sent"; status=1
 else
   # the upload often stops at 97 %: one second try, once the bridge answers again, and the line says so
   again=
@@ -384,6 +428,20 @@ else
     fi
   fi
 fi
-# 2: everything went well but the R4 is not written yet (PENDING above)
+
+# 9. the ESP32 that is the machine (machine/tools/esp32_deploy.py: its line, and its status 0, 1 or 2). By the USB with the python of PlatformIO, which has pyserial
+if wants esp32; then
+  if [ -n "$usb" ]; then
+    python=$(command -v "$(dirname "$PIO")/python") || python=python3
+    # shellcheck disable=SC2086
+    "$python" machine/tools/esp32_deploy.py usb $port ${force:+force}
+  else
+    # shellcheck disable=SC2086
+    python3 machine/tools/esp32_deploy.py wifi "$ESP32" ${force:+force}
+  fi
+  case $? in 0) ;; 2) pending=1 ;; *) status=1 ;; esac
+fi
+
+# 2: everything went well but the R4 is not written yet (PENDING above), or the ESP32 is in use
 [ $status = 0 ] && [ $pending = 1 ] && exit 2
 exit $status

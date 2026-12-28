@@ -72,11 +72,11 @@ fi
 # The tools of the PC for the ESP32, against false boards: the backup, and the firmware put on the board
 if [ $# -gt 0 ]; then :
 elif [ $PYTHON = yes ]; then
-  for tool in flash_backup; do
+  for tool in flash_backup esp32_deploy; do
     said=$(python3 test/${tool}_test.py 2>&1) || { echo "FAIL $tool: $said"; exit 1; }   # (not inside the echo: its status would be the one kept)
     echo "$tool: $said"
   done
-else echo "skip flash_backup: no python3"
+else echo "skip flash_backup, esp32_deploy: no python3"
 fi
 # The two queues, filled by the loop below: the arguments of each job, ended by a NUL (no path nor option is read as shell code)
 : >"$B/objects.queue"

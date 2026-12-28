@@ -50,7 +50,11 @@ The rules below apply to both; the rules of a part apply inside its folder.
 - Its arguments: `app` (+ the APK), `versions` (what runs against what this tree builds), `deploy [r4] [bridge] [app]` (updates only what differs, and always a build with uncommitted changes, whose version
   does not tell them apart; the word `force` after `deploy` writes what is named even if the version is the same, needed after a change of
   `wifi_secrets.h`, which does not move the version; exit 2 = the R4 is pending, machine off).
-- The paths of the PC are in `tools/check.local.sh` (ignored by git). The bridge is at `BRIDGE` (default `coffee-screen.local`).
+- `deploy esp32 [force]`: the ESP32 that is the machine (the port, `machine/tools/esp32_deploy.py`), by the Wi-Fi; only when it is named, a plain `deploy` never looks for it; exit 2 = put
+  off, the machine is in use. `deploy esp32 usb [COM<n>]`: the first flash, or a board that no longer joins the network; it never erases the settings, the profiles nor the journal, and refuses the
+  bridge, several boards without a port named, and a new layout (`force`, with the port named). The bridge and the machine are the same board: nothing is sent to one that does not say which it is.
+- The paths of the PC are in `tools/check.local.sh` (ignored by git). The bridge is at `BRIDGE` (default `coffee-screen.local`), the ESP32 of the machine at
+  `ESP32` (default `coffee-screen-esp32.local`).
 - Short outputs: one line per step, the details only of a failure. Prefer it to separate builds and test runs.
 - Run no hardware test (flash, OTA, heating, extraction) unless the user is present or asks for it.
 
