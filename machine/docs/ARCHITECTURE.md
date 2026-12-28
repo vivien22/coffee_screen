@@ -467,8 +467,8 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
   today it only downloads a file. `tools/profile_to_header.py` and the generated `Profiles.h` go with the R4. What follows from it:
   - the rules that the converter and the page hold today (`checkProfile()`, kept the same by `web/test_profile_editor.js`) are checked by
     the FIRMWARE, which refuses a file that breaks them: it cannot trust what the page sends;
-  - the machine keeps the rule of the slots itself (never change nor reuse one: the settings, the learned stop delay and the journal are
-    kept under it), and gives the next free one to a new profile;
+  - the machine keeps the rule of the slots itself (never change the one of a profile that is there: its settings and its learned stop delay are
+    kept under it), and gives a free one to a new profile. That of a removed profile may be given again (the owner, 2026-12-28; never before);
   - a profile is written and removed through `link/`, by routes protected like the other actions, never while an extraction runs, and by
     the task that owns the storage;
   - `makeMenuProfile()` stays the one layer that applies the settings of the menu (`MenuValues`, filled by
@@ -534,6 +534,8 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 - *Why:* on one chip a crash of the network code restarts everything, the control included, while today the R4 goes on (see "A failure of
   the network must not cost a coffee" above). The control would be proven before the network shares its chip. The causes of the bridge's
   own starts are now kept (top of its `/log`): they tell how often that happens, and so what this order is worth.
+- *When it is decided* (the owner, 2026-12-28): after some weeks of `/log`, kept since that day. No `CRASH` line: everything on the ESP32, as in the steps
+  above. `CRASH` lines that come by themselves: the bridge is kept first, and their cause is looked for.
 - *Cost:* the bridge finds the R4 by its USB vendor / product and updates it by its DFU bootloader. An ESP32-S3 has another USB identity and another
   update method: both must be adapted in the bridge, work that is thrown away when `link/` replaces it.
 
@@ -547,6 +549,9 @@ new image in it, then send only the bands that changed. No flicker to avoid any 
   internal RAM.
 - *The probe on the same SPI bus:* it is read every 250 ms (`SENSOR_PERIOD_MS`), 3 bytes at 1 MHz (about 0.03 ms). A reading some ms late does not
   matter to the boiler; what matters is that the task that reads it also takes the pressure (windows of 20 ms), sets the pump (every 50 ms) and
-  carries the safeties. So the control NEVER waits for the bus: if the screen holds it, the probe is read in a next pass. The bands stay short
-  (1 to 2 ms), so that it finds the bus free, and a probe not read for too long (limit to choose) counts as a fault: the heater goes off.
+  carries the safeties. So the control NEVER waits for the bus: if the screen holds it, the probe is read in a next pass.
+- *No reading for 1 s: the heater goes off* (**decided by the owner 2026-12-28**), and comes back with the readings. It is not a fault of the probe, which
+  lasts until a reboot. At full power the boiler gains about 1.1 °C per second, and `HEATER_OVERHEAT_C` sees nothing with an old temperature.
+- *How the screen leaves the bus* is **still studied with the owner.** Proposed: bands of about 10 lines (1 ms by calculation), and the screen
+  that lets the probe pass between two bands when the control asks for it.
 - *Until then:* `ScreenController` is not cut up. If the fades of the rows change before the port, they are the one part worth a class of its own.
