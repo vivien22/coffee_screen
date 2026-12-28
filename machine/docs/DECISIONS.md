@@ -393,6 +393,14 @@ entries: add the new one and mark the old one superseded.
   place of the weight of the scale too. The control counts them from the phases of the profile (`MachineSnapshot::step`, `stepCount`, `stepPumps`); at rest the screen reads the
   count in the profile chosen (`DraftView::readySteps()`), as it does the target volume. Choices of the assistant: the battery of the scale is hidden too while
   Clean is chosen; the row fades from one phase to the next, as for every other tag that changes.
+- **2026-12-28, decided by the user: no temperature with "Clean" chosen, the steps and the time both in large digits** (second of three drawings shown; refused: the rows of
+  before, only moved to the middle, and a giant counter over a small time). The layout is `UTILITY_*` in `Layout.h`; the steps are no longer in small digits anywhere. Its slash is the glyph
+  '<' of `FontLarge`, 32 px high: the one of `FontUnit` is lost between two large digits. The temperature stays on the steaming screen, where it is what is
+  being done. Choices of the assistant: a flush shows its water in whole ml and never the weight, because "57.3 ml" in large digits does not fit in the 104 px at that
+  height; between this layout and the one of a past coffee the backlight goes dark, with the times of the profile screen: the icons, the rows and the graph
+  are not at the same places, a fade row by row would have both layouts on the screen.
+- **2026-12-28, decided by the user: "Clean" says nothing of a probe fault.** Its screen has no temperature, so no "ERR", and nothing takes its place (refused: words in place of the
+  name): cleaning needs no heat. The heater is off and the fault latched as ever; "ERR" is there as soon as something else is shown: a coffee profile, a past coffee, the steaming screen.
 
 - **2026-12-27, decided by the user: the profile "Const Flow" is removed, its pump mode is KEPT.** `"constant-flow"` (`PROFILE_PUMP_CONSTANT_FLOW`, its constants, the
   rules of the converter and of the editor, its tests) has no user in the menu, on purpose: it may serve a profile to come. Do not clean it up as dead code. Its tests run on

@@ -89,7 +89,7 @@ static void inTheMenu() {
   calls.clear();
   r.chooseClean();
   CHECK(inForce(r.m).profile == coffee && inForce(r.m).chosenProfile() == last);
-  CHECK(has("dur(90,1,0,1)"));   // 90 s in large digits
+  CHECK(has("time(90,0,0,0)"));   // 90 s in large digits
   CHECK(EEPROM.mem[MACHINE_SETTINGS_ADDRESS + MACHINE_PROFILE] == slotWritten && slotWritten == COFFEE_SLOT);
 
   // A coffee chosen after it takes its place
@@ -131,7 +131,7 @@ static void cycles() {
 
   // No result: the time of the programme is back at once, ready for the clear water, and no graph was drawn
   r.wait(100);
-  CHECK(!resultShown(r.m) && (has("dur(90,1,0,0)") || has("dur(90,1,0,1)")));
+  CHECK(!resultShown(r.m) && has("time(90,0,0,0)"));
   for (const std::string &call : calls) CHECK(call.compare(0, 5, "graph") != 0 && call.compare(0, 4, "live") != 0);
   printf("cycles: ok\n");
 }
@@ -465,12 +465,13 @@ static void steps(bool scale) {
   CHECK(has("steps(3,5,14,1)") && has("steps(3,5,15,1)") && has("steps(0,5,13,1)"));
   CHECK(PHASE_TAG_STEPS == 13 && PHASE_TAG_STEPS_PUMP == 14 && PHASE_TAG_STEPS_WAIT == 15);
 
-  // A flush shows its water, or the weight, as with any profile; then the steps are back
+  // A flush shows its water in whole ml with its tag, never the weight; then the steps are back
   r.basket = FORGOTTEN;
   pushSelect(r.m, PUSH_SHORT);
   r.wait(2000);
   CHECK(r.m.snapshot().state == EXTRACTION_FLUSHING && noStep(r.m.snapshot()));
-  CHECK(volumeTagShown(screenOf(r.m)) == (scale ? PHASE_TAG_WEIGHT : PHASE_TAG_TENTHS) && durationTagShown(screenOf(r.m)) == PHASE_TAG_FLUSH);
+  CHECK(volumeTagShown(screenOf(r.m)) == PHASE_TAG_FLUSH && volumeShown(screenOf(r.m)) == (r.m.snapshot().flushTenths + 5) / 10);
+  CHECK(volumeShown(screenOf(r.m)) > 0 && drawn("vol(") == 0 && drawn("dur(") == 0);
   r.toItsEnd();
   r.wait(100);
   CHECK(restOnScreen(r));

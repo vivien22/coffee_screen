@@ -49,7 +49,7 @@ class DraftView {
     ProfileStyle style() const { return profileStyle(settings().chosenProfile()); }
     // No target volume: the "Manual" or "Time" profile, a utility
     bool manualLike() const { return style() != PROFILE_STYLE_VOLUME; }
-    // A utility ("Clean"): its time is all it shows, so it takes the large digits
+    // A utility ("Clean"): the main screen has a layout of its own, its steps and its time
     bool utility() const { return style() == PROFILE_STYLE_UTILITY; }
     // The "Time" profile: where the volume is the main parameter of the others, its duration is (shown large, set by the encoder)
     bool timed() const { return style() == PROFILE_STYLE_TIME; }

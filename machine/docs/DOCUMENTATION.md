@@ -522,8 +522,8 @@ Neither is part of an extraction; both are asked with the select button when not
 after a no-water error), and a push of either button stops them.
 
 - **Flush** (push): pump on, valve open for the flush time; the duration field counts down with the tag FLUSH and the volume field shows
-  the water of the flush, from 0.0 ml, whatever the profile ("Manual", "Time" and "Clean" too). At its end the target comes back at once: that water counts for nothing. While weights arrive, the field
-  is the display of the scale as ever. Over the result of an extraction, its volume stays on the screen instead, and its duration comes back afterwards.
+  the water of the flush, from 0.0 ml, whatever the profile ("Manual" and "Time" too; ["Clean"](#the-cleaning-program) in whole ml, in its own layout). At its end the target comes back at once: that water counts for nothing. While weights arrive, the field
+  is the display of the scale as ever, but with "Clean". Over the result of an extraction, its volume stays on the screen instead, and its duration comes back afterwards.
 - **Warm** (long or double push; the pump of the flush started by the push keeps running, the water of that flush is part of the warm up volume:
   the number goes on without a jump, and so does the progress arc, from where it was; the duration also counts from the
   start of that flush;
@@ -542,13 +542,17 @@ pump holds 9 bar against the blind basket for 10 s, then the valve lets that wat
 3. Take the portafilter off, rinse the basket, lock it again without detergent.
 4. Push the start button **again**: the same program, with clear water. Clean is still chosen, there is nothing else to do.
 
-- **On the screen:** the time left in large digits, the arc over the whole program, the name Clean, and **the steps in place of the volume**, in small beside the drop (decided by the
-  user 2026-12-28): "3/5" with the orange tag **PUMP** while the pump pushes for the third time, then "3/5" with **WAIT** in the pause after it. Both numbers come from
-  the phases of the profile: the steps are those with the pump on. At rest "0/5" without a tag. The row fades when the tag changes, as for the other tags. No graph, and
+- **On the screen:** a layout of its own, **without the temperature** nor the dot of the heater, in two rows of large digits (decided by the user 2026-12-28): **the steps** beside
+  the drop, over **the time left** beside the clock; the arc over the whole program, the name Clean. "3/5" with the orange tag **PUMP** between the two rows while the pump
+  pushes for the third time, then "3/5" with **WAIT** in the pause after it. Both numbers come from
+  the phases of the profile: the steps are those with the pump on. At rest "0/5" without a tag. The row of the steps fades with its tag, as for the other tags. No graph, and
   nothing of it is kept at the end, reached or not: the screen goes back at once to "0/5" and 90 s, ready to start.
-- **With the scale** the steps keep that place, at rest too: neither its weight nor its battery is shown while Clean is chosen, but during a flush, which shows its water or the
-  weight as with any profile. A [past coffee](#the-past-coffees) recalled over Clean keeps the look of its own result.
+- **A flush** with Clean chosen has the same layout: its water in whole ml in place of the steps, the seconds left under it, the tag FLUSH blinking between the two.
+- **With the scale** nothing changes: neither its weight nor its battery is shown while Clean is chosen, not even during a flush.
+- **The temperature is on the steaming screen** and during its cooldown, the same as with any profile. A [past coffee](#the-past-coffees) recalled over Clean has the layout of its own
+  result: the backlight goes dark between the two layouts, as for the screen of the profiles (`PROFILE_FADE_OUT_MS`, `PROFILE_FADE_IN_MS`).
 - **To stop it:** the start button (or `g stop`), as for everything else: pump off at once, then the valve, which releases the pressure.
+- **A fault of the temperature probe** is not said on this screen, cleaning needs no heat. "ERR" is there as soon as a coffee profile, a past coffee or the steaming screen is shown.
 - **"No basket"**, in orange in place of the name: the pressure was under 5 bar (`UTILITY_PRESSURE_BAR`) at the end of the 10 s of a pressurise phase. The blind basket was
   forgotten, or it leaks: the program ends there. The words go at the next start, or when another profile is chosen.
 - **"No sensor"**, at the same place: the pressure cannot be trusted (transducer unplugged or faulty). The program does not start, and stops at once if it runs.
@@ -1866,7 +1870,7 @@ The progress arc has `test_arc` (the ring between its two radii, each segment at
 and its dot `test_arc_progress` (at the tip at every step, the ring drawn step by step equal to a fresh one, also on the hold and on the gauge of the settings mode in both ways, none on the parts, its cost; the water, the weight and the time that fill one circle without a jump).
 `test_machine_arc` follows it over whole coffees of the machine (the first drops, the wait, each way to end, the scale lost and back, the probe fault, the
 overpressure) and `test_machine_arc_bare` is the same without the pressure transducer;
-`test_machine_clean` runs the cleaning program on the whole machine (its five cycles, its steps on the screen with and without the scale, what it must not keep, the basket forgotten, the tank empty, the transducer lost, a flush with the basket still in place, the choice that goes);
+`test_machine_clean` runs the cleaning program on the whole machine (its five cycles, its steps and the water of its flush on the screen with and without the scale, what it must not keep, the basket forgotten, the tank empty, the transducer lost, a flush with the basket still in place, the choice that goes);
 `test_machine_flush` follows the water of a flush on the screen (from rest, over a result, into a warm up, with the scale);
 `test_machine_reset` holds the select button in the settings mode (given up, to its end, cut by a start or by the steam; what goes back to the defaults and what stays);
 `test_machine_gestures` makes the gestures of the console line `g` in every state of the machine, and sends it noise;

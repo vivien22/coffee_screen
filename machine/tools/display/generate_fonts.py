@@ -181,6 +181,7 @@ def main():
     small = Face(path, "0", 26)
     unit = Face(path, "l", 22)
     slash = Face(path, "/", 18)
+    slash_large = Face(path, "/", 32)   # between two large digits
     tag = Face(path, "E", 13)
     err_small = Face(path, "E", 26)
     err_large = Face(path, "E", 40)
@@ -200,9 +201,10 @@ def main():
     for g in digits_small:
         crop_to_cell(g, DIGIT_CELL_SMALL)
 
-    # The minus of a negative weight (code ';'), at half the height of the digits; the large font has no point: its ':' is a copy
+    # The minus of a negative weight (code ';'), at half the height of the digits; the large font has no point: its ':' is a copy. Its '<' is
+    # the slash of the steps of a utility, "3/5"
     point_and_minus = [point, bar(11, 5, -15, 13)]
-    large_extra = [disc(4.8, 5, 5, 0, -5, 5), bar(16, 7, -24, 18)]
+    large_extra = [disc(4.8, 5, 5, 0, -5, 5), bar(16, 7, -24, 18), glyph_from_font(slash_large, "/")]
 
     # Units: C l m s, then the degree sign and the dot of the heater (both centered on the cursor), then the slash of "ml/s"
     units = [glyph_from_font(unit, c) for c in "Clms"]
@@ -258,8 +260,8 @@ def main():
         write_font(out, "FontSmall", 0x30, digits_small + point_and_minus,
                    list("0123456789") + ["':' = decimal point (a disc on the baseline)", "';' = minus"],
                    small.size // SS, "Digits 0-9, small size (the ink of a digit is 26 px high), the decimal point and the minus")
-        write_font(out, "FontLarge", 0x30, digits_large + large_extra, list("0123456789") + ["':' = point (not used)", "';' = minus"],
-                   large.size // SS, "Digits 0-9, large size (41 px high), and the minus")
+        write_font(out, "FontLarge", 0x30, digits_large + large_extra, list("0123456789") + ["':' = point (not used)", "';' = minus", "'<' = slash"],
+                   large.size // SS, "Digits 0-9, large size (41 px high), the minus and the slash")
         write_font(out, "FontUnit", 0x30, units,
                    ["'0' = C", "'1' = l", "'2' = m", "'3' = s", "'4' = degree sign, centered on the cursor",
                     "'5' = dot of the heater, centered on the cursor", "'6' = slash of \"ml/s\"", "'7' = g", "'8' = percent",

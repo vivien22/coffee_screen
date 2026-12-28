@@ -217,8 +217,11 @@ Extraction
   before the tared weight arrives is not counted (accepted).
 
 Screen
-- With a `"utility"` profile the volume field holds its steps, never a volume nor what the scale says (decided by the user 2026-12-28): "3/5" in small digits, both numbers from the
-  phases of the profile, with the tag PUMP, or WAIT in the pause after the step; "0/5" at rest and as soon as the programme ends. Only a flush (its water) and a past coffee take the field.
+- With a `"utility"` profile the main screen has a layout of its own (`UTILITY_*` in `Layout.h`, decided by the user 2026-12-28): NO temperature nor heater dot, its steps over its time, both in
+  large digits, the tag between them. "3/5", both numbers from the phases of the profile, with the tag PUMP, or WAIT in the pause after the step; "0/5" at rest and as soon as the programme
+  ends. Never a volume nor what the scale says; only the water of a flush takes the place of the steps (whole ml, FLUSH). A past coffee over it has the layout of a coffee: the two layouts replace
+  each other in the dark, never row by row. The steaming screen and its cooldown are those of every profile, with the temperature.
+  A probe fault is not said there, on purpose (decided by the user 2026-12-28); "ERR" comes with anything else that is shown.
 - The numbers never change colour; the tags (PRE, WAIT, FLUSH, CAL...) use the icon orange. A tag keeps its place and is not redrawn
   when only the number changes. One exception (asked by the user 2026-12-24): while the water of the pre-infusion runs, the right edge of PRE
   is the one of the "l" of "ml"; it moves with the "ml", and is still not redrawn when only the digits change. The units move as little as possible while a value is set. A number of the settings mode changes size around its middle.

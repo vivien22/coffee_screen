@@ -236,6 +236,8 @@ class ScreenController {
       PhaseTag tag;
     };
     VolumeContent volumeContent(int16_t volume) const {
+      // Of a utility: its steps, or the water of a flush with the tag of what runs, never what the scale says
+      if (utilityLayout()) return {volume, stepsShown() ? volumeTagShown_ : durationTagShown_};
       if (volumeTagShown_ != PHASE_TAG_NONE) return {volume, volumeTagShown_};   // a phase keeps the field
       if (battery_ != NO_BATTERY) return {battery_, PHASE_TAG_BATTERY};
       if (weightTenths_ != NO_WEIGHT) return {weightTenths_, PHASE_TAG_WEIGHT};
@@ -251,8 +253,14 @@ class ScreenController {
     void setTarget();
     static bool stepsTag(uint8_t tag) { return tag == PHASE_TAG_STEPS || tag == PHASE_TAG_STEPS_PUMP || tag == PHASE_TAG_STEPS_WAIT; }
     bool stepsShown() const { return stepsTag(volumeTagShown_); }
-    // The unit, the weight or the battery changed: nothing to draw while the steps of a utility have the field
-    void volumeChanged(uint8_t flag) { dirty_ |= stepsShown() ? DIRTY_NONE : flag; }
+    // The unit, the weight or the battery changed: nothing to draw in the layout of a utility, which shows none of them
+    void volumeChanged(uint8_t flag) { dirty_ |= utilityLayout() ? DIRTY_NONE : flag; }
+
+    // The main screen has two layouts. The one of a utility (UTILITY_* in Layout.h) has no temperature and nothing at the place it has in the
+    // other: the whole screen goes dark between the two (update()). A past coffee has the layout of its own result whatever the profile in use.
+    bool utilityLayout() const { return draft_->utility() && !valuesOfPastCoffee_; }
+    bool utilityLayoutShown_ = false;   // what is on the screen
+    bool layoutChanges() const { return page() == PAGE_MAIN && utilityLayout() != utilityLayoutShown_; }
 
     enum DirtyFlags : uint8_t {
       DIRTY_NONE        = 0,
@@ -351,6 +359,7 @@ class ScreenController {
     // "ERR" is none of them: it is a content of the temperature row, with the same icon and the same dot.
     enum Top : uint8_t {
       TOP_TEMPERATURE,    // the big temperature row, under the name of the profile in use
+      TOP_NOTHING,        // the layout of a utility: its rows go up to that name
       TOP_LIVE,           // the graph of the extraction that runs, under one row: the pressure and the temperature replace the name
       TOP_GRAPH,          // the graph of a result, under that name
       TOP_PAST_COFFEE     // the graph of a past coffee, under its two lines: they replace the name
@@ -387,7 +396,8 @@ class ScreenController {
 
     // Change of parameter (see FADE_OUT_MS in Config.h): the rows whose look changes fade out, then the new ones fade in.
     enum Row : uint8_t { ROW_TEMPERATURE, ROW_VOLUME, ROW_DURATION, ROW_COUNT };
-    // LOOK_GRAPH: a graph in place of the temperature (see Top). It is no text: in a fade its half of the time draws nothing.
+    // LOOK_GRAPH: a graph (or nothing, for a utility) in place of the temperature (see Top). It is no text: in a fade its half of the time
+    // draws nothing.
     // LOOK_STEAM_SETPOINT: the steaming mode shows the setpoint being set (the measured temperature is LOOK_VALUE): a change between the two fades
     enum LookKind : uint8_t { LOOK_VALUE, LOOK_ERROR, LOOK_PREINFUSION, LOOK_FLOW_LIMIT, LOOK_PRESSURE, LOOK_CALIBRATION, LOOK_WAIT, LOOK_FLUSH, LOOK_WARM,
                               LOOK_STEAM_SETPOINT, LOOK_GRAPH };
@@ -416,12 +426,14 @@ class ScreenController {
     void drawLook(Row row, const RowLook &look, uint8_t brightness, bool erase = true);
     void drawContent(Row row, const RowLook &look, bool redrawTag);   // what render() and drawLook() draw of a row
     void makeRoomFor(Row row, const RowLook &look);   // before drawLook(): the top holds the temperature row if it is the one to be drawn
+    Row tagRow() const { return utilityLayout() ? ROW_VOLUME : ROW_DURATION; }   // the row that holds the tag of the duration (WAIT, FLUSH)
     Row rowOf(ActiveParameter parameter) const;    // the row (volume, duration, temperature) that shows a parameter
     TextSize durationSize(ActiveParameter active) const;
-    bool timeIsMain(ActiveParameter active) const;   // the duration has the large digits, not the volume: "Time" in the settings mode, a utility
+    bool timeIsMain(ActiveParameter active) const;   // the duration has the large digits, not the volume: "Time" in the settings mode
     void resizeRow(Row row, const RowLook &before);    // fades to the look of the row now, if its shape changed
     uint8_t dirtyOf(Row row) const;
     uint8_t fadingRows() const;
+    void dropHiddenTag(RowLook looks[2]) const;   // of the volume and of the duration, about to fade out
     bool canAnimate() const;   // a row can fade now: no steaming screen, nothing going dark, the fades are not switched off
     // A row changed (the state is already the new one): starts its fade from the look it had (before) to the look it has now. Only when the
     // look changed (its size, kind or tag; numberToo: its number too). false: nothing started, the caller marks the row dirty.

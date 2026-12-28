@@ -186,11 +186,6 @@
 // "36.5 ml" (an extraction, its result) is the widest value: 2 px further left and its unit closer, so that "99.9 ml" stays at 96 px from the middle
 #define VOLUME_TENTHS_X               77
 #define VOLUME_TENTHS_UNIT_DX         1
-// "3/5", the steps of a utility in place of the volume (the drawing chosen by the user 2026-12-28): small digits at VOLUME_X, on the baseline of a
-// small volume, the slash of FontUnit between them. One digit each (PROFILE_MAX_PHASES): it ends at 138, left of the tag.
-#define STEPS_BASELINE                (VOLUME_BASELINE - VOLUME_SMALL_LIFT)
-#define STEPS_SLASH_BASELINE          135
-#define STEPS_SLASH_DX                3     // on each side of the slash
 // The profile screen (asked by the user 2026-12-06, variant B of the previews): a turn of the encoder to the right at rest replaces the whole screen
 // (backlight fade) by "PROFILE" in orange, the short name of the profile in the middle and one dot per profile under it (the chosen one
 // orange and larger). Everything centred on x = 120 and inside the radius 100 of the content.
@@ -243,6 +238,30 @@ inline int16_t profileDotX(uint8_t index, uint8_t count) { return 120 + (int16_t
 #define DURATION_TAG_BASELINE         168                 // baseline of the tag
 #define DURATION_WARM_TAG_X           (DURATION_TAG_X - 6)  // "WARM" is wider than "FLUSH": it starts further left, to end at the same place
 #define DURATION_TAG_HEIGHT           13                  // height of the letters of the tag (erased when the tag blinks)
+
+// ---------- The main screen with a utility ("Clean") chosen: no temperature, two rows of large digits (the drawing chosen by the user
+// 2026-12-28) ----------
+// The counter of the steps, "3/5", over the time left, "46 s": the icons on the left, both numbers from UTILITY_NUMBER_X, the tag between the
+// rows. The name of the profile keeps its place.
+#define UTILITY_DROP_X                60
+#define UTILITY_DROP_Y                60
+#define UTILITY_CLOCK_X               58
+#define UTILITY_CLOCK_Y               150
+#define UTILITY_NUMBER_X              97
+#define UTILITY_COUNTER_BASELINE      100   // ink y 59 -> 100
+#define UTILITY_SLASH_BASELINE        90    // the slash of FontLarge, 33 px high, around the middle of the digits
+#define UTILITY_SLASH_DX              3     // on each side of the slash
+#define UTILITY_COUNTER_END           184   // the end of the counter, a digit on each side of the slash
+#define UTILITY_ML_BASELINE           99    // the water of a flush, "38 ml", in place of the counter
+#define UTILITY_TAG_BASELINE          130   // PUMP, WAIT, FLUSH: under the middle of the counter, whatever is over it
+#define UTILITY_TIME_BASELINE         188   // the number and its "s": ink y 147 -> 188
+#define UTILITY_ZONE_X                96    // zones erased before a row: from there to the ring (the icons are not touched)
+#define UTILITY_ZONE_WIDTH            (240 - UTILITY_ZONE_X)
+#define UTILITY_COUNTER_ZONE_Y        57    // y 57 -> 102
+#define UTILITY_TIME_ZONE_Y           145   // y 145 -> 190
+#define UTILITY_ZONE_HEIGHT           46
+#define UTILITY_TAG_ZONE_Y            116   // y 116 -> 131: the foot of the "U" and of the "S" is a row under the baseline
+#define UTILITY_TAG_ZONE_HEIGHT       16
 
 // ============================ 3. Icons (compressed 4-bit opacity) ============================
 // 0 = background, 1 = 1/3 of the icon color, 2 = 2/3, 3 = full color. The data (size of each icon, then a bit

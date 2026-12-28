@@ -108,9 +108,11 @@ void showStandbyPicture() {
 }
 
 // The fixed icons: thermometer and clock (the drop: drawDrop()).
-void drawIcons() {
-  drawThermometer();
-  drawIcon(ICON_CLOCK_X,       ICON_CLOCK_Y,       ICON_CLOCK,       ICON_CLOCK_WIDTH,       ICON_CLOCK_HEIGHT);
+void drawIcons(bool utility) {
+  if (!utility) {
+    drawThermometer();
+  }
+  drawIcon(utility ? UTILITY_CLOCK_X : ICON_CLOCK_X, utility ? UTILITY_CLOCK_Y : ICON_CLOCK_Y, ICON_CLOCK, ICON_CLOCK_WIDTH, ICON_CLOCK_HEIGHT);
 }
 
 void drawThermometer() {
@@ -131,14 +133,16 @@ uint8_t dropWaterRows(uint8_t percent) {
 }
 
 // The drop icon and what is inside it. Not visible = both are erased (blinking).
-void drawDrop(bool visible, DropInside inside, uint8_t value) {
-  screen().fillRect(ICON_DROP_X, ICON_DROP_Y, ICON_DROP_WIDTH, ICON_DROP_HEIGHT, COLOR_BG);
+void drawDrop(bool visible, DropInside inside, uint8_t value, bool utility) {
+  const int16_t dx = utility ? UTILITY_DROP_X - ICON_DROP_X : 0;
+  const int16_t dy = utility ? UTILITY_DROP_Y - ICON_DROP_Y : 0;
+  screen().fillRect(ICON_DROP_X + dx, ICON_DROP_Y + dy, ICON_DROP_WIDTH, ICON_DROP_HEIGHT, COLOR_BG);
   if (visible) {
-    drawIcon(ICON_DROP_X, ICON_DROP_Y, ICON_DROP, ICON_DROP_WIDTH, ICON_DROP_HEIGHT);
+    drawIcon(ICON_DROP_X + dx, ICON_DROP_Y + dy, ICON_DROP, ICON_DROP_WIDTH, ICON_DROP_HEIGHT);
     if (inside == DROP_WATER) {
-      drawIcon(DROP_WATER_X, DROP_WATER_Y, ICON_WATER, ICON_WATER_WIDTH, ICON_WATER_HEIGHT, ICON_WATER_HEIGHT - value);
+      drawIcon(DROP_WATER_X + dx, DROP_WATER_Y + dy, ICON_WATER, ICON_WATER_WIDTH, ICON_WATER_HEIGHT, ICON_WATER_HEIGHT - value);
     } else if (inside == DROP_NUMBER) {
-      drawDropNumber(value);
+      drawDropNumber(value, dx, dy);
     }
   }
 }
