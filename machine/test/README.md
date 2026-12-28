@@ -37,6 +37,9 @@ rule of the converter goes into `ProfileReader.cpp` too: this comparison fails u
 `test_xiao_*.cpp` test what is of the ESP32-S3 only, without its hardware. `test_xiao_flash.cpp` is the storage: the journal and the settings over a false
 NVS and LittleFS that refuse a write or lose the power at any of their operations.
 
+`test_link_*.cpp` test the pure logic of `src/link` (the scale held by the ESP32), and `test_machine_link.cpp` the whole machine with a
+false `MachineLink`. The Bluetooth itself is not tested on the PC.
+
 ## How a test reaches the firmware
 
 No test redefines the keywords `private` or `protected` (`run.sh` refuses it): what a test may touch is explicit, small and named.

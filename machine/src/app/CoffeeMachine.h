@@ -9,7 +9,8 @@
   The three do not know each other. The interface and the console see the control through its snapshot (model/MachineSnapshot.h) and
   its settings in force, read only, and ask through two narrow sets of requests the control answers (model/MachineRequests.h,
   model/ConsoleRequests.h). The control knows neither of them: what it tells by itself goes out through model/MachineEvents.h, which
-  events_ (console/ConsoleEvents.h) makes lines of the console.
+  events_ (console/ConsoleEvents.h) makes lines of the console. On the ESP32 the board holds the scale itself: a fourth side, link_
+  (model/MachineLink.h), takes the place of events_ and gives the weights. There is none on the R4.
 
   What is left here is what belongs to none of them alone:
     - the ORDER of a pass (update()): which step of which side runs when, and the mechanisms of the Nano R4 that go with it (the
@@ -29,12 +30,16 @@
 #include "../console/SerialConsole.h"
 #include "../console/ConsoleCommands.h"
 #include "../console/ConsoleEvents.h"
+#include "../common/model/MachineLink.h"
 #include "../common/model/MachineSnapshot.h"
 #include "../hw/platform/Perf.h"
 #include "../user/ui/UserInterface.h"
 
 class CoffeeMachine : private ConsoleHost {
   public:
+    // link: the scale of a board that holds it itself (the ESP32); none on the R4, whose scale comes by the console
+    explicit CoffeeMachine(MachineLink *link = nullptr) : link_(link) {}
+
     // Call in setup()
     void begin();
 
@@ -65,8 +70,11 @@ class CoffeeMachine : private ConsoleHost {
     bool gestureGoingOn() const override { return ui_.remotePending(); }
     InterfaceState interfaceState() const override { return ui_.state(); }
 
+    void takeFromLink();       // the battery and the weight of the scale the board holds itself, when there is a link
+
+    MachineLink *const link_;  // null: none (before control_, which tells it what it has to tell)
     ConsoleEvents events_;     // what the control tells by itself, as lines of the console (before control_, which refers to it)
-    MachineControl control_{events_};   // everything that measures, decides and drives (before ui_ and commands_, which refer to it)
+    MachineControl control_{link_ != nullptr ? static_cast<MachineEvents &>(*link_) : events_};   // everything that measures, decides and drives (before ui_ and commands_, which refer to it)
     SerialConsole console_;    // the commands of the USB serial line (j = the journal, p = the performance trace)
     UserInterface ui_{control_, control_.snapshot()};   // the gestures, the settings mode, the draft of the settings and the screen
     // The answers to the serial commands (after everything it refers to)

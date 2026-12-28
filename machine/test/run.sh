@@ -141,6 +141,7 @@ for t in test/test_*.cpp; do
     test_xiao_platform|test_xiao_pulses|test_xiao_encoder|test_xiao_distance) C="";;   # (the decisions of the ESP32-S3: headers only, or the source included)
     test_xiao_pressure) C="$d/src/hw/drivers/PressureSensor.cpp $d/src/hw/drivers/PressureFilter.cpp";;   # (the windows of the XIAO, then the driver they go to)
     test_xiao_bus|test_xiao_expander) C="";;   # (headers only)
+    test_link_*) C="";;   # (src/link, for the ESP32: headers only)
     test_xiao_flash) C="$d/src/core/storage/Journal.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/StorageScheduler.cpp $d/src/core/storage/BootLog.cpp $d/src/common/model/Settings.cpp $d/src/common/model/ShotProfile.cpp $d/src/hw/platform/ConsoleOut.cpp $d/src/hw/platform/FormatFixed.cpp $d/src/hw/platform/Perf.cpp";;   # (it includes FlashXiao.cpp, which takes the place of Flash.cpp)
     test_pump_dimmer) C="$d/src/hw/drivers/PumpDimmer.cpp";;
     test_heater) C="$d/src/core/boiler/HeaterController.cpp $d/src/core/boiler/BoilerControl.cpp";;

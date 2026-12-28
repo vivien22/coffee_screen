@@ -27,6 +27,10 @@ void CoffeeMachine::begin() {
 
   ui_.showFirstScreen();
   control_.activity(millis());
+
+  if (link_ != nullptr) {
+    link_->begin();   // last: the machine is whole without it
+  }
 }
 
 // One pass of the main loop, called as often as possible (no delay anywhere). A row of steps, in this order:
@@ -51,6 +55,9 @@ void CoffeeMachine::update() {
 
   // ----- 1. User actions -----
   const uint32_t now = updateInputs();
+  if (link_ != nullptr) {
+    link_->machineIs(control_.flashQuiet());   // at once: a gesture may have started the pump
+  }
 
   // ----- 2. Pressure and flow sensors (every pass), then the extraction and the cooldown (not in the steaming mode: no extraction) -----
   updateControl(now);
@@ -75,6 +82,9 @@ void CoffeeMachine::update() {
   // ----- The answer to a gesture of the console: what the machine is AFTER it (the snapshot, the interface), the steaming mode included -----
   commands_.answerGesture();
 
+  if (link_ != nullptr) {
+    link_->machineIs(control_.flashQuiet());
+  }
   perfEndTasks(pumpPass);
   if (pumpPass) {
     control_.notePumpPass(passStart);   // the longest of an extraction goes to its line of the journal
@@ -114,6 +124,23 @@ void CoffeeMachine::updateConsole() {
     if (console_.takeBattery(battery)) {
       control_.scaleBatteryArrived(battery, millis());   // the scale has just connected: the interface sees it in the snapshot
     }
+    takeFromLink();
+  }
+}
+
+// The same two, from the scale the board holds itself. The time of a weight is the one it is taken at, as for a line of the console: each pass
+// takes the newest one, a pass (some ms) after its arrival.
+void CoffeeMachine::takeFromLink() {
+  if (link_ == nullptr) {
+    return;
+  }
+  uint8_t battery;
+  if (link_->takeBattery(battery)) {
+    control_.scaleBatteryArrived(battery, millis());
+  }
+  float grams;
+  if (link_->takeWeight(grams)) {
+    control_.scaleWeight(grams, millis());
   }
 }
 

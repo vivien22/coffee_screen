@@ -27,7 +27,7 @@ line per include the table does not allow, and refuses a table with a cycle). `t
 | Folder | What belongs there | May include |
 |---|---|---|
 | `config/` | The constants: `Pins.h` (wiring), `Tuning.h` (limits, defaults, thresholds, calibrations, safeties, regulations), `UiConfig.h` (gestures, screen durations, animations). `Config.h` includes the three. | nothing |
-| `model/` | Plain data every layer shares, and the interfaces between the sides: `Settings`, `ShotProfile` / `Profiles.h`, `ExtractionState.h`, `MachineSnapshot.h`, `LearnedValues.h`, `MachineRequests.h`, `ConsoleRequests.h`, `MachineEvents.h`. Knows nobody. | `config` |
+| `model/` | Plain data every layer shares, and the interfaces between the sides: `Settings`, `ShotProfile` / `Profiles.h`, `ExtractionState.h`, `MachineSnapshot.h`, `LearnedValues.h`, `MachineRequests.h`, `ConsoleRequests.h`, `MachineEvents.h`, `MachineLink.h`. Knows nobody. | `config` |
 | `platform/` | What is specific to the board: interrupts of the flow pulses and of the encoder (`PinInterrupts`: the drivers take what they noted), watchdog, trace of where the loop is, ADC timer of the pressure, I2C bus (dimmer, water level sensor), console output and the text of its numbers, performance trace, use of the stack and of the heap. | `config` |
 | `drivers/` | One sensor or actuator each: encoder, buttons, steam switch, probe, flow sensor, pressure sensor and its filter, pump dimmer, water level sensor, and `DigitalOutput` (an on / off output: the heater relay, the pump SSR, the valve relay). The pins are written here and in `platform/`, never in the layers above. | `config platform` |
 | `pump/` | How the pump is driven: SSR, valve, lock, the regulations (flow limit, pressure, constant flow), the calibration of the pressure. Pure logic over the drivers: `PumpController` decides the levels and their order (valve before pump at a start, pump before valve at a stop), its two `drivers/DigitalOutput` write the pins. | `config model platform drivers` |
@@ -38,8 +38,9 @@ line per include the table does not allow, and refuses a table with a cycle). `t
 | `display/` | Drawing: shows plain data, decides nothing. Reads the draft of the settings through `DraftView.h`. | `config model` |
 | `ui/` | The user's side: gestures, settings mode, draft of the settings, what the screen is fed with. Asks through `model/MachineRequests.h`. | `config model drivers display` |
 | `console/` | The USB serial line: letters and lines read, answers, names and limits of the settings of the phone, and the lines the machine says by itself (`ConsoleEvents`, which answers `model/MachineEvents.h`). Reads the snapshot, asks through `model/ConsoleRequests.h`. | `config model platform drivers storage` and `src/Version.h` |
+| `link/` | The outside held by the board itself, on the ESP32 only: the Bluetooth scale, in a task of its own. Gives and takes through `model/MachineLink.h`, touches nothing of the machine (section 7, step 4). | `config model platform storage console` and `src/Version.h` |
 | `app/` | The composition: `CoffeeMachine` owns the control, the interface and the console, and orders the pass. Touches no module of the control. | `model platform storage control ui console` |
-| `coffee_screen.ino` | `setup()` and `loop()`. | `config platform app` |
+| `coffee_screen.ino` | `setup()` and `loop()`; on the ESP32 it gives the link to the application. | `config platform app link` |
 
 Three regulations (`pump/`, `boiler/`, `volume/`) do not know each other, and neither do the three sides (`control/`, `ui/` with
 `display/`, `console/`): what one side needs of another goes through `model/`.
@@ -526,7 +527,8 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 2. The storage, with the curves away from the settings (`CURVES_IN_SETTINGS_BLOCK` is accepted on the R4 only). **Written 2026-12-28, tested on the PC
    only, never run on a board:** "Step 2, what is written" below.
 3. The ON/OFF contact (after OPEN 1 and 2). **Written 2026-12-28, tested on the PC only, never run on a board:** "Step 3, what is written" below.
-4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5).
+4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5). **The scale: written 2026-12-28, tested on the PC only, never run on a
+   board:** "Step 4, what is written" below.
    Then the profiles read from their JSON files, with the checks of the converter in the firmware, and the tab Profiles that writes them.
 5. The interface in its own task, last, once the transactions of the shared SPI bus are short: "The control and the display, two tasks" below.
 
@@ -597,6 +599,22 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
 - *TB5 unplugged or its wire cut reads as off:* dark screen, nothing works; the console says why.
 - *To measure on the board:* that no spike with the pump on holds 100 ms; that the outputs stay off through the restart; that the dimmer, which
   stays powered, reads 0 Hz after the mains was cut and that the reset of its driver brings it back; the dark screen at a start with the switch open.
+
+**Step 4, what is written** (2026-12-28, `src/link/`, `model/MachineLink.h`). Nothing of it has run on a board. The Nano R4 builds none of it, and its
+`CoffeeMachine` has no link: its scale stays the one of the bridge.
+
+- *The seam* is `model/MachineLink.h`, which extends `MachineEvents`: the sketch gives a `LinkXiao` to `CoffeeMachine`. The main loop calls it and it
+  never waits: the tare asked, the samples and the journal that changed go out, the battery and the newest weight come in, and twice per pass it is told
+  whether the flash may be written (`flashQuiet()`).
+- *Shared with the bridge, by its own files:* `env:xiao_s3` takes the library from `bridge/lib` (`lib_extra_dirs`). Nothing of `bridge/` moves.
+- *The scale* (`ScaleXiao`): a task on core 0 runs `TimemoreDot::update()`, which blocks for seconds while it connects, and sends the tare. The main loop
+  takes the newest weight itself, a copy under a short lock: no queue, and no old weight can be waiting in one. Its time is the one it is taken at, as for a
+  line `w` of the console. The battery first, the weights 1.5 s later at most (`ScaleFeed`): the rules of the bridge.
+- *A tare is sent at once or never:* asked while the scale is away, or more than 0.5 s ago, it is dropped (`TareRequest`).
+- *The flash* (`FlashGate`): a first pairing writes its keys in NVS, so without any paired scale the connection waits for a moment at rest. A start pushed in
+  the second or two that such a first pairing lasts can still meet that write. An already paired scale comes back in the middle of a coffee too, as with the bridge.
+- *To measure on the board:* the connection and the weights beside the screen and the I2C task; a coffee started while the scale connects; the stack of the
+  task; the memory left.
 
 **An alternative for the order: the machine alone first, the present bridge kept.** PROPOSED BY THE REVIEW of 2026-12-27, **not decided** (part of
 **OPEN 6**). The steps above are unchanged; it says when step 4 begins, and what is in service until then.

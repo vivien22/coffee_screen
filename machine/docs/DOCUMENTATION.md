@@ -1868,6 +1868,7 @@ overpressure) and `test_machine_arc_bare` is the same without the pressure trans
 `test_machine_gestures` makes the gestures of the console line `g` in every state of the machine, and sends it noise;
 `test_machine_switch` opens the ON/OFF switch of the ESP32 board (what stops and stays refused, what is written before the restart, a flash that fails, a start
 with the switch open);
+`test_machine_link` gives the machine a scale of its own, as on the ESP32 (the same coffee as by the console, the tare, the scale that dies), and `test_link_scale` has the rules of that scale;
 the whole interface in random walks `test_screen_walk` (the ring, the graph, the settings mode and what runs, mixed), and the ring of the settings mode `test_settings_ring` (the parts and the gap for every count, the gauge of every parameter, the time of
 its glide, the fade out of the part that is left, the whole ring never in the same pass as the rows, and the ring drawn step by step equal to a fresh one).
 The screen animations have their own tests: `test_roll` (the rolling digits), `test_fade` (fade out / fade in of a parameter or of
@@ -1993,6 +1994,11 @@ src/
     RemoteSettings         the names and the limits of the settings of the line s (the phone)
     ConsoleCommands        the answers that need the machine (s settings, c calibration, o valve, g gestures, status lines); reads the snapshot and the settings in force, asks the control through ConsoleRequests (a change of the settings: the application, ConsoleHost)
     ConsoleEvents          the lines the machine says by itself (TARE, the samples S, S END / S DROP, NEWSHOT), for the bridge and the app
+  link/                    the ESP32 only (port in progress): what the bridge does for the R4
+    LinkXiao               what the application gives and takes, model/MachineLink.h
+    ScaleXiao              the Bluetooth scale, in a task of its own (the library of bridge/lib)
+    ScaleFeed.h            the battery before the weights, a tare sent at once or never (pure logic)
+    FlashGate.h            may a task write in the flash now
   hw/                      the parts of the board
     drivers/
       CJMCU111               rotary encoder + push button (short, double, long push)

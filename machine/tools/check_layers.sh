@@ -24,8 +24,9 @@ control:  config model platform drivers pump boiler volume storage    # the extr
 display:  config model                                                # drawing: shows plain data, decides nothing
 ui:       config model drivers display                                # the user side: its buttons and its screen; asks through model/MachineRequests.h
 console:  config model platform drivers storage src                   # the serial line: reads the snapshot, asks through model/ConsoleRequests.h (drivers: the encoder counters of e)
+link:     config model platform storage console src                   # the ESP32 only: the scale and the network, in tasks of their own. NEVER control nor ui: it gets what the application gives it (model/MachineLink.h) and touches nothing of the machine
 app:      model platform storage control ui console                   # the composition: owns the control, the interface and the console, orders the pass; touches no module of the control
-sketch:   config platform app                                         # coffee_screen.ino: setup() and loop()
+sketch:   config platform app link                                    # coffee_screen.ino: setup() and loop(); on the ESP32 it gives the link to the application
 '
 
 # The includes of today that break the table: "includer -> included" (paths from src/), each under the line that says what removes it.

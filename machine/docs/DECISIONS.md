@@ -1436,6 +1436,9 @@ entries: add the new one and mark the old one superseded.
   darkens the screen; on restarts the board, so that the switch clears the latched faults as on the R4. Buttons or expander lost are NOT an off:
   the switch keeps its last good position, the pump and the heater being off already (`ARCHITECTURE.md`, section 7, step 3).
   Before that restart everything that waits is written, one block per pass, for 5 s at most (`MACHINE_RESTART_WAIT_MS`, a first value).
+- **2026-12-28, choices of the assistant, for the ESP32: the scale (`link/`).** A tare that could only be sent more than 0.5 s late is dropped. A scale
+  never paired is only connected at rest, because its keys are written in the flash; one already paired comes back during a coffee, as with the bridge.
+  The code of the bridge is used where it is (`bridge/lib`), not copied nor moved: one library, and the bridge in service does not change.
 
 ## 14. Tried and dropped
 
