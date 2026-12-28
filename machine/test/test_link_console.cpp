@@ -1,5 +1,6 @@
 // The console between the web server and the main loop of the ESP32 (src/link): the line on its way, the text that comes back, where it ends, the USB
 // port that must not hold it back, and what is told of the machine without the console.
+#include <string.h>
 #include <functional>
 #include <string>
 #include <thread>
