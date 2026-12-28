@@ -64,6 +64,11 @@ if [ $PYTHON = yes ]; then
 else
   echo "skip profiles: no python3, Profiles.h is not compared with docs/profiles"
 fi
+# The backup of the settings, through the USB port of the ESP32
+if [ $# -gt 0 ]; then :
+elif [ $PYTHON = yes ]; then echo "flash_backup: $(python3 test/flash_backup_test.py)"   # (set -e: a failure stops here, its error shown)
+else echo "skip flash_backup: no python3"
+fi
 # The two queues, filled by the loop below: the arguments of each job, ended by a NUL (no path nor option is read as shell code)
 : >"$B/objects.queue"
 : >"$B/tests.queue"
@@ -133,6 +138,10 @@ for t in test/test_*.cpp; do
     test_flow_sensor) C="$d/src/hw/platform/PinInterrupts.cpp";;   # (it includes the driver itself, not its mock)
     test_encoder) C="$d/src/hw/drivers/CJMCU111.cpp $d/src/hw/platform/PinInterrupts.cpp";;
     test_water_level) C="$d/src/hw/drivers/WaterLevel.cpp";;
+    test_xiao_platform|test_xiao_pulses|test_xiao_encoder|test_xiao_distance) C="";;   # (the decisions of the ESP32-S3: headers only, or the source included)
+    test_xiao_pressure) C="$d/src/hw/drivers/PressureSensor.cpp $d/src/hw/drivers/PressureFilter.cpp";;   # (the windows of the XIAO, then the driver they go to)
+    test_xiao_bus|test_xiao_expander) C="";;   # (headers only)
+    test_xiao_flash) C="$d/src/core/storage/Journal.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/StorageScheduler.cpp $d/src/core/storage/BootLog.cpp $d/src/common/model/Settings.cpp $d/src/common/model/ShotProfile.cpp $d/src/hw/platform/ConsoleOut.cpp $d/src/hw/platform/FormatFixed.cpp $d/src/hw/platform/Perf.cpp";;   # (it includes FlashXiao.cpp, which takes the place of Flash.cpp)
     test_pump_dimmer) C="$d/src/hw/drivers/PumpDimmer.cpp";;
     test_heater) C="$d/src/core/boiler/HeaterController.cpp $d/src/core/boiler/BoilerControl.cpp";;
     test_boiler_control|test_boiler_control_delay) C="";;   # (they include the source: one model each)

@@ -154,7 +154,7 @@ class ExtractionController {
 
     // The pump dimmer stopped answering (drivers/PumpDimmer.h): an extraction that runs the pump ends at once in EXTRACTION_ERROR
     // (reason END_DIMMER in the journal), the cooldown pump stops. Nothing happens when the pump is off.
-    void pumpFault();
+    void pumpFault(EndReason reason = END_DIMMER);
 
     // Call on every loop pass, after the flow sensor was read (MachineControl::updatePressure()): sequences the phases,
     // ends the extraction when targetVolumeMl is reached.

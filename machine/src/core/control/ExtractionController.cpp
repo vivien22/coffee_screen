@@ -177,12 +177,12 @@ void ExtractionController::pressureFault() {
   state_ = EXTRACTION_ERROR_NO_WATER;
 }
 
-void ExtractionController::pumpFault() {
+void ExtractionController::pumpFault(EndReason reason) {
   if (pump_.level() == 0) {
     return;
   }
   if (isActive()) {
-    endedBy(END_DIMMER);
+    endedBy(reason);
     stop(EXTRACTION_ERROR);
   } else {
     pump_.stopPump();   // the cooldown

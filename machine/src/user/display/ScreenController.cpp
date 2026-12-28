@@ -43,10 +43,11 @@ void ScreenController::drawFixedParts() {
 }
 
 // The profile chosen, or what the machine has to say in its place: "Clean" ended because its blind basket is not there (it stays until the next
-// start or another profile: the user who comes back later still reads it), or cannot run without a pressure to trust.
+// start or another profile: the user who comes back later still reads it), or cannot run without a pressure to trust. Of any
+// profile: the pressure was lost since the start, or the buttons are not read any more: nothing starts.
 void ScreenController::drawTop(bool erase) const {
-  const bool alert = utilityAlert_ != UTILITY_READY && draft_->utility();
-  const char *reason = utilityAlert_ == UTILITY_NO_BASKET ? "No basket" : "No sensor";
+  const bool alert = utilityAlert_ >= ANY_PRESSURE_LOST || (utilityAlert_ != UTILITY_READY && draft_->utility());
+  const char *reason = utilityAlert_ == UTILITY_NO_BASKET ? "No basket" : utilityAlert_ == ANY_BUTTONS_LOST ? "No button" : "No sensor";
   drawTopName(alert ? reason : profileAt(settings().chosenProfile()).shortName, erase, alert);
 }
 

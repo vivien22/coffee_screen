@@ -1,0 +1,74 @@
+// DistanceXiao.cpp: DistanceSensor.h with the sensor in its Trig / Echo mode. NOT TRIED ON A BOARD YET.
+//
+// What "true" means for platformDistanceAsk() here: an echo has been seen once. Before that it returns false, the measurement being made all the same,
+// and its echo is looked at by the next call. drivers/WaterLevel.cpp asks WATER_LEVEL_DETECT_TRIES times (3) at the start: two measurements
+// can prove the sensor, one good echo is enough. Without one the sensor is absent for the whole run: no level, which refuses nothing.
+#include "../../../common/config/Config.h"
+#include "../DistanceSensor.h"
+#include "EchoMeter.h"
+#include <driver/gpio.h>
+#include <esp_timer.h>
+#include <soc/gpio_reg.h>
+#include <soc/gpio_struct.h>
+
+static const uint32_t TRIG_US = 10;
+static const uint32_t TRIG_OVER_US = 2;   // the wires of Trig and Echo run side by side: the edge of Trig must be over before Echo is heard
+
+static const gpio_num_t ECHO_GPIO = (gpio_num_t)PIN_LEVEL_ECHO;
+static_assert(PIN_LEVEL_ECHO < 32, "GPIO_IN_REG holds the GPIOs 0 to 31");
+
+static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
+static EchoMeter meter;
+static bool begun = false;
+
+// It runs while the flash is written too (GpioInterruptsXiao.h). Three times per measurement at most: a line that moves without end is
+// not listened to any more.
+static void IRAM_ATTR onEchoEdge(void *) {
+  portENTER_CRITICAL_ISR(&lock);
+  const int64_t now = esp_timer_get_time();
+  if (meter.edge((REG_READ(GPIO_IN_REG) & (1UL << PIN_LEVEL_ECHO)) != 0, now)) {
+    GPIO.pin[PIN_LEVEL_ECHO].int_ena = 0;
+  }
+  portEXIT_CRITICAL_ISR(&lock);
+}
+
+// At the first measurement. The pull-down of the chip (about 45 k) holds Echo low with nothing plugged in. The sensor drives the line through 11 k
+// (R14, R63): its high level is then about 2.6 V, to be measured (2.5 V is the least the data sheet takes for sure).
+static void begin() {
+  digitalWrite(PIN_LEVEL_TRIG, LOW);
+  pinMode(PIN_LEVEL_TRIG, OUTPUT);
+  pinMode(PIN_LEVEL_ECHO, INPUT_PULLDOWN);
+  delayMicroseconds(TRIG_US);   // the line comes down
+  gpio_set_intr_type(ECHO_GPIO, GPIO_INTR_ANYEDGE);
+  gpio_isr_handler_add(ECHO_GPIO, onEchoEdge, nullptr);
+  begun = true;
+}
+
+bool platformDistanceAsk() {
+  if (!begun) {
+    begin();
+  }
+  gpio_intr_disable(ECHO_GPIO);
+
+  portENTER_CRITICAL(&lock);
+  const bool mayTrig = meter.ask(gpio_get_level(ECHO_GPIO) != 0);
+  const bool proven = meter.proven();
+  portEXIT_CRITICAL(&lock);
+
+  if (mayTrig) {
+    digitalWrite(PIN_LEVEL_TRIG, HIGH);
+    delayMicroseconds(TRIG_US);
+    digitalWrite(PIN_LEVEL_TRIG, LOW);
+    delayMicroseconds(TRIG_OVER_US);
+    REG_WRITE(GPIO_STATUS_W1TC_REG, 1UL << PIN_LEVEL_ECHO);   // what came on Echo until now is not an echo
+    gpio_intr_enable(ECHO_GPIO);
+  }
+  return proven;
+}
+
+bool platformDistanceTake(uint32_t &mm) {
+  portENTER_CRITICAL(&lock);
+  const bool measured = meter.distance(mm);
+  portEXIT_CRITICAL(&lock);
+  return measured;
+}

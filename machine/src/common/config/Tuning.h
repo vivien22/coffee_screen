@@ -324,7 +324,11 @@
 // The pressure and flow targets of a phase are not judged in its first moment: the pressure of the boiler at rest (closed valve, hot
 // water) or the start of the pump would end it at once
 #define PROFILE_TARGET_SETTLE_MS          1000UL
+#ifdef BOARD_XIAO_S3
+#define DIMMER_STEP_MS                    6UL    // as below, and a transaction may wait 2.5 ms for its slot on the bus (xiao_s3/BusSchedule.h)
+#else
 #define DIMMER_STEP_MS                    3UL    // between two transactions of an operation (the module needs 2 ms before a read)
+#endif
 #define DIMMER_SET_WAIT_MS                150UL  // between the write of a level and its read back
 #define DIMMER_LEVEL_TOLERANCE            2      // % between the level set and the one read back (50 reads back 49)
 #define DIMMER_RETRY_MS                   100UL  // after a failed operation

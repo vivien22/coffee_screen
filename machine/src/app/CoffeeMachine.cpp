@@ -169,6 +169,7 @@ bool CoffeeMachine::updateDimmer(uint32_t now, PerfScope &pass) {
     control_.updateDimmer(now);
   }
   control_.checkDimmerFault();
+  control_.checkContactsFault();
   return pumpPass;
 }
 

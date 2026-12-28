@@ -14,6 +14,7 @@ static const char *reasonName(uint8_t reason) {
     case END_TIMER:    return "TIMER";
     case END_DIMMER:   return "DIMMER";
     case END_OVERPRESSURE: return "OVERPRESSURE";
+    case END_BUTTONS:  return "BUTTONS";
     default:           return "?";
   }
 }

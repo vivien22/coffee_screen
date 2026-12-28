@@ -45,7 +45,8 @@ enum EndReason : uint8_t {
   END_TIMER,       // the last timed phase of the profile elapsed (not the timeout of an "Auto" pre-infusion: the extraction goes on)
   END_DIMMER,      // the pump dimmer stopped answering (drivers/PumpDimmer.h, silent)
   END_OVERPRESSURE, // the pressure reached PRESSURE_MAX_BAR (drivers/PressureSensor.h)
-  END_NO_BASKET    // a utility: the pressure did not rise, the blind basket is not there. Never in a line: a utility has none
+  END_NO_BASKET,   // a utility: the pressure did not rise, the blind basket is not there. Never in a line: a utility has none
+  END_BUTTONS      // the buttons were not read any more (platform/Contacts.h, platformContactsLost())
 };
 
 // 20 bytes, written as they are (packed: the same size on every board), one field per value (asked by the user 2026-12-08: as plain as

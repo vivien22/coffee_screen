@@ -130,6 +130,7 @@ MemoryUse platformMemoryUse() { return stubMemory; }
 // the ADC of the pressure transducer (platform/Platform.h): a queue of windows that a test may fill (stubPressureWindows)
 PressureWindow stubPressureWindows[16];
 int stubPressureCount = 0;
+bool stubContactsLost = false;   // platform/Contacts.h
 bool platformPressureBegin() { return true; }
 bool platformPressureTake(PressureWindow &window) {
   if (stubPressureCount == 0) return false;

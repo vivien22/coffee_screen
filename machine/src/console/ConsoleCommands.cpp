@@ -197,6 +197,10 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
     consolePrintln("ERR the pressure cannot be trusted (transducer fault)");
     return;
   }
+  if (m_.snapshot.contactsLost && strcmp(name, "zero") != 0) {
+    consolePrintln("ERR the buttons do not answer");   // (MachineControl::startCalibration())
+    return;
+  }
   if (m_.snapshot.calibrating || busy() || m_.snapshot.state == EXTRACTION_ERROR_NO_WATER || m_.snapshot.standby) {
     consolePrintln("ERR busy");
     return;
@@ -381,6 +385,8 @@ void ConsoleCommands::sayGesture() {
         answer("OK ", text);
       } else if (now < DOING_PAUSED && !m_.snapshot.settlePending && m_.snapshot.tankEmpty) {
         answer("ERR tank empty");
+      } else if (now < DOING_PAUSED && !m_.snapshot.settlePending && m_.snapshot.contactsLost) {
+        answer("ERR the buttons do not answer");
       } else {
         answer("OK steaming asked, it waits for the end of: ", text);
       }
@@ -454,6 +460,12 @@ const char *ConsoleCommands::refusal(RemoteGesture gesture, Doing now) const {
   }
   if (m_.snapshot.tankEmpty) {
     return "tank empty";
+  }
+  if (m_.snapshot.contactsLost) {
+    return "the buttons do not answer";
+  }
+  if (gesture == REMOTE_START && m_.snapshot.pressureLost) {
+    return "pressure lost: check the transducer";
   }
   return "not started";
 }

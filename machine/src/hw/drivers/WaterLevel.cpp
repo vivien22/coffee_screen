@@ -5,9 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../../common/config/Config.h"
-#include "../platform/I2cBus.h"
-
-static const uint8_t COMMAND_MEASURE = 0x01;
+#include "../platform/DistanceSensor.h"
 
 void WaterLevel::update(uint32_t now) {
   const uint32_t since = now - askedAt_;
@@ -18,9 +16,8 @@ void WaterLevel::update(uint32_t now) {
   }
   if (waiting_ && since < WATER_LEVEL_PERIOD_MS) {
     waiting_ = false;
-    uint8_t bytes[3];
-    const bool answered = i2cBusRead(I2C_ADDRESS_WATER_LEVEL, bytes, sizeof(bytes));
-    const uint32_t mm = (((uint32_t)bytes[0] << 16) | ((uint32_t)bytes[1] << 8) | bytes[2]) / 1000;
+    uint32_t mm = 0;
+    const bool answered = platformDistanceTake(mm);
     if (answered && mm >= WATER_LEVEL_MIN_MM && mm <= WATER_LEVEL_MAX_MM) {
       measured((int16_t)mm);
     } else {
@@ -34,7 +31,7 @@ void WaterLevel::update(uint32_t now) {
   }
   asked_ = true;
   askedAt_ = now;
-  waiting_ = i2cBusWrite(I2C_ADDRESS_WATER_LEVEL, &COMMAND_MEASURE, 1);
+  waiting_ = platformDistanceAsk();
   if (waiting_) {
     present_ = true;
   } else if (present_) {

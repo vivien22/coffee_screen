@@ -1,8 +1,12 @@
 /*
-  Pins.h: the wiring of the board (Arduino Nano R4). Included by Config.h.
+  Pins.h: the wiring of the board (Arduino Nano R4; the ESP32-S3 has its own, PinsXiao.h). Included by Config.h.
 */
 
 #pragma once
+
+#ifdef BOARD_XIAO_S3
+#include "PinsXiao.h"
+#else
 
 // ---------- Pins ----------
 #define PIN_ENCODER_GA    3     // interrupt pins: D2 and D3 on Nano (Ga on D3, Gb on D2)
@@ -38,3 +42,5 @@
 #define I2C_ADDRESS_DIMMER       0x50
 // The water level sensor of the tank (SEN-US01, optional, drivers/WaterLevel.h)
 #define I2C_ADDRESS_WATER_LEVEL  0x57
+
+#endif   // BOARD_XIAO_S3

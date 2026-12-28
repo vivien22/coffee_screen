@@ -50,7 +50,7 @@ if command -v ccache >/dev/null 2>&1; then CXX="ccache g++"; fi
 if [ -f src/version_generated.h ]; then CXX="$CXX -DHOST_HAS_VERSION_GENERATED_H"; fi
 
 # Every source of the firmware but those of the board: the stubs of the tests take their place
-SOURCES=$(find src -name '*.cpp' ! -name '*Renesas.cpp')
+SOURCES=$(find src -name '*.cpp' ! -name '*Renesas.cpp' ! -path '*/xiao_s3/*' ! -name '*Xiao.cpp')
 OBJECTS=""
 rm -f "$B"/*.o "$B/failed"
 running=0

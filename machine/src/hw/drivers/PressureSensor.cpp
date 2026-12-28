@@ -75,6 +75,7 @@ void PressureSensor::addWindow(float ratio, float dt) {
   }
   outOfRange_ = 0;
   faulty_ = false;
+  wasGood_ = true;
 
   // ----- The pressure of this window, then the filter -----
   windowBar_ = toBar(ratio);

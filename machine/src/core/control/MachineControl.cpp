@@ -8,6 +8,7 @@
 #include "../volume/LossCalibration.h"
 #include "JournalLines.h"
 #include "SafetyRules.h"
+#include "../../hw/platform/Contacts.h"
 #include "../../hw/platform/ConsoleOut.h"
 #include "../../hw/platform/FormatFixed.h"
 #include <math.h>
@@ -106,6 +107,14 @@ void MachineControl::checkDimmerFault() {
   }
 }
 
+void MachineControl::checkContactsFault() {
+  if (SafetyRules::contactsFault(platformContactsLost(), extraction_.pumpLevel())) {
+    modes_.stopCooldown();
+    stopCalibration("the buttons do not answer");
+    extraction_.pumpFault(END_BUTTONS);
+  }
+}
+
 // What the snapshot of the last pass says is no longer true, in a way that whoever shows the machine will draw in this very pass:
 //   - the water after the stop has just become final: its volume is shown at the end of this pass, and the line of the journal is
 //     ready, so a block written now (~50 ms) would come before the volume is drawn;
@@ -141,9 +150,9 @@ bool MachineControl::readPastCoffee(uint32_t now) {
   return pastReadNow_;
 }
 
-// The heater, with what the modes allow: after the probe and the standby.
+// The heater, with what the modes allow: after the probe and the standby. Off while the buttons are lost (SafetyRules::contactsHeaterOff()).
 void MachineControl::updateHeater(uint32_t now) {
-  heater_.update(now, temperature_.isValid(), modes_.heating(), temperature_.celsius(), modes_.inflowMlPerSec(), extraction_.waterEnding(),
+  heater_.update(now, temperature_.isValid(), modes_.heating() && !SafetyRules::contactsHeaterOff(platformContactsLost()), temperature_.celsius(), modes_.inflowMlPerSec(), extraction_.waterEnding(),
                  modes_.cooldown());
 }
 
@@ -357,6 +366,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
 
   s.pressurePresent = pressure_.present();
   s.pressureValid = pressure_.valid();
+  s.pressureLost = pressure_.lost();
   s.bar = pressure_.bar();
   s.pressureAdjustable = extraction_.pressureAdjustable();
   s.pressureTargetBar = s.pressureAdjustable ? extraction_.pressureTargetBar() : 0.0f;
@@ -394,6 +404,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.waterSensor = waterLevel_.present();
   s.waterPercent = waterLevel_.percent(settings_.tankFullMm, settings_.tankEmptyMm);
   s.tankEmpty = tankEmpty();
+  s.contactsLost = platformContactsLost();
 
   s.scaleReady = cup_.scaleReady(now);
   s.scaleShown = cup_.scaleShown(now);
@@ -485,9 +496,13 @@ bool MachineControl::tankEmpty() {
   return SafetyRules::tankIsEmpty(waterLevel_.percent(settings_.tankFullMm, settings_.tankEmptyMm));
 }
 
+bool MachineControl::waterRefused() {
+  return tankEmpty() || platformContactsLost();
+}
+
 // A flush or a warm up can start (what was being set was validated by the interface, before the push)
 bool MachineControl::readyForWater() {
-  if (extraction_.isActive() || extraction_.hasNoWaterError() || tankEmpty()) {
+  if (extraction_.isActive() || extraction_.hasNoWaterError() || waterRefused()) {
     return false;
   }
   saveSettingsNow();   // before the pump starts: it will not be written while it runs
@@ -594,7 +609,8 @@ void MachineControl::startExtraction(uint32_t pressTime) {
 //   an extraction waits for water (paused): it goes on;
 //   something is running: it is ended (extraction, MANUAL, flush, warm up);
 //   after a no-water error: the error is cleared, nothing is started;
-//   nothing is running and the tank is empty: nothing (tankEmpty());
+//   nothing is running and the tank is empty, or the buttons are lost: nothing (waterRefused());
+//   nothing is running and the pressure was lost since the start: nothing (SafetyRules::pressureLostRefused());
 //   nothing is running: an extraction starts, in this very pass (what was being set was validated by the interface, before the push).
 void MachineControl::startPushed() {
   if (modes_.steaming()) {
@@ -605,6 +621,9 @@ void MachineControl::startPushed() {
   }
   // An AUTO / profile extraction that waits for water (the tank was empty): it goes on where it stopped
   if (extraction_.paused()) {
+    if (platformContactsLost()) {
+      return;   // it stays paused: nothing could stop the pump (checkContactsFault() would end it at once)
+    }
     journal_.skipCurve(extraction_.resume(millis()));
     return;
   }
@@ -631,7 +650,7 @@ void MachineControl::startPushed() {
   if (extraction_.settlePending()) {
     return;
   }
-  if (tankEmpty()) {
+  if (waterRefused() || SafetyRules::pressureLostRefused(pressure_.lost())) {
     return;   // before the tare: nothing is asked for a start that does not come
   }
 
@@ -821,7 +840,7 @@ bool MachineControl::openValve(bool open) {
 // pass (the start button pushed in it: the extraction runs, the snapshot does not say so yet). The extraction and the calibration must
 // never own the pump together.
 bool MachineControl::startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t value) {
-  if (calibration_.active() || busy() || extraction_.state() == EXTRACTION_ERROR_NO_WATER || modes_.standby()) {
+  if (calibration_.active() || busy() || extraction_.state() == EXTRACTION_ERROR_NO_WATER || modes_.standby() || platformContactsLost()) {
     return false;
   }
   modes_.noteActivity(now);   // no standby in the middle of it

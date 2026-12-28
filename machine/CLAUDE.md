@@ -95,6 +95,7 @@ dated notes, no history here.
   accepted by the user on the R4, NOT on the ESP32. `test_machine_r4` (`flashOfManyExtractions`) follows every write of whole
   extractions and allows that one only: a new writer in the block of the settings fails there. A new value takes a free place of
   its zone.
+- On the ESP32 (`FlashXiao.cpp`) the addresses are the same, cut into zones stored apart: a change of the map goes in `FlashZonesXiao.h` too.
 - No EEPROM versioning or migration in the firmware. When the layout of a zone changes, change its marker (`SETTINGS_MAGIC`,
   `LEARNED_SIGNATURE`: the zone takes its defaults once) and carry the values of the machine over: `python tools/mapping/flash_backup.py save
   <folder>` BEFORE flashing, `restore <folder>` after. When the layout of the journal or of the curves changes, the data is MIGRATED (the

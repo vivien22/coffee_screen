@@ -5,6 +5,7 @@
 
   Open drain, set by hand after the core has opened the bus. EXTERNAL PULL-UPS ARE NEEDED on both lines (10 k to 5 V tested).
   Each function is ONE transaction: about 0.3 ms, 5 ms at most when it does not end (the bus is then opened again).
+  On the XIAO ESP32-S3 (xiao_s3/I2cTask.cpp) the pins are GPIO 40 / 41, without Wire, and a transaction first waits for its slot: some ms, 20 at most.
   ONE transaction per pass of the loop, whoever makes it: the dimmer first (MachineControl::updateDimmer()).
 */
 
