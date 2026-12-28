@@ -361,7 +361,7 @@ public class MainActivity extends Activity {
     private void appNotice(String text, boolean button) {
         call("(function(t,b){var p=document.getElementById('appUpdate');if(!t&&!b){if(p)p.remove();return;}"
                 + "if(!p){p=document.createElement('p');p.id='appUpdate';p.style.textAlign='center';document.body.prepend(p);}"
-                + "p.textContent=t+' ';if(b){var u=document.createElement('button');u.textContent='Update';"
+                + "p.style.background='';p.textContent=t+' ';if(b){var u=document.createElement('button');u.textContent='Update';"
                 + "u.onclick=function(){AndroidSerial.updateApp()};p.appendChild(u);}})("
                 + JSONObject.quote(text) + "," + button + ")");
     }
@@ -382,7 +382,8 @@ public class MainActivity extends Activity {
         serial.execute(() -> {
             String failure = null;
             try {
-                AppUpdate.install(this, target, md5, ACTION_INSTALL);
+                AppUpdate.install(this, target, md5, ACTION_INSTALL,
+                        percent -> runOnUiThread(() -> call(DownloadProgress.script(percent))));
             } catch (IOException | RuntimeException e) {
                 failure = "App not updated: " + e.getMessage();
             }

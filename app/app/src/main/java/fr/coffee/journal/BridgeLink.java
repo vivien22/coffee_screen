@@ -157,8 +157,8 @@ final class BridgeLink {
         }
     }
 
-    /** The APK the bridge keeps, written to out; returns its MD5. */
-    String downloadApp(OutputStream out) throws IOException {
+    /** The APK the bridge keeps, written to out; returns its MD5. The listener is told the share received. */
+    String downloadApp(OutputStream out, DownloadProgress.Listener listener) throws IOException {
         HttpURLConnection connection = open("/app.apk");
         try {
             connection.setConnectTimeout(COMMAND_TIMEOUT_MS);
@@ -167,7 +167,7 @@ final class BridgeLink {
                 throw new IOException("the bridge answered " + connection.getResponseCode());
             }
             try (InputStream in = connection.getInputStream()) {
-                return AppUpdate.copy(in, out);
+                return AppUpdate.copy(in, out, new DownloadProgress(connection.getContentLength(), listener));
             }
         } finally {
             connection.disconnect();
