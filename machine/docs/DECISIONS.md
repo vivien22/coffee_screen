@@ -1503,6 +1503,8 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-29, decided by the owner, for the ESP32: the history of the journal and its curves is NOT carried over from the R4** at the port. The settings and
   the learned values are (`tools/mapping/flash_backup.py`). The journal of the ESP32 starts empty; the one of the R4 stays as text in the folder of
   the backup, to be read. Nothing is to be written to import it.
+- **2026-12-29, decided by the owner, for the ESP32: a backup on the PC now and then, and before an update that changes the layout,** not before each update, which keeps the data by
+  itself (`flash_backup.py`). Choices of the assistant: a slot whose profile is another one gets none of the values of the backup; `deploy esp32` only when it is named.
 - **2026-12-28, choices of the assistant, to confirm by the owner: the profiles kept on the ESP32** (`ARCHITECTURE.md`, section 7, step 4).
   - One file per place, and the profiles of the firmware wherever there is no file: a new firmware can still bring one.
   - A file that cannot be used any more (refused, damaged, gone) gives the profile of the firmware if it is the same one, nothing otherwise. Its place, settings and learned values are kept

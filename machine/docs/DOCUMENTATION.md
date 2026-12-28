@@ -923,10 +923,27 @@ carried through the console. `python tools/mapping/flash_backup.py save <folder>
 every profile, the pressure of the OPV, and the journal as text), `python tools/mapping/flash_backup.py restore <folder>` after: it sets every
 value again, reads them back and says what differs. An answer cut on the way stops both, with an error. Not carried: the profile chosen (turn the encoder) and a zero of the pressure
 other than the nominal one (`c zero` again). `s opv <bar>` sets the pressure of the OPV that `b` shows (it is not in the list of `s`).
+`restore` shows what will change and asks before it writes (`--yes`: no question). It refuses a backup that is not whole (`--partial` takes what is good in it), a machine in use,
+and leaves the values of a slot that has another profile on the machine.
 
-**From the R4 to the ESP32** (not tried on a board yet): `save <folder>` as above, through the bridge, then `restore <folder> --port COM<n>` with the ESP32
-plugged in the computer by its USB. It needs pyserial (the python of PlatformIO has it). Take the zero of the pressure there (`c zero`): its converter
+**From the R4 to the ESP32** (not tried on a board yet): `save <folder>` as above, through the bridge, then `restore <folder> --esp32` by the Wi-Fi, or `--port COM<n>` with the ESP32
+plugged in the computer by its USB. The USB needs pyserial (the python of PlatformIO has it). Take the zero of the pressure there (`c zero`): its converter
 is another one. The journal of the R4 and its curves are not carried over (decided by the owner 2026-12-29): they stay as text in the folder.
+
+**The backup of the ESP32** (not tried on a board yet). An update keeps the settings, the profiles and the journal by itself. The backup is for the rest: a board that dies, a file
+system that cannot be read, a layout of the flash that changes. So: now and then, and before an update that changes the layout (the update by the USB refuses that one until it is told `force`).
+
+    python machine/tools/mapping/flash_backup.py save --esp32               a new folder logs/backup_esp32_<date>, outside of git
+    python machine/tools/mapping/flash_backup.py list [folder]              the backups there are, or what one holds and whether it is whole
+    python machine/tools/mapping/flash_backup.py restore <folder> --esp32   the profiles, then the values; read back and compared
+
+- *Kept and put back:* the settings, the learned values, the pressure of the OPV, the profiles kept in files with their slots, the removal of the profiles of the firmware. The
+  machine does not say which ones were removed: they are those of the commit of its version that it does not have, so not known for a version `+dirty` or of another repository.
+- *Kept to be read only:* the journal and its curves (`j.txt`), the fast curves, the log of the restarts, the version, the profiles of the firmware. `summary.txt` says it all in clear.
+- *Not put back:* the zero of the pressure (it is in the summary; no console line sets it: `c zero`), the profile chosen.
+- *What the backup does not name stays,* but a profile that is in the slot of one of the backup: it is removed, and said before the question.
+- *A restore cut in the middle* says what is done and what is not. The same line again ends it: what is right already is not sent.
+- *By the USB* (`--port COM<n>`, when the Wi-Fi is lost): the values only, the console does not give the profiles.
 
 **A change of the layout of the ENTRIES** (2026-12-23: 49 entries of 20 bytes, the cup in tenths, in place of 50 of 19 bytes): the firmware
 would misread the old ones, and its next extraction would write in the middle of them. The data flash is read, saved, converted on the PC
@@ -2089,13 +2106,13 @@ src/
       MachineEvents          what the control tells by itself: the tare asked of the scale, the samples of an extraction and their end, the journal changed
       PressureCalibrationStep.h  the names of the steps of the calibration of the pressure
 test/                      host tests (run.sh, stubs, mocks)
-tools/                     size and RAM budget (check_flash.sh), layers (check_layers.sh), profiles (profile_to_header.py)
+tools/                     size and RAM budget (check_flash.sh), layers (check_layers.sh), profiles (profile_to_header.py), the firmware put on the ESP32 (esp32_deploy.py)
   display/                 screen pictures (render_screens), fonts (generate_fonts), icons and welcome picture (compress_icons, icons_raw.h,
                            welcome_from_svg), the orange chosen on the real screen (color_picker, a sketch flashed on the board)
   flow/                    the flow sensors and the pump: sketches flashed on the board (flow_calibration, pump_level), the correction of In
                            (flow_in_correction), the cup counted without the scale (no_scale_estimate)
   journal/                 the journal as a page (journal_view), erased (journal_clear), written back (journal_restore, its data, their generator)
-  mapping/                 the map of the data flash (flash_map), its values carried over a new layout (flash_backup), its bytes read and
+  mapping/                 the map of the data flash (flash_map), the backup of the machine and its way back (flash_backup), its bytes read and
                            written (flash_image, a sketch and its PC side), the journal converted (journal_migrate)
   mpc/  first_drop/        the studies of the boiler model and of the first drop, with their records
 docs/                      this documentation, ARCHITECTURE.md, DECISIONS.md, the profiles (JSON), the calibration data, images/ (the screen pictures)
