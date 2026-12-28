@@ -1,0 +1,178 @@
+// UpdatesXiao.cpp: see UpdatesXiao.h
+
+#include "UpdatesXiao.h"
+#include <LittleFS.h>
+#include <MD5Builder.h>
+#include <esp_ota_ops.h>
+#include "FilesXiao.h"
+#include "UploadChecks.h"
+
+// ---------------------------------------------------------------- The firmware
+
+// In every image of this board (UploadChecks.h); the check compares with this very text, which keeps it in the image
+static const char BOARD_TAG[] = "COFFEE_BOARD=xiao_s3";
+
+static bool waits = false;
+
+class FirmwareTarget : public UploadTarget {
+  public:
+    const char *open(size_t &room) override {
+      if (waits) {
+        return "a new firmware waits for the restart";
+      }
+      partition_ = esp_ota_get_next_update_partition(nullptr);
+      // (sequential writes: each sector is erased when the image reaches it, not the 6 MB at once)
+      if (partition_ == nullptr || esp_ota_begin(partition_, OTA_WITH_SEQUENTIAL_WRITES, &handle_) != ESP_OK) {
+        return "no place for a firmware";
+      }
+      opened_ = true;
+      room = partition_->size;
+      return nullptr;
+    }
+
+    bool write(const uint8_t *data, size_t length) override { return esp_ota_write(handle_, data, length) == ESP_OK; }
+
+    const char *close(size_t) override {
+      opened_ = false;   // (esp_ota_end() frees the handle whatever it answers)
+      return esp_ota_end(handle_) == ESP_OK ? nullptr : "the image is damaged";
+    }
+
+    const char *keep() override {
+      waits = esp_ota_set_boot_partition(partition_) == ESP_OK;
+      return waits ? nullptr : "the image is refused";
+    }
+
+    void drop() override {
+      if (opened_) {
+        esp_ota_abort(handle_);   // frees its memory, writes nothing
+        opened_ = false;
+      }
+    }
+
+  private:
+    const esp_partition_t *partition_ = nullptr;
+    esp_ota_handle_t handle_ = 0;
+    bool opened_ = false;
+};
+
+static FirmwareTarget firmwareTarget;
+static FirmwareCheck firmwareCheck(BOARD_TAG + sizeof("COFFEE_BOARD=") - 1);
+GuardedUpload firmwareUpload(flashGate, firmwareTarget, firmwareCheck);
+
+bool firmwareWaits() {
+  return waits;
+}
+
+const char *uploadedVersion() {
+  return firmwareCheck.version();
+}
+
+// ---------------------------------------------------------------- The phone app
+
+// One APK, as on the bridge: the old one goes before the new one is written (no room for two). The MD5 is written last and removed first: an APK without it
+// is never offered.
+const char *const APP_FILE = "/app.apk";
+static const char *const APP_MD5_FILE = "/app.md5";
+static const size_t APP_ROOM = 3 * 1024 * 1024;       // made free for an upload, its size not being known yet
+static const size_t FREE_KEPT = 128 * 1024;           // never taken by an app: the curves of the journal are in the same file system
+
+static char keptMd5[33] = "";
+static File appFile;
+static bool appLeftover = false;   // files to remove, as soon as the gate allows it
+
+// true: nothing is left of any app. false: the gate has closed meanwhile, the rest is for later
+static bool forgetApp() {
+  keptMd5[0] = '\0';
+  appLeftover = true;
+  if (appFile) {
+    if (!flashGate.open()) {
+      return false;
+    }
+    appFile.close();   // (it writes its last bytes: not done when the upload is dropped)
+  }
+  for (const char *name : {APP_MD5_FILE, APP_FILE}) {
+    if (LittleFS.exists(name)) {
+      if (!flashGate.open()) {
+        return false;
+      }
+      LittleFS.remove(name);
+    }
+  }
+  appLeftover = false;
+  return true;
+}
+
+class AppTarget : public UploadTarget {
+  public:
+    const char *open(size_t &room) override {
+      static const char *const FAILED = "the flash could not be written";
+      if (!forgetApp() || !makeRoom(APP_ROOM + FREE_KEPT) || !flashGate.open()) {
+        return FAILED;
+      }
+      const size_t free = filesFree();
+      room = free > FREE_KEPT ? free - FREE_KEPT : 0;
+      appFile = LittleFS.open(APP_FILE, "w");
+      digest_.begin();
+      return appFile ? nullptr : FAILED;
+    }
+
+    bool write(const uint8_t *data, size_t length) override {
+      digest_.add(const_cast<uint8_t *>(data), length);
+      return appFile.write(data, length) == length;
+    }
+
+    const char *close(size_t length) override {
+      appFile.close();
+      // The last bytes are only written by close(), which tells no error: the size kept does
+      File kept = LittleFS.open(APP_FILE, "r");
+      const bool whole = kept && kept.size() == length;
+      kept.close();
+      return whole ? nullptr : "it could not be written whole";
+    }
+
+    const char *keep() override {
+      digest_.calculate();
+      const String md5 = digest_.toString();
+      File file = LittleFS.open(APP_MD5_FILE, "w");
+      const bool written = file && file.print(md5) == md5.length();
+      file.close();
+      if (!written) {
+        return "the flash could not be written";
+      }
+      strlcpy(keptMd5, md5.c_str(), sizeof(keptMd5));
+      return nullptr;
+    }
+
+    void drop() override {
+      keptMd5[0] = '\0';
+      appLeftover = true;   // updatesUpdate() removes it
+    }
+
+  private:
+    MD5Builder digest_;
+};
+
+static AppTarget appTarget;
+static AppCheck appCheck;
+GuardedUpload appUpload(flashGate, appTarget, appCheck);
+
+const char *appMd5() {
+  return keptMd5;
+}
+
+void updatesBegin() {
+  File file = LittleFS.exists(APP_MD5_FILE) ? LittleFS.open(APP_MD5_FILE, "r") : File();
+  const String md5 = file ? file.readStringUntil('\n') : String();
+  file.close();
+  if (md5.length() == 32 && LittleFS.exists(APP_FILE)) {
+    strlcpy(keptMd5, md5.c_str(), sizeof(keptMd5));
+  } else {
+    appLeftover = true;   // an upload cut by a restart
+  }
+}
+
+void updatesUpdate() {
+  if (appLeftover && flashGate.open()) {
+    forgetApp();
+  }
+}

@@ -16,6 +16,8 @@
 #include "HandOver.h"
 #include "LogXiao.h"
 #include "ScaleXiao.h"
+#include "Secrets.h"
+#include "UpdatesXiao.h"
 #include "WifiXiao.h"
 #include "page_generated.h"   // tools/embed_page.py
 
@@ -41,6 +43,22 @@ class PieceWebServer : public WebServer {
         }
       });
     }
+    void on(const char *path, HTTPMethod method, Handler handler, Handler upload) {
+      WebServer::on(path, method, [this, handler] {
+        if (hostAllowed()) {
+          handler();
+        }
+      }, [this, upload] {   // each piece of the body: the core reads it all before the answer
+        if (hostKnown()) {
+          upload();
+        } else if (header("Content-Type").startsWith("multipart/")) {
+          webWatch.alive(millis());   // (dropped, but the server is not frozen)
+        }
+      });
+    }
+
+    // The number given with the last 401 is good for ONE request: an answer caught on the network cannot be sent again
+    void spendNonce() { _snonce = ""; }
 
   protected:
     size_t _currentClientWrite(const char *data, size_t length) override {
@@ -285,6 +303,115 @@ static void handleFast() {
   web.send(404, "text/plain", "No fast curve of that coffee.\n");
 }
 
+// ---------------------------------------------------------------- The updates (UpdatesXiao)
+
+static const char *const UPDATE_USER = "admin";
+
+// As on the bridge: HTTP Digest, the password itself never travels; Basic, which sends it as it is, is refused even when right
+static bool passwordProven() {
+  return web.header("Authorization").startsWith("Digest") && web.authenticate(UPDATE_USER, OTA_PASSWORD);
+}
+
+// For the handler that answers the request: asks for the proof (401, with a new number) when it is missing or wrong
+static bool updateAllowed() {
+  const bool proven = passwordProven();
+  web.spendNonce();   // (the pieces of the body are checked before, by passwordProven() alone)
+  if (!proven) {
+    web.requestAuthentication(DIGEST_AUTH);
+  }
+  return proven;
+}
+
+// Before any web.upload(): the core calls the upload handlers for every other body too, and web.upload() is then a null reference
+static bool isMultipart() {
+  return web.header("Content-Type").startsWith("multipart/");
+}
+
+static void takePiece(GuardedUpload &into) {
+  if (!isMultipart()) {
+    return;   // answered by finishUpload()
+  }
+  webWatch.alive(millis());
+  HTTPUpload &upload = web.upload();
+  if (!passwordProven()) {
+    return;
+  }
+  wifiHold();
+  if (upload.status == UPLOAD_FILE_START) {
+    into.start();
+  } else if (upload.status == UPLOAD_FILE_WRITE) {
+    into.piece(upload.buf, upload.currentSize);
+  } else if (upload.status == UPLOAD_FILE_END) {
+    into.end();
+  } else if (upload.status == UPLOAD_FILE_ABORTED) {
+    web.spendNonce();   // the handler that spends it is not called for a cut upload
+    into.cut();
+  }
+}
+
+// true: the file is kept, and the answer is still to be sent. Otherwise answers itself
+static bool finishUpload(GuardedUpload &of, const char *what) {
+  if (!updateAllowed()) {
+    return false;
+  }
+  if (!isMultipart()) {
+    web.send(415, "text/plain", "Refused, nothing was written: send the file as a multipart form (curl -F name=@file).\n");
+    return false;
+  }
+  const GuardedUpload::Outcome outcome = of.finish();
+  if (outcome == GuardedUpload::KEPT) {
+    return true;
+  }
+  logEvent("%s refused: %s", what, of.why());
+  web.send(outcome == GuardedUpload::IN_USE ? 409 : 400, "text/plain", String("Refused: ") + of.why() + ".\n");
+  return false;
+}
+
+static void handleUpdateUpload() {
+  takePiece(firmwareUpload);
+}
+
+static void handleUpdate() {
+  if (!finishUpload(firmwareUpload, "Firmware")) {
+    return;
+  }
+  logEvent("Firmware %s received: restart asked, at rest", uploadedVersion());
+  char text[160];
+  snprintf(text, sizeof(text), "STARTED: %s is in place (%u bytes), the machine restarts with it once nobody has used it for some seconds.\n",
+           uploadedVersion(), (unsigned)firmwareUpload.length());
+  web.send(202, "text/plain", text);
+  web.client().flush();
+  restartWanted.store(true);
+}
+
+// The route of the bridge, where an update can wait for the R4. Here it is in place as soon as it is received
+static void handleUpdateCancel() {
+  if (updateAllowed()) {
+    web.send(firmwareWaits() ? 409 : 404, "text/plain", firmwareWaits() ? "The new firmware is in place: too late to cancel.\n" : "No pending update.\n");
+  }
+}
+
+static void handleAppUpload() {
+  takePiece(appUpload);
+}
+
+static void handleApp() {
+  if (finishUpload(appUpload, "App")) {
+    logEvent("App: a new APK is kept (%.8s)", appMd5());
+    web.send(200, "text/plain", String("OK ") + appMd5() + "\n");
+  }
+}
+
+static void handleAppDownload() {
+  File file = appMd5()[0] ? LittleFS.open(APP_FILE, "r") : File();
+  if (!file) {
+    web.send(404, "text/plain", "No app kept by the machine.\n");
+    return;
+  }
+  sendFile(file, "application/vnd.android.package-archive");
+  file.close();
+}
+
 static void handlePage() {
   web.sendHeader("Content-Encoding", "gzip");
   web.sendHeader("Cache-Control", "no-cache");
@@ -317,11 +444,11 @@ static void handleState() {
   char json[640];
   snprintf(json, sizeof(json),
            "{\"r4\":true,\"bootloader\":false,\"scale\":\"%s\",\"grams\":%s,\"battery\":%d,\"weightsSent\":%lu,\"weightsFailed\":0,"
-           "\"rssi\":%d,\"usb\":\"none, the machine is this board\",\"updating\":%s,\"update\":\"%s\",\"updatePercent\":%d,"
+           "\"rssi\":%d,\"usb\":\"none, the machine is this board\",\"updating\":%s,\"update\":\"%s\",\"updatePercent\":-1,"
            "\"bridgeVersion\":\"" FIRMWARE_VERSION "\",\"r4Version\":\"" FIRMWARE_VERSION "\",\"pending\":null,\"pendingMinutes\":-1,\"pendingTries\":0,"
            "\"appMd5\":\"%s\",\"machineOff\":%s}",
-           scale.name, grams, scale.connected ? scale.battery : -1, (unsigned long)scale.taken, (int)WiFi.RSSI(), "false", "none since the start", -1,
-           "", machineWord.machineOff() ? "true" : "false");
+           scale.name, grams, scale.connected ? scale.battery : -1, (unsigned long)scale.taken, (int)WiFi.RSSI(), firmwareWaits() ? "true" : "false",
+           firmwareWaits() ? "in place, waits for the restart" : "none since the start", appMd5(), machineWord.machineOff() ? "true" : "false");
   web.sendHeader("Cache-Control", "no-store");
   web.send(200, "application/json", json);
 }
@@ -345,6 +472,8 @@ static void handleStatus() {
            (unsigned long)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned long)(ESP.getFreePsram() / 1024), (unsigned long)(filesFree() / 1024));
   page += text;
   page += F("<p><a href=/journal>The journal as text</a> | <a href=/log>The event log</a> | <a href=/memory>The memory</a></p></section>"
+            "<section><h2>Update of the machine</h2><form method=post action=/update enctype=multipart/form-data><input type=file name=firmware accept=.bin> "
+            "<button>Update</button></form><p>At rest only: a coffee started meanwhile drops it. User admin, the password of the updates.</p></section>"
             "<section><h2>Console of the machine</h2>" CONSOLE_FIELD CONSOLE_COMMANDS);
   web.send(200, "text/html", page);
 }
@@ -408,6 +537,7 @@ static void webTask(void *) {
   }
   wifiBegin();
   scaleBegin();
+  updatesBegin();
 
   web.on("/", handlePage);
   web.on("/status", handleStatus);
@@ -420,6 +550,10 @@ static void webTask(void *) {
   web.on("/log", handleLog);
   web.on("/memory", handleMemory);
   web.on("/tare", handleTare);
+  web.on("/update", HTTP_POST, handleUpdate, handleUpdateUpload);
+  web.on("/update/cancel", HTTP_POST, handleUpdateCancel);
+  web.on("/app", HTTP_POST, handleApp, handleAppUpload);
+  web.on("/app.apk", HTTP_GET, handleAppDownload);
   static const char *headers[] = {"Content-Type", ACTION_HEADER, "Host"};   // the core keeps only the headers asked for
   web.collectHeaders(headers, 3);
   web.begin();
@@ -431,6 +565,7 @@ static void webTask(void *) {
       logEvent("Fast curve: a coffee is lost, the one before was not written yet");
     }
     filesUpdate();
+    updatesUpdate();
     sampleMemory();
     web.handleClient();
     delay(2);

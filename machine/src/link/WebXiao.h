@@ -6,8 +6,9 @@
     /status           the state, the console, the update  /console  the text of the console      /memory  the memory of the last 24 h
     /journal          the answer to j                     /fast     the fast curves
     POST /command     a console line, and its answer      POST /send  a console line, no answer  POST /tare
+    POST /update      the firmware of this board          POST /app  the phone app               /app.apk  the phone app, for the phone
 
-  What acts wants a POST with the header X-Coffee: 1, every route a name of the machine or its address (the headers ActionRequest.h and HostName.h of the bridge).
+  What writes (/update, /app) wants the password, by HTTP Digest. What acts wants a POST with the header X-Coffee: 1, every route a name of the machine or its address (the headers ActionRequest.h and HostName.h of the bridge).
 
   A console line goes to the main loop as if it were typed on the USB port (LineMailbox): the same reader, the same refusals (an extraction that runs, the
   machine switched off). The server has nothing else of the machine than HandOver.h.

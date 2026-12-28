@@ -527,8 +527,8 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 2. The storage, with the curves away from the settings (`CURVES_IN_SETTINGS_BLOCK` is accepted on the R4 only). **Written 2026-12-28, tested on the PC
    only, never run on a board:** "Step 2, what is written" below.
 3. The ON/OFF contact (after OPEN 1 and 2). **Written 2026-12-28, tested on the PC only, never run on a board:** "Step 3, what is written" below.
-4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5). **The scale, the Wi-Fi and the web server: written 2026-12-28, tested on the PC only, never run on
-   a board:** "Step 4, what is written" below.
+4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5). **The scale, the Wi-Fi, the web server and the updates: written 2026-12-28, tested on the PC only, never
+   run on a board:** "Step 4, what is written" below.
    Then the profiles read from their JSON files, with the checks of the converter in the firmware, and the tab Profiles that writes them.
 5. The interface in its own task, last, once the transactions of the shared SPI bus are short: "The control and the display, two tasks" below.
 
@@ -621,7 +621,7 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
 - *The routes* are those of the bridge (`WebXiao.h`), with its checks (`X-Coffee`, the names in `Host`), its formats and the keys of its `/state`, plus
   `machineOff`. `h`, asked every 2 s, is answered from the word of state with the text of the console (`console/HeatLine.h`). `/log` gives the causes of the starts
   (`BootLog`), then the events of the network, kept in the RTC memory as on the bridge.
-- *Restart asked by the network* (`MachineControl::askRestart()`): a server frozen for 60 s. The control waits: nothing runs, no steam, no valve held by hand, nobody
+- *Restart asked by the network* (`MachineControl::askRestart()`): a new firmware in place, or a server frozen for 60 s. The control waits: nothing runs, no steam, no valve held by hand, nobody
   has touched the machine for 10 s (`RESTART_IDLE_MS`); it writes what waits, one block per pass, then restarts. Whatever starts meanwhile puts it off.
 - *The Wi-Fi* keeps the rules of the bridge. No scan during a coffee: the radio is the one of the scale. Its name is `coffee-screen-esp32` (`LINK_HOST_NAME` in
   `platformio.ini`) while the bridge is in service under `coffee-screen`.
@@ -632,9 +632,19 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
 - *The flash* (`FlashGate`): each write of the link is a piece of 4 KB at most, and looks at the gate just before; the radio starts at rest. A start that comes during
   a piece waits for its end, some tens of ms, then no other begins. A first pairing writes its keys in NVS, so without any paired scale the connection waits for a moment at rest. A start pushed in
   the second or two that such a first pairing lasts can still meet that write. An already paired scale comes back in the middle of a coffee too, as with the bridge.
+- *The updates* (`UpdatesXiao`, `GuardedUpload.h`): `POST /update` takes the firmware of this board, `POST /app` the phone app, `/app.apk` gives it to the phone, with
+  the Digest of the bridge. OPEN 5: refused (409) while the machine works, and an upload in progress is dropped for good at the first piece that comes after
+  a start. Each piece received (1.4 KB at most, so one sector of 4 KB erased) looks at the gate.
+  - *The firmware* goes in the partition that does not run. It is used only if it is whole, verified by its hash, for this chip, and holds the text
+    `COFFEE_BOARD=xiao_s3`: the firmware of the bridge is a valid image for the same board, and would leave a machine without its program. Then the
+    restart is asked, as above: at rest only.
+  - *No way back by itself,* as on the bridge: the Arduino core takes a new firmware for good as soon as it begins (one that crashes before is left by the
+    bootloader). One that starts but does not join the network is replaced by the USB port. No ArduinoOTA: one way in, with one set of rules.
+  - *The app:* what a dropped upload leaves is removed at rest, not when it is dropped (closing a file writes).
 - *Not in step 4 yet:* the profiles read from their JSON files and their routes (above): nothing of it is written.
 - *To measure on the board:* the connection and the weights beside the screen, the Wi-Fi and the I2C task; a coffee started while the scale connects; the stacks and the
-  memory left (`/memory`); how long a piece written by the link delays a start, the search of LittleFS for a free block included; whether the radio writes in NVS by itself.
+  memory left (`/memory`); how long a piece written by the link delays a start, the search of LittleFS for a free block included; whether the radio writes in NVS by itself;
+  the coffee and the scale while the rest of a dropped upload still arrives; an update from end to end.
 
 **An alternative for the order: the machine alone first, the present bridge kept.** PROPOSED BY THE REVIEW of 2026-12-27, **not decided** (part of
 **OPEN 6**). The steps above are unchanged; it says when step 4 begins, and what is in service until then.

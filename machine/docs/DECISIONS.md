@@ -1446,6 +1446,8 @@ entries: add the new one and mark the old one superseded.
   - A console line of the network waits behind one half typed on the USB port, which is dropped after 5 s.
   - `/state` has one more key, `machineOff`; every key of the bridge is kept, for the app and the page.
   - No scan of the Wi-Fi during a coffee, unlike the bridge: the scale shares the radio.
+  - An update is accepted only if the image says it is for this machine (`COFFEE_BOARD=`), since the bridge has the same board. By `/update` only, no ArduinoOTA.
+  - No return to the previous firmware by itself when the new one does not join the network, as on the bridge.
 
 ## 14. Tried and dropped
 
