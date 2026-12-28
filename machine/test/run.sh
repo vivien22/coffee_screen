@@ -92,6 +92,17 @@ for t in test/test_*.cpp; do
   # the tests that draw thousands of screens are built with the optimiser: they run 4 to 20 s without it, and every other test
   # under 1 s, so that they alone decide how long the whole run lasts
   case "$n" in test_fade_random|test_fade_machine|test_compact|test_settings_ring|test_text|test_fade_feed|test_fade|test_screen_walk) EXTRA="$EXTRA -O2";; esac
+  # a hostile text is read there: with the sanitizers of the compiler. The one of the PC of the machine (MinGW) has not the library of the
+  # address sanitizer: there the undefined behaviour stops the test, and its texts end at a page that cannot be read
+  case "$n" in test_profile_json)
+    if echo 'int main() { return 0; }' | g++ -fsanitize=address,undefined -x c++ - -o "$B/sanitizers" 2>/dev/null; then
+      EXTRA="$EXTRA -fsanitize=address,undefined -fno-sanitize-recover=all"
+      echo "test_profile_json: built with the address and undefined behaviour sanitizers"
+    else
+      EXTRA="$EXTRA -fsanitize=undefined -fsanitize-undefined-trap-on-error"
+      echo "test_profile_json: built with the undefined behaviour sanitizer only, this compiler has not the address one"
+    fi;;
+  esac
   # the sources of the screen, linked by several tests: the drawing, then what decides what it shows
   U="$d/src/user"
   DISPLAY_SRC="$U/display/Display.cpp $U/display/DisplayText.cpp $U/display/DisplayIcons.cpp $U/display/DisplayArc.cpp $U/display/DisplayGraph.cpp"
@@ -111,6 +122,7 @@ for t in test/test_*.cpp; do
     test_pressure_filter) C="$d/src/hw/drivers/PressureFilter.cpp";;
     test_pressure_sensor) C="$d/src/hw/drivers/PressureSensor.cpp $d/src/hw/drivers/PressureFilter.cpp";;
     test_flush|test_pre) C="$C $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp $SCREEN_SRC";;
+    test_profile_json) C="tools/profile_json/JsonText.cpp tools/profile_json/ProfileReader.cpp";;   # (not in src/: for the ESP32 only)
     test_profile_menu) C="$d/src/common/model/ShotProfile.cpp";;
     test_profile_slots) C="$d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp $d/src/common/model/ShotProfile.cpp";;
     test_anticipation) C="$C $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp";;
@@ -148,7 +160,7 @@ for t in test/test_*.cpp; do
 done
 # a name that no test of the loop has (a path to another file of test/) must not pass for a success
 if [ -z "$names$skipped" ]; then echo "FAIL: no test was run (names of tests, without folder: test_encoder)"; exit 1; fi
-export B CXX
+export B CXX PYTHON
 # an object that does not build is missing, and each test that needs it says so (-x: never a job with a part of its arguments)
 if [ -n "$names" ]; then
   xargs -0 -x -n 4 -P "$JOBS" sh -c 'cd "$B" && $CXX -std=c++11 -w $2 -I"$1" -Itest/stubs -c "$3" -o "$4" 2>"$4.log" || true' object \
@@ -173,7 +185,7 @@ errors() {
     # a source of the firmware does not build: its own errors
     echo "$n: BUILD FAILED"; errors "$B/$missing.log"; rc=1
   elif (cd "$B" && $CXX -std=c++11 -w $EXTRA -I"$d" -Itest/stubs -c "test/$n.cpp" -o "$n.o" 2>"$n.log" &&
-        g++ "$n.o" $O -o "$n" 2>>"$n.log"); then
+        g++ $EXTRA "$n.o" $O -o "$n" 2>>"$n.log"); then   # (EXTRA: the libraries of the sanitizers)
     # the images of the old layout it writes are converted by the tool, then it reads what came out
     set --   # (the arguments of the test)
     if [ "$n" = test_journal_migration ]; then
@@ -187,6 +199,14 @@ errors() {
     # the status of the test itself (not the one of "tail"): a failing test fails the script
     out=$("$B/$n" "$@") || rc=$?   # (set -e: a failing test must not stop the job before its status is written)
     printf "%s: %s\n" "$n" "$(printf '%s\n' "$out" | tail -3)"
+    # the profile reader of the ESP32 and the converter of the R4 take and refuse the same profiles
+    if [ "$n" = test_profile_json ] && [ $rc -eq 0 ]; then
+      if [ $PYTHON = yes ]; then
+        python3 test/profile_json_compare.py "$B/$n" "$B/profile_cases" 2>&1 || rc=1
+      else
+        echo "skip profile comparison: no python3, the reader of tools/profile_json is not compared with profile_to_header.py"
+      fi
+    fi
     # docs/flash_map.html is generated from that test: it must be the map of this firmware
     if [ "$n" = test_flash_map ] && [ $rc -eq 0 ]; then
       "$B/$n" --page tools/mapping/flash_map_template.html | tr -d '\r' >"$B/flash_map.html"
