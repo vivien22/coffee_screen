@@ -1059,7 +1059,7 @@ $("choose").addEventListener("click", async () => {
 
 // ==== PROFILE LOGIC: the JSON of a profile, read, checked and written. Nothing of the page in this part: web/test_profile_editor.js
 // runs it alone and compares it with machine/tools/profile_to_header.py, whose limits these are (to be changed on both sides).
-const PROFILE_LIMITS = { phases: 9, targets: 3, slot: 8, shortName: 11, bar: 11, seconds: 600 };
+const PROFILE_LIMITS = { phases: 9, targets: 3, slot: 8, id: 31, shortName: 11, bar: 11, seconds: 600 };
 const EXTRACTION_MAX_S = 120;   // DURATION_MAX of the firmware: an error after that
 const OPEN_PHASE_S = 30;        // how long a phase without a duration is drawn
 const PUMP_MODES = { level: "Power (%)", pressure: "Pressure (bar)", flow: "Flow (ml/s)", "held-flow": "Flow of the phase before", "constant-flow": "Constant flow (measured)" };
@@ -1161,7 +1161,8 @@ function profileGaps(p, known) {
   const gaps = [], add = (at, text, value) => { gaps.push({ at, value, text: `${text}: ${value}` }); };
   const name = typeof p.label === "string" && p.label ? p.label : typeof p.id === "string" ? p.id : "";
   if (!p.label && name) add("label", "a name", name);
-  if ((typeof p.id !== "string" || !/^[A-Za-z][A-Za-z0-9_]*$/.test(p.id)) && idOfName(name)) add("id", "an id of letters, digits and _", idOfName(name));
+  const id31 = idOfName(name).slice(0, PROFILE_LIMITS.id).replace(/_$/, "");
+  if ((typeof p.id !== "string" || !/^[A-Za-z][A-Za-z0-9_]*$/.test(p.id) || p.id.length > PROFILE_LIMITS.id) && id31) add("id", `an id of letters, digits and _, ${PROFILE_LIMITS.id} at most`, id31);
   const short = p.shortName || p.label, shown = typeof short === "string" ? asciiText(short) : "";
   if (shown.length < 1 || shown.length > PROFILE_LIMITS.shortName || !/^[A-Za-z0-9 /]+$/.test(shown)) {
     const cut = asciiText(name).replace(/[^A-Za-z0-9 /]+/g, " ").replace(/ +/g, " ").trim().slice(0, PROFILE_LIMITS.shortName).trim();
@@ -1171,9 +1172,14 @@ function profileGaps(p, known) {
   const slot = same ? same.slot : nextSlot(known, true);
   if (!p.utility && (p.slot === undefined || p.slot === null) && slot !== null) add("slot", same ? "the slot this profile has" : "a free slot", slot);
   (Array.isArray(p.phases) ? p.phases : []).forEach((phase, i) => (phase.targets || []).forEach((target, j) => {
-    if (target.operator === undefined) add(`phases.${i}.targets.${j}.operator`, `phase ${i + 1}, condition ${j + 1}, when it is met`, "gte");
+    if (target.operator === undefined && target.type !== "resistance") add(`phases.${i}.targets.${j}.operator`, `phase ${i + 1}, condition ${j + 1}, when it is met`, "gte");
   }));
   return gaps;
+}
+
+// What the machine that keeps its profiles refuses over the rules of the converter, and that is easy to miss: the pre-infusion switched off leaves nothing to run
+function machineProblems(p) {
+  return p.menu && !p.phases.some((phase) => phase.phase === "brew") ? [{ at: "menu", warn: false, text: "with the settings of the menu, the pre-infusion can be switched off: a phase \"brew\" is needed" }] : [];
 }
 
 // What is wrong: { at: the path of the field, text, warn }. An error is what profile_to_header.py refuses (or a value that is not
@@ -1380,6 +1386,7 @@ function phaseEnd(phase) {
 let edited = null;
 const knownFiles = [];    // the files read or downloaded: { id, slot, name, utility, text }
 let machineKeeps = window.machineProfiles === true && !IN_PHONE_APP;   // knownFiles is then the list of the machine, a text null until it is read
+let machineBusy = false;     // a change is asked of it: one at a time
 let machineListed = false;                                             // ...and it has been read
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);   // what a file says is text, never HTML
 
@@ -1542,7 +1549,7 @@ function focusProfileField(at) {
 // The problems told to the user: without a name, the id and the short name that come from it are not problems of their own
 function profileProblems() {
   const p = edited.profile;
-  return checkProfile(p, knownFiles).filter((q) => p.label || !((q.at === "id" && edited.idFollows) || (q.at === "shortName" && !p.shortName)));
+  return checkProfile(p, knownFiles).concat(machineKeeps ? machineProblems(p) : []).filter((q) => p.label || !((q.at === "id" && edited.idFollows) || (q.at === "shortName" && !p.shortName)));
 }
 // The box of a path, or the nearest one around it (the field may not be shown). null: in a phase that is not open
 function problemBox(at) {
@@ -1725,7 +1732,8 @@ const MACHINE_ACTION = { method: "POST", headers: { "X-Coffee": "1" } };
 // The buttons of the machine, and what the file lacks for it
 function showMachineState(errors) {
   const p = edited.profile, there = knownFiles.find((k) => k.id === p.id), gaps = machineListed ? profileGaps(p, knownFiles) : [];
-  $("profile-send").disabled = errors > 0 || !machineListed;
+  $("profile-send").disabled = errors > 0 || !machineListed || machineBusy;
+  $("profile-remove").disabled = machineBusy;
   $("profile-remove").hidden = !there || p.id === "current_auto";
   // of a new profile being typed, what is missing is still to come
   $("profile-gaps").hidden = !gaps.length || edited.idFollows;
@@ -1754,7 +1762,7 @@ async function machineAnswer(path, options) {
 async function readMachineProfiles(say = "") {
   try {
     const list = JSON.parse(await machineAnswer("/profiles"));
-    knownFiles.splice(0, knownFiles.length, ...list.map((k) => ({ id: k.id, slot: k.utility ? undefined : k.slot, name: k.name, utility: k.utility, text: null })));
+    knownFiles.splice(0, knownFiles.length, ...list.map((k) => ({ id: k.id, slot: k.utility ? undefined : k.slot, name: k.name, utility: k.utility, problem: k.problem, text: null })));
     machineListed = true;
     if (edited.profile.slot === null && !edited.profile.utility) {   // the blank one gets its slot, now that they are known
       const untouched = profileText(edited.profile, edited.style) === edited.saved;
@@ -1768,25 +1776,40 @@ async function readMachineProfiles(say = "") {
 }
 
 async function openMachineProfile(id) {
+  let text;
   try {
-    const text = await machineAnswer("/profiles?id=" + encodeURIComponent(id)), { profile, style } = readProfile(text, id);
+    text = await machineAnswer("/profiles?id=" + encodeURIComponent(id));
+    const { profile, style } = readProfile(text, id);
     editProfile(profile, style);
-    $("profile-known").value = id;
-  } catch (e) { $("profile-message").textContent = "Not read: " + e.message; }
+  } catch (e) {
+    const there = knownFiles.find((k) => k.id === id);
+    if (!there || !there.problem) { $("profile-message").textContent = "Not read: " + e.message; return; }
+    // Its file is damaged or gone, its place is kept: an empty one with its id, to be filled and sent, or removed
+    editProfile({ ...blankProfile(there.utility ? undefined : there.slot), id, label: there.name, shortName: there.name.slice(0, PROFILE_LIMITS.shortName), ...(there.utility ? { utility: true } : {}) }, jsonStyle(""));
+    $("profile-message").textContent = `The machine cannot use the file of "${there.name}": ${there.problem}. Its place and its settings are kept: this is an EMPTY profile with its id, send it or open its file to replace it, or remove it.`
+      + (text ? " What the file holds: " + text.slice(0, 300) : "");
+  }
+  $("profile-known").value = id;
 }
 
 // One at a time: the machine serves one request at a time, and a second push would send the same again
+// true: done. What is typed meanwhile stays, and is not in the machine
 async function machineChange(path, options, done) {
-  $("profile-send").disabled = $("profile-remove").disabled = true;
+  if (machineBusy) return;
+  machineBusy = true;
+  const asked = edited, slot = edited.profile.slot;
   $("profile-message").textContent = "Asked of the machine...";
+  showProfileState();
   try {
     await machineAnswer(path, { ...MACHINE_ACTION, ...options });
-    edited.saved = profileText(edited.profile, edited.style);
-    edited.slot = edited.profile.slot;
-    edited.idFollows = false;
+    if (options.body) {
+      asked.saved = options.body;
+      asked.slot = slot;
+      asked.idFollows = false;
+    }
     await readMachineProfiles(done);
   } catch (e) { $("profile-message").textContent = e.message; }
-  $("profile-remove").disabled = false;
+  machineBusy = false;
   showProfileState();
 }
 
@@ -2165,6 +2188,31 @@ async function selfTestMachineProfiles(fails) {
   if (calls() !== "POST /profiles/remove?id=bloom, GET /profiles" || !$("profile-remove").hidden || nextSlot(knownFiles, true) !== 1) fails.push("removed");
   window.confirm = () => false; edited.profile.id = "clean"; await sendProfile(); await removeProfile();
   if (calls()) fails.push("sent without the agreement of the user");
+
+  // typed while it is sent: not in the machine; and no second push meanwhile
+  window.confirm = () => true; list = [{ id: "bloom", slot: 1, name: "Bloom", label: "Bloom", utility: false, from: "none", shown: false, problem: "its file is gone" }];
+  await readMachineProfiles(); await openMachineProfile("bloom"); calls();
+  const answers = window.fetch; let go;
+  window.fetch = async (path, options = {}) => { if (options.method === "POST") await new Promise((done) => { go = done; }); return answers(path, options); };
+  edited.profile.label = "Sent"; showProfileState(); const body1 = $("profile-json").value, sending = sendProfile();
+  if (!$("profile-send").disabled || !$("profile-remove").disabled) fails.push("sent twice");
+  edited.profile.label = "Typed"; showProfileState(); sendProfile(); removeProfile();
+  if (!$("profile-send").disabled || !$("profile-remove").disabled) fails.push("the buttons come back while it is sent");
+  go(); await sending;
+  if (calls() !== "POST /profiles, GET /profiles" || edited.saved !== body1 || edited.profile.label !== "Typed" || $("profile-send").disabled || $("profile-remove").disabled) fails.push("typed while it is sent");
+  window.fetch = answers;
+
+  // a file that is damaged, or gone: its place, to be sent again or removed
+  const answersBefore = window.fetch;
+  window.fetch = async (path, options = {}) => path === "/profiles?id=bloom" ? new Response("{ <b>broken") : answersBefore(path, options);
+  await openMachineProfile("bloom"); calls();
+  if (edited.profile.id !== "bloom" || edited.profile.slot !== 1 || $("profile-remove").hidden || $("profile-send").disabled) fails.push("a damaged file " + $("profile-status").textContent);
+  says("a damaged file", "its file is gone"); says("a damaged file", "{ <b>broken");
+  window.fetch = answersBefore;
+  await openMachineProfile("nobody"); says("not there", "Not read"); calls();
+  list = [];
+  await readMachineProfiles(); calls();
+  edited.saved = profileText(edited.profile, edited.style);
 
   // a GaggiMate file: what is proposed is written only once the user agrees
   openProfiles([{ name: "The Best Espresso!.json", text: JSON.stringify({ label: "The Best Espresso!", phases: [{ name: "All", phase: "brew", valve: 1, duration: 30, pump: 100, targets: [{ type: "volumetric", value: 36 }] }] }) }]);

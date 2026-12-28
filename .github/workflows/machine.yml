@@ -81,6 +81,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: node ../web/test_profile_editor.js
+      # The self-test of the page (#test): its title says ALL OK, or what failed. Chrome is on the runner already
+      - run: |
+          title=$(google-chrome --headless=new --disable-gpu --virtual-time-budget=5000 --dump-dom "file://$PWD/../web/journal_viewer.html#test" | grep -o "<title>[^<]*</title>" | head -1)
+          echo "$title"
+          test "$title" = "<title>ALL OK</title>"
   firmware:
     # The firmware is built for the Nano R4 (the machine); tools/check_flash.sh shows the flash size and fails over the RAM budget.
     name: firmware (${{ matrix.name }})

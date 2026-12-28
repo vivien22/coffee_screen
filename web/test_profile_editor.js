@@ -10,8 +10,8 @@ const lines = (file) => fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");   
 
 // The part of the page that has no page in it
 const code = /\/\/ ==== PROFILE LOGIC[^]*\/\/ ==== END OF PROFILE LOGIC/.exec(lines(path.join(__dirname, "journal_viewer.html")))[0];
-const { readProfile, profileText, checkProfile, nextSlot, profileTimeline, phaseEnd, rampWords, profileGaps } =
-  new Function(code + "\nreturn { readProfile, profileText, checkProfile, nextSlot, profileTimeline, phaseEnd, rampWords, profileGaps };")();
+const { readProfile, profileText, checkProfile, nextSlot, profileTimeline, phaseEnd, rampWords, profileGaps, machineProblems } =
+  new Function(code + "\nreturn { readProfile, profileText, checkProfile, nextSlot, profileTimeline, phaseEnd, rampWords, profileGaps, machineProblems };")();
 
 let fails = 0;
 const check = (good, what) => { if (!good) { fails++; console.log("FAIL " + what); } };
@@ -52,6 +52,18 @@ for (const f of files) {
   p.phases[0].targets[0].operator = gaps[3].value;
   check(!checkProfile(p, known).some((q) => !q.warn) && !profileGaps(p, known).length, "the gaps, completed: " + words(checkProfile(p, known)));
   check(profileGaps({ ...foreign(), id: "flat" }, known).find((g) => g.at === "slot").value === known.find((k) => k.id === "flat").slot, "the gaps: the slot of a profile that is there");
+}
+
+{
+  // an id has 31 characters at most in the machine, and "resistance" needs no operator
+  const phases = [{ name: "a", phase: "preinfusion", valve: 1, duration: 30, pump: 100, targets: [{ type: "resistance" }] }];
+  const id = (p) => (profileGaps(p, known).find((g) => g.at === "id") || {}).value;
+  check(id({ label: "A very long name that goes on and on and on", phases }) === "a_very_long_name_that_goes_on_a", "a long id: " + id({ label: "A very long name that goes on and on and on", phases }));
+  check(id({ label: "x".repeat(30) + " y", phases }) === "x".repeat(30) && id({ id: "z".repeat(31), label: "z", phases }) === undefined && id({ id: "z".repeat(32), label: "z", phases }) === "z", "a long id, its end");
+  check(!profileGaps({ id: "a", label: "a", slot: 7, phases }, known).length, "resistance without an operator: " + words(profileGaps({ id: "a", label: "a", slot: 7, phases }, known)));
+  // with the settings of the menu, something must be left once the pre-infusion is off
+  check(machineProblems({ menu: true, phases }).length === 1 && !machineProblems({ phases }).length && !machineProblems({ menu: true, phases: [...phases, { phase: "brew" }] }).length, "menu without a brew phase");
+  for (const f of files) check(!machineProblems(readProfile(lines(path.join(folder, f)), f).profile).length, f + ": the machine");
 }
 
 // ---- the slot of another file read is an error, another slot than the one of its own file a warning (the converter sees one file only)
