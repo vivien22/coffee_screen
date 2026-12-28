@@ -59,9 +59,10 @@ enum PhaseTag : uint8_t {
   , PHASE_TAG_ERROR              // never given: what the temperature field remembers while it holds "ERR" (drawTemperatureError())
   , PHASE_TAG_PREINFUSION_TENTHS // "PRE" while the water runs: the value is in TENTHS of ml, drawn as PHASE_TAG_TENTHS ("7.3 ml"). The setting is
                                  // a whole number (PHASE_TAG_PREINFUSION)
-  , PHASE_TAG_STEPS              // no tag, the counter of a utility holds its steps, "0/5" (drawSteps()). The next two: the same...
+  , PHASE_TAG_STEPS              // no tag, the counter of a utility holds its steps, "0/5" (drawSteps()). The next three: the same...
   , PHASE_TAG_STEPS_PUMP         // ...with "PUMP": the pump pushes
   , PHASE_TAG_STEPS_WAIT         // ...with "WAIT": the pause after a step
+  , PHASE_TAG_STEPS_PAUSE        // ...with "PAUSE": the programme stopped by the start button
 };
 
 // Initialize the screen and fill it with the background color.
@@ -145,7 +146,7 @@ void drawPressureLimit(uint16_t bar, bool redrawTag);   // the pressure a profil
 // from below); only when the field shows the same look (size, tag) as before.
 void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uint8_t progress = DISPLAY_ROLL_DONE);
 // The layout of a utility (UTILITY_* in Layout.h), all in large digits, over a screen cleared of the other one. Its first row is the volume
-// field: the steps, "3/5" (a digit each), tag: one of the three PHASE_TAG_STEPS, or the water of a flush in whole ml. Its tag, between the two
+// field: the steps, "3/5" (a digit each), tag: one of the PHASE_TAG_STEPS, or the water of a flush in whole ml. Its tag, between the two
 // rows, belongs to the first one. redrawTag as drawVolume(); another count needs it too. The second row, the duration field, has no tag.
 void drawSteps(uint8_t step, uint8_t count, PhaseTag tag, bool redrawTag);
 void drawUtilityWater(uint16_t ml, PhaseTag tag, bool redrawTag, uint8_t progress = DISPLAY_ROLL_DONE);

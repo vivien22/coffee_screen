@@ -16,6 +16,11 @@ inline float timePart(uint32_t elapsedMs, uint32_t limitMs) {
   return done > 1.0f ? 1.0f : done;
 }
 
+// The same, whole closedMs before the end: a circle that is seen closed before the next one begins
+inline float timePartClosed(uint32_t elapsedMs, uint32_t limitMs, uint32_t closedMs) {
+  return timePart(elapsedMs, limitMs > closedMs ? limitMs - closedMs : limitMs);
+}
+
 // Seconds left of a duration, rounded up (5, 4, 3, 2, 1); 0 once it has elapsed
 inline uint16_t secondsLeftRoundedUp(uint32_t durationMs, uint32_t elapsedMs) {
   if (elapsedMs >= durationMs) {

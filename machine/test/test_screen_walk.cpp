@@ -311,7 +311,7 @@ struct ModelControl : MachineRequests {
           s.step = min(1 + (int)(seconds / 3), 5);
           s.stepPumps = seconds - 3 * (s.step - 1) < 1.5f;
           s.phaseSecondsLeft = max(90 - (int)(6 * seconds), 0);
-          s.phaseProgress = min(seconds / 15, 1.0f);
+          s.phaseProgress = min(fmodf(seconds, 1.5f) / 1.2f, 1.0f);   // a circle for each
           break;
         default:   // a flush or a warm up
           s.phaseSecondsLeft = max(FLUSH_SECONDS - (int)seconds, 0);

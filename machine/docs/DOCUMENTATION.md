@@ -214,11 +214,15 @@ clockwise. **One circle for the whole coffee**, with or without the scale, whate
   erased. By the time and not by the weight, which may end at 39.3 g for 40. Stopped otherwise (the button, a duration), it stays where it is and goes with the end
   of the curve. The cup taken off, a flush, the settings mode, a new coffee: it goes at once.
 
+**"Clean"** makes one circle per phase, pump or pause (asked by the user 2026-12-28): the time of the phase, closed `ARC_CLOSED_MS` = 0.3 s before its end so that the full circle is
+seen. At the next phase it unwinds from its tip back to 12 o'clock, 12 segments at a time, over the faint circle, which stays (`ProgressRing::showStep()`), while the tag fades.
+The time in digits stays the one of the whole program.
+
 The flush, the cup warming and "Time" use the same arc, over their time or their water; it is erased as soon as they end. There is none in "Manual"
 (no target), nor in the steaming mode or its cooldown.
 
 The arc is made of `ARC_SEGMENTS` = 240 steps of 1.5 degree (`ARC_OUTER_RADIUS` and `ARC_WIDTH` in `Layout.h`; `ScreenFeed` gives the water, the weight or the time of the end, `ProgressRing::fill()` places the arc). It is 8 px thick, in the color of the icons (`ARC_BRIGHTNESS_PERCENT` = 100 %), and the content of the screen stays 8 px from it, without exception (`CONTENT_RADIUS`, 104 px from the middle; all of it but the welcome picture was reduced to 88 % to leave it room). The pixels of the edge are
-blended with the background. It **never goes back**: the loss is an estimate that changes on the way (at 1 bar, at the first drop), so each new
+blended with the background. It **never goes back** in a coffee: the loss is an estimate that changes on the way (at 1 bar, at the first drop), so each new
 part of the water (then of the weight, then of the time) takes its share of what is left of the circle, and another estimate or another measure changes the speed of the arc, not its place. `update()` draws at most `ARC_SEGMENTS_PER_UPDATE` = 12 segments at a time, so a big jump never
 holds the main loop. The zones of the numbers are never erased over the ring (`eraseZone()` in `DisplayArc.cpp`). While the arc grows,
 the **whole circle is shown faint under it** (`ARC_TRACK_PERCENT` = 14 % of the color of the icons, `ARC_FAINT`), drawn with its
@@ -306,8 +310,8 @@ OK extraction
 
 | Line | Gesture | What it does |
 |---|---|---|
-| `g start` | start / stop button | starts an extraction, or resumes one that is paused; clears a no-water error (and starts nothing, as the button). Refused when something runs: sent twice, it never stops |
-| `g stop` | the same button | ends what runs: extraction, paused extraction (the button would resume it), flush, warm up, cooldown, calibration. It can start nothing: sent twice or just after the end, it does nothing |
+| `g start` | start / stop button | starts an extraction, or resumes one that is paused ("Clean" too); clears a no-water error (and starts nothing, as the button). Refused when something runs: sent twice, it never stops, and it never pauses "Clean" as the button does |
+| `g stop` | the same button | ends what runs: extraction, paused extraction or cleaning program (the button would resume it), flush, warm up, cooldown, calibration. It can start nothing: sent twice or just after the end, it does nothing |
 | `g flush` | select button, short push | starts a flush. Refused when something runs (`g stop` stops it). In the settings mode: starts the edit of the parameter, or validates it |
 | `g warm` | select button, long push | starts a warm up; a flush that runs becomes one. Refused when anything else runs, in the settings mode, and with "Clean" |
 | `g defaults` | select button held 3 s in the settings mode | the settings of the chosen profile take their defaults, at once: `OK defaults: settings volume 40`. Only in the navigation of the settings mode (after `g long`); elsewhere nothing: `ERR nothing changed: ...` |
@@ -319,8 +323,8 @@ OK extraction
 The gesture is made as if by hand, in the pass that reads the line (the pump starts in it), by the same code: the same rules, the same screen. **One line answers it**,
 read on the machine after it: `OK <what the machine does now>` or `ERR <why not>`.
 
-- What the machine does: `rest, profile Flat` (`rest, profile Clean, no basket`: the last cleaning ended on it), `Clean, 88 s left` (the cleaning program runs), `choosing profile Flat`, `past coffee #12`, `settings temp 93` (the parameter reached), `edit temp 93` (its value being
-  changed; the names are those of the line `s`, and `cal`), `extraction` (`extraction, pressure 6.5 bar` while it can be turned), `paused, no water`, `flush`, `warm up`,
+- What the machine does: `rest, profile Flat` (`rest, profile Clean, no basket`: the last cleaning ended on it), `Clean, 88 s left` (the cleaning program runs), `paused, Clean, 68 s left` (`paused, choosing profile Flat` on the profile screen), `choosing profile Flat`, `past coffee #12`, `settings temp 93` (the parameter reached), `edit temp 93` (its value being
+  changed; the names are those of the line `s`, and `cal`), `extraction` (`extraction, pressure 6.5 bar` while it can be turned), `paused, no water` (a coffee), `flush`, `warm up`,
   `last drops counted`, `steaming, steamtemp 135`, `cooldown`, `calibration`, `no water error, volume 40`, `pressure lock, volume 40`, `standby`.
 - `g stop`: `OK stopped: <...>`, or `OK nothing to stop: <...>`.
 - Refusals: `ERR busy: <what runs>`, `ERR last drops counted` (start and warm up), `ERR tank empty`, `ERR steaming`, `ERR settings mode` (warm up), `ERR no warm up with a cleaning program`,
@@ -369,6 +373,7 @@ A second push button, between **A0 and GND** (no resistor: the internal pull-up 
   (the loss is corrected).
 - **Just after a stop** (2 s, 5 s weighed: the last drops are counted) it does nothing: push again a moment later.
 - **During an extraction**: it ends it. It also stops a flush or a warm up. A push held longer does nothing more.
+- **During the [cleaning program](#the-cleaning-program)**: it pauses it, and the next push resumes it.
 - **An AUTO / profile extraction paused for lack of water** (the drop blinks): it goes on where it stopped, in the same phase.
 - **After a no-water error** (MANUAL, cup warming, cooldown) it clears the error and starts nothing (the only way to clear it); **in standby** the first push only wakes the
   machine, like any action.
@@ -544,7 +549,7 @@ pump holds 9 bar against the blind basket for 10 s, then the valve lets that wat
 4. Push the start button **again**: the same program, with clear water. Clean is still chosen, there is nothing else to do.
 
 - **On the screen:** a layout of its own, **without the temperature** nor the dot of the heater, in two rows of large digits (decided by the user 2026-12-28): **the steps** beside
-  the drop, over **the time left** beside the clock; the arc over the whole program, the name Clean. "3/5" with the orange tag **PUMP** between the two rows while the pump
+  the drop, over **the time left** beside the clock; the arc makes a circle for each phase, the pauses too, the name Clean. "3/5" with the orange tag **PUMP** between the two rows while the pump
   pushes for the third time, then "3/5" with **WAIT** in the pause after it. Both numbers come from
   the phases of the profile: the steps are those with the pump on. At rest "0/5" without a tag. The row of the steps fades with its tag, as for the other tags. No graph, and
   nothing of it is kept at the end, reached or not: the screen goes back at once to "0/5" and 90 s, ready to start.
@@ -552,7 +557,14 @@ pump holds 9 bar against the blind basket for 10 s, then the valve lets that wat
 - **With the scale** nothing changes: neither its weight nor its battery is shown while Clean is chosen, not even during a flush.
 - **The temperature is on the steaming screen** and during its cooldown, the same as with any profile. A [past coffee](#the-past-coffees) recalled over Clean has the layout of its own
   result: the backlight goes dark between the two layouts, as for the screen of the profiles (`PROFILE_FADE_OUT_MS`, `PROFILE_FADE_IN_MS`).
-- **To stop it:** the start button (or `g stop`), as for everything else: pump off at once, then the valve, which releases the pressure.
+- **To pause it:** the start button: pump off at once, then the valve, which releases the pressure. The steps, the time left and the arc stand still, with the orange tag **PAUSE**.
+  The next push resumes it: same phase, same time left; in a PUMP phase the pressure is built again in that time. A PUMP phase that was paused never says "No basket", the next one does.
+- **To end it:** pause it, then a push of the **select button** (no flush comes with it), or `g stop` at any time, or **another profile**: in the pause a turn of the encoder to the right
+  opens the profile screen, and the program is ended for good if that screen closes on another profile (a push, or 2.5 s without a turn). Closed on Clean, it is still paused where it was.
+  The start button on that screen resumes Clean, or starts the profile shown; the select button ends the program and sends no water. A turn to the left does nothing in the pause. While the
+  program runs, the select button and the encoder do nothing.
+- **A pause nobody ends** ends the program after 5 min (`NO_WATER_PAUSE_MAX_MS`), without an error; then the standby comes as usual. In the pause a pressure that cannot be trusted, an overpressure and the
+  ON/OFF switch end it too; the steam switch and a restart asked by the network wait for its end.
 - **A fault of the temperature probe** is not said on this screen, cleaning needs no heat. "ERR" is there as soon as a coffee profile, a past coffee or the steaming screen is shown.
 - **"No basket"**, in orange in place of the name: the pressure was under 5 bar (`UTILITY_PRESSURE_BAR`) at the end of the 10 s of a pressurise phase. The blind basket was
   forgotten, or it leaks: the program ends there. The words go at the next start, or when another profile is chosen.
@@ -560,7 +572,7 @@ pump holds 9 bar against the blind basket for 10 s, then the valve lets that wat
 - **A flush with the basket still in place** stops by itself when the pressure climbs over 5 bar (`UTILITY_FLUSH_RISE_BAR_S`): without it the pump, at 100 %, could
   reach the overpressure lock. Only while Clean is chosen.
 - **No water in the tank:** no flow is normal against a blind basket while the pressure is up. No flow under 5 bar is the no-water error, the
-  drop blinks: a push of the start button clears it, another one starts the program from its beginning. It is stopped, not paused as a coffee: the steps are back at "0/5".
+  drop blinks: a push of the start button clears it, another one starts the program from its beginning. It is stopped, not paused as a coffee is: the steps are back at "0/5".
 - **It is not a coffee:** nothing in the journal, no curve, no tare, no stop on the weight nor on the volume, no last drops, nothing learned, no CAL. The scale may
   stay on. Only an overpressure is written, as for a flush.
 - **It is chosen for the moment:** after a standby or a restart the coffee profile used before is back, so that nobody starts a cleaning
@@ -1799,7 +1811,7 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `SETTINGS_RING_GLIDE_MS` | 250 | The time the gauge of the settings mode takes to grow from 0 when an edit starts, and to reach each new value (ms) |
 | `SETTINGS_RING_FADE_MS` | 300 | The fade out of the part of the ring that is left in the navigation of the settings mode (ms) |
 | `ARC_FIRST_DROPS_TENTHS` | 7 | The weight in the cup from which the progress arc of a weighed extraction follows it, in place of the water (tenths of g) |
-| `ARC_CLOSED_MS` | 300 | How long the full circle stays, once the last drops are counted (ms) |
+| `ARC_CLOSED_MS` | 300 | How long the full circle stays, once the last drops are counted, or at the end of a phase of "Clean" (ms) |
 | `ARC_SEGMENTS` / `ARC_SEGMENTS_PER_UPDATE` | 240 / 12 | Steps of the progress arc, and how many are drawn by one `update()` (see [Icons and progress arc](#icons-and-progress-arc)) |
 | `ARC_DOT_SIZE` | 7 | Diameter of the dot at the tip of the progress arc and of the gauge of the settings mode, px (8 at most, the width of the ring; 0 = no dot) |
 | `GRAPH_DOT_SIZE` | 5 | Diameter of the dot at the tip of the graph of the pressure while it grows (in live, then the tail of the result), px (0 = no dot) |

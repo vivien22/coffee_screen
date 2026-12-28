@@ -405,6 +405,20 @@ entries: add the new one and mark the old one superseded.
   are not at the same places, a fade row by row would have both layouts on the screen.
 - **2026-12-28, decided by the user: "Clean" says nothing of a probe fault.** Its screen has no temperature, so no "ERR", and nothing takes its place (refused: words in place of the
   name): cleaning needs no heat. The heater is off and the fault latched as ever; "ERR" is there as soon as something else is shown: a coffee profile, a past coffee, the steaming screen.
+- **2026-12-28, asked by the user: the arc of "Clean" makes a circle for each phase, PUMP and WAIT alike** (before: one for the 90 s). The time in digits stays the one of the whole
+  programme. Choices of the assistant: the circle is full 0.3 s before the end of its phase (`ARC_CLOSED_MS`, as after a coffee), so the change of the tag and the return to 0 are the same moment;
+  it goes back by unwinding, 12 segments a pass, not by the erasing of the ring, which takes two whole rings in a row with the pump on.
+- **2026-12-28, asked by the user: the start button PAUSES "Clean", the next push resumes it** where it stopped (before: it ended it). Decided by the user: the select button ends a paused Clean,
+  and so does another profile; the profile screen closed on Clean leaves it paused. Coffees, "Manual", "Time", the flush and the warm up end on the start button as ever.
+  Choices of the assistant:
+  - the pause has the valve closed, as the WAIT phases: no pressure is held in the basket for as long as nobody comes;
+  - the other profile counts when its screen CLOSES, not at each turn: the turns pass over other profiles, and Clean may be the one come back to. The control ends the program when it is given another
+    profile (`MachineControl::settingsValidated()`), whoever gives it;
+  - the select button on that screen, with another profile: it ends the program and no flush starts, the blind basket may still be there;
+  - a turn to the left does nothing: a past coffee would take the screen of the program that waits;
+  - a pressure phase that was paused does not judge the basket: its last second may be too short to build 5 bar;
+  - a forgotten pause ends after the 5 min of the pause for lack of water, without an error: nothing is wrong with the machine;
+  - `g start` resumes but never pauses: sent twice it must not undo itself.
 
 - **2026-12-27, decided by the user: the profile "Const Flow" is removed, its pump mode is KEPT.** `"constant-flow"` (`PROFILE_PUMP_CONSTANT_FLOW`, its constants, the
   rules of the converter and of the editor, its tests) has no user in the menu, on purpose: it may serve a profile to come. Do not clean it up as dead code. Its tests run on

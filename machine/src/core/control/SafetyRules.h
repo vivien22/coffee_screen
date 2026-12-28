@@ -20,7 +20,7 @@
   The safeties that are NOT here: each keeps a state or a time of its own, or is a step of a sequence, and is simpler to read where it is.
 
     the water does not come in     NoFlowWatch.h (the rule), ExtractionController::waterMissing() (what is done: a pause, or an error);
-                                   a pause nobody ends: ExtractionController::pauseExpired()
+                                   a pause nobody ends, that one or the one of a utility by the hand: ExtractionController::pauseExpired()
     an extraction too long         ExtractionController::tooLong() (DURATION_MAX)
     the blind basket forgotten     ExtractionController::nextPhaseOrEnd() (END_NO_BASKET)
     no warm up with a utility      MachineControl::startWarm()

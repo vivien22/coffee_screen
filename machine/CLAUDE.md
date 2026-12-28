@@ -162,10 +162,12 @@ The current behaviour, in short; `docs/DOCUMENTATION.md` describes it in full an
 
 Gestures
 - Start / stop button: nothing running = keep what was being set, select the volume, START AT ONCE (the pump in the very pass of
-  the push: never put a wait between the button and the pump); something running = end it; no-water error = clear it; standby =
+  the push: never put a wait between the button and the pump); something running = end it, but the program of a `"utility"` ("Clean"), which it PAUSES and the next push resumes (`pauseProgramme()`: pump off, valve
+  closed; decided by the user 2026-12-28); no-water error = clear it; standby =
   wake only. Held longer: nothing more. While the water after the stop is counted, a push starts nothing.
 - Select button: the flush starts at the push; long push or double push = warm up of the cup; a push stops either.
   With a `"utility"` profile ("Clean") every push of it is a flush (no warm up: `MachineControl::startWarm()`), and the long push of the encoder does nothing (no settings).
+  In its pause this button ends it, without a flush, and so does another profile: a turn to the right opens the profile screen, whose choice is validated when it closes (`checkProfileChoice()`), a turn to the left does nothing.
 - Encoder: a turn to the RIGHT at rest (also over the result) opens the profile screen, the first turn without changing the profile
   (both directions choose there); a short push there validates, a long one does nothing. A turn to the LEFT at rest (also over the
   result) recalls the last coffee that went to its end as its result looked, further left the ones before it, right back towards the
@@ -230,7 +232,7 @@ Screen
 - The progress arc is one circle for the whole coffee (decided by the user 2026-12-27): the water from the start, then with the scale the weight from the
   first drops. It stands still during the wait of the pre-infusion and never goes back nor jumps, whatever the estimate of the loss becomes. Stopped on the target it
   closes, by the time, while the last drops are counted; stopped by the button it stays where it is until then; it goes at once when that count is cut short or
-  the result leaves the screen. The one of a flush, a warm up and "Time" is erased as soon as they end. It goes with the cream dot at its tip (`ARC_DOT_SIZE`; the same on the hold of the encoder and at the tip of the gauge of an edit, none on the parts of the navigation). The ring must stay clear of everything (`eraseZone()` stops at its inner circle): everything stays 8 px from it, so within
+  the result leaves the screen. The one of a flush, a warm up and "Time" is erased as soon as they end. A `"utility"` has a circle per phase, closed `ARC_CLOSED_MS` before its end, that unwinds a few segments a pass (`showStep()`). It goes with the cream dot at its tip (`ARC_DOT_SIZE`; the same on the hold of the encoder and at the tip of the gauge of an edit, none on the parts of the navigation). The ring must stay clear of everything (`eraseZone()` stops at its inner circle): everything stays 8 px from it, so within
   104 px of the middle (`CONTENT_RADIUS`), without exception (decided by the user 2026-12-23); the graph of the result is cut there.
 - A window of the screen (`setAddrWindow()`) is always filled to its last pixel: after an unfinished one the board seems to lose the next (`unfinishedWindows()` in the tests).
 - The drop holds the level of the tank (the water that fills it, or a number: `waterlook`), nothing without the sensor. At 0 % it blinks as for the

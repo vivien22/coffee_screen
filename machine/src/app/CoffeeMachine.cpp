@@ -170,6 +170,7 @@ uint32_t CoffeeMachine::updateInputs() {
 
   ui_.checkSettingsTimeout(now);
   ui_.checkPastCoffeeTimeout(now);
+  ui_.checkProfileChoice();
   return now;
 }
 

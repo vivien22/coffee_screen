@@ -512,7 +512,8 @@
 // that has just ended, and lets it go when the valve opens.
 #define UTILITY_FLUSH_RISE_BAR_S     1.0f
 // A pause for lack of water that nobody ends (the start button) ends the extraction in ERROR_NO_WATER after this long: the pump stays
-// off, the valve closes, and the standby can come again (a paused extraction counts as activity and keeps the boiler hot).
+// off, the valve closes, and the standby can come again (a paused extraction counts as activity and keeps the boiler hot). The same for the
+// pause of "Clean" by the hand: the programme is over, without an error.
 #define NO_WATER_PAUSE_MAX_MS        300000UL   // 5 min
 // After a no-flow error the drop icon blinks (DROP_BLINK_MS) until a push of the start button resets the error;
 // a short or double push does nothing meanwhile.

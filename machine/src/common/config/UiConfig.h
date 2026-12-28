@@ -110,7 +110,8 @@
 // The progress arc of a weighed extraction follows the water until this weight is in the cup, in tenths of g: clearly above the noise of the
 // scale. Then the weight fills what is left of the circle (asked by the user 2026-12-27).
 #define ARC_FIRST_DROPS_TENTHS   7
-// After a stop on the target the arc closes while the last drops are counted; the full circle stays this long, for the eye to see it
+// After a stop on the target the arc closes while the last drops are counted; the full circle stays this long, for the eye to see it. A phase
+// of a utility closes its circle this long before its end
 #define ARC_CLOSED_MS            300UL
 #define ROLL_FRAME_MS            30UL
 

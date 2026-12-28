@@ -127,7 +127,8 @@ class ExtractionController {
     // A manual extraction from the start (the "Manual" and "Time" profiles, a utility): the phases follow one another on their duration, one
     // without a duration runs until a push. A utility ends before if its blind basket is not there (END_NO_BASKET).
     void startManual(uint32_t pressTime, const ShotProfile &profile);
-    // The part (0..1) of the duration of a manual extraction that has one, all its phases together; -1 otherwise (the arc around the screen)
+    // The part (0..1) of the duration of a manual extraction that has one, all its phases together; of a utility, of the phase in progress, 1 from
+    // ARC_CLOSED_MS before its end. -1 otherwise (the arc around the screen)
     float timedProgress(uint32_t now) const;
 
     // Normal end of the extraction, from PREINFUSION, PREINFUSION_WAIT or RUNNING: the pump is
@@ -179,9 +180,13 @@ class ExtractionController {
 
     // No-water error: the pump is stopped, the state stays EXTRACTION_ERROR_NO_WATER and start() is
     // ignored until clearError() puts the controller back to IDLE (ignored in any other state).
-    bool hasNoWaterError() const { return state_ == EXTRACTION_ERROR_NO_WATER || paused_; }   // the drop blinks
-    // An AUTO / profile extraction waits for water (still isActive(), its phase kept, the pump off, the valve as it was)
+    bool hasNoWaterError() const { return state_ == EXTRACTION_ERROR_NO_WATER || (paused_ && !pausedByHand_); }   // the drop blinks
+    // An AUTO / profile extraction waits for water (still isActive(), its phase kept, the pump off, the valve as it was), or a utility for the hand
     bool paused() const { return paused_; }
+    // The programme of a utility stopped where it is by the hand (asked by the user 2026-12-28): the pump off and the valve closed, as in its own pauses, so
+    // no pressure waits in the basket. Its phase and its time are kept until resume(). false: no programme runs, or it is paused already.
+    bool pauseProgramme(uint32_t now);
+    bool programmePaused() const { return paused_ && pausedByHand_; }
     // Goes on after the pause (the start button): returns its length in ms (0 if it was not paused)
     uint32_t resume(uint32_t now);
     // The no-water error found by the cooldown of the boiler (BoilerCooldown.h): the same as the one of an extraction. Ignored during an extraction.
@@ -312,7 +317,7 @@ class ExtractionController {
     PumpMeasures pumpMeasures();
     // The phase of the profile in progress, and the time in it (the pauses not counted)
     const ProfilePhase &phase() const { return profile_.phases[phaseIndex_]; }
-    uint32_t phaseMs(uint32_t now) const { return (uint32_t)(now - phaseStartedAt_); }
+    uint32_t phaseMs(uint32_t now) const { return (uint32_t)((programmePaused() ? pausedAt_ : now) - phaseStartedAt_); }
 
     // The state that shows the phase `index` of the profile, and the entry into it (the pump and the valve are set)
     ExtractionState stateOfPhase(uint8_t index) const;
@@ -366,6 +371,8 @@ class ExtractionController {
     WaterEnd waterEnd_;         // see waterEnding()
     bool paused_ = false;           // no water in an AUTO / profile extraction: waits for resume()
     uint32_t pausedAt_ = 0;
+    bool pausedByHand_ = false;     // that pause is the one of pauseProgramme()
+    bool phaseCut_ = false;         // the phase in progress was paused by it: its pressure had to be built again, it says nothing of the basket
     void pause(uint32_t now);
     void startPhasePump(ExtractionState phase, uint32_t now, bool valveOpen, bool resumed);
     PuckResistance puck_;       // the end of an "Auto" pre-infusion (a phase with a PROFILE_TARGET_RESISTANCE)
