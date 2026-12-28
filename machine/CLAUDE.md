@@ -125,7 +125,6 @@ dated notes, no history here.
   `s` answers or of the page needs the app rebuilt (`./gradlew assembleDebug` in `../app`, `JAVA_HOME` = the `jbr` of Android
   Studio); a debug APK built elsewhere needs the app uninstalled first.
 - A new command, or a new form of one, is added to the list "Commands" of the bridge page `/status` too (`handleStatus()` in `../bridge/src/bridge/main.cpp`).
-- `../app` `ScaleLink` / `TimemoreProtocol` is a port of `../bridge/lib/TimemoreDot`: keep both the same.
 
 ## Tests (host, no Arduino)
 

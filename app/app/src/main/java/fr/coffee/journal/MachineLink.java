@@ -12,7 +12,6 @@ import com.hoho.android.usbserial.util.SerialInputOutputManager;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -28,7 +27,6 @@ final class MachineLink {
     private static final int BAUD_RATE = 115200;
     private static final long TOTAL_TIMEOUT_MS = 20000;
     private static final long SILENCE_TIMEOUT_MS = 1500;   // an answer that stops before END
-    private static final int WEIGHT_WRITE_TIMEOUT_MS = 200;   // a weight that cannot go is dropped: the next one comes 100 ms later
     private static final Pattern END = Pattern.compile("(?m)^END\\r?$");            // the journal and the list of settings
     private static final Pattern HEAT = Pattern.compile("(?m)^HEAT .*\\n");           // the temperature and the boiler
     private static final Pattern REPLY = Pattern.compile("(?m)^(OK|ERR) .*\\n");   // a change of one setting
@@ -37,9 +35,8 @@ final class MachineLink {
     private final SerialInputOutputManager reader;
     private final StringBuilder received = new StringBuilder();   // what the reader got; guarded by itself
     private volatile Exception readError;
-    private final StringBuilder line = new StringBuilder();   // the line being received, looked at for TARE (reader thread)
 
-    private MachineLink(UsbSerialPort port, Runnable onTare) {
+    private MachineLink(UsbSerialPort port) {
         this.port = port;
         reader = new SerialInputOutputManager(port, new SerialInputOutputManager.Listener() {
             @Override
@@ -47,17 +44,6 @@ final class MachineLink {
                 // the machine sends plain ASCII: a piece never cuts a character in two
                 synchronized (received) {
                     received.append(new String(data, StandardCharsets.US_ASCII));
-                }
-                // The line TARE: the machine asks for a tare of the scale (its start button, a short push of its encoder)
-                for (byte b : data) {
-                    if (b == '\n' || b == '\r') {
-                        if (line.length() == 4 && line.toString().equals("TARE")) {
-                            onTare.run();
-                        }
-                        line.setLength(0);
-                    } else if (line.length() < 8) {
-                        line.append((char) b);
-                    }
                 }
             }
 
@@ -84,8 +70,8 @@ final class MachineLink {
         return END.matcher(text).find();
     }
 
-    /** Opens the port; the access to the device must have been granted. onTare runs on the reader thread. */
-    static MachineLink open(Context context, UsbDevice device, Runnable onTare) throws IOException, InterruptedException {
+    /** Opens the port; the access to the device must have been granted. */
+    static MachineLink open(Context context, UsbDevice device) throws IOException, InterruptedException {
         UsbSerialDriver driver = UsbSerialProber.getDefaultProber().probeDevice(device);
         if (driver == null) {
             throw new IOException("this device is not a serial port");
@@ -107,9 +93,11 @@ final class MachineLink {
             connection.close();
             throw e;
         }
-        return new MachineLink(port, onTare);
+        return new MachineLink(port);
     }
 
+    // The lines the machine says by itself (TARE, NEWSHOT: machine/src/console/ConsoleEvents.h) stay in the text returned: none of
+    // them is a last line of an answer, and the page reads only the lines it knows
     String exchange(String command) throws IOException, InterruptedException {
         Pattern lastLine = command.equals("h") ? HEAT : command.startsWith("s ") && !command.matches("s @[0-8]") ? REPLY : END;   // "s @4" is a list
 
@@ -145,15 +133,6 @@ final class MachineLink {
         synchronized (received) {
             return received.toString();
         }
-    }
-
-    /**
-     * A weight of the scale for the machine: the line "w 36.4" (src/console/SerialConsole.h). No answer: nothing is read. May be called
-     * from another thread than exchange(): the writes of the library are serialised, and the line is one write, never cut by a command.
-     */
-    void sendWeight(float grams) throws IOException {
-        String line = String.format(Locale.ROOT, "w %.1f\n", grams);
-        port.write(line.getBytes(StandardCharsets.US_ASCII), WEIGHT_WRITE_TIMEOUT_MS);
     }
 
     void close() {
