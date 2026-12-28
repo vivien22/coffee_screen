@@ -475,6 +475,25 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
     `Settings::menuValues()` only) to a profile marked `"menu": true`;
   - a GaggiMate JSON must keep loading, within what the machine can do (`docs/profiles/ARCHITECTURE.md`).
 
+  **Ready since 2026-12-28, tested on the PC only: the reading and the checks** (`tools/profile_json/`: out of `src/`, so neither in the build
+  nor in the version of the R4; its files go to `common/model/` at the port, which the table of the layers allows):
+  - `readProfile()` (`ProfileReader.h`): the text of a file in, a profile or a refusal out (the phase, the path of the field as the profile
+    editor names it, the reason). The rules, defaults and rounding are those of the converter: `test/profile_json_compare.py` gives
+    thousands of profiles to both and compares every field;
+  - `OwnedProfile` holds the names that a `ShotProfile` only points to, and gives that `ShotProfile`, unchanged;
+  - `ProfileSlots`: the owner of each slot, for ever, and the next free one;
+  - `JsonText`: a small strict parser of our own rather than ArduinoJson, whose floats are not always rounded as the compiler rounds those
+    of `Profiles.h`, and which does not check the UTF-8. It allocates nothing and does not call itself, and adds no library to pin.
+
+  **Left for the port:**
+  - keep the files and the owners of the slots, those of the removed profiles too: `constant_flow` had the slot 4. Of the 9 slots, 7 and 8 are
+    the only ones never given: with this rule only two more profiles can ever be added, unless `PROFILE_SLOTS` grows (**to decide**);
+  - replace what is built on the constant table: `PROFILE_LIST`, `ProfileMenu` (made once, its size fixed), `PROFILE_CURRENT_AUTO`
+    and `PROFILE_MANUAL` in `ShotProfile.cpp`, which must then change when a file is written or removed;
+  - keep an `AUTO` profile in the firmware, for a board whose files are missing or refused;
+  - never write an `OwnedProfile` during an extraction: the copy that runs still points to its names;
+  - the routes, and the check of the page kept as a help only.
+
 **On the R4, now** (no change of behaviour; each can be tried on the machine in use):
 
 1. **Done 2026-12-26: the result of a write is returned.** `flashWrite()` gives a `FlashResult`, and what writes (`Journal`, `SettingsStore`,
