@@ -289,6 +289,32 @@ static void contactsLost() {
     SAYS(r.now("g start"), "OK extraction");
     r.now("g stop");
   }
+
+  // a coffee that waits for water stays paused, the pump does not start even for a moment; a calibration is refused
+  Remote r;
+  stubContactsLost = false;
+  r.now("g start");
+  r.wait(2000);
+  r.flowing = false;
+  r.wait(6000);
+  CHECK(extractionOf(r.m).paused());
+  stubContactsLost = true;
+  SAYS(r.now("g start"), "ERR the buttons do not answer");
+  CHECK(!PUMPON && extractionOf(r.m).paused());
+  stubContactsLost = false;
+  r.flowing = true;
+  SAYS(r.now("g start"), "OK extraction");
+  CHECK(PUMPON);
+  r.now("g stop");
+
+  Remote c;
+  windows(c, PRESSURE_ZERO_RATIO, 20);
+  stubContactsLost = true;
+  windows(c, PRESSURE_ZERO_RATIO, 1);
+  SAYS(c.now("c opv"), "ERR the buttons do not answer");
+  CHECK(!PUMPON && !calibrationOf(c.m).active());
+  stubContactsLost = false;
+  stubPressureCount = 0;
   printf("buttons lost: ok\n");
 }
 

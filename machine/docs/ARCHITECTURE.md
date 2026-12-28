@@ -377,9 +377,10 @@ returns at once (accepted / refused, saved / not saved, the zero of the transduc
 **What the target board changes.** The board is a Seeed XIAO ESP32-S3 Plus (the one the bridge runs on) on the carrier described in
 `hardware/board/docs/carrier_spec.md` of the repository esp32_coffee_screen ("the spec" below). **OPEN** = to be decided by the owner.
 
-- **A reboot is no longer implied by the ON/OFF switch.** Three states last until a reboot, which today is the machine switched off and
+- **A reboot is no longer implied by the ON/OFF switch.** Four states last until a reboot, which today is the machine switched off and
   on: the probe fault (`TemperatureSensor::fail()`), the overpressure lock (`ExtractionController::pressureFault()`,
-  `PumpController::lock()`) and the detection of the water level sensor, tried at the start only (`WaterLevel::update()`). The spec
+  `PumpController::lock()`), the detection of the water level sensor, tried at the start only (`WaterLevel::update()`), and the pressure lost for
+  good (`PressureSensor::lost()`: no other extraction starts). The spec
   keeps the ESP32 powered with the machine off, and gives it a contact of the switch (AW9523 P0_3, closed = on).
   - **OPEN 1, answered 2026-12-24, for now:** the electronics PROBABLY stay powered with the machine off; the ESP32 switches the screen
     off according to the state of the ON/OFF switch.
@@ -546,10 +547,13 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
   the pump stops (`checkContactsFault()`, reason `BUTTONS` in the journal), nothing that needs water starts, the screen says "No button". Never on the R4.
 - **OPEN 9, decided by the owner 2026-12-28, coded for both boards:** the pressure is lost in the middle of a coffee: it goes on, as before, at full power where
   the phase holds a pressure (the OPV limits it). No OTHER extraction starts until the pressure is back or the machine restarted ("No sensor"; a flush does).
+- *The timer of the task keeps its phase* after a long stop (`skip_unhandled_events` is false in `I2cTask.cpp`): with true, one write of the flash
+  could shift every reading out of its slot for good, and the pressure with its overpressure safety were lost.
 - *Known, to do:* `BootLog` prints the cause 6 (a crash of the ESP32) as "other"; `analogWrite()` sets its timer again at each call, the fades of the
   backlight are to be looked at.
 - *To measure on the board:* the length of a slot and the jitter of the timer; the ripple with the pump on; how long an SSR stays on after `abort()`;
-  the levels of Echo (2.6 V calculated for 2.5 V needed) and of the flow inputs; the encoder during a write of the flash; the screen at 40 MHz.
+  the levels of Echo (2.6 V calculated for 2.5 V needed) and of the flow inputs; the encoder during a write of the flash; the screen at 40 MHz;
+  R33 to R36, before they are soldered (`PressureWindows.h`).
 
 **Step 2, what is written** (2026-12-28, `storage/FlashXiao.cpp`). Nothing of it has run on a board. `Flash.h`, the addresses of `FlashMap.h` and all that
 uses them are those of the R4.
@@ -573,7 +577,8 @@ uses them are those of the R4.
   at each of its operations. It proves our order of the writes, not NVS nor LittleFS.
 - *Before the first flash of the board:* the table of the partitions goes by the USB. An update over the Wi-Fi does not change it.
 - *To measure on the board:* the longest write in NVS and in LittleFS (both cores stop), above all `saveSettingsNow()` and `flushCurve()` before the pump
-  starts; the first start, which formats LittleFS with the screen still dark; 30 power cuts during writes.
+  starts: 100 ms of stop read as a pressure fault, which ends "Clean" in error when it starts right after a change; that the pressure comes back
+  after a write; the first start, which formats LittleFS with the screen still dark; 30 power cuts during writes.
 
 **An alternative for the order: the machine alone first, the present bridge kept.** PROPOSED BY THE REVIEW of 2026-12-27, **not decided** (part of
 **OPEN 6**). The steps above are unchanged; it says when step 4 begins, and what is in service until then.

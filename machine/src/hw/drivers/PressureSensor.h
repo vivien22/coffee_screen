@@ -2,7 +2,7 @@
   PressureSensor: the pressure transducer on PIN_PRESSURE (between the pump and the boiler), in bar.
 
   The readings are taken by a timer interrupt (platform/Platform.h, platformPressure*): every 20 ms (one period of the mains) the
-  average of 20 readings makes one WINDOW. update() takes the windows that came since the last pass, in order, and for each:
+  average of 20 readings makes one WINDOW (on the XIAO ESP32-S3: a task, 8 readings, see xiao_s3/PressureWindows.h). update() takes the windows that came since the last pass, in order, and for each:
     - converts it: ratio of the 5 V -> bar, with the zero (the ratio at 0 bar: nominal 0.5 V, later measured by the calibration)
     - checks it: a window out of 0.2..4.8 V is a fault (unplugged, cut, short); PRESSURE_FAULT_WINDOWS in a row = faulty, the
       pressure reads 0 until good windows come back (then the filter starts again)

@@ -621,6 +621,9 @@ void MachineControl::startPushed() {
   }
   // An AUTO / profile extraction that waits for water (the tank was empty): it goes on where it stopped
   if (extraction_.paused()) {
+    if (platformContactsLost()) {
+      return;   // it stays paused: nothing could stop the pump (checkContactsFault() would end it at once)
+    }
     journal_.skipCurve(extraction_.resume(millis()));
     return;
   }
@@ -837,7 +840,7 @@ bool MachineControl::openValve(bool open) {
 // pass (the start button pushed in it: the extraction runs, the snapshot does not say so yet). The extraction and the calibration must
 // never own the pump together.
 bool MachineControl::startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t value) {
-  if (calibration_.active() || busy() || extraction_.state() == EXTRACTION_ERROR_NO_WATER || modes_.standby()) {
+  if (calibration_.active() || busy() || extraction_.state() == EXTRACTION_ERROR_NO_WATER || modes_.standby() || platformContactsLost()) {
     return false;
   }
   modes_.noteActivity(now);   // no standby in the middle of it

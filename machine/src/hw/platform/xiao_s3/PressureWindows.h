@@ -1,6 +1,7 @@
 /*
   PressureWindows: from the readings of the ADS1115 (I2cTask.cpp) to the windows of Platform.h: the ratio of the pressure (A0) to the 5 V rail (A1),
-  both behind the same divider (10 k / 12 k, nominal: what the real resistors shift is taken by "c zero" at 0 bar).
+  each behind a divider (10 k / 12 k). Two dividers that differ multiply the ratio: "c zero" corrects 0 bar only, not that gain (1.8 % at most with
+  resistors of 1 %: 0.16 bar at 9 bar). So the measured values of the resistors go in R33_OHMS to R36_OHMS below.
 
   A window is 8 readings, one every 2.5 ms: one period of the mains, so that the ripple of the pump cancels out.
 
@@ -79,7 +80,11 @@ class PressureWindows {
     }
 
   private:
-    static constexpr float PIN_VOLTS_PER_RAIL_VOLT = 12.0f / 22.0f;
+    // TO MEASURE before they are soldered (carrier_spec.md, "ADS1115"): nominal values for now
+    static constexpr float R33_OHMS = 10000.0f, R34_OHMS = 12000.0f;   // the pressure: in series, to GND
+    static constexpr float R35_OHMS = 10000.0f, R36_OHMS = 12000.0f;   // the 5 V rail: the same
+    static constexpr float PIN_VOLTS_PER_SENSOR_VOLT = R34_OHMS / (R33_OHMS + R34_OHMS);
+    static constexpr float PIN_VOLTS_PER_RAIL_VOLT = R36_OHMS / (R35_OHMS + R36_OHMS);
     static constexpr float COUNTS_PER_VOLT = 32768.0f / 4.096f;
     static constexpr float RAIL_MIN_COUNTS = 4.5f * PIN_VOLTS_PER_RAIL_VOLT * COUNTS_PER_VOLT;
     static constexpr float RAIL_MAX_COUNTS = 5.5f * PIN_VOLTS_PER_RAIL_VOLT * COUNTS_PER_VOLT;
@@ -116,7 +121,7 @@ class PressureWindows {
       if (!railGood_ || ofThisWindow_ < READINGS_MIN || sum_ <= 0) {
         return 0.0f;
       }
-      return (float)sum_ / used_ / railMean();
+      return (float)sum_ / used_ / railMean() * (PIN_VOLTS_PER_RAIL_VOLT / PIN_VOLTS_PER_SENSOR_VOLT);
     }
 
     uint8_t startPlace_ = 0;          // of the next conversion to start (it is one ahead of the results)

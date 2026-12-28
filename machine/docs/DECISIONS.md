@@ -1430,8 +1430,8 @@ entries: add the new one and mark the old one superseded.
   profiles need anyway: if it must be formatted, the settings are elsewhere. Each zone is stored apart, so a curve never rewrites the settings.
 - **2026-12-28, decided by the owner, for the ESP32: a partition of NVS for the machine alone** (`machine`, 64 KB taken from LittleFS). The Arduino core
   erases the whole partition `nvs` when it is full or of another version, and the Wi-Fi writes in it.
-- **2026-12-28, decided by the owner, for the ESP32.** The causes of the last starts survive a power cut (OPEN 7). The map of the settings may be made
-  again later: the table of the zones stays in one place (`storage/FlashZonesXiao.h`).
+- **2026-12-28, decided by the owner, for the ESP32.** The causes of the last starts survive a power cut (OPEN 7). The map of the settings is
+  the one of the R4; the table of the zones is in one place (`storage/FlashZonesXiao.h`), so that it can change later.
 
 ## 14. Tried and dropped
 

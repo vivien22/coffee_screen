@@ -154,7 +154,9 @@ static void runTask(void *) {
   esp_timer_create_args_t args = {};
   args.callback = onTick;
   args.name = "i2c";
-  args.skip_unhandled_events = true;   // the slots are numbered by the clock, not counted: a burst of late ticks would be of no use
+  // false: with true, a tick 5 ms late or more (a write of the flash stops both cores) sets the next one to "now + 2.5 ms" (esp_timer.c). All the ticks after it
+  // would then be shifted from the slots, for good: too late for a conversion in most cases, and the pressure lost until another long stop.
+  args.skip_unhandled_events = false;
   esp_timer_handle_t timer = nullptr;
   slotsFromUs = esp_timer_get_time();
   if (esp_timer_create(&args, &timer) == ESP_OK) {
