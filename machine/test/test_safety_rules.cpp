@@ -66,6 +66,12 @@ static void tankAndDimmer() {
   CHECK(SafetyRules::pressureLostRefused(true) && !SafetyRules::pressureLostRefused(false));
   CHECK(SafetyRules::probeFaultRefused(false, false) && !SafetyRules::probeFaultRefused(false, true));   // a utility needs no heat
   CHECK(!SafetyRules::probeFaultRefused(true, false) && !SafetyRules::probeFaultRefused(true, true));
+
+  // the probe that is not read: over the time only, and never instead of a fault
+  CHECK(!SafetyRules::probeSilentHeaterOff(true, 0) && !SafetyRules::probeSilentHeaterOff(true, 900) && !SafetyRules::probeSilentHeaterOff(true, PROBE_SILENT_MS));
+  CHECK(SafetyRules::probeSilentHeaterOff(true, PROBE_SILENT_MS + 1) && SafetyRules::probeSilentHeaterOff(true, 0xFFFFFFFFu));
+  CHECK(!SafetyRules::probeSilentHeaterOff(false, 0) && !SafetyRules::probeSilentHeaterOff(false, 60000));
+  CHECK(PROBE_SILENT_MS == 1000);   // (decided by the owner)
 }
 
 int main() {

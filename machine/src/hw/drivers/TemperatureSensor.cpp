@@ -157,8 +157,32 @@ void TemperatureSensor::sample(uint32_t now) {
     maxTenths_ = tenths;
   }
 
+  const uint32_t gap = sinceReading(now);   // (before the filter, which knows whether there was a reading before)
+  if (gap > longestGapMs_) {
+    longestGapMs_ = gap;
+  }
   filtered_ = filter(raw, now);
+  goodAt_ = now;
   valid_ = !failed_;
+}
+
+static const uint32_t OLDEST_READING_MS = 3600000UL;
+
+uint32_t TemperatureSensor::sinceReading(uint32_t now) {
+  if (!filterInitialized_) {   // never a good reading yet
+    return 0;
+  }
+  if ((uint32_t)(now - goodAt_) > OLDEST_READING_MS) {
+    goodAt_ = now - OLDEST_READING_MS;
+  }
+  return now - goodAt_;
+}
+
+uint32_t TemperatureSensor::takeLongestGap() {
+  const uint32_t current = sinceReading(millis());
+  const uint32_t longest = current > longestGapMs_ ? current : longestGapMs_;
+  longestGapMs_ = 0;
+  return longest;
 }
 
 // The automatic fault detection of the MAX31865: it checks the voltages of the inputs (open or shorted probe, wrong wiring). The

@@ -631,7 +631,8 @@ stack. What ran before `setup()` is not seen. The host tests and the simulator m
 `PROBE ok | config 0xC1 test 0x00 | 40 readings, 0 faults (bits 0x00), 0 out of range | 93.1 to 93.4 C | last rtd 0x2E4C` (config: the
 register of the MAX31865 read back, 0xC1 = bias, continuous conversion, 50 Hz filter; test: the result of its fault detection of the
 inputs, run at that moment, the next reading of the probe coming 250 ms after it; the raw temperatures, without the offset; the fault bits of the MAX31865: 0x80 RTD high, 0x40 RTD low, 0x20 / 0x10 REFIN-, 0x08 RTDIN-, 0x04 over / under voltage; a
-last rtd of 0x0000 or 0xFFFF means the chip does not answer). When readings were out of range (`VALID_TEMPERATURE_MIN` / `MAX`,
+last rtd of 0x0000 or 0xFFFF means the chip does not answer). The line ends with ` | longest gap 268 ms | heater cuts since the start: 0`: the longest time between two
+good readings since the previous `p` (250 ms and a pass; up to 250 ms more after a `p`, which puts the next reading off), and how many times the heater was cut because it was over 1 s. When readings were out of range (`VALID_TEMPERATURE_MIN` / `MAX`,
 `src/common/config/Config.h`), one line follows for each of the 8 first ones since the start (the first of them made the probe invalid; they are kept
 until the reboot, `p` does not erase them): `PROBE out 1/7 | 12 s | rtd 0x0000 | 0.0 ohm | -245.0 C` (first of 7 seen since the start,
 12 s after it, the raw register, the resistance and the temperature of the conversion, approximate that far out). The last line gives why the board restarted, for the last 8 starts, the last
@@ -1057,7 +1058,7 @@ How it works:
   3 s before its volume. Not in the pre-infusion, a pause, a flush, with less than 0.3 ml/s, nor when only the user knows the end ("Manual"). Without coffee it makes the drop larger.
 - **The model never stops** while the probe is valid: in standby, with the boiler switched off and in the cooldown it goes on with the relay
   off, and is right when the heat comes back. It starts again from the probe at power-up and after a loop blocked for more than 2 s.
-- **The relay is off** whatever the model asks: without a valid probe, in standby, with the boiler switched off, in the cooldown, and with
+- **The relay is off** whatever the model asks: without a valid probe, with a probe not read for 1 s (the model then goes on without it), in standby, with the boiler switched off, in the cooldown, and with
   the probe more than 10 °C over the setpoint (`HEATER_OVERHEAT_C`, no message, the heat comes back under it). This protects neither from a
   relay that sticks nor from a loose probe that reads too low: that takes a thermal fuse.
 - **To change it**: the gains are never edited by hand. `tools/mpc/export_firmware.py` writes `boiler/BoilerModel.h` and the traces the
@@ -1360,6 +1361,7 @@ Where each one is in the code: the header of `src/core/control/SafetyRules.h`.
 | **Maximum duration** | An extraction stops with an error after `DURATION_MAX` seconds (120 by default) |
 | **Pre-infusion timeout** | The pre-infusion ends after `pretimeout` (30 s by default, 5 to 120, set from the phone) even if its volume is not reached |
 | **Temperature sensor** | MAX31865 fault or implausible value, even a single reading: the heater is off and the screen shows **ERR** **until the next reboot** (power off and on), even if the next readings are good |
+| **Probe not read** | The probe is good but has given no reading for 1 s (`PROBE_SILENT_MS`): the heater is off, in every mode, until the next reading. Not a fault: no "ERR", the coffee goes on, the next one starts. The command `p` counts it, `/log` of the ESP32 says it |
 | **Standby** | Heater off after 30 minutes without activity, the welcome picture is shown |
 | **Watchdog** | If `loop()` is blocked for 5.6 s the board resets (pump and valve relays go back to idle) |
 
@@ -1805,6 +1807,7 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `ROLL_DURATION_MS` / `FADE_OUT_MS` / `FADE_IN_MS` | 260 / 60 / 550 | Rolling seconds, fade out and fade in of a change of parameter or of mode (0 = instant, see [Fonts and transitions](#fonts-and-transitions)) |
 | `HEATER_WINDOW_MS` | 1000 | The relay of the heater is on for a part of each window (the gains are in `boiler/BoilerModel.h`, generated: see [The regulation of the boiler](#the-regulation-of-the-boiler)) |
 | `HEATER_OVERHEAT_C` | 10 | No heat with the probe this many °C over the setpoint |
+| `PROBE_SILENT_MS` | 1000 | No heat when the probe has not been read for this long (ms) |
 | `WATER_END_S` / `WARM_END_S` | 6 / 3 | The heat for the water stops this long (s) before its end: extraction / warm up of the cup |
 | `WATER_END_BACK_S` | 2 | It comes back if more than this (s) over the value above is left after all |
 | `STEAM_FULL_POWER_BELOW` | 1.0 | Steaming mode: full power this many °C under the setpoint |
@@ -1881,7 +1884,7 @@ and its dot `test_arc_progress` (at the tip at every step, the ring drawn step b
 `test_machine_arc` follows it over whole coffees of the machine (the first drops, the wait, each way to end, the scale lost and back, the probe fault, the
 overpressure) and `test_machine_arc_bare` is the same without the pressure transducer;
 `test_machine_clean` runs the cleaning program on the whole machine (its five cycles, its steps and the water of its flush on the screen with and without the scale, what it must not keep, the basket forgotten, the tank empty, the transducer lost, a flush with the basket still in place, the choice that goes);
-`test_machine_probe` makes the probe fail in every phase of every coffee (it ends as without the fault, the next one is refused, the cleaning and the water are not);
+`test_machine_probe` makes the probe fail in every phase of every coffee (it ends as without the fault, the next one is refused, the cleaning and the water are not), then leaves it without a reading (the heater alone waits for it);
 `test_machine_flush` follows the water of a flush on the screen (from rest, over a result, into a warm up, with the scale);
 `test_machine_reset` holds the select button in the settings mode (given up, to its end, cut by a start or by the steam; what goes back to the defaults and what stays);
 `test_machine_gestures` makes the gestures of the console line `g` in every state of the machine, and sends it noise;

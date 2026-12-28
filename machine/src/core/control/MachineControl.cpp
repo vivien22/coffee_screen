@@ -219,10 +219,24 @@ bool MachineControl::readPastCoffee(uint32_t now) {
   return pastReadNow_;
 }
 
-// The heater, with what the modes allow: after the probe and the standby. Off while the buttons are lost (SafetyRules::contactsHeaterOff()).
+// The heater, with what the modes allow: after the probe and the standby. Off while the buttons are lost (SafetyRules::contactsHeaterOff()), or while
+// the probe is not read (SafetyRules::probeSilentHeaterOff()).
 void MachineControl::updateHeater(uint32_t now) {
+  const bool silent = SafetyRules::probeSilentHeaterOff(temperature_.isValid(), temperature_.sinceReading(now));
+  if (silent && !probeSilent_ && probeCuts_ < 0xFFFF) {
+    probeCuts_++;
+  }
+  probeSilent_ = silent;
+
   heater_.update(now, temperature_.isValid(), modes_.heating() && !SafetyRules::contactsHeaterOff(platformContactsLost()), temperature_.celsius(), modes_.inflowMlPerSec(), extraction_.waterEnding(),
-                 modes_.cooldown());
+                 modes_.cooldown(), probeSilent_);
+}
+
+void MachineControl::probeDiagnosis(char *text, size_t size) {
+  const unsigned long longestGap = temperature_.takeLongestGap();   // (before the diagnosis, which puts the next reading off)
+  temperature_.takeDiagnosis(text, size);
+  const size_t used = strlen(text);
+  snprintf(text + used, size - used, " | longest gap %lu ms | heater cuts since the start: %u", longestGap, (unsigned)probeCuts_);
 }
 
 void MachineControl::notePumpPass(uint32_t startedAtUs) {
@@ -432,6 +446,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.temperatureValid = temperature_.isValid();
   s.celsius = shownCelsius();
   s.heaterOn = heater_.isOn();
+  s.probeSilent = probeSilent_;
 
   s.pressurePresent = pressure_.present();
   s.pressureValid = pressure_.valid();

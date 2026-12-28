@@ -26,7 +26,7 @@ void ConsoleCommands::answerPressure() {
 void ConsoleCommands::answerRequests(uint32_t now) {
   if (m_.console.perfAsked()) {
     consoleStart(m_.control.flashQuiet());
-    char probe[160];
+    char probe[200];
     m_.control.probeDiagnosis(probe, sizeof(probe));   // after the line of the performance trace: the probe, then the restarts
     consolePrintln((const char *)probe);
     for (uint8_t i = 0; m_.control.probeOutOfRangeLine(i, probe, sizeof(probe)); i++) {

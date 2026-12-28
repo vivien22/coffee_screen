@@ -237,7 +237,7 @@ the sensors started under it (ending with the first snapshot), the first screen.
    writes of the start, and nothing waits for the tared weight.
 6. **The extraction and a calibration never own the pump together**: the control refuses on its real state.
 7. **The heater model never stops** while the probe is valid: `heater_.update()` is called in every state, with `heatAllowed` false
-   where it must not heat, and a state where water goes through the boiler gives its flow.
+   where it must not heat, `probeSilent` true where the temperature is too old to correct the model, and a state where water goes through the boiler gives its flow.
 8. **The journal and the screen take turns** while a journal is sent (`oddPass_`): together they could make a pass longer than the
    period of the pump regulation.
 
@@ -247,7 +247,7 @@ The list with one line for each, and who carries it out, is the header of `contr
 
 - **`control/SafetyRules`** (pure functions, one per rule, tested alone by `test_safety_rules`): the overpressure and the transducer over its range
   while the pump runs, a utility on a pressure that cannot be trusted (running, or refused at its start), a flush against the blind basket, the empty
-  tank, the dimmer that is silent. `MachineControl` gives the measures at the place of each in the pass and carries the verdict out: `checkPressure()` and
+  tank, the dimmer that is silent, the probe that is not read any more. `MachineControl` gives the measures at the place of each in the pass and carries the verdict out: `checkPressure()` and
   `checkUtilityPressure()` in step 3 (every mode), `checkDimmerFault()` in step 4, the two others where something starts.
 - **Left where they are**, because each has a state or a time of its own, or is a step of a sequence: `NoFlowWatch` and the steps of
   `ExtractionController` (no water, pause, `DURATION_MAX`, basket forgotten), the lock of `PumpController`, `PressureSensor` (how many windows make an
@@ -684,7 +684,8 @@ new image in it, then send only the bands that changed. No flicker to avoid any 
 - *The probe on the same SPI bus:* it is read every 250 ms (`SENSOR_PERIOD_MS`), 3 bytes at 1 MHz (about 0.03 ms). A reading some ms late does not
   matter to the boiler; what matters is that the task that reads it also takes the pressure (windows of 20 ms), sets the pump (every 50 ms) and
   carries the safeties. So the control NEVER waits for the bus: if the screen holds it, the probe is read in a next pass.
-- *No reading for 1 s: the heater goes off* (**decided by the owner 2026-12-28**), and comes back with the readings. It is not a fault of the probe, which
+- *No reading for 1 s: the heater goes off* (**decided by the owner 2026-12-28, coded the same day** for both boards: `SafetyRules::probeSilentHeaterOff()`, asked by
+  `MachineControl::updateHeater()` in every pass, so also when the reading was skipped), and comes back with the readings. It is not a fault of the probe, which
   lasts until a reboot: `TemperatureSensor::isValid()` must stay true then, a false one refuses the next coffee (`SafetyRules::probeFaultRefused()`). At full power the boiler gains about 1.1 °C per second, and `HEATER_OVERHEAT_C` sees nothing with an old temperature.
 - *How the screen leaves the bus:* rule 3 just below.
 - *Until then:* `ScreenController` is not cut up. If the fades of the rows change before the port, they are the one part worth a class of its own.

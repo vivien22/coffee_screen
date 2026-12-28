@@ -247,6 +247,10 @@ static void word() {
   word.set({true, false, false, 92.6f, false});
   word.heat(line, sizeof(line));
   CHECK(std::string(line) == "HEAT - 0" && !word.machineOff());
+  CHECK(!word.probeSilent());
+  word.set({true, false, true, 92.6f, true, true});
+  word.heat(line, sizeof(line));
+  CHECK(std::string(line) == "HEAT 93 1" && word.probeSilent() && !word.machineOff());   // the last temperature known
   printf("word: ok\n");
 }
 

@@ -26,6 +26,7 @@ struct MachineNow {
   bool temperatureValid;
   float celsius;           // as shown
   bool boiler;             // the setting: the boiler may heat
+  bool probeSilent;        // the probe is not read any more, so the heater is off (SafetyRules::probeSilentHeaterOff())
 };
 
 class MachineLink : public MachineEvents, public ConsoleSource {

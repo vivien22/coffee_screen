@@ -185,6 +185,10 @@
 #define MAX31865_SPI_HZ            1000000UL
 #define SENSOR_PERIOD_MS           250UL
 #define TEMP_FILTER_TIME_CONSTANT  2.0     // low-pass filter time constant (s)
+// No reading of the probe for longer than this: no heat until the next one (decided by the owner 2026-12-28, SafetyRules::probeSilentHeaterOff()).
+// Four readings missed. Longer would let the boiler climb unseen, about 1.1 C per second at full power; shorter would come close to what is
+// ordinary: a period (250 ms) plus the longest pass (a drawing of about 140 ms, a block of the data flash of about 50 ms).
+#define PROBE_SILENT_MS            1000UL
 
 // ---------- Heater ----------
 // The power comes from a model of the boiler (boiler/BoilerControl.h): its gains and the values of the boiler (power, losses, inlet water)

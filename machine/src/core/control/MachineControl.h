@@ -103,7 +103,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     bool openValve(bool open) override;   // checked again: false = refused (closing is always accepted)
     PressureZeroAnswer zeroPressure() override;
     void pressureStatus(char *text, size_t size) override;   // with the pressure of the OPV that is stored
-    void probeDiagnosis(char *text, size_t size) override { temperature_.takeDiagnosis(text, size); }
+    void probeDiagnosis(char *text, size_t size) override;   // with the longest time without a reading, and how often it cut the heater
     bool probeOutOfRangeLine(uint8_t index, char *text, size_t size) override { return temperature_.outOfRangeLine(index, text, size); }
     void dimmerStatus(uint32_t now, char *text, uint16_t size) override { dimmer_.takeStatus(now, text, size); }
     void waterStatus(char *text, uint16_t size) override { waterLevel_.takeStatus(text, size); }
@@ -201,6 +201,8 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     ExtractionJournal journal_{events_};   // the line and the flow curve of the AUTO extraction, for the journal of the last extractions
     TemperatureSensor temperature_;
     HeaterController heater_;
+    bool probeSilent_ = false;        // SafetyRules::probeSilentHeaterOff() in the last pass
+    uint16_t probeCuts_ = 0;          // how many times it began since the start (command p)
     CupCounter cup_{flow_};   // the sources of the volume (flow sensors, scale) and what is learned on them (before extraction_ and learning_)
     ExtractionController extraction_;
     PressureSensor pressure_;   // the pressure transducer (read by a timer interrupt, filtered here)

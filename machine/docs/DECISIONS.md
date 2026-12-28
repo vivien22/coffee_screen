@@ -789,6 +789,13 @@ entries: add the new one and mark the old one superseded.
   a coffee could be started with a boiler that cools). "Manual" and "Time" are coffees too. "Clean", the flush and the warm up still start, they need no heat; a coffee paused for lack of
   water is resumed, it is the one in progress. Written as the pressure lost: `SafetyRules::probeFaultRefused()`, asked by `startPushed()`, for both boards; nothing more on the screen,
   "ERR" says why, and `g start` answers it.
+- **2026-12-28, decided by the owner, coded the same day: no heat when the probe has not been read for 1 s** (`PROBE_SILENT_MS`, `SafetyRules::probeSilentHeaterOff()`),
+  in every mode, on both boards. It is not a probe fault: nothing is latched, no coffee is stopped nor refused, nothing is said on the screen, and the heat comes back in the
+  pass of the next reading. The model of the boiler goes on alone meanwhile, told that the relay is off: corrected with a temperature that stands still it
+  would learn a loss that does not exist. Simulated, the power asked at the return is within 0.03 of the one of a regulation that saw everything, after 2 to 60 s without a reading.
+  With one loop the probe is read in the pass where it is due: only the command `p` sent again and again (it puts the next reading off by 250 ms), or once to
+  a reader that lets the console wait its whole second, makes such a silence. The rule is for the two tasks of the ESP32. It sees a reading that does not COME, not a chip that would give the same value for
+  ever, nor a loop that hangs (the watchdog does).
 
 - **2026-12-24, found by a review; never seen on the machine.** After the command `p`, the probe is read again one period (250 ms) after the
   restart of its conversion. The diagnosis stops the conversion, and the register could be read later in the same pass, before the first
@@ -1442,7 +1449,7 @@ entries: add the new one and mark the old one superseded.
   blanked first, and each line of the journal keeps the name of its profile. `PROFILE_SLOTS` stays 9 until the owner finds one is missing.
   A GaggiMate file that lacks something is completed on the page, with the agreement of the user; the machine stays strict.
 - **2026-12-28, decided by the owner, for the ESP32.** The heater goes off when the probe has not been read for 1 s (the screen shares its bus), and
-  comes back with the readings.
+  comes back with the readings. Coded the same day: section 8.
 - **2026-12-28, decided by the owner, for the ESP32.** The control and the display are two tasks: copies and one queue between them, one lock for
   the SPI bus, for which the control never waits. The start button is read by the control. One loop first, the tasks last
   (`ARCHITECTURE.md`, section 7).
