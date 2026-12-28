@@ -1482,27 +1482,32 @@ entries: add the new one and mark the old one superseded.
   never paired is only connected at rest, because its keys are written in the flash; one already paired comes back during a coffee, as with the bridge.
   The code of the bridge is used where it is (`bridge/lib`, the headers of `bridge/src/bridge`), not copied nor moved: one copy, and the bridge in service
   serves the same thing.
-- **2026-12-28, choices of the assistant, to confirm by the owner: the network (`link/`).**
+- **2026-12-28, accepted by the owner, for the ESP32: the network (`link/`).** Choices of the assistant at first.
   - Its name is `coffee-screen-esp32` as long as the bridge answers to `coffee-screen`: two boards of one name on a network hide each other.
+  - A line of the network that may start water is refused (503) when the server was busy for the last 2 s: it would act late. What stops always passes.
+  - A network lost during a coffee is joined again only after it.
+  - No restart by the network while the drop of the no-water error blinks, nor with a fault that only a restart clears.
+  - An update that starts but does not join the network is replaced by the USB port, for the first trials. Whether the machine goes back by itself
+    to the previous firmware later stays open.
+- **2026-12-28, accepted by the owner, for the ESP32: the profiles and the file system.** Choices of the assistant at first.
+  - A file system that cannot be mounted is formatted after 3 tries: the journal and the profiles are then lost, not the settings.
+  - The routes of the profiles have no password, `X-Coffee` only, as the other actions.
+  - A removed profile stays removed: it is marked, else the one of the firmware would come back. "Ascaso" (`current_auto`) can be replaced, never removed.
+- **2026-12-28, choices of the assistant, to confirm by the owner: the network (`link/`).**
   - It restarts the board only when nobody has touched the machine for 10 s and nothing runs (`RESTART_IDLE_MS`), also with the machine off.
   - A console line of the network waits behind one half typed on the USB port, which is dropped after 5 s.
   - `/state` has one more key, `machineOff`; every key of the bridge is kept, for the app and the page.
   - No scan of the Wi-Fi during a coffee, unlike the bridge: the scale shares the radio.
   - An update is accepted only if the image says it is for this machine (`COFFEE_BOARD=`), since the bridge has the same board. By `/update` only, no ArduinoOTA.
-  - No return to the previous firmware by itself when the new one does not join the network, as on the bridge.
-  - No restart by the network while the drop of the no-water error blinks, nor with a fault that only a restart clears.
-  - What starts the pump, and the tare, are refused (503) when the server was busy for the last 2 s; one answer lasts 60 s at most.
-  - A network lost during a coffee is joined again after it.
+  - The tare is refused too (503) when the server was busy for the last 2 s; one answer lasts 60 s at most.
 - **2026-12-28, choices of the assistant, to confirm by the owner: the profiles kept on the ESP32** (`ARCHITECTURE.md`, section 7, step 4).
-  - One file per place, and the profiles of the firmware wherever there is no file: a new firmware can still bring one. A removed one is marked, else it would come back.
+  - One file per place, and the profiles of the firmware wherever there is no file: a new firmware can still bring one.
   - A file that cannot be used any more (refused, damaged, gone) gives the profile of the firmware if it is the same one, nothing otherwise. Its place, settings and learned values are kept
     until it is sent again or removed.
-  - A file system that cannot be mounted is formatted after 3 tries: the journal and the profiles are then lost, not the settings.
-  - 9 slots and 3 utilities at most. `current_auto` can be replaced, never removed.
+  - 9 slots and 3 utilities at most.
   - A change is refused, not queued, when the machine is in use for more than 5 s. "Clean" chosen counts as in use.
   - After a change, the weight of CAL is no longer offered for the last coffee: its profile may be gone.
   - Stricter than the converter: the defaults must fit in the limits of the settings; "Manual" and "Time" keep one phase.
-  - No password, `X-Coffee` only, as for the settings.
   - A profile of the firmware that was removed or replaced comes back only by sending its JSON (`docs/profiles`).
   - With `"menu": true`, a phase "brew" is needed: the pre-infusion can be switched off. The converter of the R4 does not ask it.
   - The settings blanked just before a cut stay blank, even if the old profile is still there: a profile with its defaults rather than with the values of another.
