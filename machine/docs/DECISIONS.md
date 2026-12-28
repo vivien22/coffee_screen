@@ -388,6 +388,11 @@ entries: add the new one and mark the old one superseded.
   screen: no arc of the hold), because the settings left would be those of the machine and the temperature, which would change the one of the coffee under it. The select button
   makes a flush only: a long push and the second push of a double leave the flush that has just started alone. Refused in one place, `MachineControl::startWarm()`,
   so `g warm` too.
+- **2026-12-28, decided by the user: the steps of "Clean" in place of the volume, "3/5" with the tag PUMP or WAIT** (first of three drawings shown; refused: a word,
+  "Pressure" / "Release" / "Done", which does not say how far it is, and a row of bars and dots, which repeats the arc). "0/5" at rest, back at once at the end, no hold. The steps take the
+  place of the weight of the scale too. The control counts them from the phases of the profile (`MachineSnapshot::step`, `stepCount`, `stepPumps`); at rest the screen reads the
+  count in the profile chosen (`DraftView::readySteps()`), as it does the target volume. Choices of the assistant: the battery of the scale is hidden too while
+  Clean is chosen; the row fades from one phase to the next, as for every other tag that changes.
 
 - **2026-12-27, decided by the user: the profile "Const Flow" is removed, its pump mode is KEPT.** `"constant-flow"` (`PROFILE_PUMP_CONSTANT_FLOW`, its constants, the
   rules of the converter and of the editor, its tests) has no user in the menu, on purpose: it may serve a profile to come. Do not clean it up as dead code. Its tests run on

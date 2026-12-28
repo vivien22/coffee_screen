@@ -8,6 +8,7 @@
 #include "src/user/ui/UserInterface.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine
 #include "MachineTestAccess.h"
+#include "ScreenControllerTestAccess.h"
 #include "src/user/display/Layout.h"
 #include "TestSupport.h"
 
@@ -449,6 +450,133 @@ static void pastCoffeeOverClean() {
   CHECK(picture() == restClean);
 }
 
+// The programme of the utility runs: this step, its pump on or in the pause after it
+static void programme(MachineSnapshot &s, uint8_t step, bool pumps) {
+  s.active = s.utility = true;
+  s.state = EXTRACTION_MANUAL;
+  s.step = step;
+  s.stepCount = 5;
+  s.stepPumps = pumps;
+}
+
+static void stops(MachineSnapshot &s) {
+  s.active = false;
+  s.state = EXTRACTION_FINISHED;
+  s.step = s.stepCount = 0;
+  s.stepPumps = false;
+}
+
+// The screen drawn step by step is the one drawn at once
+static void sameAsFresh(FedInterface &m) {
+  const Picture shown = picture();
+  drawNewScreen(UserInterfaceTestAccess::screen(m.ui));
+  CHECK(picture() == shown);
+}
+
+// The volume row from now on: the old look fades out, the new one fades in, never both, and the new one is what a fresh drawing gives
+static void rowFades(FedInterface &m) {
+  const Picture before = picture();
+  std::vector<Picture> frames;
+  for (uint32_t ms = 1; ms <= FADE_OUT_MS + FADE_IN_MS + 100; ms++) {
+    m.run(1);
+    frames.push_back(picture());
+  }
+  const Picture after = picture();
+  bool oldSeen = false, newSeen = false;
+  for (uint32_t ms = 0; ms < frames.size(); ms++) {
+    const bool leaving = ms < FADE_OUT_MS;
+    CHECK(rowInside(frames[ms], leaving ? before : after, leaving ? oldSeen : newSeen));
+  }
+  CHECK(oldSeen && newSeen && !sameRow(before, after));
+  sameAsFresh(m);
+}
+
+// The programme of "Clean" from its rest and back, with and without the scale: the same picture in both
+static void stepsOfClean(bool scale, std::vector<Picture> &looks) {
+  FedInterface m(clean());
+  rest(m.s, scale ? WEIGHT : TARGET_ML);
+  m.run(2000);   // (past the battery of the scale)
+  sameAsFresh(m);
+  looks.push_back(picture());
+  const Picture restClean = picture();
+
+  for (int phase = 0; phase < 9; phase++) {
+    programme(m.s, (uint8_t)(phase / 2 + 1), phase % 2 == 0);
+    m.s.phaseSecondsLeft = 90 - 10 * phase;
+    rowFades(m);
+    looks.push_back(picture());
+
+    // The seconds and the weight go on: nothing of the row is sent again
+    static long inRow;
+    inRow = 0;
+    pixelSent() = [](int16_t x, int16_t y, uint16_t) {
+      inRow += x >= VOLUME_ZONE_X && x < VOLUME_ZONE_X + VOLUME_ZONE_WIDTH && y >= VOLUME_ZONE_Y && y < VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT;
+    };
+    for (int second = 1; second < 4; second++) {
+      m.s.phaseSecondsLeft--;
+      m.s.scaleGrams += 1.7f;
+      m.run(400);
+    }
+    pixelSent() = nullptr;
+    CHECK(inRow == 0);
+  }
+  stops(m.s);
+  rowFades(m);
+  CHECK(picture() == restClean);
+
+  // A flush over it: its water (or the weight) in the row, then the steps again
+  m.s.active = true;
+  m.s.utility = true;
+  m.s.state = EXTRACTION_FLUSHING;
+  m.s.flushTenths = 57;
+  m.s.phaseSecondsLeft = 4;
+  m.run(2);   // (at once, as over the target of a coffee)
+  const Picture water = picture();
+  m.run(1000);
+  CHECK(sameRow(picture(), water));
+  CHECK(!sameRow(picture(), restClean));
+  stops(m.s);
+  m.run(1000);
+  CHECK(picture() == restClean);
+
+  // The scale comes or goes at rest: the row does not change
+  rest(m.s, scale ? TARGET_ML : WEIGHT);
+  m.run(3000);
+  CHECK(sameRow(picture(), restClean));
+}
+
+static void stepsWithAndWithoutScale() {
+  std::vector<Picture> alone, weighed;
+  stepsOfClean(false, alone);
+  stepsOfClean(true, weighed);
+  CHECK(alone.size() == 10 && weighed.size() == 10);
+  for (size_t i = 0; i < alone.size(); i++) CHECK(sameRow(alone[i], weighed[i]));
+}
+
+// The profile changes on the profile screen: the volume of the coffee, then the steps, nothing of the other look left
+static void fromCleanToCoffeeAndBack() {
+  const Picture restClean = lookFrom(clean(), REST);
+  FedInterface m(clean());
+  m.run(1000);
+  const auto turnTo = [&](bool utility) {
+    do { UserInterfaceTestAccess::adjustActiveParameter(m.ui, 1); m.run(200); }
+    while ((UserInterfaceTestAccess::editor(m.ui).settings().utility != 0) != utility);
+    m.run(6000);
+    sameAsFresh(m);
+  };
+  turnTo(false);
+  CHECK(!sameRow(picture(), restClean));
+  turnTo(true);
+  CHECK(picture() == restClean);
+
+  // A setting of the coffee under it comes from the phone: the steps stay
+  Settings changed = clean();
+  changed.volume = 33;
+  m.ui.settingsReplaced(changed);
+  m.run(1000);
+  CHECK(picture() == restClean);
+}
+
 // Something starts over the past coffee: from there on, the screen is the one of "Clean" as from its rest
 static void whatFollowsPastCoffeeOverClean() {
   for (ExtractionState state : {EXTRACTION_MANUAL, EXTRACTION_FLUSHING}) {
@@ -464,6 +592,7 @@ static void whatFollowsPastCoffeeOverClean() {
       m.s.utility = true;
       m.s.state = state;
       m.s.phaseSecondsLeft = 5;
+      if (state == EXTRACTION_MANUAL) programme(m.s, 1, true);
       m.run(1000);   // (a whole number of blinks of the tag, from the same moment)
       running[recalled] = picture();
 
@@ -477,6 +606,8 @@ static void whatFollowsPastCoffeeOverClean() {
 }
 
 int main() {
+  stepsWithAndWithoutScale();
+  fromCleanToCoffeeAndBack();
   pastCoffeeOverClean();
   whatFollowsPastCoffeeOverClean();
   settingsEndResult(true);

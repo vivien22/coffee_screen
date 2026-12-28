@@ -11,7 +11,7 @@ void ScreenController::begin(const DraftView &draft, bool dark) {
   draft_ = &draft;
   profile_.begin(draft);
   shown_ = draft.active();
-  setVolume(draft_->readyVolume());
+  setTarget();
   durationShown_ = draft_->readyDuration();
   temperatureShown_ = 0.0;
   dirty_ = DIRTY_ALL_VALUES;
@@ -344,7 +344,7 @@ void ScreenController::showVolumeInGrams(bool grams) {
     return;
   }
   volumeInGrams_ = grams;
-  dirty_ |= DIRTY_VOLUME;   // another look of the field (drawVolume()): drawn whole, with its new unit
+  volumeChanged(DIRTY_VOLUME);   // another look of the field (drawVolume()): drawn whole, with its new unit
 }
 
 void ScreenController::showWeight(int16_t tenths) {
@@ -352,7 +352,7 @@ void ScreenController::showWeight(int16_t tenths) {
     return;
   }
   weightTenths_ = tenths;
-  dirty_ |= DIRTY_VOLUME_NUMBER;   // the unit and the zone follow the look of the field (drawVolume())
+  volumeChanged(DIRTY_VOLUME_NUMBER);   // the unit and the zone follow the look of the field (drawVolume())
 }
 
 void ScreenController::showScaleBattery(int8_t percent) {
@@ -360,7 +360,7 @@ void ScreenController::showScaleBattery(int8_t percent) {
     return;
   }
   battery_ = percent;
-  dirty_ |= DIRTY_VOLUME;   // another look of the field, with its own unit
+  volumeChanged(DIRTY_VOLUME);   // another look of the field, with its own unit
 }
 
 // The drop as it is now: hidden half of the time while it blinks, with the level of the tank in it when it is known
@@ -466,7 +466,7 @@ void ScreenController::activate(ActiveParameter next, bool animate) {
     temperatureShown_ = settings().temperature;   // the setpoint is shown while it is edited
   }
   if (shown_ == PARAMETER_VOLUME) {
-    setVolume(draft_->readyVolume());                    // the target volume, not the last extraction
+    setTarget();                                         // the target volume, not the last extraction
     if (draft_->timed()) {
       durationShown_ = draft_->readyDuration();          // "Time": its target is the duration
     }
@@ -522,7 +522,7 @@ void ScreenController::parameterAdjusted(ActiveParameter active) {
 }
 
 void ScreenController::profileReset() {
-  setVolume(draft_->readyVolume());
+  setTarget();
   durationShown_ = draft_->readyDuration();
   if (shown_ == PARAMETER_TEMPERATURE) {
     temperatureShown_ = settings().temperature;
@@ -547,7 +547,7 @@ int16_t ScreenController::profileTurn(int16_t delta) {
 
 // The profile of the editor was changed by a turn (profileTurn())
 void ScreenController::profileChosen() {
-  setVolume(draft_->readyVolume());           // the targets of this profile, for the usual screen that comes back
+  setTarget();                                // the targets of this profile, for the usual screen that comes back
   durationShown_ = draft_->readyDuration();
 
   // While the screen goes dark, the one drawn in the dark will have the dots of the profile of the settings
@@ -638,12 +638,30 @@ void ScreenController::showHeaterState(bool on) {
   dirty_ |= DIRTY_HEATER;
 }
 
-// An extraction starts: volume and duration start again at 0, without tag.
+// What the volume field shows when nothing is going on: the target volume (0 without one), or the steps of a utility, none done
+void ScreenController::setTarget() {
+  stepCount_ = draft_->readySteps();
+  if (stepCount_ > 0) {
+    setVolume(0);
+    volumeTagShown_ = PHASE_TAG_STEPS;
+    return;
+  }
+  setVolume(draft_->readyVolume());
+  if (stepsShown()) {
+    volumeTagShown_ = PHASE_TAG_NONE;
+  }
+}
+
+// An extraction starts: volume and duration start again at 0, without tag. A utility starts from its steps, none done: the first one comes in
+// from what is on the screen.
 void ScreenController::showExtractionStarted(bool keepArc) {
   leaveProfileScreen();   // (the usual screen comes back with the fast fade, the values of the extraction on it)
   setVolume(0, true);
   durationShown_ = 0;
   volumeTagShown_ = PHASE_TAG_NONE;
+  if (draft_->utility()) {
+    setTarget();
+  }
   durationTagShown_ = PHASE_TAG_NONE;
   tagBlink_.stop();
   dirty_ |= DIRTY_VOLUME | DIRTY_DURATION;
@@ -657,6 +675,7 @@ void ScreenController::showFlushStarted(bool overResult) {
   if (!overResult) {
     // The number, its unit and the zone of it change: the field is drawn whole, not rolled from the target ("40" would roll as 4.0)
     setVolume(0, true);
+    volumeTagShown_ = PHASE_TAG_NONE;   // (over a utility: its steps leave the field to the water)
     dirty_ |= DIRTY_VOLUME;
   }
 }
@@ -666,17 +685,17 @@ void ScreenController::showReady(bool grams, int16_t weightTenths, int8_t batter
   showPressureGraph(PressureCurve());   // the result is over: the temperature row fades in with the others
   ring_.clear();                  // nothing is going on: no ring
   // The target volume, not the last extraction
-  fadeToValues(draft_->readyVolume(), false, draft_->readyDuration(), grams, weightTenths, battery);
+  fadeToValues(TARGET, draft_->readyDuration(), grams, weightTenths, battery);
 }
 
 void ScreenController::showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams, uint8_t number, const char *profile) {
   graph_.showPastCoffee(number, profile);
   finishFades();   // from one coffee to the next: a row that was fading shows its final look, the next fade starts from it
-  fadeToValues((int16_t)volumeTenths, true, (int16_t)durationSeconds, grams, NO_WEIGHT, NO_BATTERY);
+  fadeToValues((int16_t)volumeTenths, (int16_t)durationSeconds, grams, NO_WEIGHT, NO_BATTERY);
 }
 
-// The volume and the duration of something that does not run, no tag
-void ScreenController::fadeToValues(int16_t volume, bool pastCoffee, int16_t duration, bool grams, int16_t weightTenths, int8_t battery) {
+// The volume and the duration of something that does not run, no tag: a past coffee, or the target
+void ScreenController::fadeToValues(int16_t pastTenths, int16_t duration, bool grams, int16_t weightTenths, int8_t battery) {
   // The rows that change (their tag, or their number: "27 s" -> "0 s") fade, as at a change of parameter. A row that is in a fade already
   // (a change of mode) goes on with it.
   const bool animate = canAnimate();
@@ -685,12 +704,16 @@ void ScreenController::fadeToValues(int16_t volume, bool pastCoffee, int16_t dur
     before[1].tag = PHASE_TAG_NONE;   // the tag is hidden by its blinking: nothing of it to fade out
   }
 
-  setVolume(volume, pastCoffee, pastCoffee);   // (a target is whole, what was in a cup is in tenths)
+  volumeTagShown_ = PHASE_TAG_NONE;
+  if (pastTenths == TARGET) {
+    setTarget();
+  } else {
+    setVolume(pastTenths, true, true);
+  }
   durationShown_ = duration;
   volumeInGrams_ = grams;
   weightTenths_ = weightTenths;
   battery_ = battery;
-  volumeTagShown_ = PHASE_TAG_NONE;
   durationTagShown_ = PHASE_TAG_NONE;
   tagBlink_.stop();
   if (!(animate && !fade_[ROW_VOLUME].active && fadeRow(ROW_VOLUME, before[0], true))) {
@@ -705,6 +728,15 @@ void ScreenController::fadeToValues(int16_t volume, bool pastCoffee, int16_t dur
 // Main extraction (or the final values of a finished one): volume and elapsed time, no tag.
 void ScreenController::showExtractionProgress(uint16_t volumeTenths, uint16_t durationSeconds) {
   showExtractionValues(volumeTenths, PHASE_TAG_NONE, durationSeconds, PHASE_TAG_NONE);
+}
+
+// The programme of a utility: the step in progress, tag "PUMP", or the one just done, tag "WAIT"; the time left.
+void ScreenController::showSteps(uint8_t step, uint8_t count, bool pumping, uint16_t secondsLeft) {
+  if (count != stepCount_) {
+    stepCount_ = count;
+    dirty_ |= DIRTY_VOLUME;
+  }
+  showExtractionValues(step, pumping ? PHASE_TAG_STEPS_PUMP : PHASE_TAG_STEPS_WAIT, secondsLeft, PHASE_TAG_NONE, false);
 }
 
 // Pre-infusion: the water left to send ("Auto": sent), tag "PRE".
@@ -1028,6 +1060,10 @@ void ScreenController::makeRoomFor(Row row, const RowLook &look) {
 // The number of the extraction in the volume field, with the progress of a roll (the tag on the screen is kept)
 void ScreenController::drawVolumeValue(int16_t value, uint8_t progress) {
   const VolumeContent content = volumeContent(value);
+  if (stepsTag(content.tag)) {   // (they do not roll)
+    drawSteps((uint8_t)content.number, stepCount_, content.tag, false);
+    return;
+  }
   drawVolume(content.number, shown_ == PARAMETER_VOLUME && !timeIsMain(shown_) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL, content.tag, false, progress);
 }
 
@@ -1138,6 +1174,8 @@ void ScreenController::drawContent(Row row, const RowLook &look, bool redrawTag)
     drawPressureLimit((uint16_t)look.value, redrawTag);
   } else if (look.kind == LOOK_PREINFUSION) {
     drawPreinfusionSetting((uint16_t)look.value, redrawTag);   // "Off", "Auto" or the volume
+  } else if (row == ROW_VOLUME && stepsTag(look.tag)) {
+    drawSteps((uint8_t)look.value, stepCount_, (PhaseTag)look.tag, redrawTag);
   } else if (row == ROW_VOLUME) {
     drawVolume((uint16_t)(int32_t)look.value, (TextSize)look.size, (PhaseTag)look.tag, redrawTag);   // (a weight can be negative)
   } else {

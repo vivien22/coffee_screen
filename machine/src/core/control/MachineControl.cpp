@@ -434,6 +434,12 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.flushTenths = extraction_.flushTenths();
   s.durationSeconds = extraction_.durationSeconds();
   s.utility = extraction_.profile().utility != 0;
+  const ShotProfile &profile = extraction_.profile();
+  const uint8_t phase = extraction_.phaseIndex();
+  const bool programme = s.utility && state == EXTRACTION_MANUAL;   // (not a flush over it)
+  s.step = programme ? profile.pumpPhasesBefore((uint8_t)(phase + 1)) : 0;
+  s.stepCount = programme ? profile.pumpPhasesBefore(profile.phaseCount) : 0;
+  s.stepPumps = programme && profile.phases[phase].pumpRuns();
   s.basketMissing = extraction_.endReason() == END_NO_BASKET;
   s.phaseSecondsLeft = extraction_.phaseSecondsLeft();
   s.preinfusionTenths = extraction_.preinfusionTenths();

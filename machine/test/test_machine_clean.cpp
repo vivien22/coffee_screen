@@ -410,7 +410,139 @@ static void flushOnly() {
   printf("flush only: ok\n");
 }
 
+// ----- The steps in place of the volume (decided by the user 2026-12-28) -----
+
+// What the volume field holds: the step, how many there are, its tag. Whatever the scale says.
+static bool stepsOnScreen(Machine &r, int step, PhaseTag tag) {
+  ScreenController &screen = screenOf(r.m);
+  return volumeTagShown(screen) == tag && volumeFieldShown(screen, volumeShown(screen)) == step && !weightShown(screen);
+}
+static bool noStep(const MachineSnapshot &s) { return s.step == 0 && s.stepCount == 0 && !s.stepPumps; }
+static bool restOnScreen(Machine &r) { return noStep(r.m.snapshot()) && stepsOnScreen(r, 0, PHASE_TAG_STEPS) && durationShown(screenOf(r.m)) == 90; }
+
+// The calls that drew the volume field, and those that drew the steps with their tag
+static int drawn(const char *what, bool wholeOnly = false) {
+  int count = 0;
+  for (const std::string &call : calls) count += call.compare(0, strlen(what), what) == 0 && (!wholeOnly || call.substr(call.size() - 3) == ",1)");
+  return count;
+}
+
+static void steps(bool scale) {
+  Machine r;
+  r.weights = scale;
+  CHECK(noStep(r.m.snapshot()));
+  r.wait(3000);
+  CHECK(weightShown(screenOf(r.m)) == scale);
+  r.chooseClean();
+  CHECK(restOnScreen(r));
+
+  // Each phase of the profile, which says itself how many there are
+  const ShotProfile &clean = profileAt((uint8_t)inForce(r.m).utility);
+  int count = 0;
+  for (int i = 0; i < clean.phaseCount; i++) count += clean.phases[i].pumpRuns();
+  CHECK(count == CYCLES);
+  calls.clear();
+  r.push();
+  r.pass();
+  const unsigned long start = t;
+  int step = 0;
+  for (int phase = 0; phase < clean.phaseCount; phase++) {
+    const bool pumps = clean.phases[phase].pumpRuns();
+    step += pumps;
+    for (unsigned long at : {300UL, 5000UL, 9700UL}) {   // (from its start to its end)
+      while (t - start < phase * 10000UL + at) r.pass();
+      const MachineSnapshot &s = r.m.snapshot();
+      CHECK(s.step == step && s.stepCount == count && s.stepPumps == pumps && s.stepPumps == PUMPON);
+      CHECK(stepsOnScreen(r, step, pumps ? PHASE_TAG_STEPS_PUMP : PHASE_TAG_STEPS_WAIT));
+    }
+  }
+  r.toItsEnd();
+  r.wait(100);
+  CHECK(restOnScreen(r));
+
+  // Once per phase and once at each end, nothing of a volume, of a weight, nor again while the seconds and the scale go on
+  CHECK(drawn("vol(") == 0 && drawn("steps(") == drawn("steps(", true) && drawn("steps(") <= clean.phaseCount + 2);
+  CHECK(has("steps(3,5,14,1)") && has("steps(3,5,15,1)") && has("steps(0,5,13,1)"));
+  CHECK(PHASE_TAG_STEPS == 13 && PHASE_TAG_STEPS_PUMP == 14 && PHASE_TAG_STEPS_WAIT == 15);
+
+  // A flush shows its water, or the weight, as with any profile; then the steps are back
+  r.basket = FORGOTTEN;
+  pushSelect(r.m, PUSH_SHORT);
+  r.wait(2000);
+  CHECK(r.m.snapshot().state == EXTRACTION_FLUSHING && noStep(r.m.snapshot()));
+  CHECK(volumeTagShown(screenOf(r.m)) == (scale ? PHASE_TAG_WEIGHT : PHASE_TAG_TENTHS) && durationTagShown(screenOf(r.m)) == PHASE_TAG_FLUSH);
+  r.toItsEnd();
+  r.wait(100);
+  CHECK(restOnScreen(r));
+  r.basket = BLIND;
+
+  // The coffee is back: its volume or the weight, and no step in the snapshot while it runs
+  turnActive(r.m, 1); turnActive(r.m, 1); r.wait(5000);
+  CHECK(inForce(r.m).utility == 0 && volumeTagShown(screenOf(r.m)) == (scale ? PHASE_TAG_WEIGHT : PHASE_TAG_NONE));
+  r.basket = FORGOTTEN;
+  r.push(); r.wait(2000);
+  CHECK(r.runs() && noStep(r.m.snapshot()));
+  printf("steps%s: ok\n", scale ? " with the scale" : "");
+}
+
+// Every other end goes back to "0/5" and 90 s at once. No water: the programme is stopped, not paused; the drop blinks until a push
+static void stepsAfterAnEnd() {
+  for (int phase = 0; phase < 2; phase++) {   // the button, in a pressure and in a pause
+    Machine r;
+    r.chooseClean();
+    r.push();
+    r.wait(20000 + phase * 10000 + 5000);   // (the third phase, then the fourth: the second pressure and its pause)
+    CHECK(stepsOnScreen(r, 2, phase ? PHASE_TAG_STEPS_WAIT : PHASE_TAG_STEPS_PUMP));
+    r.push();
+    r.wait(100);
+    CHECK(!r.runs() && restOnScreen(r));
+    r.push();
+    r.wait(100);
+    CHECK(stepsOnScreen(r, 1, PHASE_TAG_STEPS_PUMP));
+  }
+  {
+    Machine r;
+    r.chooseClean();
+    r.push();
+    r.wait(25000);
+    r.water = false;
+    r.toItsEnd();
+    r.wait(100);
+    CHECK(r.m.snapshot().noWaterError && !r.runs() && restOnScreen(r) && dropBlinking(screenOf(r.m)));
+    r.water = true;
+    r.push();   // clears the error only
+    r.wait(100);
+    CHECK(!r.m.snapshot().noWaterError && !r.runs() && restOnScreen(r) && !dropBlinking(screenOf(r.m)));
+    r.push();
+    r.wait(100);
+    CHECK(stepsOnScreen(r, 1, PHASE_TAG_STEPS_PUMP));
+  }
+  {   // the basket forgotten
+    Machine r;
+    r.chooseClean();
+    r.basket = FORGOTTEN;
+    r.push();
+    r.pass();
+    r.toItsEnd();
+    r.wait(100);
+    CHECK(r.m.snapshot().basketMissing && restOnScreen(r));
+  }
+  {   // the standby gives the coffee back
+    Machine r;
+    r.chooseClean();
+    mutableInForce(r.m).standbyMinutes = 1;
+    r.wait(62000);
+    wake(r.m);
+    r.wait(100);
+    CHECK(volumeTagShown(screenOf(r.m)) == PHASE_TAG_NONE && volumeShown(screenOf(r.m)) == inForce(r.m).volume);
+  }
+  printf("steps after an end: ok\n");
+}
+
 int main() {
+  steps(false);
+  steps(true);
+  stepsAfterAnEnd();
   inTheMenu();
   cycles();
   nothingKept();

@@ -164,6 +164,10 @@ class ScreenController {
     uint32_t takeGraphMicros() { return graph_.takeDrawMicros(); }
     uint32_t takeRingMicros();   // the same for the ring: all it took since the last call
 
+    // The programme of a utility: the volume field shows its steps, "3/5", with the tag "PUMP" while the pump pushes and "WAIT" in the pause
+    // after it; the duration counts down the seconds left. At rest the field shows "0/5" (showReady()), and never what the scale says.
+    void showSteps(uint8_t step, uint8_t count, bool pumping, uint16_t secondsLeft);
+
     // Pre-infusion: the volume field counts down the water left to send (tenths of ml), with the "PRE" tag;
     // the duration of the extraction runs as usual.
     void showPreinfusion(uint16_t volumeTenths, uint16_t durationSeconds);
@@ -244,6 +248,12 @@ class ScreenController {
       valuesOfPastCoffee_ = ofPastCoffee;
     }
 
+    void setTarget();
+    static bool stepsTag(uint8_t tag) { return tag == PHASE_TAG_STEPS || tag == PHASE_TAG_STEPS_PUMP || tag == PHASE_TAG_STEPS_WAIT; }
+    bool stepsShown() const { return stepsTag(volumeTagShown_); }
+    // The unit, the weight or the battery changed: nothing to draw while the steps of a utility have the field
+    void volumeChanged(uint8_t flag) { dirty_ |= stepsShown() ? DIRTY_NONE : flag; }
+
     enum DirtyFlags : uint8_t {
       DIRTY_NONE        = 0,
       DIRTY_VOLUME      = 1 << 0,   // the whole field: number, unit and tag
@@ -267,7 +277,8 @@ class ScreenController {
     uint8_t dirtyOfSetting(ActiveParameter parameter) const;   // the part of the screen that shows a parameter being set
     // The tags of the duration field that blink while the water runs
     static bool blinkingTag(uint8_t tag) { return tag == PHASE_TAG_FLUSH || tag == PHASE_TAG_WARM; }
-    void fadeToValues(int16_t volume, bool pastCoffee, int16_t duration, bool grams, int16_t weightTenths, int8_t battery);   // without tag
+    static const int16_t TARGET = -1;   // for fadeToValues(): not a past coffee
+    void fadeToValues(int16_t pastTenths, int16_t duration, bool grams, int16_t weightTenths, int8_t battery);   // without tag
     void showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag, bool inTenths = true);
 
     const DraftView *draft_ = nullptr;   // the settings being edited and the parameter selected: the interface's, read only
@@ -282,6 +293,7 @@ class ScreenController {
     bool valuesOfPastCoffee_ = false;               // the volume and the duration are those of a past coffee, not of the profile in use
     int16_t durationShown_ = 0;
     PhaseTag volumeTagShown_ = PHASE_TAG_NONE;     // tag drawn in the volume field
+    uint8_t stepCount_ = 0;                         // with a tag of the steps: how many there are; volumeShown_ is the one in progress
     bool volumeInGrams_ = false;                    // see showVolumeInGrams()
     int16_t weightTenths_ = NO_WEIGHT;              // see showWeight()
     int8_t battery_ = NO_BATTERY;                   // see showScaleBattery()

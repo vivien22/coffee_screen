@@ -247,8 +247,12 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
         screen_.showPreinfusionWait(s.volumeTenths, s.phaseSecondsLeft);
         break;
       case EXTRACTION_MANUAL:
-        // A utility: the time left of the whole programme. "Manual" and "Time": the time that has passed
-        screen_.showExtractionProgress(s.volumeTenths, s.utility ? s.phaseSecondsLeft : s.durationSeconds);
+        // A utility: its steps, and the time left of the whole programme. "Manual" and "Time": the volume and the time that has passed
+        if (s.utility) {
+          screen_.showSteps(s.step, s.stepCount, s.stepPumps, s.phaseSecondsLeft);
+        } else {
+          screen_.showExtractionProgress(s.volumeTenths, s.durationSeconds);
+        }
         break;
       default:
         // Main extraction (AUTO or MANUAL), or final values of an extraction that just stopped

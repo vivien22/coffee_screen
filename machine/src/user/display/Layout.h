@@ -186,6 +186,11 @@
 // "36.5 ml" (an extraction, its result) is the widest value: 2 px further left and its unit closer, so that "99.9 ml" stays at 96 px from the middle
 #define VOLUME_TENTHS_X               77
 #define VOLUME_TENTHS_UNIT_DX         1
+// "3/5", the steps of a utility in place of the volume (the drawing chosen by the user 2026-12-28): small digits at VOLUME_X, on the baseline of a
+// small volume, the slash of FontUnit between them. One digit each (PROFILE_MAX_PHASES): it ends at 138, left of the tag.
+#define STEPS_BASELINE                (VOLUME_BASELINE - VOLUME_SMALL_LIFT)
+#define STEPS_SLASH_BASELINE          135
+#define STEPS_SLASH_DX                3     // on each side of the slash
 // The profile screen (asked by the user 2026-12-06, variant B of the previews): a turn of the encoder to the right at rest replaces the whole screen
 // (backlight fade) by "PROFILE" in orange, the short name of the profile in the middle and one dot per profile under it (the chosen one
 // orange and larger). Everything centred on x = 120 and inside the radius 100 of the content.

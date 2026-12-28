@@ -141,6 +141,15 @@ void drawTemperatureError() {
   putText(FONT_ERROR_SMALL, TEMPERATURE_X, TEMPERATURE_ERROR_BASELINE, COLOR_TEXT, F("011"));
 }
 
+// The width of a text by its advances
+static int16_t widthOf(const GFXfont *font, const char *codes) {
+  int16_t width = 0;
+  for (const char *c = codes; *c; c++) {
+    width += pgm_read_byte(&glyphOf(font, *c)->xAdvance);
+  }
+  return width;
+}
+
 // Phase tag at a given position. FontTag only holds the letters P R E W A I T F L U S H, under the
 // codes '0'..';' (see Fonts.h): "012" is PRE, "3456" is WAIT and "789:;" is FLUSH.
 static void drawTag(PhaseTag tag, int16_t x, int16_t baseline) {
@@ -150,6 +159,10 @@ static void drawTag(PhaseTag tag, int16_t x, int16_t baseline) {
   }
   if (tag == PHASE_TAG_WARM) {
     putText(FONT_TAG, x, baseline, COLOR_TAG, F("341<"));   // FontTag codes: W A R M
+    return;
+  }
+  if (tag == PHASE_TAG_STEPS_PUMP) {
+    putText(FONT_TAG, x, baseline, COLOR_TAG, F("09<0"));   // FontTag codes: P U M P
     return;
   }
   // FontTag codes: P R E = "012", C A L = "=48", F L U S H = "789:;", W A I T = "3456"
@@ -241,6 +254,29 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
   }
 }
 
+// Only the first digit changes from one step to the next: the slash and the count are drawn with the whole field.
+void drawSteps(uint8_t step, uint8_t count, PhaseTag tag, bool redrawTag) {
+  const bool hasTag = tag != PHASE_TAG_STEPS;
+  const char number[2] = {(char)('0' + step % 10), 0};
+  const char total[2] = {(char)('0' + count % 10), 0};
+
+  // (the tag on the screen is kept: the zone of the number stops where it starts, everything else is left of it)
+  const int16_t zoneWidth = hasTag && !redrawTag ? VOLUME_TAG_X - VOLUME_ZONE_X : VOLUME_ZONE_WIDTH;
+  bool moved;
+  int16_t x = drawNumber(volumeField, number, TEXT_SIZE_SMALL, tag, redrawTag, VOLUME_ZONE_X, VOLUME_ZONE_Y, zoneWidth, VOLUME_ZONE_HEIGHT,
+                         VOLUME_X, STEPS_BASELINE, moved);
+  if (moved) {
+    x += STEPS_SLASH_DX;
+    putText(FONT_UNIT, x, STEPS_SLASH_BASELINE, COLOR_TEXT, F("6"));   // FontUnit code: the slash
+    x += widthOf(FONT_UNIT, "6") + STEPS_SLASH_DX;
+    // In the middle of its cell, as the digits of drawNumber()
+    putText(FONT_SMALL, x + (DIGIT_CELL_SMALL - widthOf(FONT_SMALL, total)) / 2, STEPS_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(total));
+  }
+  if (hasTag && redrawTag) {
+    drawTag(tag, VOLUME_TAG_X, VOLUME_TAG_BASELINE);
+  }
+}
+
 // "Off" and "Auto" are words, not numbers: drawn with putText() (one opaque block, the rectangle of the word), at the size of the small
 // digits and on the baseline of the number. "Auto" (86 px) is wider than the room left of the tag, but its letters stay under the tag
 // (they are lower than the large digits), where the "ml" goes too.
@@ -285,15 +321,6 @@ static void nameCodes(const char *name, char *codes, uint8_t size) {
     }
   }
   codes[n] = '\0';
-}
-
-// The width of a text by its advances
-static int16_t widthOf(const GFXfont *font, const char *codes) {
-  int16_t width = 0;
-  for (const char *c = codes; *c; c++) {
-    width += pgm_read_byte(&glyphOf(font, *c)->xAdvance);
-  }
-  return width;
 }
 
 int16_t profileNameWidth(const char *name) {

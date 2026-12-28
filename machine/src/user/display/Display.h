@@ -59,6 +59,9 @@ enum PhaseTag : uint8_t {
   , PHASE_TAG_ERROR              // never given: what the temperature field remembers while it holds "ERR" (drawTemperatureError())
   , PHASE_TAG_PREINFUSION_TENTHS // "PRE" while the water runs: the value is in TENTHS of ml, drawn as PHASE_TAG_TENTHS ("7.3 ml"). The setting is
                                  // a whole number (PHASE_TAG_PREINFUSION)
+  , PHASE_TAG_STEPS              // no tag, the field holds the steps of a utility, "0/5" (drawSteps()). The next two: the same...
+  , PHASE_TAG_STEPS_PUMP         // ...with "PUMP": the pump pushes
+  , PHASE_TAG_STEPS_WAIT         // ...with "WAIT": the pause after a step
 };
 
 // Initialize the screen and fill it with the background color.
@@ -139,6 +142,9 @@ void drawPressureLimit(uint16_t bar, bool redrawTag);   // the pressure a profil
 // progress: DISPLAY_ROLL_DONE, or a frame of the roll from the number drawn last (the digits that change leave upward, the new ones come
 // from below); only when the field shows the same look (size, tag) as before.
 void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uint8_t progress = DISPLAY_ROLL_DONE);
+// The steps of a utility in the volume field, small: "3/5" (a digit each), tag: one of the three PHASE_TAG_STEPS. redrawTag as drawVolume();
+// another count needs it too.
+void drawSteps(uint8_t step, uint8_t count, PhaseTag tag, bool redrawTag);
 // The setting of the pre-infusion in the volume field, with the tag PRE: "Off" (0), "Auto" (PREINFUSION_AUTO), else the volume in
 // large digits as drawVolume(). redrawTag as drawVolume().
 void drawPreinfusionSetting(uint16_t value, bool redrawTag);
