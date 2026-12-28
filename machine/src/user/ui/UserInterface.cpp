@@ -98,6 +98,10 @@ InterfaceState UserInterface::state() const {
   return {screen_.profileScreen(), input_.settingsMode(), input_.editing(), editor_.activeName(), editor_.calibrationValue(), editor_.settings()};
 }
 
+bool UserInterface::showsRest() const {
+  return !screen_.profileScreen() && !input_.settingsMode() && !input_.remotePending() && !feed_.resultShown() && !snapshot_.pastCoffee.open;
+}
+
 void UserInterface::noteActivity(uint32_t at) {
   lastActionAt_ = at;
   requests_.activity(at);
@@ -370,6 +374,11 @@ void UserInterface::settingsReplaced(const Settings &settings) {
   requests_.pastCoffeesClosed();
   panel_.applySettings(settings);
   feed_.showTarget(snapshot_);
+}
+
+void UserInterface::profilesReplaced(const Settings &settings) {
+  settingsReplaced(settings);
+  screen_.profilesReplaced();
 }
 
 // ------------------------------------------------------------

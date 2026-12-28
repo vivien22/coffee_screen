@@ -3,6 +3,10 @@
 #include "Journal.h"
 #include "Flash.h"
 
+static const JournalNames *names_ = nullptr;
+void journalUseNames(const JournalNames *names) { names_ = names; }
+const char *journalKeptName(const JournalEntry &entry) { return names_ != nullptr ? names_->nameOf(entry) : nullptr; }
+
 static const int ENTRY_SIZE = (int)sizeof(JournalEntry);
 
 static int slotAddress(uint8_t slot) {

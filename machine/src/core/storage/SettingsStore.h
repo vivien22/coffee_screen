@@ -123,6 +123,10 @@ class SettingsStore {
     // Several learned values (those of a profile, given by its place in the menu, and the delay of the scale) in ONE block operation
     bool saveLearned(uint8_t profile, const LearnedUpdate &update) const;
 
+    // The slot goes to another profile (the ESP32): its settings and all that was learned for it are blanked, the next load() gives it its
+    // defaults. The caller reads the settings again, else the next save() writes the old ones back. One block operation per zone.
+    bool forgetProfile(uint8_t slot) const;
+
     // The zero of the pressure transducer: PRESSURE_ZERO_RATIO when none was taken (or out of PRESSURE_ZERO_MIN/MAX_RATIO)
     float loadPressureZero() const;
     bool savePressureZero(float ratio) const;   // one block operation

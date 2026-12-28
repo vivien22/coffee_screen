@@ -1,8 +1,14 @@
 // The console between the web server and the main loop of the ESP32 (src/link): the line on its way, the text that comes back, where it ends, the USB
 // port that must not hold it back, and what is told of the machine without the console.
+#include <functional>
 #include <string>
 #include <thread>
 #include "TestSupport.h"
+
+static std::function<void(void *, const void *, size_t)> ringCopy;   // the copies of the ring, one thread or the other
+static void copyOfRing(void *to, const void *from, size_t size) { if (ringCopy) ringCopy(to, from, size); else memcpy(to, from, size); }
+#define CONSOLE_RING_COPY copyOfRing   // before ConsoleRing.h
+
 #include "src/link/CommandAnswer.h"
 #include "src/link/ConsoleTee.h"
 #include "src/link/LineMailbox.h"
@@ -103,6 +109,39 @@ static void ring() {
   writer.join();
   CHECK(!mixed);
   printf("ring: ok\n");
+}
+
+// The writer stopped in the middle of its copy, the reader on the very characters it is writing over: they are refused, whatever the machine that runs the test
+static void ringHalfWritten() {
+  static char memory[16];
+  ConsoleRing ring;
+  ring.begin(memory, sizeof(memory));
+  put(ring, "0123456789abcdef");
+  std::atomic<int> copies{0};
+  std::atomic<bool> read{false};
+  std::string got;
+  uint32_t from = 0;
+  bool lost = false;
+  std::thread reader;
+  ringCopy = [&](void *to, const void *text, size_t size) {
+    const bool writer = to >= (void *)memory && to < (void *)(memory + sizeof(memory));
+    if (!writer) {
+      memcpy(to, text, size);
+      copies++;
+      return;
+    }
+    if (size == 0) return;
+    memcpy(to, text, size / 2);
+    reader = std::thread([&] { char out[16]; const size_t length = ring.read(from, out, sizeof(out), lost); got.assign(out, length); read = true; });
+    while (copies < 2 && !read) std::this_thread::yield();   // its first copy is refused, it makes another one; or it is taken, wrongly
+    CHECK(!read);
+    memcpy((char *)to + size / 2, (const char *)text + size / 2, size - size / 2);
+  };
+  put(ring, "WXYZ");
+  reader.join();
+  ringCopy = nullptr;
+  CHECK(lost && !got.empty() && std::string("0123456789abcdefWXYZ").substr(20 - got.size()) == got);
+  printf("ring half written: ok\n");
 }
 
 struct Usb : ConsoleDestination {
@@ -212,6 +251,7 @@ static void word() {
 int main() {
   mailbox();
   ring();
+  ringHalfWritten();
   tee();
   answers();
   word();

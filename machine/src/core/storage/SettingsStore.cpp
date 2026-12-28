@@ -56,6 +56,16 @@ static void blankFreeSlots() {
   flashWrite(ranges, count);   // nothing to write once it is done
 }
 
+bool SettingsStore::forgetProfile(uint8_t slot) const {
+  uint8_t blank[LEARNED_RECORD_SIZE];
+  memset(blank, 0xFF, sizeof(blank));
+  const FlashRange ranges[] = {
+    {PROFILE_VALUES_ADDRESS + slot * PROFILE_RECORD_SIZE, blank, PROFILE_RECORD_SIZE},
+    {learnedAddress(slot, LEARNED_STOP_DELAY), blank, LEARNED_RECORD_SIZE},
+  };
+  return flashWrite(ranges, 2).written;
+}
+
 static float readFloat(int address) {
   float value;
   flashGet(address, value);

@@ -9,6 +9,7 @@
         the text of the console      ── a ring (ConsoleTee, ConsoleRing) ───────>  the web server
         the samples of a coffee      ── two buffers (FastCurve) ────────────────>  the web server, which writes them in the flash
         machineIs()                  ── a word (MachineWord), a flag (FlashGate) ─>  both
+        a profile takes its place    <── one place (storage/ProfileFilesXiao) ──  the web server, which waits for it
         restartAsked()               <── a flag ─────────────────────────────────  the web server, its watch
 
   No other way in or out: no task of the link touches the machine, and the loop never waits for one of them. Nothing here decides anything of a coffee,

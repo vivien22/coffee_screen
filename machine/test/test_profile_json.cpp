@@ -1,4 +1,4 @@
-// The profiles read from their JSON at run time (tools/profile_json, for the ESP32; the Nano R4 has the generated Profiles.h):
+// The profiles read from their JSON at run time (src/common/model/ProfileReader.h, for the ESP32; the Nano R4 has the generated Profiles.h):
 //   - each file of docs/profiles gives the profile of Profiles.h, field by field;
 //   - the slots; both sides of the limits; a hostile text (cut, too long, too deep, wrong types, changed at random).
 // The comparison with tools/profile_to_header.py on thousands of profiles is in profile_json_compare.py, which starts this program with
@@ -19,9 +19,9 @@
 #include <sys/mman.h>
 #endif
 #include "TestSupport.h"
-#include "../src/common/model/Profiles.h"   // (the copy tools/profile_json includes)
-#include "../tools/profile_json/ProfileReader.h"
-#include "../tools/profile_json/JsonText.h"
+#include "src/common/model/Profiles.h"
+#include "src/common/model/ProfileReader.h"
+#include "src/common/model/JsonText.h"
 
 // ---- the texts
 

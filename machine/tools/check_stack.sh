@@ -29,7 +29,7 @@ Settings.cpp: usesFirstDrop                                 544   # the same
   echo "@sources"; find src coffee_screen.ino -type f \( -name '*.h' -o -name '*.cpp' -o -name '*.ino' \)
   echo "@frames"
   # The .su of the sources there are (a file removed from src/ may have left its own in the build folder)
-  find src coffee_screen.ino -type f \( -name '*.cpp' -o -name '*.ino' \) ! -path '*/xiao_s3/*' ! -name '*Xiao.cpp' | {
+  find src coffee_screen.ino -type f \( -name '*.cpp' -o -name '*.ino' \) ! -path '*/xiao_s3/*' ! -name '*Xiao.cpp' ! -name JsonText.cpp ! -name ProfileReader.cpp | {
     files=
     while read -r source; do
       case $source in *.ino) su=$BUILD/$source.cpp.su ;; *) su=$BUILD/$source.su ;; esac

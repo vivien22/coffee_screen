@@ -112,6 +112,12 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     // first). Asked by the application, which replaces the draft of the interface too: not a request of the console alone.
     bool replaceSettings(const Settings &settings, bool boilerSwitched);
 
+    // The profiles of a board that keeps them in files (model/ProfileKeeper.h; not the Nano R4), changed by the application at rest only.
+    // profilesFree(): nothing runs nor has just ended, no utility is chosen, the last coffee is written, and nobody has touched the machine for PROFILE_CHANGE_IDLE_MS.
+    bool profilesFree(uint32_t now) const;
+    void beforeProfilesChange();   // what waits for the profiles as they are is written
+    void profilesChanged();        // the settings and the learned values are read again: the places in the menu may have moved
+
     // ----- The steps of a pass, in the order the application calls them (app/CoffeeMachine.cpp: update()) -----
     // What came by the serial line
     void scaleWeight(float grams, uint32_t at) { cup_.sample(grams, at); }   // a weight of the Bluetooth scale (volume/Scale.h)

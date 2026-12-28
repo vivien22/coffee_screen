@@ -53,15 +53,8 @@ class XiaoFlash : public FlashMedium {
       return read ? stored : 0;
     }
 
-    bool writeFile(const char *name, const void *data, size_t size) override {
-      File file = filesReady_ ? LittleFS.open(name, "w") : File();
-      if (!file) {
-        return false;
-      }
-      const bool written = file.write(static_cast<const uint8_t *>(data), size) == size;
-      file.close();
-      return written;
-    }
+    bool writeFile(const char *name, const void *data, size_t size) override { return put(name, "w", data, size); }
+    bool appendFile(const char *name, const void *data, size_t size) override { return put(name, "a", data, size); }
 
     bool renameFile(const char *from, const char *to) override { return filesReady_ && LittleFS.rename(from, to); }
 
@@ -72,6 +65,16 @@ class XiaoFlash : public FlashMedium {
     }
 
   private:
+    bool put(const char *name, const char *mode, const void *data, size_t size) {
+      File file = filesReady_ ? LittleFS.open(name, mode) : File();
+      if (!file) {
+        return false;
+      }
+      const bool written = file.write(static_cast<const uint8_t *>(data), size) == size;
+      file.close();
+      return written;
+    }
+
     // The partition is erased in these two cases only: NVS cannot be used otherwise (no page left, or written by a newer version of it). Any
     // other failure leaves what it holds alone.
     bool beginValues() {

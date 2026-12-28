@@ -16,6 +16,15 @@ void ShotLearning::begin(uint8_t profile) {
 void ShotLearning::prepare(uint8_t profile) {
   calibrationOffered_ = false;
   flushProfile();
+  takeValues(profile);
+}
+
+void ShotLearning::profilesChanged(uint8_t profile) {
+  stopDelayPending_ = barLossPending_ = firstDropPending_ = false;   // what flushProfile() could not write may be of a profile that is gone
+  takeValues(profile);   // (the last extraction is not offered to CAL again: calibrationOffered_ stays)
+}
+
+void ShotLearning::takeValues(uint8_t profile) {
   profile_ = profile;
   barLoss_ = store_.loadBarLoss(profile_);
   cup_.setBarLossMl(barLoss_);

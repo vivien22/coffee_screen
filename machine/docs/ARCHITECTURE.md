@@ -478,30 +478,17 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
     `Settings::menuValues()` only) to a profile marked `"menu": true`;
   - a GaggiMate JSON must keep loading, within what the machine can do (`docs/profiles/ARCHITECTURE.md`).
 
-  **Ready since 2026-12-28, tested on the PC only: the reading and the checks** (`tools/profile_json/`: out of `src/`, so neither in the build
-  nor in the version of the R4; its files go to `common/model/` at the port, which the table of the layers allows):
-  - `readProfile()` (`ProfileReader.h`): the text of a file in, a profile or a refusal out (the phase, the path of the field as the profile
+  **Written 2026-12-28, tested on the PC only, never run on a board** (the files, the routes and the tab: "Step 4, what is written" below). The reading:
+  - `readProfile()` (`model/ProfileReader.h`): the text of a file in, a profile or a refusal out (the phase, the path of the field as the profile
     editor names it, the reason). The rules, defaults and rounding are those of the converter: `test/profile_json_compare.py` gives
     thousands of profiles to both and compares every field;
   - `OwnedProfile` holds the names that a `ShotProfile` only points to, and gives that `ShotProfile`, unchanged;
-  - `ProfileSlots`: the owner of each slot, and the lowest free one;
+  - `ProfileSlots`: the owner of each slot, and the lowest free one. `PROFILE_SLOTS` stays 9 (the owner, 2026-12-28: until the day one is
+    missing): 4, 7 and 8 are free;
   - `JsonText`: a small strict parser of our own rather than ArduinoJson, whose floats are not always rounded as the compiler rounds those
     of `Profiles.h`, and which does not check the UTF-8. It allocates nothing and does not call itself, and adds no library to pin.
 
-  **Left for the port:**
-  - keep the files; the owners of the slots come from them at the start. `PROFILE_SLOTS` stays 9 (the owner, 2026-12-28: until the day one is
-    missing): 4, 7 and 8 are free;
-  - when a profile is removed, never during an extraction: its settings and learned values are blanked FIRST, then its file goes, then
-    `ProfileSlots::remove()`. A power cut in between then leaves a profile with its defaults, never a new one with the values of another;
-  - each line of the journal keeps the NAME of its profile beside the slot: once the slot is given again, the old coffees keep the right one;
-  - a GaggiMate file that lacks something (an id the machine takes, a short name, an operator): the PAGE proposes it and the user agrees before the file
-    is sent (the owner, 2026-12-28). The machine stays strict;
-  - `nextSlot()` and the note on the slots of `web/journal_viewer.html` still say "never the one of a removed profile": to follow the rule above;
-  - replace what is built on the constant table: `PROFILE_LIST`, `ProfileMenu` (made once, its size fixed), `PROFILE_CURRENT_AUTO`
-    and `PROFILE_MANUAL` in `ShotProfile.cpp`, which must then change when a file is written or removed;
-  - keep an `AUTO` profile in the firmware, for a board whose files are missing or refused;
-  - never write an `OwnedProfile` during an extraction: the copy that runs still points to its names;
-  - the routes, and the check of the page kept as a help only.
+  The menu is a list that can be replaced (`profileUseList()`, `ShotProfile.h`); on the R4 it is `PROFILE_LIST` for good.
 
 **On the R4, now** (no change of behaviour; each can be tried on the machine in use):
 
@@ -529,7 +516,7 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 3. The ON/OFF contact (after OPEN 1 and 2). **Written 2026-12-28, tested on the PC only, never run on a board:** "Step 3, what is written" below.
 4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5). **The scale, the Wi-Fi, the web server and the updates: written 2026-12-28, tested on the PC only, never
    run on a board:** "Step 4, what is written" below.
-   Then the profiles read from their JSON files, with the checks of the converter in the firmware, and the tab Profiles that writes them.
+   The profiles read from their JSON files, with the checks of the converter in the firmware, and the tab Profiles that writes them: written too, same state.
 5. The interface in its own task, last, once the transactions of the shared SPI bus are short: "The control and the display, two tasks" below.
 
 **Step 1, what is written** (2026-12-28, env `xiao_s3`, `src/hw/platform/xiao_s3/`; the wiring is in `config/PinsXiao.h`). The R4 does not build any of it.
@@ -641,9 +628,27 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
   - *No way back by itself,* as on the bridge: the Arduino core takes a new firmware for good as soon as it begins (one that crashes before is left by the
     bootloader). One that starts but does not join the network is replaced by the USB port. No ArduinoOTA: one way in, with one set of rules.
   - *The app:* what a dropped upload leaves is removed at rest, not when it is dropped (closing a file writes).
-- *Not in step 4 yet:* the profiles read from their JSON files and their routes (above): nothing of it is written.
+- *The profiles* (`storage/ProfileFilesXiao`): 12 places, one file each in LittleFS (`/profile_<n>.json`): 0 to 8 are the slots, 9 to 11 the utilities. A place without a file has
+  the profile of the firmware; a file that says "removed" leaves it empty. So a board without files, or whose file system is empty or lost, has the menu of the R4.
+  - *A file missing, unreadable or refused* never stops the start: its place gets the profile of the firmware, or nothing if it was the one of another profile
+    (its settings must not go to the firmware's). `/log` and the list say why. `current_auto` is always there.
+  - *A change is checked first,* in the task of the web server: the reader, the slots, and what this machine asks over it (`onThisBoard()`: the defaults of the settings
+    fit in their limits, "Manual" and "Time" have the one phase the machine runs its own way). A refusal names the field.
+  - *Then the text is written apart* (`/profile.tmp`, pieces of 4 KB, each looks at `FlashGate`) and read back.
+  - *Then the main loop takes it,* in its storage step (`CoffeeMachine::changeProfile()`), and only at rest: nothing runs or waits to be written, nobody has touched
+    the machine for 2 s (`PROFILE_CHANGE_IDLE_MS`), no setting being edited, no result nor past coffee on the screen, "Clean" not chosen. After 5 s without that the web server
+    takes it back and answers 409: nothing has changed, nothing acts late.
+  - *The order in the flash:* the names for the old lines of the journal, the blank settings when the place changes hands, the owner of the place (NVS), then the RENAME of the file, which
+    alone decides. A cut before it leaves the old profile (with its default settings, if it was being replaced by another or removed), after it the new one; the start
+    repairs the rest. Never half a file, never the settings of another.
+  - *A line of the journal* whose slot has changed hands or name keeps the old name (NVS, `journalUseNames()`), told by its number and its values.
+  - *The routes* (`ProfilesXiao`): `GET /profiles` the list, `GET /profiles?id=` the text of one, `POST /profiles` (the JSON as the body) writes, `POST /profiles/remove?id=` removes, with
+    `X-Coffee: 1` as the other actions. 400 refused (`{"field", "why"}`), 409 the machine is in use, 500 the flash refuses.
+  - *The tab Profiles* works with them when the page says `window.machineProfiles`, which `tools/embed_page.py` adds for this board only. Elsewhere (the bridge, a file, the app)
+    the same page sends nothing, as before. What a GaggiMate file lacks is proposed there, and written when the user agrees.
 - *To measure on the board:* the connection and the weights beside the screen, the Wi-Fi and the I2C task; a coffee started while the scale connects; the stacks and the
-  memory left (`/memory`); how long a piece written by the link delays a start, the search of LittleFS for a free block included; whether the radio writes in NVS by itself;
+  memory left (`/memory`); how long the loop stops for a change of profile (up to some five
+  writes in one pass, at rest) and the stack it takes there; how long a piece written by the link delays a start, the search of LittleFS for a free block included; whether the radio writes in NVS by itself;
   the coffee and the scale while the rest of a dropped upload still arrives; an update from end to end.
 
 **An alternative for the order: the machine alone first, the present bridge kept.** PROPOSED BY THE REVIEW of 2026-12-27, **not decided** (part of

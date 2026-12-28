@@ -99,7 +99,7 @@ void ScreenFeed::enter(Shown next, const MachineSnapshot &s) {
 
     // (a slot nobody has gives the AUTO profile: that name would be wrong)
     const ShotProfile &profile = profileOfSlot(past.profile);
-    const char *name = profile.slot == past.profile ? profile.shortName : nullptr;
+    const char *name = past.name != nullptr ? past.name : profile.slot == past.profile ? profile.shortName : nullptr;
     screen_.showPastCoffee(past.volumeTenths, past.durationSeconds, past.grams, past.number, name);
   }
 }

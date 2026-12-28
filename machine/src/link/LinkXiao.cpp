@@ -8,6 +8,7 @@
 #include "FilesXiao.h"
 #include "HandOver.h"
 #include "LogXiao.h"
+#include "ProfilesXiao.h"
 #include "ScaleXiao.h"
 #include "WebXiao.h"
 
@@ -33,6 +34,7 @@ void LinkXiao::begin() {
   } else {
     logEvent("Memory: no PSRAM, the console and the journal do not answer by the network");
   }
+  profilesTellLog();
   webBegin();   // the Wi-Fi first, then the scale: the order of the bridge (webBegin() starts it)
 }
 

@@ -15,6 +15,7 @@
 #include "FilesXiao.h"
 #include "HandOver.h"
 #include "LogXiao.h"
+#include "ProfilesXiao.h"
 #include "ScaleXiao.h"
 #include "Secrets.h"
 #include "UpdatesXiao.h"
@@ -412,6 +413,22 @@ static void handleAppDownload() {
   file.close();
 }
 
+// ---------------------------------------------------------------- The profiles (ProfilesXiao)
+
+static void handleProfiles() {
+  if (web.method() == HTTP_GET) {
+    profilesAnswer(web);
+  } else if (actionAllowed()) {
+    profilesWrite(web);
+  }
+}
+
+static void handleProfileRemove() {
+  if (actionAllowed()) {
+    profilesRemove(web);
+  }
+}
+
 static void handlePage() {
   web.sendHeader("Content-Encoding", "gzip");
   web.sendHeader("Cache-Control", "no-cache");
@@ -549,6 +566,8 @@ static void webTask(void *) {
   web.on("/state", handleState);
   web.on("/log", handleLog);
   web.on("/memory", handleMemory);
+  web.on("/profiles", handleProfiles);
+  web.on("/profiles/remove", handleProfileRemove);
   web.on("/tare", handleTare);
   web.on("/update", HTTP_POST, handleUpdate, handleUpdateUpload);
   web.on("/update/cancel", HTTP_POST, handleUpdateCancel);

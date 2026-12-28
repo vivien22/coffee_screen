@@ -149,9 +149,10 @@ void MachineControl::checkMachineSwitch(uint32_t now) {
 }
 
 // A restart asked by the link (a new firmware, a network that is stuck): nothing runs, nor has just ended, no steam, and nobody has touched the machine for
-// RESTART_IDLE_MS (a value being set is validated by then). Whatever starts meanwhile puts it off: this is asked again at every pass.
+// RESTART_IDLE_MS (a value being set is validated by then). Not while a fault that only a restart clears is there (overpressure, transducer lost): clearing it is
+// for whoever stands by the machine, with its switch. Whatever starts meanwhile puts it off: this is asked again at every pass.
 bool MachineControl::restartAtRest(uint32_t now) {
-  if (!restartAsked_ || busy() || manualValve_ || !flashQuiet() || (int32_t)(now - modes_.lastActivityAt()) < (int32_t)RESTART_IDLE_MS) {
+  if (!restartAsked_ || busy() || manualValve_ || !flashQuiet() || extraction_.pressureLocked() || pressure_.lost() || (int32_t)(now - modes_.lastActivityAt()) < (int32_t)RESTART_IDLE_MS) {
     restartResting_ = false;
     return false;
   }
@@ -819,6 +820,28 @@ bool MachineControl::replaceSettings(const Settings &settings, bool boilerSwitch
     modes_.wakeUp();
   }
   return written;
+}
+
+bool MachineControl::profilesFree(uint32_t now) const {
+  return !busy() && flashQuiet() && !manualValve_ && !extraction_.hasNoWaterError() && !settings_.utility && !restartWaits_ && !restartAsked_ &&
+         !journal_.waiting() && !journal_.writePending() && !journal_.curvePending() &&
+         (int32_t)(now - modes_.lastActivityAt()) >= (int32_t)PROFILE_CHANGE_IDLE_MS;
+}
+
+void MachineControl::beforeProfilesChange() {
+  learning_.flushProfile();
+  saveSettingsNow();
+}
+
+// The chosen profile is found again by its slot; a slot without a profile any more gives "current_auto". CAL is no longer offered: its loss may be
+// the one of a profile that is gone.
+void MachineControl::profilesChanged() {
+  settings_ = store_.load();
+  calOffered_ = false;
+  applyCupSettings();
+  learning_.profilesChanged((uint8_t)settings_.profile);
+  saveSettingsNow();   // the slot of the profile found, else the one that takes the slot later would be chosen with it
+  settingsReplaced_++;
 }
 
 // The settings in force are to be written to the EEPROM once the user has stopped changing things for SETTINGS_SAVE_DELAY_MS (storage_: a

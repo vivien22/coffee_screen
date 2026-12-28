@@ -13,7 +13,7 @@
 #pragma once
 #include <stdint.h>
 #include <string.h>
-#include "../../src/common/model/Settings.h"   // PROFILE_SLOTS
+#include "Settings.h"   // PROFILE_SLOTS
 
 #define PROFILE_ID_SIZE     32      // of the "id" of a JSON, its final 0 included
 #define PROFILE_AUTO_ID     "current_auto"

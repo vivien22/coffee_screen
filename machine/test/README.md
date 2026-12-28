@@ -26,7 +26,7 @@ start button to the end of its circle (`test_machine_arc_bare.cpp`: the same wit
 `test_machine_switch.cpp` opens the ON/OFF switch of the ESP32,
 `test_machine_clean.cpp` runs the cleaning program, `test_machine_flush.cpp` follows the water of a flush on the screen, `test_machine_reset.cpp` holds the select button until the profile has its defaults. They start with `test/stubs/MachineRig.h`: the machine, a screen that logs what is drawn, the helpers.
 
-`test_profile_json.cpp` reads the JSON profiles as the ESP32 will (`tools/profile_json`, not used by the Nano R4): each file of
+`test_profile_json.cpp` reads the JSON profiles as the ESP32 will (`src/common/model/ProfileReader.h`, not used by the Nano R4): each file of
 `docs/profiles` gives the profile of `Profiles.h`, both sides of the limits, the slots, and texts made to break it. `run.sh` builds it with the
 address and undefined behaviour sanitizers when the compiler has them (the CI); MinGW has only the second, so each text also ends at a memory page
 that cannot be read. Then `profile_json_compare.py` (needs `python3`) gives some 28000 profiles to this reader and to
@@ -35,7 +35,9 @@ profile of them. `GAGGIMATE=<a clone of the GaggiMate repository> ./test/run.sh 
 rule of the converter goes into `ProfileReader.cpp` too: this comparison fails until it does.
 
 `test_xiao_*.cpp` test what is of the ESP32-S3 only, without its hardware. `test_xiao_flash.cpp` is the storage: the journal and the settings over a false
-NVS and LittleFS that refuse a write or lose the power at any of their operations.
+NVS and LittleFS (`stubs/FakeFlash.h`) that refuse a write or lose the power at any of their operations. `test_xiao_profiles.cpp` is the profiles kept in files over
+the same flash: damaged files, a change cut at every operation, the slots and the names of the journal, the way from the web server. `test_machine_profiles.cpp` is when the
+machine takes a change (never under a coffee, a setting or a result), and what the screen and the settings show after it.
 
 `test_link_*.cpp` test the pure logic of `src/link` (the scale and the network held by the ESP32), and `test_machine_link.cpp` the whole machine with a
 false `MachineLink`. `src/link` includes headers of the bridge: `run.sh` copies them beside. The Bluetooth, the Wi-Fi and the web server themselves (the `*Xiao.cpp`)

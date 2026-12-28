@@ -169,6 +169,8 @@
 #define MACHINE_RESTART_WAIT_MS   5000UL
 // A restart asked by the network of the ESP32 (a new firmware) waits until nobody has touched the machine for this long
 #define RESTART_IDLE_MS           10000UL
+// The same before a profile that came by the network takes its place: not under a hand that is about to push the start button
+#define PROFILE_CHANGE_IDLE_MS    2000UL
 // This long after the standby began, the screen is switched off (backlight off, the picture stays drawn under it); any action wakes
 // the machine as above. Asked by the user 2026-12-08, the machine staying powered. 0 = the picture stays lit. The default of the
 // setting "screenoff" of the phone (0 to STANDBY_MINUTES_MAX).

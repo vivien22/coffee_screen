@@ -132,7 +132,7 @@ for t in test/test_*.cpp; do
     test_pressure_filter) C="$d/src/hw/drivers/PressureFilter.cpp";;
     test_pressure_sensor) C="$d/src/hw/drivers/PressureSensor.cpp $d/src/hw/drivers/PressureFilter.cpp";;
     test_flush|test_pre) C="$C $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp $SCREEN_SRC";;
-    test_profile_json) C="tools/profile_json/JsonText.cpp tools/profile_json/ProfileReader.cpp";;   # (not in src/: for the ESP32 only)
+    test_profile_json) C="$d/src/common/model/JsonText.cpp $d/src/common/model/ProfileReader.cpp";;   # (for the ESP32 only)
     test_profile_menu) C="$d/src/common/model/ShotProfile.cpp";;
     test_profile_slots) C="$d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp $d/src/common/model/ShotProfile.cpp";;
     test_anticipation) C="$C $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp";;
@@ -149,6 +149,7 @@ for t in test/test_*.cpp; do
     test_link_console) C="$d/src/hw/platform/ConsoleOut.cpp";;
     test_link_*) C="";;   # (src/link, for the ESP32: headers only)
     test_xiao_flash) C="$d/src/core/storage/Journal.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/StorageScheduler.cpp $d/src/core/storage/BootLog.cpp $d/src/common/model/Settings.cpp $d/src/common/model/ShotProfile.cpp $d/src/hw/platform/ConsoleOut.cpp $d/src/hw/platform/FormatFixed.cpp $d/src/hw/platform/Perf.cpp";;   # (it includes FlashXiao.cpp, which takes the place of Flash.cpp)
+    test_xiao_profiles) C="$d/src/core/storage/Journal.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/StorageScheduler.cpp $d/src/core/storage/BootLog.cpp $d/src/common/model/Settings.cpp $d/src/common/model/ShotProfile.cpp $d/src/hw/platform/ConsoleOut.cpp $d/src/hw/platform/FormatFixed.cpp $d/src/hw/platform/Perf.cpp $d/src/core/storage/JournalFormat.cpp $d/src/core/storage/ProfileFilesXiao.cpp $d/src/common/model/ProfileReader.cpp $d/src/common/model/JsonText.cpp";;
     test_pump_dimmer) C="$d/src/hw/drivers/PumpDimmer.cpp";;
     test_heater) C="$d/src/core/boiler/HeaterController.cpp $d/src/core/boiler/BoilerControl.cpp";;
     test_boiler_control|test_boiler_control_delay) C="";;   # (they include the source: one model each)
@@ -156,6 +157,10 @@ for t in test/test_*.cpp; do
     test_roll|test_fade|test_fade_random|test_fade_machine|test_backlight|test_steam_dot|test_compact|test_arc_progress|test_settings_ring) C="$DISPLAY_SRC $SCREEN_SRC $d/src/common/model/ShotProfile.cpp $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp";;
     test_fade_feed|test_screen_walk) C="$d/src/user/ui/UserInterface.cpp $d/src/user/ui/ScreenFeed.cpp $d/src/user/ui/UserInput.cpp $d/src/hw/drivers/CJMCU111.cpp $d/src/hw/platform/PinInterrupts.cpp $d/src/hw/drivers/PushButton.cpp $d/src/hw/drivers/SteamSwitch.cpp $DISPLAY_SRC $SCREEN_SRC $d/src/common/model/ShotProfile.cpp $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp";;
     test_machine*) C="$C $d/src/hw/platform/MemoryUse.cpp $d/src/core/control/PastCoffees.cpp $d/src/core/control/FlowRecorder.cpp $d/src/core/control/LiveSamples.cpp $d/src/core/storage/Journal.cpp $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $SCREEN_SRC $d/src/app/CoffeeMachine.cpp $d/src/core/control/MachineControl.cpp $d/src/user/ui/UserInterface.cpp $d/src/user/ui/ScreenFeed.cpp $d/src/user/ui/UserInput.cpp $d/src/core/control/ShotLearning.cpp $d/src/core/control/MachineModes.cpp $d/src/core/storage/StorageScheduler.cpp $d/src/hw/drivers/PumpDimmer.cpp $d/src/hw/drivers/WaterLevel.cpp $d/src/hw/drivers/PressureSensor.cpp $d/src/hw/drivers/PressureFilter.cpp $d/src/core/control/ExtractionJournal.cpp $d/src/hw/drivers/PushButton.cpp $d/src/hw/drivers/SteamSwitch.cpp $d/src/core/boiler/HeaterController.cpp $d/src/core/boiler/BoilerControl.cpp $d/src/hw/drivers/TemperatureSensor.cpp $d/src/hw/drivers/CJMCU111.cpp $d/src/hw/platform/PinInterrupts.cpp $d/src/console/SerialConsole.cpp $d/src/console/ConsoleCommands.cpp $d/src/console/ConsoleEvents.cpp $d/src/hw/platform/Perf.cpp $d/src/core/storage/JournalFormat.cpp $d/src/core/storage/JournalText.cpp $d/src/console/RemoteSettings.cpp $d/src/core/storage/BootLog.cpp $d/src/hw/platform/ConsoleOut.cpp";;
+  esac
+  # the profiles kept in files (the ESP32), with the whole machine
+  case "$n" in test_machine_profiles) C="$C $d/src/core/storage/ProfileFilesXiao.cpp $d/src/common/model/ProfileReader.cpp $d/src/common/model/JsonText.cpp";; esac
+  case "$n" in
     test_memory_use) C="$d/src/hw/platform/MemoryUse.cpp";;
     test_serial_console) C="$d/src/hw/platform/MemoryUse.cpp $d/src/hw/platform/ConsoleOut.cpp $d/src/core/storage/Journal.cpp $d/src/core/storage/Flash.cpp $d/src/core/storage/JournalFormat.cpp $d/src/core/storage/JournalText.cpp $d/src/console/SerialConsole.cpp $d/src/hw/platform/Perf.cpp $d/src/common/model/ShotProfile.cpp";;
   esac
@@ -220,7 +225,7 @@ errors() {
       if [ $PYTHON = yes ]; then
         python3 test/profile_json_compare.py "$B/$n" "$B/profile_cases" 2>&1 || rc=1
       else
-        echo "skip profile comparison: no python3, the reader of tools/profile_json is not compared with profile_to_header.py"
+        echo "skip profile comparison: no python3, the reader of the ESP32 is not compared with profile_to_header.py"
       fi
     fi
     # docs/flash_map.html is generated from that test: it must be the map of this firmware

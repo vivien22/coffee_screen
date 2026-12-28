@@ -240,6 +240,16 @@ static void restart() {
   broken.wait(1000);
   CHECK(stubRestarts > 0);
   EEPROM.refuses = false;
+  // a fault that only a restart clears: it is not for the network to clear it
+  {
+    stubRestarts = 0;
+    Rig over;
+    pressureWindows(over.m, 12.3f, PRESSURE_MAX_WINDOWS + 1);
+    CHECK(over.m.snapshot().pressureLocked);
+    over.link.restart = true;
+    over.wait(2 * RESTART_IDLE_MS);
+    CHECK(stubRestarts == 0 && over.m.snapshot().pressureLocked);
+  }
   // switched off
   stubRestarts = 0;
   Rig off;

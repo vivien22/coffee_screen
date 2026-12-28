@@ -20,6 +20,9 @@ void CoffeeMachine::begin() {
   platformTraceCommand(TRACE_COMMAND_NONE);
   platformTrace(TRACE_OTHER);
 
+  if (profiles_ != nullptr) {
+    profiles_->begin();      // before the settings: they are those of the profiles there are
+  }
   control_.loadSettings();
 
   ui_.begin(control_.settings(), control_.beginSwitch());   // the welcome picture is shown from here, for WELCOME_MS (nothing with the machine off)
@@ -226,7 +229,27 @@ void CoffeeMachine::updateStorage(uint32_t now) {
   }
   {
     TaskScope task(TASK_FLASH);
-    control_.updateStorage(now, !hasRead && !ui_.animating() && !control_.snapshotStale());
+    const bool screenQuiet = !hasRead && !ui_.animating() && !control_.snapshotStale();
+    if (screenQuiet) {
+      changeProfile(now);
+    }
+    control_.updateStorage(now, screenQuiet);
+  }
+}
+
+// Never under a coffee, a flush, a value being set, a profile being chosen, a result or a past coffee on the screen: the change waits, and the one who sent
+// it gives it up after a few seconds. The screen, the draft and the settings then follow as after a change from the phone.
+void CoffeeMachine::changeProfile(uint32_t now) {
+  if (profiles_ == nullptr || !profiles_->changeWaits() || !control_.profilesFree(now) || !ui_.showsRest()) {
+    return;
+  }
+  ui_.validateDraft();
+  control_.beforeProfilesChange();
+  if (profiles_->applyChange()) {
+    control_.profilesChanged();
+    ui_.profilesReplaced(control_.settings());
+  } else {
+    control_.beforeProfilesChange();   // the settings are written again, if the change blanked some before the flash refused it
   }
 }
 

@@ -12,6 +12,10 @@
 #include <stdint.h>
 #include <string.h>
 
+#ifndef CONSOLE_RING_COPY
+#define CONSOLE_RING_COPY memcpy   // (test/test_link_console.cpp stops in the middle of one)
+#endif
+
 class ConsoleRing {
   public:
     // Before anything else. nullptr: nothing is kept
@@ -31,8 +35,8 @@ class ConsoleRing {
       std::atomic_thread_fence(std::memory_order_seq_cst);
       const size_t start = from % size_;
       const size_t first = length < size_ - start ? length : size_ - start;
-      memcpy(memory_ + start, text, first);
-      memcpy(memory_, text + first, length - first);
+      CONSOLE_RING_COPY(memory_ + start, text, first);
+      CONSOLE_RING_COPY(memory_, text + first, length - first);
       written_.store(from + (uint32_t)length);
     }
 
@@ -53,7 +57,7 @@ class ConsoleRing {
         for (size_t done = 0; done < length;) {
           const size_t start = (from + done) % size_;
           const size_t piece = length - done < size_ - start ? length - done : size_ - start;
-          memcpy(out + done, memory_ + start, piece);
+          CONSOLE_RING_COPY(out + done, memory_ + start, piece);
           done += piece;
         }
         std::atomic_thread_fence(std::memory_order_seq_cst);

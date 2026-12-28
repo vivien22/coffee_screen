@@ -37,6 +37,10 @@ class ShotLearning : public LearnedWrites {
     // written first, then those of this profile are given to the extraction. The last extraction can no longer be calibrated.
     void prepare(uint8_t profile);
 
+    // The profiles are others (at rest, after flushProfile()): the values of this place in the menu are read again
+    void profilesChanged(uint8_t profile);
+    bool flushProfile();   // the values of profile() that wait are written at once (the stop delay of the scale is not one of them); false: could not be
+
     // After the update of the extraction, in every pass: the stop delays it has just learned are to be written
     void update();
 
@@ -71,8 +75,8 @@ class ShotLearning : public LearnedWrites {
     float barLoss(uint8_t profile);
     void firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl);
     void publish();        // learned_ filled again from them, for every profile of the menu
-    bool flushProfile();   // the values of profile() that wait are written at once (the stop delay of the scale is not one of them); false: could not be
 
+    void takeValues(uint8_t profile);   // of this profile: read, and given to the extraction
     void keepBarLoss(float before);   // barLoss_ corrected: bounded, given to the extraction, to be written
     void loadFirstDrop();
     bool writeWaiting(bool withScale);   // what waits, in ONE block operation; false: it could not be written

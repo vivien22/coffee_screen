@@ -32,13 +32,15 @@
 #include "../console/ConsoleEvents.h"
 #include "../common/model/MachineLink.h"
 #include "../common/model/MachineSnapshot.h"
+#include "../common/model/ProfileKeeper.h"
 #include "../hw/platform/Perf.h"
 #include "../user/ui/UserInterface.h"
 
 class CoffeeMachine : private ConsoleHost {
   public:
     // link: the scale of a board that holds it itself (the ESP32); none on the R4, whose scale comes by the console
-    explicit CoffeeMachine(MachineLink *link = nullptr) : link_(link) {}
+    // profiles: those of a board that keeps them in files (the ESP32); none on the R4, whose profiles are compiled in
+    explicit CoffeeMachine(MachineLink *link = nullptr, ProfileKeeper *profiles = nullptr) : link_(link), profiles_(profiles) {}
 
     // Call in setup()
     void begin();
@@ -73,7 +75,10 @@ class CoffeeMachine : private ConsoleHost {
     void takeFromLink();       // the battery and the weight of the scale the board holds itself, when there is a link
     void tellLink();           // what the machine is, for that link
 
+    void changeProfile(uint32_t now);   // a profile that came by the network takes its place, when nothing uses them
+
     MachineLink *const link_;  // null: none (before control_, which tells it what it has to tell)
+    ProfileKeeper *const profiles_;
     ConsoleEvents events_;     // what the control tells by itself, as lines of the console (before control_, which refers to it)
     MachineControl control_{link_ != nullptr ? static_cast<MachineEvents &>(*link_) : events_};   // everything that measures, decides and drives (before ui_ and commands_, which refer to it)
     SerialConsole console_;    // the commands of the USB serial line (j = the journal, p = the performance trace)

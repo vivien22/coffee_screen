@@ -130,6 +130,17 @@ static_assert(JOURNAL_ADDRESS + 1 + JOURNAL_COUNT * (int)sizeof(JournalEntry) <=
 static_assert(CURVE_AREA_END <= 8192 && CURVE_ADDRESS + CURVE_HEADER_SIZE + CURVE_BYTES <= CURVE_AREA_END, "the curves must fit");
 static_assert(CURVE_SAMPLES < 255, "the number of samples is one byte and 255 (blank) means no curve");
 
+// The name a line of the journal keeps when the slot of its profile went to another one, or when that profile was renamed (the ESP32:
+// storage/ProfileFilesXiao.h). None on the Nano R4, whose slots never change hands.
+class JournalNames {
+  public:
+    virtual const char *nameOf(const JournalEntry &entry) const = 0;   // nullptr: the profile that has the slot now
+  protected:
+    ~JournalNames() {}
+};
+void journalUseNames(const JournalNames *names);
+const char *journalKeptName(const JournalEntry &entry);   // nullptr too without names
+
 class Journal {
   public:
     // Writes an entry (the sequence is given here): the next slot of the ring. Not written: the ring has not moved, the same entry asked

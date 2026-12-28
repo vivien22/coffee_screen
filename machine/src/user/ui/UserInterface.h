@@ -48,6 +48,7 @@ class UserInterface : private UserInputHost {
     void remoteGesture(RemoteGesture gesture, int8_t steps) { input_.remote(gesture, steps); }   // the console: made by the next pollInputs()
     bool remotePending() const { return input_.remotePending(); }
     InterfaceState state() const;                // where the user is in the menus, for the answer of the console
+    bool showsRest() const;   // no value nor profile being set, no result nor past coffee on the screen
     void checkSettingsTimeout(uint32_t now);
     void checkPastCoffeeTimeout(uint32_t now);   // the same for the past coffee on the screen
 
@@ -63,6 +64,7 @@ class UserInterface : private UserInputHost {
     // What the snapshot cannot say, told by the application: the settings in force were replaced from the phone. The draft is replaced
     // too, what was going on here is over
     void settingsReplaced(const Settings &settings);
+    void profilesReplaced(const Settings &settings);   // the same, with other profiles (the ESP32)
 
     bool animating() const { return screen_.animating(); }   // a block of the data flash written now would be seen: the application waits
     // The only way from the draft to the settings in force. Also asked by the application before a value of the console is built on them.
