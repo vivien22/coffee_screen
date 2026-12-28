@@ -519,12 +519,36 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 
 **On the board:**
 
-1. `platform/` and the drivers, still in one loop (after OPEN 3 and 4).
+1. `platform/` and the drivers, still in one loop (after OPEN 3 and 4). **Written 2026-12-28, tested on the PC only, never run on a board:** "Step 1,
+   what is written" below.
 2. The storage, with the curves away from the settings (`CURVES_IN_SETTINGS_BLOCK` is accepted on the R4 only).
 3. The ON/OFF contact (after OPEN 1 and 2).
 4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5).
    Then the profiles read from their JSON files, with the checks of the converter in the firmware, and the tab Profiles that writes them.
 5. The interface in its own task, last, once the transactions of the shared SPI bus are short: "The control and the display, two tasks" below.
+
+**Step 1, what is written** (2026-12-28, env `xiao_s3`, `src/hw/platform/xiao_s3/`; the wiring is in `config/PinsXiao.h`). The R4 does not build any of it.
+
+- *The I2C bus has its own task* (`I2cTask.cpp`), which takes the place of the timer interrupt of the R4; the rest stays in one loop. Every 2.5 ms:
+  a reading of the pressure, then ONE other thing (the dimmer asked by the loop, else the buttons). OPEN 3: 8 single readings started by the
+  ESP32 make a window of 20 ms; readings that run freely would let some of the 50 Hz through, the clock of the ADS1115 being good to 10 % only.
+  OPEN 4: the order is pressure, dimmer, expander, but an expander that is late goes first.
+- *A sensor that is silent is a fault, never an old value:* an ADC that does not answer, a rail out of 4.5 to 5.5 V or a stuck task give windows with a
+  ratio of 0, which `PressureSensor` already takes as a fault after 5 windows.
+- *An expander that restarts alone reads as "start pushed, steam on"* (its pins come back as outputs at 0). Its configuration is read with the levels, and
+  those levels are dropped if it is not the one written; a button must then be seen open before a push counts.
+- *A crash does not release the pins* on this chip: the three SSRs are put off at the start of the panic, at a restart and before `setup()`.
+- *Traps of this board:* no `attachInterrupt()` (`GpioInterruptsXiao.h`), no `SPI.end()` nor `Wire`, no internal pull-up on the flow inputs.
+- *Not in step 1:* the storage. `storage/FlashXiao.cpp` is a stand-in in RAM: **nothing is kept after a restart.** Nor the ON/OFF contact (read, not used).
+- **OPEN 8: the buttons are lost while the pump runs** (`platformContactsLost()`, 500 ms without the expander). The start button cannot stop the pump then.
+  Proposed: as for a silent dimmer (`checkDimmerFault()`), the pump stops, and no start is taken. NOT CALLED YET: to be decided before a pump is connected.
+- **OPEN 9: the pressure is lost in the middle of a coffee.** Today, on the R4 too, a phase that holds a pressure goes on at full power and the OPV limits
+  it (`PumpController::step()`). The spec of the board asks to stop, or to go to a fixed level. More likely on the new board: the ADC is behind
+  a ribbon and a shared bus.
+- *Known, to do:* `BootLog` prints the cause 6 (a crash of the ESP32) as "other"; `analogWrite()` sets its timer again at each call, the fades of the
+  backlight are to be looked at.
+- *To measure on the board:* the length of a slot and the jitter of the timer; the ripple with the pump on; how long an SSR stays on after `abort()`;
+  the levels of Echo (2.6 V calculated for 2.5 V needed) and of the flow inputs; the encoder during a write of the flash; the screen at 40 MHz.
 
 **An alternative for the order: the machine alone first, the present bridge kept.** PROPOSED BY THE REVIEW of 2026-12-27, **not decided** (part of
 **OPEN 6**). The steps above are unchanged; it says when step 4 begins, and what is in service until then.
