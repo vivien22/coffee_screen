@@ -148,11 +148,17 @@ void MachineControl::checkMachineSwitch(uint32_t now) {
   }
 }
 
+// What only a restart (or somebody at the machine) clears, of the list of SafetyRules.h: the probe, without which nothing heats; the overpressure; the transducer
+// lost; an extraction that ended in error (no water, dimmer, buttons), which the start button clears: the blinking drop must be seen.
+bool MachineControl::faultLatched() const {
+  return !temperature_.isValid() || extraction_.pressureLocked() || extraction_.hasNoWaterError() || pressure_.lost();
+}
+
 // A restart asked by the link (a new firmware, a network that is stuck): nothing runs, nor has just ended, no steam, and nobody has touched the machine for
-// RESTART_IDLE_MS (a value being set is validated by then). Not while a fault that only a restart clears is there (overpressure, transducer lost): clearing it is
+// RESTART_IDLE_MS (a value being set is validated by then). Not while a fault that a restart would clear is there (faultLatched()): clearing it is
 // for whoever stands by the machine, with its switch. Whatever starts meanwhile puts it off: this is asked again at every pass.
 bool MachineControl::restartAtRest(uint32_t now) {
-  if (!restartAsked_ || busy() || manualValve_ || !flashQuiet() || extraction_.pressureLocked() || pressure_.lost() || (int32_t)(now - modes_.lastActivityAt()) < (int32_t)RESTART_IDLE_MS) {
+  if (!restartAsked_ || busy() || manualValve_ || !flashQuiet() || faultLatched() || !modes_.idleFor(now, RESTART_IDLE_MS)) {
     restartResting_ = false;
     return false;
   }
@@ -825,7 +831,7 @@ bool MachineControl::replaceSettings(const Settings &settings, bool boilerSwitch
 bool MachineControl::profilesFree(uint32_t now) const {
   return !busy() && flashQuiet() && !manualValve_ && !extraction_.hasNoWaterError() && !settings_.utility && !restartWaits_ && !restartAsked_ &&
          !journal_.waiting() && !journal_.writePending() && !journal_.curvePending() &&
-         (int32_t)(now - modes_.lastActivityAt()) >= (int32_t)PROFILE_CHANGE_IDLE_MS;
+         modes_.idleFor(now, PROFILE_CHANGE_IDLE_MS);
 }
 
 void MachineControl::beforeProfilesChange() {

@@ -215,6 +215,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     bool restartAsked_ = false;       // the link wants a restart: the same, but at rest only (restartAtRest())
     bool restartResting_ = false;     // that rest has begun, at restartAskedAt_
     bool restartAtRest(uint32_t now);
+    bool faultLatched() const;
     uint32_t restartAskedAt_ = 0;     // since when
     PressureCalibration calibration_;   // the steps of the calibration of the pressure (console line c)
     bool calibrating_ = false;          // a step was running on the previous pass: its pump is stopped when it ends

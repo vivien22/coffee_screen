@@ -2,6 +2,7 @@
 // coffee as with those lines, a tare asked before anything else, a scale that dies or never comes, when the link may write in the flash, the console
 // lines that come by the network, and the restart it asks.
 #include "MachineRig.h"
+#include "src/console/LateLine.h"
 #include "src/link/LineMailbox.h"
 #include "src/link/MachineWord.h"
 #include "src/hw/platform/Contacts.h"   // (stubMachineOff)
@@ -250,6 +251,40 @@ static void restart() {
     over.wait(2 * RESTART_IDLE_MS);
     CHECK(stubRestarts == 0 && over.m.snapshot().pressureLocked);
   }
+  // the probe, lost for a moment: the boiler would heat again; an extraction that ended without water: the drop that blinks must be seen
+  {
+    stubRestarts = 0;
+    Rig cold;
+    const uint16_t good = rtdRegister;
+    rtdRegister |= 1; cold.wait(1000); rtdRegister = good; cold.wait(1000);
+    CHECK(!probeOf(cold.m).isValid() && !cold.m.snapshot().pressureLocked);
+    cold.link.restart = true;
+    cold.wait(2 * RESTART_IDLE_MS);
+    CHECK(stubRestarts == 0);
+    Rig dry;
+    extractionOf(dry.m).setNoWaterError();
+    dry.link.restart = true;
+    dry.wait(2 * RESTART_IDLE_MS);
+    CHECK(stubRestarts == 0);
+    pressStart(dry.m);   // seen
+    dry.wait(2 * RESTART_IDLE_MS);
+    CHECK(stubRestarts > 0);
+  }
+  // nobody for weeks: the time since the last action, signed, is negative from 24.8 days on. And the first action counts again
+  for (int days : {20, 26, 45, 52}) {
+    stubRestarts = 0;
+    Rig left;
+    t += days * 86400000UL;
+    left.pass();
+    CHECK(controlOf(left.m).profilesFree(t));
+    modesOf(left.m).noteActivity(t);
+    CHECK(!controlOf(left.m).profilesFree(t));
+    left.wait(RESTART_IDLE_MS + 5000);
+    t += days * 86400000UL;
+    left.link.restart = true;
+    left.wait(1000);
+    CHECK(stubRestarts > 0);
+  }
   // switched off
   stubRestarts = 0;
   Rig off;
@@ -261,9 +296,31 @@ static void restart() {
   printf("restart: ok\n");
 }
 
+// Every line that makes the real console start the pump or open the valve is one that the web server does not give late (console/LateLine.h)
+static void lateLines() {
+  int starts = 0;
+  for (const char *line : {"g start", "G start", "g stop", "g flush", "g warm", "g defaults", "g push", "g long", "g turn 1", "g turn -1", "g steam 1", "g steam 0", "g",
+                           "o 1", "o1", "O open", "o 0", "o0", "o close", "O  C", "c opv", "c flow", "C filter", "c zero", "c stop", "c", "j", "p", "v", "d", "l", "b", "e",
+                           "h", "s", "s volume 30", "s flush 5", "w 12.5", "a 80", "jg start", "hhg flush", "jo 1", "vc flow", "xg start", "start", "s g start", "w g start",
+                           "a o 1", "g stop ", " g start", " g stop"}) {
+    Rig r;
+    pressureWindows(r.m, 0.0f, 5);
+    Serial.in = std::string(line) + "\n";
+    bool started = false;
+    for (int i = 0; i < 300; i++) { r.pass(); started = started || PUMPON || pins[PIN_VALVE_RELAY] == 1; }
+    if (started) { starts++; if (!lateLineMayStart(line)) printf("  %s\n", line); CHECK(lateLineMayStart(line)); }
+  }
+  CHECK(starts >= 10);
+  // the pump after the steam: the cooldown
+  CHECK(lateLineMayStart("g steam 0"));
+  for (const char *line : {"g stop", "G stop", "c stop", "o 0", "o close", "s", "s volume 30", "j", "h", "v", "p", "w 12", "a 80"}) CHECK(!lateLineMayStart(line));
+  printf("late lines: ok (%d start something)\n", starts);
+}
+
 int main() {
   SPI.hook = answer;   // the probe
   linesOfTheNetwork();
+  lateLines();
   restart();
   theSameCoffee();
   tareInTheStart();
