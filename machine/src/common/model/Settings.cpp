@@ -13,6 +13,13 @@ ProfileValues profileDefaults(uint8_t slot) {
           (int16_t)(profile.heldPressureBar() + 0.5f), 0, (int16_t)json.timeout, DEFAULT_LOSS_ML};
 }
 
+void Settings::resetProfile() {
+  apply(profileDefaults(slot()));
+  if (profileStyle((uint8_t)profile) == PROFILE_STYLE_TIME) {
+    timeSeconds = profileTimeSeconds();   // its main setting, kept apart
+  }
+}
+
 // (not in the class: kept out of the frames of its callers, which hold a whole profile)
 MenuValues Settings::menuValues() const {
   return MenuValues((uint16_t)usedPreinfusion(), (uint16_t)usedWait(), usedFlowLimit() / 10.0f, (uint8_t)preinfusionPump,

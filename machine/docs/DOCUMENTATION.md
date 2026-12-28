@@ -760,7 +760,11 @@ data flash could not be written, send the line again. The app is not needed: any
 **Each profile keeps its own** brewing temperature, volume, pre-infusion, wait, flow limit, pump level and timeout of the
 pre-infusion, and loss (2026-12-08). The list has a line `PROFILE <slot> <1 = chosen on the machine> <name>` per profile, `EDIT <slot>`,
 the settings of that profile (only those it uses: `time` for "Time"), with a line `UTILITY Clean` before it while the [cleaning program](#the-cleaning-program) is what the start button starts (it has no settings: those listed are of the coffee profile used before), then `MACHINE` and the settings common to all. `s @<slot>` lists
-another profile than the chosen one and `s @<slot> <name> <value>` changes it. The page has a "Profile" choice for that. The defaults of
+another profile than the chosen one and `s @<slot> <name> <value>` changes it. The page has a "Profile" choice for that: it
+chooses what the page shows, not the profile of the machine. `s @<slot> defaults 1` puts all the settings of that profile, and only those, back to their
+defaults and answers `OK defaults 1`: the same as the select button held 3 s in the settings mode, for any profile, on any screen, with the refusals of a
+change. What the machine learned (stop delays, loss from 1 bar, first drop) and the settings common to all stay. It is the button **Reset** beside that
+choice, which asks for a confirmation, then reads the settings again; with an older firmware the page says that the machine does not know the command. The defaults of
 a profile are the values of its JSON. They are stored in the zone of the settings of the EEPROM (8 bytes per slot, with a checksum; the loss with what the machine learned); a profile
 without a valid record takes the values of its JSON (the layouts of before the records are no longer read, 2026-12-22).
 

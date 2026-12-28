@@ -59,8 +59,8 @@ class ParameterEditor final : public DraftView {
     // steaming one. Returns true if the value changed. With the "Manual" profile the volume is not a target: it does not change.
     bool adjust(int16_t delta, bool steaming);
 
-    // The settings of the profile chosen take their defaults, those of a profile never written (and the duration of "Time", kept apart)
-    void resetProfile();
+    // The settings of the profile chosen take their defaults
+    void resetProfile() { settings_.resetProfile(); }
 
     // The profile chosen at rest (ParameterPanel::selectProfile): a coffee, or a utility OVER a coffee, which stays the one of the settings
     void setProfile(int16_t profile) {

@@ -1,5 +1,6 @@
 // The select button held in the navigation of the settings mode puts the settings of the chosen profile back to their defaults (asked by the user
-// 2026-12-27): what the hold shows, what gives it up, what is put back and what is not. By hand, then from the console ("g defaults").
+// 2026-12-27): what the hold shows, what gives it up, what is put back and what is not. By hand, then from the console ("g defaults"),
+// and with the line of the button Reset of the page ("s @<slot> defaults 1"), which must do the same for the profile it names.
 #include "MachineRig.h"
 
 static const uint8_t AUTO = 0, MANUAL = 2, TIME = 3, FLAT = 6;   // slots
@@ -29,7 +30,9 @@ struct Machine {
     s.warm = 77;
     s.steamingTemperature = 131;
     s.timeSeconds = 44;
+    s.standbyMinutes = 44;
     store.save(s);
+    store.saveRemote(s);   // as on a machine in use: a change from the console writes these too
     for (uint8_t i = 0; i < profileCount(); i++) {
       if (profileAt(i).utility) continue;
       store.saveProfileStopDelay(i, 0.9f);
@@ -192,15 +195,21 @@ static void cancelled() {
   }
 }
 
+// The first line the machine answers to a line of the console
+static std::string answerTo(Machine &r, const std::string &line) {
+  Serial.out.clear();
+  Serial.in = line + "\n";
+  r.wait(50);
+  const std::string text = said();
+  return text.substr(0, text.find('\n'));
+}
+static std::string resetLine(uint8_t slot) { return "s @" + std::to_string(slot) + " defaults 1"; }
+// The data flash without the block of the journal, which holds the log of the starts: what was learned, the curves, the settings
+static std::string keptFlash() { return std::string((const char *)EEPROM.mem + LEARNED_ADDRESS, sizeof(EEPROM.mem) - LEARNED_ADDRESS); }
+
 static void fromTheConsole() {
   Machine r(FLAT);
-  const auto says = [&](const char *line) {
-    Serial.out.clear();
-    Serial.in = std::string(line) + "\n";
-    r.wait(50);
-    const std::string text = said();
-    return text.substr(0, text.find('\n'));
-  };
+  const auto says = [&](const char *line) { return answerTo(r, line); };
   CHECK(says("g defaults") == "ERR nothing changed: rest, profile Flat" && !PUMPON && !r.isDefault());
   says("g long");
   says("g flush");
@@ -227,6 +236,97 @@ static void duringTheDrops() {
   r.release();
 }
 
+// The page, on the profile of the machine: what was learned and the settings are kept, byte for byte, as the hold leaves them
+static void pageAsTheHold(uint8_t slot) {
+  std::string byHand;
+  {
+    Machine r(slot);
+    r.enter();
+    r.hold(SETTINGS_RESET_HOLD_MS + 100);
+    r.release();
+    r.wait(SETTINGS_MODE_TIMEOUT_MS + SETTINGS_SAVE_DELAY_MS + 500);
+    CHECK(r.isDefault());
+    byHand = keptFlash();
+  }
+  Machine r(slot);
+  const std::string before = keptFlash();
+  CHECK(answerTo(r, resetLine(slot)) == "OK defaults 1");
+  CHECK(keptFlash() == byHand && byHand != before);   // written when it says OK: no wait
+  CHECK(r.isDefault() && same(settings(r.m).current(), profileDefaults(slot)) && !inSettingsMode(r.m) && !PUMPON);
+}
+
+// The page on another profile than the one of the machine: that one only, and the machine keeps its profile and its values
+static void pageOnAnotherProfile(uint8_t chosen, uint8_t slot) {
+  Machine r(chosen);
+  const ProfileValues mine = inForce(r.m).current();
+  const std::string others = flashBut(slot);
+  CHECK(answerTo(r, resetLine(slot)) == "OK defaults 1");
+  CHECK(inForce(r.m).slot() == chosen && same(inForce(r.m).current(), mine) && same(settings(r.m).current(), mine));
+  const Settings kept = SettingsStore().load();
+  CHECK(kept.slot() == chosen && same(kept.stored[slot], profileDefaults(slot)));
+  CHECK(kept.timeSeconds == (slot == TIME ? (int)profileTimeSeconds() : 44));
+  if (slot != TIME) CHECK(flashBut(slot) == others);
+  Serial.out.clear();
+  Serial.in = "s @" + std::to_string(slot) + "\n";
+  r.wait(50);
+  CHECK(said().find("SET temp " + std::to_string(DEFAULT_TEMPERATURE) + " ") != std::string::npos);   // what the page reads next
+}
+
+static void pageRefused() {
+  {
+    Machine r(FLAT);
+    const std::string before = keptFlash();
+    CHECK(answerTo(r, "s defaults 1") == "ERR syntax: s @<slot> defaults 1");
+    CHECK(answerTo(r, "s @6 defaults 0") == "ERR bad value");
+    CHECK(answerTo(r, "s @6 defaults 11") == "ERR bad value");
+    CHECK(answerTo(r, "s @6 defaults") == "ERR syntax: s <name> <value>");
+    CHECK(answerTo(r, "s @6 default 1") == "ERR unknown name");
+    CHECK(answerTo(r, "s @7 defaults 1") == "ERR unknown profile");
+    pressStart(r.m);
+    step(r.m, 10);
+    CHECK(r.m.snapshot().active && answerTo(r, resetLine(FLAT)) == "ERR busy" && answerTo(r, resetLine(AUTO)) == "ERR busy" && PUMPON);
+    CHECK(!r.isDefault() && keptFlash() == before);
+  }
+  {   // the last drops: that cup keeps the loss it began with
+    Machine r(AUTO);
+    pressStart(r.m);
+    for (int i = 0; i < 500; i++) { flowOf(r.m).in += 0.05f; step(r.m, 20); }
+    pressStart(r.m);
+    step(r.m, 20);
+    CHECK(r.m.snapshot().settlePending && answerTo(r, resetLine(AUTO)) == "ERR busy" && r.m.snapshot().settlePending && !r.isDefault());
+  }
+  {   // a block that cannot be written: said, and sent again
+    Machine r(AUTO);
+    EEPROM.failOps = 1;
+    CHECK(answerTo(r, resetLine(AUTO)) == "ERR not saved" && r.isDefault());
+    EEPROM.failOps = 0;
+    CHECK(answerTo(r, resetLine(AUTO)) == "OK defaults 1" && same(SettingsStore().load().stored[AUTO], profileDefaults(AUTO)));
+  }
+}
+
+// What the machine shows meanwhile: an edit of another profile is kept and the settings mode is left, as for any change of the page;
+// "Clean" stays chosen, over the coffee that is reset
+static void pageWhileTheMachineIsUsed() {
+  {
+    Machine r(AUTO);
+    r.enter();
+    CHECK(answerTo(r, "g flush").find("OK edit volume 55") == 0 && answerTo(r, "g turn 1").find("OK edit volume 56") == 0);
+    CHECK(answerTo(r, resetLine(FLAT)) == "OK defaults 1" && !inSettingsMode(r.m) && inForce(r.m).volume == 56);
+  }
+  {
+    Machine r(AUTO);
+    for (uint8_t i = 0; i < profileCount() && !profileAt(inForce(r.m).chosenProfile()).utility; i++) {
+      answerTo(r, "g turn 1");
+    }
+    r.wait(SETTINGS_SAVE_DELAY_MS + 3000);
+    const uint8_t clean = inForce(r.m).chosenProfile();
+    CHECK(profileAt(clean).utility);
+    const uint8_t coffee = inForce(r.m).slot();
+    CHECK(answerTo(r, resetLine(coffee)) == "OK defaults 1" && inForce(r.m).chosenProfile() == clean);
+    CHECK(same(inForce(r.m).current(), profileDefaults(coffee)));
+  }
+}
+
 int main() {
   SPI.hook = answer;
   for (uint8_t slot : {AUTO, MANUAL, TIME, FLAT}) held(slot);
@@ -234,6 +334,13 @@ int main() {
   cancelled();
   fromTheConsole();
   duringTheDrops();
+  for (uint8_t slot : {AUTO, MANUAL, TIME, FLAT}) pageAsTheHold(slot);
+  pageOnAnotherProfile(AUTO, FLAT);
+  pageOnAnotherProfile(FLAT, AUTO);
+  pageOnAnotherProfile(AUTO, TIME);
+  pageOnAnotherProfile(MANUAL, AUTO);
+  pageRefused();
+  pageWhileTheMachineIsUsed();
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
   return fails;
 }

@@ -47,8 +47,9 @@
         "g steam 1|0". It RUNS THE PUMP: only an exact line acts, that began at the start of a line and did not stay unfinished for
         GESTURE_LINE_MS. The console only collects it (takeGestureLine()), the machine answers "OK ..." or "ERR ..."
 
-    s   the settings (console/RemoteSettings.h), a LINE: "s" and a newline prints the list, "s <name> <value>" changes one. The
-        console only collects the line (takeSettingsLine()), the machine answers it
+    s   the settings (console/RemoteSettings.h), a LINE: "s" and a newline prints the list, "s <name> <value>" changes one,
+        "s @<slot> defaults 1" puts those of a profile back to their defaults.
+        The console only collects the line (takeSettingsLine()), the machine answers it
 
     w   a weight of the Bluetooth scale, a LINE: "w 36.4" (grams, a dot or a comma, may be negative). The phone app sends one for
         every weight the scale gives (~10 a second); the console only reads it (takeWeight()), the machine gives it to

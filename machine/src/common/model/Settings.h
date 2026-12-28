@@ -87,6 +87,10 @@ struct Settings {
     apply(stored[slot()]);
   }
 
+  // All the settings of the profile chosen take their defaults, those of a profile never written, and only those. The one place that says so,
+  // for the hold of the select button (ui/) as for the console ("s @<slot> defaults 1").
+  void resetProfile();
+
   // What the extraction uses: 0 (none) when the profile does not take them
   int16_t usedPreinfusion() const { return profileAt((uint8_t)profile).menu ? preinfusion : 0; }
   int16_t usedWait() const { return profileAt((uint8_t)profile).menu ? preinfusionWait : 0; }
