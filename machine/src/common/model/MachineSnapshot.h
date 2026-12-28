@@ -91,6 +91,7 @@ struct MachineSnapshot {
   bool cooldown = false;            // the cooldown of the boiler after the steaming mode
   bool standby = false;
   bool screenOff = false;           // the standby has lasted screenOffMinutes: the backlight goes off
+  bool machineOff = false;          // its ON/OFF switch is open (a board that stays powered): a standby that nothing ends, the screen off
   uint32_t lastActivityAt = 0;      // the last action, or what counts as one (an extraction, a calibration...): the timeout of the settings mode
 
   // ----- What the gestures need to know -----

@@ -1,7 +1,7 @@
 // The gestures made from the console (the line g: ConsoleCommands::handleGestureLine(), UserInput::pollRemote()): what each does in each
 // state of the whole machine, its answer, and that nothing but an exact line acts.
 #include "MachineRig.h"
-#include "../src/hw/platform/Contacts.h"
+#include "src/hw/platform/Contacts.h"
 
 static const float SHOT_ML_PER_PASS = 0.05f;   // 5 ml/s, in passes of 10 ms
 

@@ -51,7 +51,7 @@ struct Bench {
 static void start() {
   Bench b;
   b.chip.closed = ON;
-  CHECK(b.in.closed() == 0 && !b.in.known());
+  CHECK(b.in.closed() == 0 && !b.in.known() && !b.in.machineOff());   // nothing read yet: on
   b.run(40);
   CHECK(b.in.known() && b.in.closed() == ON && !b.in.lost(b.now));
   CHECK(b.chip.pair(4) == 0xF9FF && b.chip.pair(6) == 0xFFF0 && b.chip.pair(2) == 0);
@@ -157,6 +157,25 @@ static void blind() {
   CHECK(b.in.closed() == (ON | STEAM));
 }
 
+// The ON/OFF switch: an expander that does not answer, or that restarts, is not a switch that moves
+static void onOff() {
+  Bench b;
+  b.chip.closed = ON; b.run(60);
+  CHECK(!b.in.machineOff());
+  b.chip.answers = false; b.run(700);
+  CHECK(b.in.lost(b.now) && !b.in.machineOff());
+  b.chip.answers = true; b.chip.restart(); b.run(80);
+  CHECK(!b.in.machineOff());
+  b.chip.closed = 0; b.run(20);
+  CHECK(b.in.machineOff());
+  b.chip.restart();                        // all its pins read closed
+  for (int i = 0; i < 30; i++) { b.slot(); CHECK(b.in.machineOff()); }
+  b.chip.answers = false; b.run(700);
+  CHECK(b.in.machineOff());
+  b.chip.answers = true; b.chip.closed = ON; b.run(80);
+  CHECK(!b.in.machineOff());               // moved meanwhile: seen late
+}
+
 static void wrap() {
   Bench b;
   b.now = 0xFFFFFF00u; b.in.begin(b.now);
@@ -170,6 +189,7 @@ int main() {
   restarts();
   silences();
   blind();
+  onOff();
   wrap();
   printf(fails ? "%d FAILED\n" : "all passed\n", fails);
   return fails != 0;

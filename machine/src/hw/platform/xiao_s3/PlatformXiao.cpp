@@ -92,6 +92,10 @@ uint8_t platformResetCause() {
   return resetCauseOf(esp_reset_reason());
 }
 
+void platformRestart() {
+  esp_restart();   // (ssrOff() first: the shutdown handler)
+}
+
 // ---------- Trace for a restart by the watchdog ----------
 // In the RTC memory, which a reset leaves alone and a power cut does not keep (TraceWord.h)
 static RTC_NOINIT_ATTR volatile uint32_t keptTrace;

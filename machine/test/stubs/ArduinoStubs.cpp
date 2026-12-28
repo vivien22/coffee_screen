@@ -118,6 +118,8 @@ unsigned long watchdogKicks = 0;
 void platformWatchdogKick() { watchdogKicks++; }
 unsigned char resetCause = 1;   // what the board says about its start (platform/Platform.h)
 unsigned char platformResetCause() { return resetCause; }
+int stubRestarts = 0;   // platformRestart(): counted, the test goes on
+void platformRestart() { stubRestarts++; }
 unsigned char traceRegister = 0;   // the register that a reset does not clear
 #include "src/hw/platform/Platform.h"
 void platformTrace(TraceStep step) { traceRegister = (unsigned char)((traceRegister & 0xF0) | step); }
@@ -131,6 +133,7 @@ MemoryUse platformMemoryUse() { return stubMemory; }
 PressureWindow stubPressureWindows[16];
 int stubPressureCount = 0;
 bool stubContactsLost = false;   // platform/Contacts.h
+bool stubMachineOff = false;
 bool platformPressureBegin() { return true; }
 bool platformPressureTake(PressureWindow &window) {
   if (stubPressureCount == 0) return false;

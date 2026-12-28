@@ -197,6 +197,10 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
     consolePrintln("ERR the pressure cannot be trusted (transducer fault)");
     return;
   }
+  if (m_.snapshot.machineOff) {
+    answer("ERR ", offReason());
+    return;
+  }
   if (m_.snapshot.contactsLost && strcmp(name, "zero") != 0) {
     consolePrintln("ERR the buttons do not answer");   // (MachineControl::startCalibration())
     return;
@@ -328,6 +332,11 @@ void ConsoleCommands::handleGestureLine(const char *line) {
     char error[104];
     snprintf(error, sizeof(error), "ERR syntax: g start|stop|flush|warm|defaults|push|long|turn <1 to %d, - = left>|steam 1|0", GESTURE_TURN_MAX);
     consolePrintln((const char *)error);
+    return;
+  }
+
+  if (m_.snapshot.machineOff && gesture != REMOTE_STOP) {
+    answer("ERR ", offReason());   // (no gesture wakes it: MachineModes::wakeUp())
     return;
   }
 
@@ -490,6 +499,11 @@ ConsoleCommands::Doing ConsoleCommands::doing() const {
   return DOING_REST;
 }
 
+// The contacts lost come first: the position of the ON/OFF switch is then only the last one read, and switching it on does nothing
+const char *ConsoleCommands::offReason() const {
+  return m_.snapshot.contactsLost ? "the buttons do not answer" : "the machine is switched off";
+}
+
 void ConsoleCommands::describe(char (&text)[DOING_SIZE]) const {
   static const char *const WORDS[] = {   // in the order of Doing
     "standby", "steaming, ", "pressure lock, ", "no water error, ", "last drops counted", "edit ", "settings ", "choosing profile ", "past coffee",
@@ -498,7 +512,7 @@ void ConsoleCommands::describe(char (&text)[DOING_SIZE]) const {
   };
   const Doing now = doing();
   const InterfaceState ui = m_.host.interfaceState();
-  const size_t used = snprintf(text, DOING_SIZE, "%s", WORDS[now]);
+  const size_t used = snprintf(text, DOING_SIZE, "%s", !m_.snapshot.machineOff ? WORDS[now] : m_.snapshot.contactsLost ? offReason() : "switched off");
   char *more = text + used;
   const size_t room = DOING_SIZE - used;
 

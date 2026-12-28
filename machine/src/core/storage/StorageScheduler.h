@@ -19,6 +19,9 @@
   A block that could not be written (storage/Flash.h, FlashResult) is not lost: its owner keeps it pending, and run() asks
   again FLASH_RETRY_MS later, as long as it takes.
 
+  Before a restart (the ON/OFF switch on the ESP32, MachineControl::checkMachineSwitch()), drain() takes the place of run(): the same writes in
+  the same order, one per pass, without the two delays of 4 and 7. The caller bounds the time it takes.
+
   On the ESP32 it stays a step of the control, not a task of its own: a write of the flash stalls both cores there, so the same quiet
   moments are needed whoever writes.
 */
@@ -69,8 +72,15 @@ class StorageScheduler {
     // Once per pass. quiet: nothing that a block operation could delay is going on
     void run(uint32_t now, bool quiet);
 
+    // In place of run(), in each pass before a restart, when nothing that a block operation could delay is going on. false: nothing is left
+    bool drain(uint32_t now) { return step(now, true); }
+
   private:
     friend struct StorageSchedulerTestAccess;   // the host tests (test/stubs/MachineTestAccess.h)
+
+    // The first thing of the list that waits, if any. atOnce: without the delays of the settings and of the cause of the start.
+    // false: nothing to do now (a block that could not be written still counts as something, while its next try is waited for)
+    bool step(uint32_t now, bool atOnce);
 
     SettingsStore &store_;
     const Settings &settings_;

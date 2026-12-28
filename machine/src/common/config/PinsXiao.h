@@ -32,7 +32,7 @@
 #define PIN_START_BUTTON  0
 #define PIN_SELECT_BUTTON 1
 #define PIN_STEAM_SWITCH  2
-#define PIN_MACHINE_ON    3     // the ON/OFF switch of the machine, closed = on (not used yet: step 3 of the port)
+#define PIN_MACHINE_ON    3     // the ON/OFF switch of the machine, closed = on (platformMachineOff())
 
 // ---------- The I2C bus, 100 kHz (the dimmer takes no more) ----------
 #define I2C_ADDRESS_ADC       0x48   // ADS1115: A0 = pressure, A1 = the 5 V rail, the same divider on both

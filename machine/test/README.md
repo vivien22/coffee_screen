@@ -23,6 +23,7 @@ puts the control and the interface some passes apart, as two tasks will be: the 
 do not are written there. `test_machine_samples.cpp` follows the samples of an extraction on the console,
 `test_machine_events.cpp` the lines the machine says by itself (text, order, moment), `test_machine_arc.cpp` the progress arc from the
 start button to the end of its circle (`test_machine_arc_bare.cpp`: the same without the pressure transducer). `test_machine_gestures.cpp` makes the gestures of the console line `g` in every state,
+`test_machine_switch.cpp` opens the ON/OFF switch of the ESP32,
 `test_machine_clean.cpp` runs the cleaning program, `test_machine_flush.cpp` follows the water of a flush on the screen, `test_machine_reset.cpp` holds the select button until the profile has its defaults. They start with `test/stubs/MachineRig.h`: the machine, a screen that logs what is drawn, the helpers.
 
 `test_profile_json.cpp` reads the JSON profiles as the ESP32 will (`tools/profile_json`, not used by the Nano R4): each file of

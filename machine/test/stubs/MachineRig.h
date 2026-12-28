@@ -180,6 +180,7 @@ static void startWarm(CoffeeMachine&m){ MachineControlTestAccess::startWarm(cont
 // Inside the modules of the control (why each: their test accesses)
 static float barLossHeld(CoffeeMachine&m){ return ShotLearningTestAccess::barLoss(learningOf(m)); }
 static void setStopDelayPending(CoffeeMachine&m){ ShotLearningTestAccess::setStopDelayPending(learningOf(m)); }
+static void setScaleStopDelayPending(CoffeeMachine&m){ ShotLearningTestAccess::setScaleStopDelayPending(learningOf(m)); }
 static uint32_t &settingsChangedAt(CoffeeMachine&m){ return StorageSchedulerTestAccess::settingsChangedAt(storageOf(m)); }
 static uint32_t pumpControlAt(CoffeeMachine&m){ return PumpControllerTestAccess::controlAt(ExtractionControllerTestAccess::pump(extractionOf(m))); }
 static bool pumpRegulated(CoffeeMachine&m){ return ExtractionControllerTestAccess::pumpRegulated(extractionOf(m)); }

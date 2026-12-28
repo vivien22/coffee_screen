@@ -188,7 +188,7 @@ The loop is cooperative: no RTOS, no `delay()`. A pass lasts well under 1 ms unl
 | 1 | `updateConsole()` | Letters answered (`SerialConsole::update()`, the journal a piece at a time in the even passes), then the lines `s`, `c`, `o`, `g` (one line per pass), then the weight and the battery of the scale handed to the control. Judged on the snapshot of the pass before. Reads `millis()` itself. |
 | 2 | `updateInputs()` (section 1) | `ui_.pollInputs()`: each gesture handled at once, requests included (a start writes the settings and starts the pump here). THEN `now = millis()`, then the timeout of the settings mode. |
 | 3 | `updateControl(now)` (section 2) | `updatePressure()` (windows filtered, overpressure safety, then the flow sensors read: the ONE call of `FlowSensor::update()`, in every mode) and the answer to `b`; `updateWater()`: the extraction and the cooldown (not in the steaming mode), the calibration, the valve by hand. |
-| 4 | `updateDimmer(now)` | The level of the extraction to the dimmer, its fault; at rest, if the dimmer left the bus free, the water level sensor. Decides whether the pass counts as a pass with the pump on. |
+| 4 | `updateDimmer(now)` | The level of the extraction to the dimmer, its fault; at rest, if the dimmer left the bus free, the water level sensor; the buttons lost; the ON/OFF switch (`checkMachineSwitch()`, ESP32 only). Decides whether the pass counts as a pass with the pump on. |
 | 5 | `commands_.answerRequests(now)`, `checkSteamTimeout(now)` | The answers to `p`, `e`, `h`, `d`, `l`; the steaming mode forgotten. |
 | 6 | `updateStorage(now)` | At rest, one reading of a past coffee shown again (`readPastCoffee()`). Any other pass: one waiting write of the data flash, if the control and the screen both allow it. |
 | 7 | `updateBoiler(now)` (section 3) | The probe, the standby, the heater. |
@@ -382,9 +382,9 @@ returns at once (accepted / refused, saved / not saved, the zero of the transduc
   `PumpController::lock()`), the detection of the water level sensor, tried at the start only (`WaterLevel::update()`), and the pressure lost for
   good (`PressureSensor::lost()`: no other extraction starts). The spec
   keeps the ESP32 powered with the machine off, and gives it a contact of the switch (AW9523 P0_3, closed = on).
-  - **OPEN 1, answered 2026-12-24, for now:** the electronics PROBABLY stay powered with the machine off; the ESP32 switches the screen
+  - **OPEN 1, answered 2026-12-24, confirmed 2026-12-28:** the electronics stay powered with the machine off; the ESP32 switches the screen
     off according to the state of the ON/OFF switch.
-  - **OPEN 2, answered 2026-12-24, for now:** the ON/OFF switch can be what clears the probe fault, the overpressure lock and the water
+  - **OPEN 2, answered 2026-12-24, coded 2026-12-28 (step 3 below):** the ON/OFF switch is what clears the probe fault, the overpressure lock and the water
     sensor detection. OFF = outputs off and no heating; the edge OFF to ON restarts the ESP32, so "only a reboot clears it" keeps its
     meaning.
 - **Pressure: the rate falls.** Today: 1000 readings per second, windows of 20 ms (one period of the mains, which cancels the ripple of the
@@ -525,7 +525,7 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
    what is written" below.
 2. The storage, with the curves away from the settings (`CURVES_IN_SETTINGS_BLOCK` is accepted on the R4 only). **Written 2026-12-28, tested on the PC
    only, never run on a board:** "Step 2, what is written" below.
-3. The ON/OFF contact (after OPEN 1 and 2).
+3. The ON/OFF contact (after OPEN 1 and 2). **Written 2026-12-28, tested on the PC only, never run on a board:** "Step 3, what is written" below.
 4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5).
    Then the profiles read from their JSON files, with the checks of the converter in the firmware, and the tab Profiles that writes them.
 5. The interface in its own task, last, once the transactions of the shared SPI bus are short: "The control and the display, two tasks" below.
@@ -542,7 +542,7 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
   those levels are dropped if it is not the one written; a button must then be seen open before a push counts.
 - *A crash does not release the pins* on this chip: the three SSRs are put off at the start of the panic, at a restart and before `setup()`.
 - *Traps of this board:* no `attachInterrupt()` (`GpioInterruptsXiao.h`), no `SPI.end()` nor `Wire`, no internal pull-up on the flow inputs.
-- *Not in step 1:* the storage (step 2, below). Nor the ON/OFF contact (read, not used).
+- *Not in step 1:* the storage and the use of the ON/OFF contact (steps 2 and 3, below).
 - **OPEN 8, decided by the owner 2026-12-28, coded:** the buttons are lost while the pump runs (`platformContactsLost()`, 500 ms without the expander):
   the pump stops (`checkContactsFault()`, reason `BUTTONS` in the journal), nothing that needs water starts, the screen says "No button". The
   heater is off too, whatever runs, until the buttons are back (`contactsHeaterOff()`, decided the same day). Never on the R4.
@@ -580,6 +580,23 @@ uses them are those of the R4.
 - *To measure on the board:* the longest write in NVS and in LittleFS (both cores stop), above all `saveSettingsNow()` and `flushCurve()` before the pump
   starts: 100 ms of stop read as a pressure fault, which ends "Clean" in error when it starts right after a change; that the pressure comes back
   after a write; the first start, which formats LittleFS with the screen still dark; 30 power cuts during writes.
+
+**Step 3, what is written** (2026-12-28, `control/MachineSwitch.h`, `MachineControl::checkMachineSwitch()`; `test/test_machine_switch.cpp`). Nothing of
+it has run on a board. The Nano R4, which its switch cuts, never sees a move.
+
+- *Off* (held `MACHINE_SWITCH_HOLD_MS`, 100 ms): what runs ends as if stopped by hand (reason `USER`), the valve closes, no heat, the steaming
+  mode is left without its cooldown, a value being set is validated (`UserInterface::followMachine()`), the screen goes dark, and neither a gesture nor the console starts anything. The loop goes on: the last drops
+  are counted, the journal and the settings are written, the console answers. With the switch open at the start, nothing is lit, not even the
+  welcome picture; an expander not read yet counts as on.
+- *On again:* once the last drops of a coffee cut just before are counted, what waits is written (settings, journal line and curve, learned values,
+  pressure of the OPV, cause of the start), then the board restarts (`platformRestart()`, cause "software"). `StorageScheduler::drain()` takes the
+  place of `run()`: same order, one block per pass, without the delays. A flash that refuses its writes does not keep the machine dark: the
+  restart comes `MACHINE_RESTART_WAIT_MS` (5 s) later at most, and what could not be written is lost. Off again meanwhile: no restart.
+- *The buttons lost are not an off:* the switch keeps its last good position (OPEN 8 has already stopped the pump and the heater).
+  So an expander that dies with the machine off keeps the screen dark until the board is unplugged; the console says "the buttons do not answer".
+- *TB5 unplugged or its wire cut reads as off:* dark screen, nothing works; the console says why.
+- *To measure on the board:* that no spike with the pump on holds 100 ms; that the outputs stay off through the restart; that the dimmer, which
+  stays powered, reads 0 Hz after the mains was cut and that the reset of its driver brings it back; the dark screen at a start with the switch open.
 
 **An alternative for the order: the machine alone first, the present bridge kept.** PROPOSED BY THE REVIEW of 2026-12-27, **not decided** (part of
 **OPEN 6**). The steps above are unchanged; it says when step 4 begins, and what is in service until then.

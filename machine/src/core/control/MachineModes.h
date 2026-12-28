@@ -6,7 +6,9 @@
     - the cooldown of the boiler that follows it (boiler/BoilerCooldown.h): water through the boiler until the probe is near the
       brewing setpoint, the heater off meanwhile;
     - the standby: the heater off after standbyMinutes without any action, the screen off screenOffMinutes later, until the next
-      action (wakeUp()).
+      action (wakeUp());
+    - the machine switched off by its ON/OFF switch (switchOff(), a board that stays powered): a standby with the screen off at once, that
+      nothing ends. The board restarts when the switch comes back (MachineControl::checkMachineSwitch()).
 
   It keeps the time of the last action (noteActivity()), which the standby, the timeout of the steaming mode and the one of the settings
   mode count from. It tells the boiler whether it may heat (heating()) and which flow of water goes through it (inflowMlPerSec()).
@@ -83,6 +85,10 @@ class MachineModes {
     bool standby() const { return standby_; }
     bool screenOff() const { return screenOff_; }
 
+    // The ON/OFF switch was opened: no steaming mode, no cooldown (it would run the pump), no heat, a dark screen, until the board restarts
+    void switchOff(uint32_t now);
+    bool switchedOff() const { return switchedOff_; }
+
     // What the boiler gets (HeaterController::update()): no heat in standby, when the boiler was switched off from the phone or the page,
     // and during the cooldown (it takes heat away: nothing must give some back, not even in its last step). The model of the boiler goes
     // on meanwhile: it is given the water of the cooldown.
@@ -102,6 +108,7 @@ class MachineModes {
     bool steaming_ = false;            // steaming mode (see enterSteaming)
     bool standby_ = false;             // the heater is off after standbyMinutes without activity
     bool screenOff_ = false;           // the standby has lasted screenOffMinutes: the screen is to be off
+    bool switchedOff_ = false;         // the machine is off: a standby that nothing ends
     uint32_t standbySince_ = 0;        // when it began: the screen goes off screenOffMinutes later
     uint32_t lastActivityAt_ = 0;
 };

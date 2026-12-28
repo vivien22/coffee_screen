@@ -1432,6 +1432,10 @@ entries: add the new one and mark the old one superseded.
   erases the whole partition `nvs` when it is full or of another version, and the Wi-Fi writes in it.
 - **2026-12-28, decided by the owner, for the ESP32.** The causes of the last starts survive a power cut (OPEN 7). The map of the settings is
   the one of the R4; the table of the zones is in one place (`storage/FlashZonesXiao.h`), so that it can change later.
+- **2026-12-28, decided by the owner, for the ESP32: the ON/OFF switch.** The ESP32 stays powered with the machine off. Off stops everything and
+  darkens the screen; on restarts the board, so that the switch clears the latched faults as on the R4. Buttons or expander lost are NOT an off:
+  the switch keeps its last good position, the pump and the heater being off already (`ARCHITECTURE.md`, section 7, step 3).
+  Before that restart everything that waits is written, one block per pass, for 5 s at most (`MACHINE_RESTART_WAIT_MS`, a first value).
 
 ## 14. Tried and dropped
 

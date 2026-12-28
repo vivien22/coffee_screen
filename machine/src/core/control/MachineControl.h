@@ -59,6 +59,7 @@
 #include "PastCoffees.h"
 #include "ShotLearning.h"
 #include "MachineModes.h"
+#include "MachineSwitch.h"
 
 class MachineControl : public MachineRequests, public ConsoleRequests, private MachineModesHost {
   public:
@@ -68,6 +69,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     // shows its welcome picture between the last two (the sensors start under it).
     void beginOutputs();   // the heater, the pump and the valve off, before anything else
     void loadSettings();   // the settings in force, from the data flash
+    bool beginSwitch();    // the ON/OFF switch as it is now. true: the machine is off, the screen is to stay dark
     void beginSensors();   // the probe, the flow sensors, the transducer; the setpoint, the loss, what was learned; the first snapshot
 
     // ----- What the machine is: read only -----
@@ -124,6 +126,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void updateDimmer(uint32_t now);     // the level of the extraction to the dimmer (drivers/PumpDimmer.h); at rest, the water of the tank
     void checkDimmerFault();             // the dimmer hung while the pump runs: everything stops
     void checkContactsFault();           // the buttons are not read any more while the pump runs: the same
+    void checkMachineSwitch(uint32_t now);   // the ON/OFF switch, on a board that stays powered: off = everything stops, back on = updateStorage() restarts the board
 
     void checkSteamTimeout(uint32_t now) { modes_.checkSteamTimeout(now); }   // the steaming mode forgotten: back to the brewing, through the cooldown
 
@@ -131,7 +134,9 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     // unless the application says the screen allows it (screenQuiet). snapshotStale(): the snapshot of the last pass no longer says
     // what the machine is, in a way the screen will draw in this very pass.
     bool snapshotStale() const;
-    void updateStorage(uint32_t now, bool screenQuiet) { storage_.run(now, flashQuiet() && screenQuiet); }
+    // The machine switched on again (checkMachineSwitch()): what waits is written without its delays, one block per pass too, then the board
+    // restarts here (it does not return), after MACHINE_RESTART_WAIT_MS at most.
+    void updateStorage(uint32_t now, bool screenQuiet);
 
     // The past coffees the user looks at, read from the data flash: ONE reading per pass at most, with the pump off, and drawn in a later
     // pass. true if this pass has read something.
@@ -170,7 +175,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void updateExtraction(uint32_t now, bool consoleFree);   // (in updateWater(), not in the steaming mode)
     void saveSettings();       // the settings in force are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
     bool tankEmpty();               // the sensor of the tank reads 0 %
-    bool waterRefused() override;   // (MachineModesHost) nothing that needs water starts: the tank is empty, or no button could stop the pump
+    bool waterRefused() override;   // (MachineModesHost) nothing that needs water starts: the tank is empty, no button could stop the pump, or the machine is off
     bool saveSettingsNow();    // the same, written at once (before an extraction starts)
     void applySetpoint() override;   // (MachineModesHost) the temperature setpoint of the mode to the heater
     void applyCupSettings();   // the loss and the two learning gains of the settings to the cup counter (begin, start, phone)
@@ -198,6 +203,9 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     Settings settings_ = {};   // the settings in force, from settingsValidated(): what everything but the interface reads (before storage_ and modes_)
     StorageScheduler storage_{store_, settings_, journal_, learning_, events_};   // the writes to the data flash that can wait, and their order
     MachineSnapshot snapshot_;        // taken by takeSnapshot() in every pass: the one instance
+    MachineSwitch switch_;            // the ON/OFF switch of the machine (always on where it cuts the board: the Nano R4)
+    bool restartWaits_ = false;       // it was switched on again: the board restarts once what waits is written (updateStorage())
+    uint32_t restartAskedAt_ = 0;     // since when
     PressureCalibration calibration_;   // the steps of the calibration of the pressure (console line c)
     bool calibrating_ = false;          // a step was running on the previous pass: its pump is stopped when it ends
     bool manualValve_ = false;          // the valve opened by hand (console line o)

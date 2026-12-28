@@ -19,7 +19,7 @@ void CoffeeMachine::begin() {
 
   control_.loadSettings();
 
-  ui_.begin(control_.settings());   // the welcome picture is shown from here, for WELCOME_MS
+  ui_.begin(control_.settings(), control_.beginSwitch());   // the welcome picture is shown from here, for WELCOME_MS (nothing with the machine off)
 
   // The sensors start while the picture is shown (the probe waits 100 ms): the screen stays dark for less time
   // afterwards. The encoder does not: a push during the picture must not start anything.
@@ -170,6 +170,7 @@ bool CoffeeMachine::updateDimmer(uint32_t now, PerfScope &pass) {
   }
   control_.checkDimmerFault();
   control_.checkContactsFault();
+  control_.checkMachineSwitch(now);
   return pumpPass;
 }
 
@@ -179,6 +180,7 @@ bool CoffeeMachine::updateDimmer(uint32_t now, PerfScope &pass) {
 //   - not while it animates;
 //   - not in the pass where the snapshot is about to change what it shows (the final volume after the stop, a change of mode: the
 //     fade is not in animating() yet). The next pass may write.
+// The board restarts from here once the machine is switched on again (MachineControl::updateStorage()).
 void CoffeeMachine::updateStorage(uint32_t now) {
   platformTrace(TRACE_FLASH);
   bool hasRead;

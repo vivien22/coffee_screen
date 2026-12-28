@@ -37,6 +37,11 @@ uint8_t platformResetCause() {
   return RESET_OTHER;
 }
 
+// Never asked on this board: the ON/OFF switch cuts it (platformMachineOff())
+void platformRestart() {
+  NVIC_SystemReset();
+}
+
 // ---------- Trace for a restart by the watchdog ----------
 // One byte of the backup registers (VBTBKR): kept through a reset while the board is powered. The first ones are used by the
 // bootloader (BOOT_DOUBLE_TAP_DATA), this one is far from them.
