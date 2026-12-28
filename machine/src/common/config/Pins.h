@@ -15,6 +15,7 @@
 #define PIN_TFT_DC        7
 #define PIN_TFT_RST       8
 #define PIN_TFT_BL        9     // backlight
+#define TFT_SPI_HZ        0     // the clock of the screen: 0 = the one the library takes by itself (24 MHz asked on this board)
 #define PIN_HEATER_RELAY  5
 #define PIN_PUMP_RELAY    4
 #define PIN_VALVE_RELAY   A3

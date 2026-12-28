@@ -1511,6 +1511,12 @@ entries: add the new one and mark the old one superseded.
   - A profile of the firmware that was removed or replaced comes back only by sending its JSON (`docs/profiles`).
   - With `"menu": true`, a phase "brew" is needed: the pre-infusion can be switched off. The converter of the R4 does not ask it.
   - The settings blanked just before a cut stay blank, even if the old profile is still there: a profile with its defaults rather than with the values of another.
+- **2026-12-29, decided by the owner, for the ESP32: the screen starts at 20 MHz** (`TFT_SPI_HZ` in `PinsXiao.h`), 40 MHz is tried once the image is clean. The ribbon is
+  20 cm long and the documents of the board advise 20 to 27 MHz to begin with. The Nano R4 keeps the clock of the library. No console line to change it: the
+  console does not reach the display (`check_layers.sh`), so it would cross four files; a build flag does the trial.
+- **2026-12-29, decided by the owner, for the ESP32: no backup before each update.** A normal update keeps the settings, the profiles and the journal by itself: they are in
+  partitions of their own. A backup now and then, and before an update that changes the layout of the data. It is for a dead board, a file
+  system that cannot be read any more and a change of layout.
 
 ## 14. Tried and dropped
 

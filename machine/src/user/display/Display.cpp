@@ -25,7 +25,7 @@ void beginDisplay() {
   pinMode(PIN_TFT_BL, OUTPUT);
   setBacklight(0);   // from now on the pin is only driven by analogWrite (never digitalWrite: they do not mix)
 
-  screen().begin();
+  screen().begin(TFT_SPI_HZ);
   screen().fillScreen(COLOR_BG);
   temperatureField.valid = volumeField.valid = durationField.valid = false;
   prepareArc();   // here, in the dark: not at the first progress arc
