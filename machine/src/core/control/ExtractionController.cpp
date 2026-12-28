@@ -152,6 +152,9 @@ float ExtractionController::timedProgress(uint32_t now) const {
   if (state_ != EXTRACTION_MANUAL || countedLimitMs() == 0) {
     return -1.0f;
   }
+  if (profile_.utility) {
+    return phaseLimitMs() == 0 ? -1.0f : timePartClosed(phaseMs(now), phaseLimitMs(), ARC_CLOSED_MS);
+  }
   return timePart(countedMs(now), countedLimitMs());
 }
 

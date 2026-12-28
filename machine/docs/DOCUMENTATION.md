@@ -214,11 +214,15 @@ clockwise. **One circle for the whole coffee**, with or without the scale, whate
   erased. By the time and not by the weight, which may end at 39.3 g for 40. Stopped otherwise (the button, a duration), it stays where it is and goes with the end
   of the curve. The cup taken off, a flush, the settings mode, a new coffee: it goes at once.
 
+**"Clean"** makes one circle per phase, pump or pause (asked by the user 2026-12-28): the time of the phase, closed `ARC_CLOSED_MS` = 0.3 s before its end so that the full circle is
+seen. At the next phase it unwinds from its tip back to 12 o'clock, 12 segments at a time, over the faint circle, which stays (`ProgressRing::showStep()`), while the tag fades.
+The time in digits stays the one of the whole program.
+
 The flush, the cup warming and "Time" use the same arc, over their time or their water; it is erased as soon as they end. There is none in "Manual"
 (no target), nor in the steaming mode or its cooldown.
 
 The arc is made of `ARC_SEGMENTS` = 240 steps of 1.5 degree (`ARC_OUTER_RADIUS` and `ARC_WIDTH` in `Layout.h`; `ScreenFeed` gives the water, the weight or the time of the end, `ProgressRing::fill()` places the arc). It is 8 px thick, in the color of the icons (`ARC_BRIGHTNESS_PERCENT` = 100 %), and the content of the screen stays 8 px from it, without exception (`CONTENT_RADIUS`, 104 px from the middle; all of it but the welcome picture was reduced to 88 % to leave it room). The pixels of the edge are
-blended with the background. It **never goes back**: the loss is an estimate that changes on the way (at 1 bar, at the first drop), so each new
+blended with the background. It **never goes back** in a coffee: the loss is an estimate that changes on the way (at 1 bar, at the first drop), so each new
 part of the water (then of the weight, then of the time) takes its share of what is left of the circle, and another estimate or another measure changes the speed of the arc, not its place. `update()` draws at most `ARC_SEGMENTS_PER_UPDATE` = 12 segments at a time, so a big jump never
 holds the main loop. The zones of the numbers are never erased over the ring (`eraseZone()` in `DisplayArc.cpp`). While the arc grows,
 the **whole circle is shown faint under it** (`ARC_TRACK_PERCENT` = 14 % of the color of the icons, `ARC_FAINT`), drawn with its
@@ -544,7 +548,7 @@ pump holds 9 bar against the blind basket for 10 s, then the valve lets that wat
 4. Push the start button **again**: the same program, with clear water. Clean is still chosen, there is nothing else to do.
 
 - **On the screen:** a layout of its own, **without the temperature** nor the dot of the heater, in two rows of large digits (decided by the user 2026-12-28): **the steps** beside
-  the drop, over **the time left** beside the clock; the arc over the whole program, the name Clean. "3/5" with the orange tag **PUMP** between the two rows while the pump
+  the drop, over **the time left** beside the clock; the arc makes a circle for each phase, the pauses too, the name Clean. "3/5" with the orange tag **PUMP** between the two rows while the pump
   pushes for the third time, then "3/5" with **WAIT** in the pause after it. Both numbers come from
   the phases of the profile: the steps are those with the pump on. At rest "0/5" without a tag. The row of the steps fades with its tag, as for the other tags. No graph, and
   nothing of it is kept at the end, reached or not: the screen goes back at once to "0/5" and 90 s, ready to start.
@@ -1797,7 +1801,7 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `SETTINGS_RING_GLIDE_MS` | 250 | The time the gauge of the settings mode takes to grow from 0 when an edit starts, and to reach each new value (ms) |
 | `SETTINGS_RING_FADE_MS` | 300 | The fade out of the part of the ring that is left in the navigation of the settings mode (ms) |
 | `ARC_FIRST_DROPS_TENTHS` | 7 | The weight in the cup from which the progress arc of a weighed extraction follows it, in place of the water (tenths of g) |
-| `ARC_CLOSED_MS` | 300 | How long the full circle stays, once the last drops are counted (ms) |
+| `ARC_CLOSED_MS` | 300 | How long the full circle stays, once the last drops are counted, or at the end of a phase of "Clean" (ms) |
 | `ARC_SEGMENTS` / `ARC_SEGMENTS_PER_UPDATE` | 240 / 12 | Steps of the progress arc, and how many are drawn by one `update()` (see [Icons and progress arc](#icons-and-progress-arc)) |
 | `ARC_DOT_SIZE` | 7 | Diameter of the dot at the tip of the progress arc and of the gauge of the settings mode, px (8 at most, the width of the ring; 0 = no dot) |
 | `GRAPH_DOT_SIZE` | 5 | Diameter of the dot at the tip of the graph of the pressure while it grows (in live, then the tail of the result), px (0 = no dot) |

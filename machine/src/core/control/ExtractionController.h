@@ -127,7 +127,8 @@ class ExtractionController {
     // A manual extraction from the start (the "Manual" and "Time" profiles, a utility): the phases follow one another on their duration, one
     // without a duration runs until a push. A utility ends before if its blind basket is not there (END_NO_BASKET).
     void startManual(uint32_t pressTime, const ShotProfile &profile);
-    // The part (0..1) of the duration of a manual extraction that has one, all its phases together; -1 otherwise (the arc around the screen)
+    // The part (0..1) of the duration of a manual extraction that has one, all its phases together; of a utility, of the phase in progress, 1 from
+    // ARC_CLOSED_MS before its end. -1 otherwise (the arc around the screen)
     float timedProgress(uint32_t now) const;
 
     // Normal end of the extraction, from PREINFUSION, PREINFUSION_WAIT or RUNNING: the pump is

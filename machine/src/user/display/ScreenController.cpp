@@ -346,6 +346,10 @@ void ScreenController::showArcProgress(float done) {
   ring_.showProgress(done);
 }
 
+void ScreenController::showStepProgress(float done) {
+  ring_.showStep(done);
+}
+
 void ScreenController::showVolumeInGrams(bool grams) {
   if (grams == volumeInGrams_) {
     return;

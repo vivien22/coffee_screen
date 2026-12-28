@@ -226,8 +226,10 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
     const bool shotPhase = state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT || state == EXTRACTION_RUNNING;
     if (shotPhase) {
       showShotArc(s);
+    } else if (s.phaseProgress >= 0.0f && s.stepCount > 0) {
+      screen_.showStepProgress(s.phaseProgress);   // the phase of a utility
     } else if (s.phaseProgress >= 0.0f) {
-      screen_.showArcProgress(s.phaseProgress);   // the time of the flush, the water of the warm up, the duration of "Time" and of a utility
+      screen_.showArcProgress(s.phaseProgress);   // the time of the flush, the water of the warm up, the duration of "Time"
     }
     switch (state) {
       case EXTRACTION_FLUSHING:

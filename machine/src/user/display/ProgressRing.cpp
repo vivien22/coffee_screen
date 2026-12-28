@@ -12,7 +12,7 @@ bool ProgressRing::changesAtOnce(bool settingsMode) const {
   switch (onScreen_) {
     case SETTINGS: return true;   // the mode is left: erased...
     case LEAVING:  return left_.level == 255 || arcTarget_ > 0;   // ...or the first step of its fade, where the faint circle goes
-    default:       return arcTarget_ < arcShown_;
+    default:       return arcTarget_ < arcShown_ && !circles_;
   }
 }
 
@@ -48,7 +48,10 @@ void ProgressRing::step(uint8_t most, bool settingsMode) {
     forget();
     return;   // (an arc that is wanted comes in the next pass)
   }
-  if (arcTarget_ > arcShown_) {   // the arc grows over the faint full circle, which comes with its first segments
+  if (arcTarget_ < arcShown_) {   // the circle before (showStep()): what is lit becomes faint again, from the tip back
+    arcShown_ = (arcShown_ - arcTarget_ > most) ? arcShown_ - most : arcTarget_;
+    drawChanges();
+  } else if (arcTarget_ > arcShown_) {   // the arc grows over the faint full circle, which comes with its first segments
     arcShown_ = (arcTarget_ - arcShown_ > most) ? arcShown_ + most : arcTarget_;
     drawChanges();
   }
@@ -222,6 +225,7 @@ void ProgressRing::fill(FilledBy by, float amount, float needed) {
 
 void ProgressRing::clear() {
   arcTarget_ = 0;
+  circles_ = false;
   if (onScreen_ == LEAVING) {
     onScreen_ = SETTINGS;   // no fade any more: erased by the next step()
   }
@@ -241,12 +245,21 @@ void ProgressRing::clearHold() {
   }
 }
 
-void ProgressRing::showProgress(float done) {
+static uint8_t segmentsOf(float done) {
   const float segments = done <= 0.0f ? 0.0f : done * ARC_SEGMENTS;
-  const uint8_t target = segments >= ARC_SEGMENTS ? ARC_SEGMENTS : (uint8_t)segments;
+  return segments >= ARC_SEGMENTS ? ARC_SEGMENTS : (uint8_t)segments;
+}
+
+void ProgressRing::showProgress(float done) {
+  const uint8_t target = segmentsOf(done);
   if (target > arcTarget_ || target + 3 < arcTarget_) {   // it only goes back for a real drop (a new extraction), not for the noise of the sensors
     arcTarget_ = target;
   }
+}
+
+void ProgressRing::showStep(float done) {
+  circles_ = true;
+  arcTarget_ = segmentsOf(done);   // (a time: no noise)
 }
 
 void ProgressRing::redrawn() {

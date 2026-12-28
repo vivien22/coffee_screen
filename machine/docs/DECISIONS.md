@@ -405,6 +405,9 @@ entries: add the new one and mark the old one superseded.
   are not at the same places, a fade row by row would have both layouts on the screen.
 - **2026-12-28, decided by the user: "Clean" says nothing of a probe fault.** Its screen has no temperature, so no "ERR", and nothing takes its place (refused: words in place of the
   name): cleaning needs no heat. The heater is off and the fault latched as ever; "ERR" is there as soon as something else is shown: a coffee profile, a past coffee, the steaming screen.
+- **2026-12-28, asked by the user: the arc of "Clean" makes a circle for each phase, PUMP and WAIT alike** (before: one for the 90 s). The time in digits stays the one of the whole
+  programme. Choices of the assistant: the circle is full 0.3 s before the end of its phase (`ARC_CLOSED_MS`, as after a coffee), so the change of the tag and the return to 0 are the same moment;
+  it goes back by unwinding, 12 segments a pass, not by the erasing of the ring, which takes two whole rings in a row with the pump on.
 
 - **2026-12-27, decided by the user: the profile "Const Flow" is removed, its pump mode is KEPT.** `"constant-flow"` (`PROFILE_PUMP_CONSTANT_FLOW`, its constants, the
   rules of the converter and of the editor, its tests) has no user in the menu, on purpose: it may serve a profile to come. Do not clean it up as dead code. Its tests run on

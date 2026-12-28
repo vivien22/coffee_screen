@@ -107,25 +107,22 @@ static void cycles() {
   CHECK(PUMPON && pins[PIN_VALVE_RELAY] == 1);   // in the pass of the push
   r.pass();
   const unsigned long start = t;
-  float highest = 0.0f, arc = -1.0f;
-  bool arcBack = false;
+  float highest = 0.0f;
   for (int step = 0; step < 2 * CYCLES - 1; step++) {
     while (t - start < step * 10000UL + 5000UL) {
       r.pass();
       highest = max(highest, r.m.snapshot().bar);
-      arcBack = arcBack || r.m.snapshot().phaseProgress < arc;
-      arc = r.m.snapshot().phaseProgress;
     }
     const bool pressurise = step % 2 == 0;
     CHECK(r.runs() && pins[PIN_VALVE_RELAY] == pressurise && (extractionOf(r.m).pumpLevel() > 0 || !PUMPON));
     if (!pressurise) CHECK(!PUMPON);
     CHECK(pumpRegulated(r.m) == pressurise && extractionOf(r.m).phaseIndex() == step);
-    // the time left and the arc are those of the whole programme
+    // the time left is the one of the whole programme, the arc the one of the phase
     CHECK(abs((int)r.m.snapshot().phaseSecondsLeft - (85 - 10 * step)) <= 1);
-    CHECK(fabsf(r.m.snapshot().phaseProgress - (step * 10 + 5) / 90.0f) < 0.01f);
+    CHECK(fabsf(r.m.snapshot().phaseProgress - 5000.0f / (10000 - ARC_CLOSED_MS)) < 0.01f);
   }
   r.toItsEnd();
-  CHECK(!arcBack && highest > UTILITY_PRESSURE_BAR && highest < 10.0f);
+  CHECK(highest > UTILITY_PRESSURE_BAR && highest < 10.0f);
   CHECK(labs((long)(t - start) - 90000L) < 100 && !PUMPON && pins[PIN_VALVE_RELAY] == 0);
   CHECK(extractionOf(r.m).endReason() == END_TIMER && !r.m.snapshot().noWaterError && !r.m.snapshot().basketMissing);
 
@@ -134,6 +131,59 @@ static void cycles() {
   CHECK(!resultShown(r.m) && has("time(90,0,0,0)"));
   for (const std::string &call : calls) CHECK(call.compare(0, 5, "graph") != 0 && call.compare(0, 4, "live") != 0);
   printf("cycles: ok\n");
+}
+
+// The arc: a circle for each phase, the pauses too (asked by the user 2026-12-28), from 0 to closed, seen so before it goes back to 0
+static void arcOfEachPhase() {
+  Machine r;
+  r.chooseClean();
+  r.push();
+  r.pass();
+  const ShotProfile &clean = profileAt(profileCount() - 1);
+  int circles = 0;
+  while (r.runs() && circles < 20) {
+    const uint8_t phase = extractionOf(r.m).phaseIndex();
+    const unsigned long from = t, lasts = clean.phases[phase].durationSeconds * 1000UL;
+    float progress = 0.0f;
+    int drawn = 0;
+    unsigned long closed = 0, emptyAt = 0;
+    CHECK(r.m.snapshot().phaseProgress < 0.01f);
+    while (r.runs() && extractionOf(r.m).phaseIndex() == phase) {
+      const int shown = arcDrawn(screenOf(r.m));
+      const bool back = t - from < 1000;   // (the circle before unwinds)
+      CHECK(r.m.snapshot().phaseProgress >= progress && (back || shown >= drawn));
+      if (emptyAt == 0 && shown <= 24) emptyAt = t;
+      CHECK(!arcOnScreen || shown > 0 || arcWanted(screenOf(r.m)) <= 24);
+      progress = r.m.snapshot().phaseProgress;
+      drawn = shown;
+      if (shown == ARC_SEGMENTS && !back) closed += 20;
+      r.pass();
+    }
+    CHECK(emptyAt - from <= 600 && progress == 1.0f && drawn == ARC_SEGMENTS);
+    CHECK(closed >= ARC_CLOSED_MS - 60 && closed <= ARC_CLOSED_MS + 60);
+    CHECK(labs((long)(t - from - lasts)) <= 40);
+    circles++;
+  }
+  CHECK(circles == clean.phaseCount && circles == 2 * CYCLES - 1);
+  r.wait(60);
+  CHECK(arcWanted(screenOf(r.m)) == 0 && arcDrawn(screenOf(r.m)) == 0 && !arcOnScreen);
+
+  // Cut in the middle of a phase, by the hand or without the basket; the next programme starts from an empty ring, a flush has its own circle
+  for (int how = 0; how < 3; how++) {
+    r.push();
+    r.wait(how == 1 ? 14000 : 4000);
+    CHECK(arcDrawn(screenOf(r.m)) > 60);
+    if (how == 2) { r.basket = FORGOTTEN; r.toItsEnd(); CHECK(r.m.snapshot().basketMissing); } else r.push();
+    r.wait(60);
+    CHECK(arcWanted(screenOf(r.m)) == 0 && arcDrawn(screenOf(r.m)) == 0 && !arcOnScreen);
+    r.wait(3000);
+  }
+  pushSelect(r.m, PUSH_SHORT);
+  int before = 0;
+  for (r.pass(); r.runs(); r.pass()) { const int shown = arcDrawn(screenOf(r.m)); CHECK(shown >= before || shown == 0); before = shown; }
+  r.wait(60);
+  CHECK(before > 200 && !arcOnScreen);
+  printf("arc of each phase: ok\n");
 }
 
 // Not a coffee: no line in the journal, no curve, no sample nor NEWSHOT for the bridge, no tare, no CAL, nothing learned, nothing written
@@ -542,6 +592,7 @@ static void stepsAfterAnEnd() {
 
 int main() {
   SPI.hook = answer;   // a probe that reads: no coffee starts without it
+  arcOfEachPhase();
   steps(false);
   steps(true);
   stepsAfterAnEnd();

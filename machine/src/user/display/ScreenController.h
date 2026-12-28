@@ -153,6 +153,7 @@ class ScreenController {
 
     // The arc of a flush or of a warm up: done goes from 0 to 1, call it on every pass.
     void showArcProgress(float done);
+    void showStepProgress(float done);   // of a utility: a circle for each phase (ProgressRing::showStep())
     void clearArc() { ring_.clear(); }   // the end of an extraction, a flush or a warm up
 
     // The graph of the pressure of the extraction that runs (see showPressure(), live) or that has just ended, in place of the temperature

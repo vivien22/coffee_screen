@@ -6,7 +6,7 @@
   reached lit, and in the edit a gauge of the value.
 
   It is made of ARC_SEGMENTS slices (see Config.h). The progress arc: arcTarget_ slices are wanted, arcShown_ are on the screen; a smaller
-  target (or the end) erases the ring first. The arc grows a few slices at a time (step()), so that the loop goes on between two calls.
+  target (or the end) erases the ring first, but for showStep(). The arc grows a few slices at a time (step()), so that the loop goes on between two calls.
   A dot sits at its tip (ARC_DOT_SIZE), and at the tip of the gauge of the settings mode: when it moves, the slices under its old and its
   new place are drawn again.
   The settings mode: every slice has the look it should have (settingsLook()), and those that have another one are drawn again. The
@@ -35,6 +35,9 @@ class ProgressRing {
     void fill(FilledBy by, float amount, float needed);
     // done goes from 0 to 1. The arc only goes back for a real drop (a new extraction), not for the noise of the sensors.
     void showProgress(float done);
+    // The same for circles that follow one another ("Clean", one per phase): it goes back to a smaller part by a few segments a pass, over the faint
+    // circle that stays, instead of the ring erased then drawn whole: two long passes, here with the pump on. Until clear().
+    void showStep(float done);
     // No arc wanted: the end of what ran, or the ring emptied for what starts. Erased by the next step(), the fade of leaveSettings() too.
     void clear();
 
@@ -106,6 +109,7 @@ class ProgressRing {
     float filled_ = 0.0f;       // the part of the circle that fill() has filled...
     float amountShown_ = 0.0f;  // ...up to this amount...
     FilledBy filledBy_ = BY_WATER;   // ...of this measure
+    bool circles_ = false;      // showStep(): a smaller target unwinds the arc, it does not erase the ring
     bool holdArc_ = false;      // the arc wanted is the hold of the encoder (see showHold()): a mark for clearHold(), nothing else looks at it
 
     // The settings mode (see showParts() and showGauge())
