@@ -325,6 +325,7 @@ read on the machine after it: `OK <what the machine does now>` or `ERR <why not>
 - `g stop`: `OK stopped: <...>`, or `OK nothing to stop: <...>`.
 - Refusals: `ERR busy: <what runs>`, `ERR last drops counted` (start and warm up), `ERR tank empty`, `ERR steaming`, `ERR settings mode` (warm up), `ERR no warm up with a cleaning program`,
   `ERR no pressure to trust for a cleaning program` (start), `ERR no water error: g start clears it`, `ERR no water error cleared, nothing started`, `ERR pressure lock: restart the machine`,
+  `ERR pressure lost: check the transducer` (start), `ERR probe fault: restart the machine` (start, but for a cleaning program),
   `ERR standby: woken, nothing else done`, `ERR nothing changed: <...>` (a turn at the limit of a value, a push with nothing to do),
   `ERR syntax: ...`, and `ERR not started` for anything else.
 - Machine switched off (ESP32 board only): every gesture answers `ERR the machine is switched off`, as do the lines `c <step>`; `g stop` answers
@@ -522,8 +523,8 @@ Neither is part of an extraction; both are asked with the select button when not
 after a no-water error), and a push of either button stops them.
 
 - **Flush** (push): pump on, valve open for the flush time; the duration field counts down with the tag FLUSH and the volume field shows
-  the water of the flush, from 0.0 ml, whatever the profile ("Manual", "Time" and "Clean" too). At its end the target comes back at once: that water counts for nothing. While weights arrive, the field
-  is the display of the scale as ever. Over the result of an extraction, its volume stays on the screen instead, and its duration comes back afterwards.
+  the water of the flush, from 0.0 ml, whatever the profile ("Manual" and "Time" too; ["Clean"](#the-cleaning-program) in whole ml, in its own layout). At its end the target comes back at once: that water counts for nothing. While weights arrive, the field
+  is the display of the scale as ever, but with "Clean". Over the result of an extraction, its volume stays on the screen instead, and its duration comes back afterwards.
 - **Warm** (long or double push; the pump of the flush started by the push keeps running, the water of that flush is part of the warm up volume:
   the number goes on without a jump, and so does the progress arc, from where it was; the duration also counts from the
   start of that flush;
@@ -542,13 +543,17 @@ pump holds 9 bar against the blind basket for 10 s, then the valve lets that wat
 3. Take the portafilter off, rinse the basket, lock it again without detergent.
 4. Push the start button **again**: the same program, with clear water. Clean is still chosen, there is nothing else to do.
 
-- **On the screen:** the time left in large digits, the arc over the whole program, the name Clean, and **the steps in place of the volume**, in small beside the drop (decided by the
-  user 2026-12-28): "3/5" with the orange tag **PUMP** while the pump pushes for the third time, then "3/5" with **WAIT** in the pause after it. Both numbers come from
-  the phases of the profile: the steps are those with the pump on. At rest "0/5" without a tag. The row fades when the tag changes, as for the other tags. No graph, and
+- **On the screen:** a layout of its own, **without the temperature** nor the dot of the heater, in two rows of large digits (decided by the user 2026-12-28): **the steps** beside
+  the drop, over **the time left** beside the clock; the arc over the whole program, the name Clean. "3/5" with the orange tag **PUMP** between the two rows while the pump
+  pushes for the third time, then "3/5" with **WAIT** in the pause after it. Both numbers come from
+  the phases of the profile: the steps are those with the pump on. At rest "0/5" without a tag. The row of the steps fades with its tag, as for the other tags. No graph, and
   nothing of it is kept at the end, reached or not: the screen goes back at once to "0/5" and 90 s, ready to start.
-- **With the scale** the steps keep that place, at rest too: neither its weight nor its battery is shown while Clean is chosen, but during a flush, which shows its water or the
-  weight as with any profile. A [past coffee](#the-past-coffees) recalled over Clean keeps the look of its own result.
+- **A flush** with Clean chosen has the same layout: its water in whole ml in place of the steps, the seconds left under it, the tag FLUSH blinking between the two.
+- **With the scale** nothing changes: neither its weight nor its battery is shown while Clean is chosen, not even during a flush.
+- **The temperature is on the steaming screen** and during its cooldown, the same as with any profile. A [past coffee](#the-past-coffees) recalled over Clean has the layout of its own
+  result: the backlight goes dark between the two layouts, as for the screen of the profiles (`PROFILE_FADE_OUT_MS`, `PROFILE_FADE_IN_MS`).
 - **To stop it:** the start button (or `g stop`), as for everything else: pump off at once, then the valve, which releases the pressure.
+- **A fault of the temperature probe** is not said on this screen, cleaning needs no heat. "ERR" is there as soon as a coffee profile, a past coffee or the steaming screen is shown.
 - **"No basket"**, in orange in place of the name: the pressure was under 5 bar (`UTILITY_PRESSURE_BAR`) at the end of the 10 s of a pressurise phase. The blind basket was
   forgotten, or it leaks: the program ends there. The words go at the next start, or when another profile is chosen.
 - **"No sensor"**, at the same place: the pressure cannot be trusted (transducer unplugged or faulty). The program does not start, and stops at once if it runs.
@@ -1341,6 +1346,7 @@ Where each one is in the code: the header of `src/core/control/SafetyRules.h`.
 | **Overpressure** (with `PRESSURE_SENSOR`) | 5 windows of 20 ms in a row (100 ms; 3 until 2026-12-23) at **12 bar** or more (`PRESSURE_MAX_BAR`, the top of the range of the transducer; 11 bar until 2026-12-11), or over the range (over 4.8 V, about 12.9 bar) **while the pump runs** (a pressure the transducer cannot read; pump off it is only a fault: a short to the 5 V), stop the pump **whatever runs**: extraction, MANUAL, flush, warm up, cooldown, or even nothing (the boiler under pressure). The drop blinks as for the no-flow error, but the start button does NOT clear it: **only a reboot** does. Written in the journal with the reason `OVERPRESSURE` and the phase it stopped (`RUN`, `FLUSH`, `WARM`, `MANUAL`, `IDLE` = nothing ran, or only the drops after a stop were counted: that extraction keeps its own line) |
 | **[Cleaning program](#the-cleaning-program)** | Without a pressure to trust it does not start, and stops if it runs ("No sensor"). While "Clean" is chosen, a flush stops when the pressure climbs over 5 bar: the blind basket is still in place. With another profile nothing but the overpressure safety stops that flush: take the blind basket out first |
 | **Pressure lost** (with `PRESSURE_SENSOR`) | The transducer worked since the start and is now out of range (5 windows, 100 ms: unplugged, cut wire). The extraction that runs goes on to its end; no other starts, and "No sensor" is in place of the name, until the pressure is back or the board restarts (the machine switched off and on). A flush and a warm up still start. A transducer that never answered since the start blocks nothing |
+| **Probe fault** | One faulty reading of the temperature probe: the heater is off and "ERR" is in place of the temperature (not with ["Clean"](#the-cleaning-program) chosen). The coffee in progress goes to its end, also after a pause for lack of water; no other starts, "Manual" and "Time" included, until the board restarts (the machine switched off and on). "Clean", a flush and a warm up still start: they need no heat |
 | **Buttons lost** (ESP32 board only) | The chip that reads the buttons has not answered for 0.5 s: the pump stops, the boiler does not heat, nothing that needs water starts, and "No button" is in place of the name, until it answers |
 | **Machine switched off** (ESP32 board only) | The ON/OFF switch open for 100 ms: what runs ends as if stopped by hand, the valve closes, no heat, no cooldown, the screen is dark, nothing starts; a value being set is kept. Switched on again, the board writes what waits (settings, journal, learned values, OPV; 5 s at most, `MACHINE_RESTART_WAIT_MS`), then restarts, which clears what lasts until a reboot (probe, overpressure, pressure lost). An unplugged or cut switch wire (TB5) reads the same. Buttons that do not answer are not an OFF |
 | **Maximum duration** | An extraction stops with an error after `DURATION_MAX` seconds (120 by default) |
@@ -1866,7 +1872,8 @@ The progress arc has `test_arc` (the ring between its two radii, each segment at
 and its dot `test_arc_progress` (at the tip at every step, the ring drawn step by step equal to a fresh one, also on the hold and on the gauge of the settings mode in both ways, none on the parts, its cost; the water, the weight and the time that fill one circle without a jump).
 `test_machine_arc` follows it over whole coffees of the machine (the first drops, the wait, each way to end, the scale lost and back, the probe fault, the
 overpressure) and `test_machine_arc_bare` is the same without the pressure transducer;
-`test_machine_clean` runs the cleaning program on the whole machine (its five cycles, its steps on the screen with and without the scale, what it must not keep, the basket forgotten, the tank empty, the transducer lost, a flush with the basket still in place, the choice that goes);
+`test_machine_clean` runs the cleaning program on the whole machine (its five cycles, its steps and the water of its flush on the screen with and without the scale, what it must not keep, the basket forgotten, the tank empty, the transducer lost, a flush with the basket still in place, the choice that goes);
+`test_machine_probe` makes the probe fail in every phase of every coffee (it ends as without the fault, the next one is refused, the cleaning and the water are not);
 `test_machine_flush` follows the water of a flush on the screen (from rest, over a result, into a warm up, with the scale);
 `test_machine_reset` holds the select button in the settings mode (given up, to its end, cut by a start or by the steam; what goes back to the defaults and what stays);
 `test_machine_gestures` makes the gestures of the console line `g` in every state of the machine, and sends it noise;

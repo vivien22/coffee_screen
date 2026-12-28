@@ -476,6 +476,9 @@ const char *ConsoleCommands::refusal(RemoteGesture gesture, Doing now) const {
   if (gesture == REMOTE_START && m_.snapshot.pressureLost) {
     return "pressure lost: check the transducer";
   }
+  if (gesture == REMOTE_START && !m_.snapshot.temperatureValid && !m_.host.interfaceState().draft.utility) {
+    return "probe fault: restart the machine";
+  }
   return "not started";
 }
 

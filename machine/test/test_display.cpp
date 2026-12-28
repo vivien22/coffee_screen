@@ -120,7 +120,7 @@ int main() {
   }
 
   printf("%d sequences: %s\n", sequences, fails ? "FAILED" : "ok");
-  // The steps of a utility, "3/5": the same property, among themselves and with every other look of the field
+  // The layout of a utility: the same property among its steps, "3/5", the water of its flush and its time
   for (int n = 0; n < 400; n++, sequences++) {
     const auto drawRandomSteps = [](int &tag, int &count, bool whole) {
       const int newTag = PHASE_TAG_STEPS + rand() % 3, newCount = rand() % 4 ? count : 1 + rand() % 9;
@@ -131,27 +131,32 @@ int main() {
       return step;
     };
     beginDisplay();
-    int tag = 0, count = 5, step = 0;
+    int tag = 0, count = 5, step = 0, seconds = 0;
     for (int i = 1 + rand() % 12; i > 0; i--) {
       if (rand() % 3 == 0) {
-        Call other = randomCall(1, tag);
-        other.redraw = true;
-        apply(other);
+        drawUtilityWater(rand() % 130, PHASE_TAG_FLUSH, true);
+        drawUtilityWater(rand() % 130, PHASE_TAG_FLUSH, false);
+        drawUtilityTag(PHASE_TAG_FLUSH, rand() % 2);
         tag = 0;
       }
+      seconds = rand() % 130;
+      drawUtilityTime((uint16_t)seconds);
       step = drawRandomSteps(tag, count, tag == 0);
     }
     const Picture incremental = snapshot();
     beginDisplay();
+    drawUtilityTime((uint16_t)seconds);
     drawSteps((uint8_t)step, (uint8_t)count, (PhaseTag)tag, true);
     CHECK(incremental == snapshot());
-    // and what comes after them leaves nothing of them
-    Call other = randomCall(1, tag);
-    other.redraw = true;
-    apply(other);
+
+    // and the water that comes after them leaves nothing of them, nor its own longer number
+    const int water = rand() % 130;
+    drawUtilityWater(rand() % 130, PHASE_TAG_FLUSH, true);
+    drawUtilityWater((uint16_t)water, PHASE_TAG_FLUSH, false);
     const Picture after = snapshot();
     beginDisplay();
-    apply(other);
+    drawUtilityTime((uint16_t)seconds);
+    drawUtilityWater((uint16_t)water, PHASE_TAG_FLUSH, true);
     CHECK(after == snapshot());
   }
 

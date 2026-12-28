@@ -150,25 +150,22 @@ static int16_t widthOf(const GFXfont *font, const char *codes) {
   return width;
 }
 
-// Phase tag at a given position. FontTag only holds the letters P R E W A I T F L U S H, under the
-// codes '0'..';' (see Fonts.h): "012" is PRE, "3456" is WAIT and "789:;" is FLUSH.
+// The letters of a phase tag. FontTag only holds those of its words, under codes of its own (see Fonts.h).
+static const char *tagCodes(PhaseTag tag) {
+  switch (tag) {
+    case PHASE_TAG_LIMIT:              return "85<56";
+    case PHASE_TAG_WARM:               return "341<";
+    case PHASE_TAG_STEPS_PUMP:         return "09<0";
+    case PHASE_TAG_PREINFUSION:
+    case PHASE_TAG_PREINFUSION_TENTHS: return "012";     // PRE
+    case PHASE_TAG_CALIBRATION:        return "=48";     // CAL
+    case PHASE_TAG_FLUSH:              return "789:;";
+    default:                           return "3456";    // WAIT
+  }
+}
+
 static void drawTag(PhaseTag tag, int16_t x, int16_t baseline) {
-  if (tag == PHASE_TAG_LIMIT) {
-    putText(FONT_TAG, x, baseline, COLOR_TAG, F("85<56"));   // FontTag codes: L I M I T
-    return;
-  }
-  if (tag == PHASE_TAG_WARM) {
-    putText(FONT_TAG, x, baseline, COLOR_TAG, F("341<"));   // FontTag codes: W A R M
-    return;
-  }
-  if (tag == PHASE_TAG_STEPS_PUMP) {
-    putText(FONT_TAG, x, baseline, COLOR_TAG, F("09<0"));   // FontTag codes: P U M P
-    return;
-  }
-  // FontTag codes: P R E = "012", C A L = "=48", F L U S H = "789:;", W A I T = "3456"
-  putText(FONT_TAG, x, baseline, COLOR_TAG,
-          tag == PHASE_TAG_PREINFUSION || tag == PHASE_TAG_PREINFUSION_TENTHS ? F("012") :
-          (tag == PHASE_TAG_CALIBRATION ? F("=48") : (tag == PHASE_TAG_FLUSH ? F("789:;") : F("3456"))));
+  putText(FONT_TAG, x, baseline, COLOR_TAG, reinterpret_cast<Text>(tagCodes(tag)));
 }
 
 // Volume in ml, with its tag (PRE, CAL...) when there is one. The tag is redrawn only if redrawTag, or if it follows a unit that moves. PHASE_TAG_GRAMS: no tag, the unit
@@ -254,26 +251,69 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
   }
 }
 
+// ----- The layout of a utility -----
+
+void drawUtilityTag(PhaseTag tag, bool visible) {
+  if (visible) {
+    const int16_t width = widthOf(FONT_TAG, tagCodes(tag));
+    drawTag(tag, (UTILITY_NUMBER_X + UTILITY_COUNTER_END - width + 1) / 2, UTILITY_TAG_BASELINE);
+  } else {
+    eraseZone(UTILITY_ZONE_X, UTILITY_TAG_ZONE_Y, UTILITY_ZONE_WIDTH, UTILITY_TAG_ZONE_HEIGHT);
+  }
+}
+
+// The number of the first row, then its tag when the row is drawn whole. Rows of their own: the number never touches the tag. Returns where
+// what follows the number goes.
+static int16_t drawCounter(const char *number, PhaseTag tag, bool redrawTag, uint8_t progress, bool &moved) {
+  const bool repaint = volumeField.repaint;   // (a frame of a fade over the last one: nothing is erased)
+  const int16_t xEnd = drawNumber(volumeField, number, TEXT_SIZE_LARGE, tag, redrawTag,
+                                  UTILITY_ZONE_X, UTILITY_COUNTER_ZONE_Y, UTILITY_ZONE_WIDTH, UTILITY_ZONE_HEIGHT,
+                                  UTILITY_NUMBER_X, UTILITY_COUNTER_BASELINE, moved, false, progress);
+  if (redrawTag && !repaint) {
+    drawUtilityTag(tag, false);
+  }
+  if (redrawTag && tag != PHASE_TAG_STEPS && tag != PHASE_TAG_NONE) {
+    drawUtilityTag(tag, true);
+  }
+  return xEnd;
+}
+
 // Only the first digit changes from one step to the next: the slash and the count are drawn with the whole field.
 void drawSteps(uint8_t step, uint8_t count, PhaseTag tag, bool redrawTag) {
-  const bool hasTag = tag != PHASE_TAG_STEPS;
   const char number[2] = {(char)('0' + step % 10), 0};
   const char total[2] = {(char)('0' + count % 10), 0};
-
-  // (the tag on the screen is kept: the zone of the number stops where it starts, everything else is left of it)
-  const int16_t zoneWidth = hasTag && !redrawTag ? VOLUME_TAG_X - VOLUME_ZONE_X : VOLUME_ZONE_WIDTH;
   bool moved;
-  int16_t x = drawNumber(volumeField, number, TEXT_SIZE_SMALL, tag, redrawTag, VOLUME_ZONE_X, VOLUME_ZONE_Y, zoneWidth, VOLUME_ZONE_HEIGHT,
-                         VOLUME_X, STEPS_BASELINE, moved);
+  int16_t x = drawCounter(number, tag, redrawTag, DISPLAY_ROLL_DONE, moved);
   if (moved) {
-    x += STEPS_SLASH_DX;
-    putText(FONT_UNIT, x, STEPS_SLASH_BASELINE, COLOR_TEXT, F("6"));   // FontUnit code: the slash
-    x += widthOf(FONT_UNIT, "6") + STEPS_SLASH_DX;
+    x += UTILITY_SLASH_DX;
+    putText(FONT_LARGE, x, UTILITY_SLASH_BASELINE, COLOR_TEXT, F("<"));   // FontLarge code: the slash
+    x += widthOf(FONT_LARGE, "<") + UTILITY_SLASH_DX;
     // In the middle of its cell, as the digits of drawNumber()
-    putText(FONT_SMALL, x + (DIGIT_CELL_SMALL - widthOf(FONT_SMALL, total)) / 2, STEPS_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(total));
+    putText(FONT_LARGE, x + (DIGIT_CELL_LARGE - widthOf(FONT_LARGE, total)) / 2, UTILITY_COUNTER_BASELINE, COLOR_TEXT,
+            reinterpret_cast<Text>(total));
   }
-  if (hasTag && redrawTag) {
-    drawTag(tag, VOLUME_TAG_X, VOLUME_TAG_BASELINE);
+}
+
+// Whole ml: with a decimal, large digits and their unit would not fit in the round screen
+void drawUtilityWater(uint16_t ml, PhaseTag tag, bool redrawTag, uint8_t progress) {
+  char number[6];
+  itoa(ml, number, 10);
+  bool moved;
+  const int16_t xEnd = drawCounter(number, tag, redrawTag, progress, moved);
+  if (moved) {
+    putText(FONT_UNIT, xEnd + VOLUME_UNIT_DX, UTILITY_ML_BASELINE, COLOR_TEXT, F("21"));
+  }
+}
+
+void drawUtilityTime(uint16_t seconds, uint8_t progress) {
+  char number[6];
+  itoa(seconds, number, 10);
+  bool moved;
+  const int16_t xEnd = drawNumber(durationField, number, TEXT_SIZE_LARGE, PHASE_TAG_NONE, false,
+                                  UTILITY_ZONE_X, UTILITY_TIME_ZONE_Y, UTILITY_ZONE_WIDTH, UTILITY_ZONE_HEIGHT,
+                                  UTILITY_NUMBER_X, UTILITY_TIME_BASELINE, moved, false, progress);
+  if (moved) {
+    putText(FONT_UNIT, xEnd + DURATION_UNIT_DX, UTILITY_TIME_BASELINE, COLOR_TEXT, F("3"));
   }
 }
 
@@ -329,15 +369,15 @@ int16_t profileNameWidth(const char *name) {
   return widthOf(FONT_NAME, codes);
 }
 
-void drawDropNumber(uint8_t percent) {
+void drawDropNumber(uint8_t percent, int16_t dx, int16_t dy) {
   char codes[4];
   if (percent >= 100) {
     strcpy(codes, ":;;");   // FontDrop codes: the smaller 1, 0, 0
   } else {
     itoa(percent, codes, 10);
   }
-  putText(FONT_DROP, DROP_NUMBER_X - widthOf(FONT_DROP, codes) / 2, percent >= 100 ? DROP_100_BASELINE : DROP_NUMBER_BASELINE, COLOR_ICON,
-          reinterpret_cast<Text>(codes));
+  putText(FONT_DROP, DROP_NUMBER_X + dx - widthOf(FONT_DROP, codes) / 2, (percent >= 100 ? DROP_100_BASELINE : DROP_NUMBER_BASELINE) + dy,
+          COLOR_ICON, reinterpret_cast<Text>(codes));
 }
 
 // "PROFILE" in the letters of the tags (FontTag codes: P R O F I L E), centred by its advances

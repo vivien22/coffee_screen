@@ -53,6 +53,7 @@ struct ScreenControllerTestAccess {
   static bool settingsMode(const ScreenController &screen) { return screen.settingsMode_; }
   static bool screenOff(const ScreenController &screen) { return screen.screenOff_; }       // the backlight is held off (long standby)
   static bool tagBlinking(const ScreenController &screen) { return screen.tagBlink_.blinking(); }     // FLUSH / WARM
+  static bool tagVisible(const ScreenController &screen) { return screen.tagBlink_.visible(); }
   static bool dropBlinking(const ScreenController &screen) { return screen.dropBlink_.blinking(); }   // no water
 };
 
@@ -81,4 +82,5 @@ static inline bool volumeInGrams(const ScreenController &screen) { return Screen
 static inline bool settingsModeOn(const ScreenController &screen) { return ScreenControllerTestAccess::settingsMode(screen); }
 static inline bool backlightHeldOff(const ScreenController &screen) { return ScreenControllerTestAccess::screenOff(screen); }
 static inline bool tagBlinking(const ScreenController &screen) { return ScreenControllerTestAccess::tagBlinking(screen); }
+static inline bool tagVisible(const ScreenController &screen) { return ScreenControllerTestAccess::tagVisible(screen); }
 static inline bool dropBlinking(const ScreenController &screen) { return ScreenControllerTestAccess::dropBlinking(screen); }

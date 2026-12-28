@@ -55,8 +55,8 @@ bool textBox(const GFXfont *font, int16_t x, int16_t baseline, Text text, int16_
 // 'travel'): a frame of the horizontal roll of the number of a profile
 void drawRolledDigits(int16_t left, int16_t top, uint8_t width, uint8_t height, int16_t baseline, uint8_t first, int16_t firstOffset,
                       uint8_t second, int16_t secondOffset, uint8_t travel, uint16_t color);
-// The level of the tank inside the drop, %, centred. In Display.cpp.
-void drawDropNumber(uint8_t percent);
+// The level of the tank inside the drop, %, centred; dx, dy: how far that drop is from the place of ICON_DROP. In Display.cpp.
+void drawDropNumber(uint8_t percent, int16_t dx, int16_t dy);
 void putText(const GFXfont *font, int16_t x, int16_t baseline, uint16_t color, Text text);
 
 // A number in a field (see DisplayText.cpp): returns the x position after it, where the unit goes; moved: the unit must be drawn again

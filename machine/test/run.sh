@@ -83,7 +83,8 @@ for t in test/test_*.cpp; do
   case "$n" in test_sim_*) d=real;; *) d=mock;; esac
   # no fade of the backlight at a big change of the screen (steaming, standby): the new screen is drawn at once; test_backlight has its own
   EXTRA="-DBACKLIGHT_FADE_OUT_MS=0UL -DBACKLIGHT_FADE_IN_MS=0UL"
-  case "$n" in test_backlight) EXTRA="-DROLL_VOLUME_MS=0UL -DROLL_DURATION_MS=0UL -DFADE_OUT_MS=0UL -DFADE_IN_MS=0UL";; esac
+  # (and so has test_fade_feed: with "Clean" chosen, a past coffee comes and goes through the dark)
+  case "$n" in test_fade_feed) EXTRA="";; test_backlight) EXTRA="-DROLL_VOLUME_MS=0UL -DROLL_DURATION_MS=0UL -DFADE_OUT_MS=0UL -DFADE_IN_MS=0UL";; esac
   # the pressure transducer is fitted in the tests (its windows come from the stub queue of ArduinoStubs.cpp)
   EXTRA="$EXTRA -DPRESSURE_SENSOR"
   # the menu of a machine without the transducer, and the arc of its coffees

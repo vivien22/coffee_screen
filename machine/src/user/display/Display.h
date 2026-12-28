@@ -59,7 +59,7 @@ enum PhaseTag : uint8_t {
   , PHASE_TAG_ERROR              // never given: what the temperature field remembers while it holds "ERR" (drawTemperatureError())
   , PHASE_TAG_PREINFUSION_TENTHS // "PRE" while the water runs: the value is in TENTHS of ml, drawn as PHASE_TAG_TENTHS ("7.3 ml"). The setting is
                                  // a whole number (PHASE_TAG_PREINFUSION)
-  , PHASE_TAG_STEPS              // no tag, the field holds the steps of a utility, "0/5" (drawSteps()). The next two: the same...
+  , PHASE_TAG_STEPS              // no tag, the counter of a utility holds its steps, "0/5" (drawSteps()). The next two: the same...
   , PHASE_TAG_STEPS_PUMP         // ...with "PUMP": the pump pushes
   , PHASE_TAG_STEPS_WAIT         // ...with "WAIT": the pause after a step
 };
@@ -86,14 +86,16 @@ void endWelcome();
 // caller switches it off before and on after). The caller then draws the real screen again in full (clearScreen() first).
 void showStandbyPicture();
 
-// Draw the fixed icons, thermometer and clock (the drop: drawDrop())
-void drawIcons();
+// Draw the fixed icons, thermometer and clock (the drop: drawDrop()). utility: those of the layout of a utility, which has no temperature
+// (UTILITY_* in Layout.h)
+void drawIcons(bool utility = false);
 void drawThermometer();   // the first one alone
 
 // Show or hide the drop icon alone: at start-up, when the screen is drawn again and for the blinking after a no-flow error.
 // inside: nothing (value not used), the level of the tank as a number (value: %), or as water (value: rows, dropWaterRows()).
 enum DropInside : uint8_t { DROP_EMPTY, DROP_NUMBER, DROP_WATER };
-void drawDrop(bool visible, DropInside inside, uint8_t value);
+// utility: its place in the layout of a utility
+void drawDrop(bool visible, DropInside inside, uint8_t value, bool utility = false);
 // The rows of water of a level (%): the drop is worth drawing again only when they change
 uint8_t dropWaterRows(uint8_t percent);
 
@@ -142,9 +144,13 @@ void drawPressureLimit(uint16_t bar, bool redrawTag);   // the pressure a profil
 // progress: DISPLAY_ROLL_DONE, or a frame of the roll from the number drawn last (the digits that change leave upward, the new ones come
 // from below); only when the field shows the same look (size, tag) as before.
 void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uint8_t progress = DISPLAY_ROLL_DONE);
-// The steps of a utility in the volume field, small: "3/5" (a digit each), tag: one of the three PHASE_TAG_STEPS. redrawTag as drawVolume();
-// another count needs it too.
+// The layout of a utility (UTILITY_* in Layout.h), all in large digits, over a screen cleared of the other one. Its first row is the volume
+// field: the steps, "3/5" (a digit each), tag: one of the three PHASE_TAG_STEPS, or the water of a flush in whole ml. Its tag, between the two
+// rows, belongs to the first one. redrawTag as drawVolume(); another count needs it too. The second row, the duration field, has no tag.
 void drawSteps(uint8_t step, uint8_t count, PhaseTag tag, bool redrawTag);
+void drawUtilityWater(uint16_t ml, PhaseTag tag, bool redrawTag, uint8_t progress = DISPLAY_ROLL_DONE);
+void drawUtilityTime(uint16_t seconds, uint8_t progress = DISPLAY_ROLL_DONE);
+void drawUtilityTag(PhaseTag tag, bool visible);   // the tag alone, as drawPhaseTag()
 // The setting of the pre-infusion in the volume field, with the tag PRE: "Off" (0), "Auto" (PREINFUSION_AUTO), else the volume in
 // large digits as drawVolume(). redrawTag as drawVolume().
 void drawPreinfusionSetting(uint16_t value, bool redrawTag);

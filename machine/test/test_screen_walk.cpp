@@ -1,7 +1,8 @@
 // Random walks through the whole interface: the ring, the graph, the settings mode, what runs, the past coffees, the steaming mode and the
 // standby, mixed in any order and at any moment of a fade (the other random tests have one or two of them each). The gestures are levels on the
 // pins; the real UserInterface, ScreenFeed, ScreenController and display draw into the frame buffer of the GFX stub. The control is
-// ModelControl, a small one made here: it goes through the same states as the machine, faster, with numbers drawn at random.
+// ModelControl, a small one made here: it goes through the same states as the machine, faster, with numbers drawn at random. One walk in four
+// starts with "Clean" chosen, whose layout has other places.
 //
 // Checked on every pass:
 //   - nothing but the ring is drawn beyond CONTENT_RADIUS;
@@ -85,6 +86,8 @@ struct ModelControl : MachineRequests {
 
   MachineSnapshot s;
   bool scale = false, transducer = true;
+  const ParameterEditor *editor = nullptr;   // where the profile chosen is
+  bool cleaning() const { return editor && editor->utility(); }
   bool frozen = false;   // the end of a walk: the numbers stop where they are
 
   void begin() {
@@ -110,7 +113,8 @@ struct ModelControl : MachineRequests {
 
   void stop(bool onTarget = false) {
     const bool shot = s.state <= EXTRACTION_RUNNING;
-    s.active = s.noWaterError = false;
+    s.active = s.noWaterError = s.stepPumps = false;
+    s.step = s.stepCount = 0;
     s.phaseProgress = -1;
     s.state = EXTRACTION_FINISHED;
     if (!shot) {
@@ -147,7 +151,12 @@ struct ModelControl : MachineRequests {
       s.noWaterError = false;
     } else if (s.active) {
       stop();
+    } else if (cleaning()) {
+      endDrops();
+      s.utility = true;
+      startPhase(EXTRACTION_MANUAL);
     } else if (!s.settlePending) {
+      s.utility = false;
       startShot();
     }
   }
@@ -160,6 +169,7 @@ struct ModelControl : MachineRequests {
   }
 
   void selectPushed(bool warm) override {
+    warm = warm && !cleaning();   // (every push is a flush then)
     if (s.steaming || s.cooldown || s.noWaterError) {
       return;
     }
@@ -296,6 +306,13 @@ struct ModelControl : MachineRequests {
           s.volumeTenths = 30 * seconds;
           s.weighed = s.weighed && scale;   // (a scale that is lost: the flow sensors go on)
           break;
+        case EXTRACTION_MANUAL:   // the programme of "Clean": a second and a half of pump, as much of pause
+          s.stepCount = 5;
+          s.step = min(1 + (int)(seconds / 3), 5);
+          s.stepPumps = seconds - 3 * (s.step - 1) < 1.5f;
+          s.phaseSecondsLeft = max(90 - (int)(6 * seconds), 0);
+          s.phaseProgress = min(seconds / 15, 1.0f);
+          break;
         default:   // a flush or a warm up
           s.phaseSecondsLeft = max(FLUSH_SECONDS - (int)seconds, 0);
           s.phaseProgress = min(seconds / FLUSH_SECONDS, 1.0f);
@@ -309,7 +326,7 @@ struct ModelControl : MachineRequests {
       if (s.state <= EXTRACTION_RUNNING) {
         s.durationSeconds = t / 1000 % 60;
       }
-      if (seconds > (s.state <= EXTRACTION_RUNNING ? SHOT_SECONDS : FLUSH_SECONDS)) {
+      if (seconds > (s.state <= EXTRACTION_RUNNING ? SHOT_SECONDS : s.state == EXTRACTION_MANUAL ? 15 : FLUSH_SECONDS)) {
         stop(true);
       }
     }
@@ -453,7 +470,10 @@ struct Walk {
     control.scale = below(2);
     control.transducer = below(5) > 0;
     control.begin();
-    ui.begin(settings());
+    Settings chosen = settings();
+    if (number % 4 == 3) chosen.utility = profileCount() - 1;
+    ui.begin(chosen);
+    control.editor = &UserInterfaceTestAccess::editor(ui);
     ui.showFirstScreen();
   }
 
@@ -596,7 +616,7 @@ struct Walk {
   const char *ending() const {
     const MachineSnapshot &s = control.s;
     return s.standby ? "standby" : screen.steaming() || screen.coolingDown() ? "steaming"
-         : s.active ? "running" : settingsModeOn(screen) ? "settings" : s.pastCoffee.ready ? "past coffee" : "rest or result";
+         : s.active ? "running" : control.cleaning() && !s.pastCoffee.ready ? "rest of Clean" : settingsModeOn(screen) ? "settings" : s.pastCoffee.ready ? "past coffee" : "rest or result";
   }
 
   private:
@@ -632,7 +652,7 @@ int main(int argc, char **argv) {
   pixelSent() = nullptr;
 
   CHECK(unfinishedWindows() == 0);
-  CHECK(walks < WALKS || endings.size() == 6);   // (no kind of screen was missed)
+  CHECK(walks < WALKS || endings.size() == 7);   // (no kind of screen was missed)
   for (const auto &ending : endings) printf("%d %s, ", ending.second, ending.first.c_str());
   printf("\n");
   if (fails == 0) printf("test_screen_walk: ALL OK\n");

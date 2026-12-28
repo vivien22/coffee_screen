@@ -244,20 +244,39 @@ int main() {
     CHECK(count(COLOR_TAG) > 100);                        // the full color is there (the heart of the strokes)
     CHECK(farFromTheRing());
   }
-  // The steps of a utility, "3/5": digits and slash clear of one another and of the tag, on the middle of a small volume; PUMP and WAIT at
-  // the place of the other tags of the field
+  // The layout of a utility. The steps, "3/5" in large digits: digits and slash clear of one another, in their zone; the tag between the two
+  // rows, under the middle of the counter, touching neither zone
   for (const PhaseTag tag : {PHASE_TAG_STEPS, PHASE_TAG_STEPS_PUMP, PHASE_TAG_STEPS_WAIT}) {
     for (int step = 0; step <= 9; step++) {
       beginDisplay(); drawSteps((uint8_t)step, 9, tag, true);
-      const int slash = VOLUME_X + DIGIT_CELL_SMALL + STEPS_SLASH_DX, total = slash + 7 + STEPS_SLASH_DX;
-      const Ink numbers = inkIn(VOLUME_X, VOLUME_ZONE_Y, total + DIGIT_CELL_SMALL, 240);
-      CHECK(numbers.y0 >= VOLUME_ZONE_Y && numbers.y1 <= STEPS_BASELINE + 1 && total + DIGIT_CELL_SMALL < VOLUME_TAG_X - 8);
-      CHECK(!inkIn(VOLUME_X + DIGIT_CELL_SMALL, 0, slash, 240).valid && inkIn(slash, 0, total, 240).valid);
-      CHECK(inkIn(total, 0, total + DIGIT_CELL_SMALL, 240).valid && !inkIn(total + DIGIT_CELL_SMALL, 0, VOLUME_TAG_X, 240).valid);
-      const Ink label = inkIn(VOLUME_TAG_X, 0, 240, 240);
-      CHECK(label.valid == (tag != PHASE_TAG_STEPS) && (!label.valid || (label.y0 >= VOLUME_ZONE_Y && label.y1 <= VOLUME_TAG_BASELINE + 1)));
+      const int slash = UTILITY_NUMBER_X + DIGIT_CELL_LARGE + UTILITY_SLASH_DX, total = slash + 13 + UTILITY_SLASH_DX;
+      const int zoneEnd = UTILITY_COUNTER_ZONE_Y + UTILITY_ZONE_HEIGHT, tagEnd = UTILITY_TAG_ZONE_Y + UTILITY_TAG_ZONE_HEIGHT;
+      CHECK(total + DIGIT_CELL_LARGE == UTILITY_COUNTER_END);
+      const Ink numbers = inkIn(0, 0, 240, zoneEnd);
+      CHECK(numbers.x0 >= UTILITY_NUMBER_X && numbers.x1 <= UTILITY_COUNTER_END);
+      CHECK(numbers.y0 > UTILITY_COUNTER_ZONE_Y && numbers.y1 < zoneEnd && numbers.y1 - numbers.y0 >= 41);
+      CHECK(!inkIn(UTILITY_NUMBER_X + DIGIT_CELL_LARGE, 0, slash, zoneEnd).valid && !inkIn(slash + 13, 0, total, zoneEnd).valid);
+      CHECK(inkIn(slash, 0, slash + 13, zoneEnd).valid && inkIn(total, 0, UTILITY_COUNTER_END, zoneEnd).valid);
+      const Ink label = inkIn(0, zoneEnd, 240, 240);
+      CHECK(label.valid == (tag != PHASE_TAG_STEPS));
+      if (label.valid) {
+        CHECK(label.y0 > UTILITY_TAG_ZONE_Y && label.y1 < tagEnd && tagEnd < UTILITY_TIME_ZONE_Y && zoneEnd < UTILITY_TAG_ZONE_Y);
+        CHECK(std::abs(label.x0 + label.x1 - UTILITY_NUMBER_X - UTILITY_COUNTER_END) <= 3);
+      }
       CHECK(farFromTheRing());
     }
+  }
+  // The water of a flush, "38 ml", over the time, up to three digits (small ones then), with the icons: each in its zone, nothing touches
+  for (int value : {0, 7, 44, 88, 99, 100, 188}) {
+    beginDisplay(); drawIcons(true); drawDrop(true, DROP_NUMBER, 100, true);
+    drawUtilityWater((uint16_t)value, PHASE_TAG_FLUSH, true); drawUtilityTime((uint16_t)value);
+    CHECK(farFromTheRing());
+    const int waterEnd = UTILITY_COUNTER_ZONE_Y + UTILITY_ZONE_HEIGHT, timeEnd = UTILITY_TIME_ZONE_Y + UTILITY_ZONE_HEIGHT;
+    CHECK(!inkIn(0, 0, 240, UTILITY_COUNTER_ZONE_Y).valid && !inkIn(0, timeEnd, 240, 240).valid);
+    CHECK(!inkIn(0, waterEnd, 240, UTILITY_TAG_ZONE_Y).valid && !inkIn(0, UTILITY_TAG_ZONE_Y + UTILITY_TAG_ZONE_HEIGHT, 240, UTILITY_TIME_ZONE_Y).valid);
+    CHECK(!inkIn(UTILITY_DROP_X + ICON_DROP_WIDTH, 0, UTILITY_NUMBER_X, UTILITY_TIME_ZONE_Y).valid);
+    CHECK(!inkIn(UTILITY_CLOCK_X + ICON_CLOCK_WIDTH, UTILITY_TIME_ZONE_Y, UTILITY_NUMBER_X, 240).valid);
+    CHECK(inkIn(0, 0, UTILITY_ZONE_X, 240).x0 >= UTILITY_CLOCK_X);
   }
 
   beginDisplay(); drawFlowLimit(25, true);                // "LIMIT"

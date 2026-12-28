@@ -24,7 +24,7 @@ struct MachineSnapshot {
   uint32_t at = 0;                  // millis() of the pass it was taken in (the "now" of update())
 
   // ----- Boiler -----
-  bool temperatureValid = false;    // false: the probe failed (ERR on the screen, the heater is off)
+  bool temperatureValid = false;    // false: the probe failed (ERR on the screen, the heater is off, no other coffee starts: SafetyRules::probeFaultRefused())
   float celsius = 0.0f;             // the temperature SHOWN: the probe minus the offset of the settings (tempOffset)
   bool heaterOn = false;            // the relay of the heater (the dot of the screen)
 

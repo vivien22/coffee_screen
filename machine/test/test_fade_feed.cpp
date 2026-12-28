@@ -96,10 +96,16 @@ static bool inVolumeRow(int i) {
   return x >= VOLUME_ZONE_X && x < VOLUME_ZONE_X + VOLUME_ZONE_WIDTH && y >= VOLUME_ZONE_Y && y < VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT;
 }
 
+// The first row of the layout of a utility: its counter and the tag under it
+static bool inCounterRow(int i) {
+  const int x = i % 240, y = i / 240;
+  return x >= UTILITY_ZONE_X && x < CONTENT_RADIUS + 120 && y >= UTILITY_COUNTER_ZONE_Y && y < UTILITY_TAG_ZONE_Y + UTILITY_TAG_ZONE_HEIGHT;
+}
+
 // The volume row of the frame draws nothing outside of what the other picture draws there; ink: something is drawn
-static bool rowInside(const Picture &frame, const Picture &other, bool &ink) {
+static bool rowInside(const Picture &frame, const Picture &other, bool &ink, bool (*inRow)(int) = inVolumeRow) {
   for (int i = 0; i < 240 * 240; i++) {
-    if (inVolumeRow(i) && frame[i] != COLOR_BG) {
+    if (inRow(i) && frame[i] != COLOR_BG) {
       ink = true;
       if (other[i] == COLOR_BG) return false;
     }
@@ -107,9 +113,9 @@ static bool rowInside(const Picture &frame, const Picture &other, bool &ink) {
   return true;
 }
 
-static bool sameRow(const Picture &a, const Picture &b) {
+static bool sameRow(const Picture &a, const Picture &b, bool (*inRow)(int) = inVolumeRow) {
   for (int i = 0; i < 240 * 240; i++) {
-    if (inVolumeRow(i) && a[i] != b[i]) return false;
+    if (inRow(i) && a[i] != b[i]) return false;
   }
   return true;
 }
@@ -360,7 +366,7 @@ static void settingsOverPastCoffee() {
   CHECK(picture() == restLeft);
 }
 
-// ----- A past coffee with "Clean" chosen, which shows its time in large digits: the coffee has the look of its result all the same -----
+// ----- A past coffee with "Clean" chosen, which has a layout of its own: the coffee has the look of its result all the same -----
 
 static Settings clean() {
   Settings s = settings();
@@ -398,6 +404,22 @@ static void valuesFade(FedInterface &m, const Picture &after) {
   CHECK(oldSeen && newSeen && sameValues(picture(), after));
 }
 
+// The two layouts of the main screen replace each other in the dark, whole: every picture is the one before, then the one after
+static void layoutChanges(FedInterface &m, const Picture &after) {
+  const Picture before(picture());
+  bool changed = false;
+  for (uint32_t ms = 1; ms <= 1000; ms++) {
+    m.run(1);
+    const Picture now = picture();
+    if (!changed && now != before) {
+      changed = true;
+      CHECK(pins[PIN_TFT_BL] == 0 && ms <= PROFILE_FADE_OUT_MS + 5);
+    }
+    if (now != (changed ? after : before)) { CHECK(!"a picture of neither layout"); return; }
+  }
+  CHECK(changed && pins[PIN_TFT_BL] == 255 && !m.ui.animating());
+}
+
 enum Look { REST, RESULT, RECALLED, RECALLED_NEXT };
 
 // What the screen must look like, reached straight from its start
@@ -430,7 +452,7 @@ static void pastCoffeeOverClean() {
   CHECK(picture() == restClean);
 
   recall(m.s, false);
-  valuesFade(m, first);
+  layoutChanges(m, first);
   CHECK(picture() == first);
 
   // From one coffee to the next, and before the fade of the first one is over
@@ -444,9 +466,9 @@ static void pastCoffeeOverClean() {
   m.run(1000);
   CHECK(picture() == second);
 
-  // Closed: the time of the programme is large again, nothing of the coffee is left
+  // Closed: the steps and the time of the programme are back, nothing of the coffee is left
   m.pastCoffeesClosed();
-  valuesFade(m, restClean);
+  layoutChanges(m, restClean);
   CHECK(picture() == restClean);
 }
 
@@ -473,7 +495,7 @@ static void sameAsFresh(FedInterface &m) {
   CHECK(picture() == shown);
 }
 
-// The volume row from now on: the old look fades out, the new one fades in, never both, and the new one is what a fresh drawing gives
+// The first row from now on: the old look fades out, the new one fades in, never both, and the new one is what a fresh drawing gives
 static void rowFades(FedInterface &m) {
   const Picture before = picture();
   std::vector<Picture> frames;
@@ -485,9 +507,9 @@ static void rowFades(FedInterface &m) {
   bool oldSeen = false, newSeen = false;
   for (uint32_t ms = 0; ms < frames.size(); ms++) {
     const bool leaving = ms < FADE_OUT_MS;
-    CHECK(rowInside(frames[ms], leaving ? before : after, leaving ? oldSeen : newSeen));
+    CHECK(rowInside(frames[ms], leaving ? before : after, leaving ? oldSeen : newSeen, inCounterRow));
   }
-  CHECK(oldSeen && newSeen && !sameRow(before, after));
+  CHECK(oldSeen && newSeen && !sameRow(before, after, inCounterRow));
   sameAsFresh(m);
 }
 
@@ -509,9 +531,7 @@ static void stepsOfClean(bool scale, std::vector<Picture> &looks) {
     // The seconds and the weight go on: nothing of the row is sent again
     static long inRow;
     inRow = 0;
-    pixelSent() = [](int16_t x, int16_t y, uint16_t) {
-      inRow += x >= VOLUME_ZONE_X && x < VOLUME_ZONE_X + VOLUME_ZONE_WIDTH && y >= VOLUME_ZONE_Y && y < VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT;
-    };
+    pixelSent() = [](int16_t x, int16_t y, uint16_t) { inRow += inCounterRow(y * 240 + x); };
     for (int second = 1; second < 4; second++) {
       m.s.phaseSecondsLeft--;
       m.s.scaleGrams += 1.7f;
@@ -524,17 +544,30 @@ static void stepsOfClean(bool scale, std::vector<Picture> &looks) {
   rowFades(m);
   CHECK(picture() == restClean);
 
-  // A flush over it: its water (or the weight) in the row, then the steps again
+  // A flush over it: its water in the row, the scale or not, with FLUSH, which then blinks; then the steps again
   m.s.active = true;
   m.s.utility = true;
   m.s.state = EXTRACTION_FLUSHING;
   m.s.flushTenths = 57;
   m.s.phaseSecondsLeft = 4;
-  m.run(2);   // (at once, as over the target of a coffee)
-  const Picture water = picture();
-  m.run(1000);
-  CHECK(sameRow(picture(), water));
-  CHECK(!sameRow(picture(), restClean));
+  const auto tagComes = [&m] {
+    m.run(1000);
+    while (!tagVisible(UserInterfaceTestAccess::screen(m.ui))) m.run(1);
+  };
+  m.run(FADE_OUT_MS + FADE_IN_MS - 2);
+  CHECK(tagVisible(UserInterfaceTestAccess::screen(m.ui)));   // (its first blink waits for the end of the fade of its row)
+  tagComes();
+  CHECK(!sameRow(picture(), restClean, inCounterRow));
+  sameAsFresh(m);
+  looks.push_back(picture());
+  m.s.flushTenths = 123;   // (a digit more: its "ml" moves)
+  m.run(1);
+  sameAsFresh(m);
+  looks.push_back(picture());
+  while (tagVisible(UserInterfaceTestAccess::screen(m.ui))) m.run(1);
+  CHECK(!sameRow(picture(), looks.back(), inCounterRow));
+  tagComes();
+  CHECK(picture() == looks.back());
   stops(m.s);
   m.run(1000);
   CHECK(picture() == restClean);
@@ -542,15 +575,15 @@ static void stepsOfClean(bool scale, std::vector<Picture> &looks) {
   // The scale comes or goes at rest: the row does not change
   rest(m.s, scale ? TARGET_ML : WEIGHT);
   m.run(3000);
-  CHECK(sameRow(picture(), restClean));
+  CHECK(picture() == restClean);
 }
 
 static void stepsWithAndWithoutScale() {
   std::vector<Picture> alone, weighed;
   stepsOfClean(false, alone);
   stepsOfClean(true, weighed);
-  CHECK(alone.size() == 10 && weighed.size() == 10);
-  for (size_t i = 0; i < alone.size(); i++) CHECK(sameRow(alone[i], weighed[i]));
+  CHECK(alone.size() == 12 && weighed.size() == 12);
+  for (size_t i = 0; i < alone.size(); i++) CHECK(alone[i] == weighed[i]);
 }
 
 // The profile changes on the profile screen: the volume of the coffee, then the steps, nothing of the other look left
@@ -593,7 +626,8 @@ static void whatFollowsPastCoffeeOverClean() {
       m.s.state = state;
       m.s.phaseSecondsLeft = 5;
       if (state == EXTRACTION_MANUAL) programme(m.s, 1, true);
-      m.run(1000);   // (a whole number of blinks of the tag, from the same moment)
+      m.run(1000);
+      while (tagBlinking(UserInterfaceTestAccess::screen(m.ui)) && !tagVisible(UserInterfaceTestAccess::screen(m.ui))) m.run(1);
       running[recalled] = picture();
 
       m.s.active = false;
@@ -605,7 +639,208 @@ static void whatFollowsPastCoffeeOverClean() {
   }
 }
 
+// ----- The layout of "Clean": no temperature, the counter and the time in large digits -----
+
+// Every pixel of the picture is in the name, an icon, a row or the ring of that layout
+static bool onlyCleanLayout(const Picture &p) {
+  const auto inside = [](int x, int y, int left, int top, int width, int height) {
+    return x >= left && x < left + width && y >= top && y < top + height;
+  };
+  for (int i = 0; i < 240 * 240; i++) {
+    const int x = i % 240, y = i / 240, dx = 2 * x - 239, dy = 2 * y - 239;
+    if (p[i] == COLOR_BG || dx * dx + dy * dy > 4 * 110 * 110) continue;
+    if (inside(x, y, TOP_ZONE_X, 27, TOP_ZONE_WIDTH, 13) || inside(x, y, UTILITY_DROP_X, UTILITY_DROP_Y, ICON_DROP_WIDTH, ICON_DROP_HEIGHT) ||
+        inside(x, y, UTILITY_CLOCK_X, UTILITY_CLOCK_Y, ICON_CLOCK_WIDTH, ICON_CLOCK_HEIGHT) || inCounterRow(i) ||
+        inside(x, y, UTILITY_ZONE_X, UTILITY_TIME_ZONE_Y, UTILITY_ZONE_WIDTH, UTILITY_ZONE_HEIGHT)) continue;
+    return false;
+  }
+  return true;
+}
+
+// Whatever the temperature, the heater and the pressure do, nothing of them is sent, at rest nor while the programme or a flush runs
+static void cleanHasNoTemperature() {
+  for (int what = 0; what < 3; what++) {
+    FedInterface m(clean());
+    m.s.pressurePresent = m.s.pressureValid = true;
+    m.run(1000);
+    if (what == 1) programme(m.s, 2, true);
+    if (what == 2) {
+      m.s.active = m.s.utility = true;
+      m.s.state = EXTRACTION_FLUSHING;
+    }
+    m.run(1000);
+    CHECK(onlyCleanLayout(picture()));
+
+    static long sentAbove;
+    sentAbove = 0;
+    pixelSent() = [](int16_t, int16_t y, uint16_t) { sentAbove += y < UTILITY_TAG_ZONE_Y; };
+    for (int pass = 0; pass < 20; pass++) {
+      m.s.celsius -= 3.3f;
+      m.s.bar += 0.4f;
+      m.s.heaterOn = !m.s.heaterOn;
+      m.run(100);
+    }
+    pixelSent() = nullptr;
+    CHECK(sentAbove == 0 && onlyCleanLayout(picture()));
+  }
+}
+
+// The drop (its level, its number, its blinking) is the one of a coffee, at the place of this layout
+static void dropOfClean() {
+  for (int look : {WATER_LOOK_FILL, WATER_LOOK_NUMBER}) {
+    Picture drops[2][5];
+    for (int utility = 0; utility < 2; utility++) {
+      Settings chosen = utility ? clean() : settings();
+      chosen.waterLook = look;
+      FedInterface m(chosen);
+      const int left = utility ? UTILITY_DROP_X : ICON_DROP_X, top = utility ? UTILITY_DROP_Y : ICON_DROP_Y;
+      const int levels[5] = {-1, 7, 60, 100, 0};
+      for (int i = 0; i < 5; i++) {
+        m.s.waterPercent = (int8_t)levels[i];
+        m.s.tankEmpty = levels[i] == 0;
+        m.run(i < 4 ? 1000 : 10);   // (empty: hidden first)
+        for (int y = 0; y < ICON_DROP_HEIGHT; y++) {
+          for (int x = 0; x < ICON_DROP_WIDTH; x++) drops[utility][i].push_back(frameBuffer[(top + y) * 240 + left + x]);
+        }
+      }
+      if (utility) CHECK(onlyCleanLayout(picture()));
+      m.run(DROP_BLINK_MS);
+      sameAsFresh(m);
+    }
+    for (int i = 0; i < 5; i++) CHECK(drops[0][i] == drops[1][i]);
+    CHECK(drops[0][1] != drops[0][2] && drops[0][4] != drops[0][0]);
+  }
+}
+
+// The steaming mode and its cooldown over "Clean": the screen of a coffee profile, with its temperature; then the layout of "Clean" again
+static void steamingOverClean() {
+  Picture steaming[2], cooling[2], after[2];
+  for (int utility = 0; utility < 2; utility++) {
+    FedInterface m(utility ? clean() : settings());
+    m.run(1000);
+    m.s.steaming = true;
+    m.s.celsius = 133;
+    m.run(1000);
+    m.s.celsius = 135;
+    m.run(1000);
+    steaming[utility] = picture();
+    m.s.steaming = false;
+    m.s.cooldown = true;
+    m.s.celsius = 118;
+    m.run(1000);
+    cooling[utility] = picture();
+    m.s.cooldown = false;
+    m.s.celsius = 92.4f;
+    m.run(1000);
+    after[utility] = picture();
+  }
+  CHECK(steaming[0] == steaming[1] && cooling[0] == cooling[1] && steaming[0] != cooling[0]);
+  CHECK(after[0] == lookFrom(settings(), REST) && after[1] == lookFrom(clean(), REST));
+}
+
+// With "Clean" chosen nothing is said of a probe fault (decided by the user 2026-12-28): the same screen, frame by frame. "ERR" is there with whatever
+// else is shown, wherever the fault came
+static void probeFaultOverClean() {
+  FedInterface good(clean()), m(clean());
+  // (the two machines share the frame buffer: each draws its whole screen before it is looked at)
+  const auto look = [](FedInterface &f) { drawNewScreen(UserInterfaceTestAccess::screen(f.ui)); return picture(); };
+  good.run(1000);
+  m.run(1000);
+  for (int when = 0; when < 4; when++) {   // at rest, while a step runs, in a flush, after them
+    for (FedInterface *f : {&good, &m}) {
+      if (when == 1) programme(f->s, 2, true);
+      if (when == 2) { stops(f->s); f->s.active = true; f->s.state = EXTRACTION_FLUSHING; f->s.phaseSecondsLeft = 5; }
+      if (when == 3) stops(f->s);
+      if (f == &m) f->s.temperatureValid = false;
+      f->run(1000);
+    }
+    CHECK(look(good) == look(m));
+  }
+
+  // The frames too, from the pass of the fault on
+  Picture frames[2];
+  for (int lost = 0; lost < 2; lost++) {
+    FedInterface f(clean());
+    programme(f.s, 1, true);
+    f.run(1000);
+    f.s.temperatureValid = !lost;
+    f.run(1);
+    frames[lost] = picture();
+  }
+  CHECK(frames[0] == frames[1]);
+}
+
+// "ERR" as soon as the temperature has its place again, the fault come while "Clean" ran: what a coffee profile shows, to the pixel
+static void probeFaultLeavingClean() {
+  enum Next { COFFEE, RECALL, STEAM, NEXTS };
+  Picture shown[NEXTS][2], healthy[NEXTS];
+  for (int next = 0; next < NEXTS; next++) {
+    for (int start = 0; start < 3; start++) {   // over a coffee profile, over "Clean", over "Clean" with a good probe
+      FedInterface m(start ? clean() : settings());
+      m.run(1000);
+      if (start) {
+        programme(m.s, 3, true);
+        m.run(500);
+      }
+      m.s.temperatureValid = start == 2;
+      m.run(500);
+      if (start) stops(m.s);
+      m.run(1000);
+      if (next == COFFEE && start) {
+        do { UserInterfaceTestAccess::adjustActiveParameter(m.ui, 1); m.run(200); } while (UserInterfaceTestAccess::editor(m.ui).settings().utility);
+        while (UserInterfaceTestAccess::editor(m.ui).settings().profile != settings().profile) { UserInterfaceTestAccess::adjustActiveParameter(m.ui, 1); m.run(200); }
+        m.run(6000);
+      }
+      if (next == RECALL) recall(m.s, false);
+      if (next == STEAM) m.s.steaming = true;
+      m.run(1000);
+      (start == 2 ? healthy[next] : shown[next][start]) = picture();
+      sameAsFresh(m);
+    }
+    // (under the name: over a past coffee it is the one of the profile chosen)
+    CHECK(std::equal(shown[next][0].begin() + UNDER_NAME_Y * 240, shown[next][0].end(), shown[next][1].begin() + UNDER_NAME_Y * 240));
+    CHECK(shown[next][1] != healthy[next]);
+  }
+}
+
+// The recall opened, closed and started from at any moment of a fade: one layout at a time, and in the end the picture of a fresh drawing
+static void layoutsAtAnyMoment() {
+  const auto dropIn = [](int left, int top) {   // the lowest rows of its outline
+    for (int x = left + 8; x < left + 24; x++) {
+      if (frameBuffer[(top + ICON_DROP_HEIGHT - 3) * 240 + x] != COLOR_BG) return true;
+    }
+    return false;
+  };
+  for (uint32_t moment = 1; moment < 700; moment += moment < 260 ? 7 : 60) {
+    for (int next = 0; next < 4; next++) {
+      FedInterface m(clean());
+      m.run(1000);
+      const auto step = [&](uint32_t ms) {
+        for (uint32_t i = 0; i < ms; i++) {
+          m.run(1);
+          CHECK(dropIn(UTILITY_DROP_X, UTILITY_DROP_Y) != dropIn(ICON_DROP_X, ICON_DROP_Y));
+        }
+      };
+      recall(m.s, false);
+      step(moment);
+      if (next < 3) m.pastCoffeesClosed();
+      if (next == 0) step(moment / 2 + 1), recallNext(m.s), m.s.pastCoffee.open = m.s.pastCoffee.ready = true;
+      if (next == 1) programme(m.s, 1, true);
+      if (next == 3) recallNext(m.s);
+      step(1000);
+      sameAsFresh(m);
+      if (next == 1 || next == 2) CHECK(onlyCleanLayout(picture()));
+    }
+  }
+}
+
 int main() {
+  cleanHasNoTemperature();
+  dropOfClean();
+  steamingOverClean();
+  probeFaultOverClean();
+  probeFaultLeavingClean();
+  layoutsAtAnyMoment();
   stepsWithAndWithoutScale();
   fromCleanToCoffeeAndBack();
   pastCoffeeOverClean();
