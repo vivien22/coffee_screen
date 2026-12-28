@@ -11,7 +11,7 @@ cp -r src "$B/src"
 g++ -std=c++11 -w -I"$B" -Itest/stubs tools/display/render_screens.cpp test/stubs/ArduinoStubs.cpp \
     "$B/src/user/display/Display.cpp" "$B/src/user/display/DisplayText.cpp" "$B/src/user/display/DisplayIcons.cpp" "$B/src/user/display/DisplayArc.cpp" "$B/src/user/display/DisplayGraph.cpp" \
     "$B/src/user/display/ScreenController.cpp" "$B/src/user/display/ProfileScreen.cpp" "$B/src/user/display/ProgressRing.cpp" "$B/src/user/display/PressureGraph.cpp" "$B/src/user/ui/ParameterEditor.cpp" "$B/src/user/ui/ParameterPanel.cpp" "$B/src/user/display/DigitRoll.cpp" \
-    "$B/src/user/display/BacklightFade.cpp" "$B/src/common/model/ShotProfile.cpp" -o "$B/render"
+    "$B/src/user/display/BacklightFade.cpp" "$B/src/common/model/ShotProfile.cpp" "$B/src/common/model/Settings.cpp" -o "$B/render"
 "$B/render" "$B/raw"
 mkdir -p docs/images
 ${PYTHON:-python3 -I} tools/display/to_png.py "$B/raw" docs/images
