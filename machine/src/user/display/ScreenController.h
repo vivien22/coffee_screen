@@ -238,9 +238,10 @@ class ScreenController {
       if (volumeInTenths_) return {volume, volumeInGrams_ ? PHASE_TAG_WEIGHT : PHASE_TAG_TENTHS};
       return {volume, volumeInGrams_ ? PHASE_TAG_GRAMS : PHASE_TAG_NONE};
     }
-    void setVolume(int16_t value, bool inTenths = false) {
+    void setVolume(int16_t value, bool inTenths = false, bool ofPastCoffee = false) {
       volumeShown_ = value;
       volumeInTenths_ = inTenths;
+      valuesOfPastCoffee_ = ofPastCoffee;
     }
 
     enum DirtyFlags : uint8_t {
@@ -266,7 +267,7 @@ class ScreenController {
     uint8_t dirtyOfSetting(ActiveParameter parameter) const;   // the part of the screen that shows a parameter being set
     // The tags of the duration field that blink while the water runs
     static bool blinkingTag(uint8_t tag) { return tag == PHASE_TAG_FLUSH || tag == PHASE_TAG_WARM; }
-    void fadeToValues(int16_t volume, bool inTenths, int16_t duration, bool grams, int16_t weightTenths, int8_t battery);   // without tag
+    void fadeToValues(int16_t volume, bool pastCoffee, int16_t duration, bool grams, int16_t weightTenths, int8_t battery);   // without tag
     void showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag, bool inTenths = true);
 
     const DraftView *draft_ = nullptr;   // the settings being edited and the parameter selected: the interface's, read only
@@ -276,8 +277,9 @@ class ScreenController {
     ActiveParameter shown_ = PARAMETER_VOLUME;
 
     // What each field shows
-    int16_t volumeShown_ = 0;                       // written by setVolume(), with its unit:
+    int16_t volumeShown_ = 0;                       // written by setVolume(), with its unit and whose it is:
     bool volumeInTenths_ = false;                   // a volume counted is in tenths; one that is set (target, setting) is whole
+    bool valuesOfPastCoffee_ = false;               // the volume and the duration are those of a past coffee, not of the profile in use
     int16_t durationShown_ = 0;
     PhaseTag volumeTagShown_ = PHASE_TAG_NONE;     // tag drawn in the volume field
     bool volumeInGrams_ = false;                    // see showVolumeInGrams()

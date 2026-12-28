@@ -58,11 +58,11 @@ struct FedInterface : MachineRequests {
   MachineSnapshot s;
   UserInterface ui{*this, s};
 
-  FedInterface() {
+  FedInterface(const Settings &chosen = settings()) {
     pins[PIN_START_BUTTON] = pins[PIN_SELECT_BUTTON] = pins[PIN_STEAM_SWITCH] = HIGH;
     s.temperatureValid = true;
     s.celsius = 92.4;
-    ui.begin(settings());
+    ui.begin(chosen);
     ui.showFirstScreen();
   }
 
@@ -359,7 +359,126 @@ static void settingsOverPastCoffee() {
   CHECK(picture() == restLeft);
 }
 
+// ----- A past coffee with "Clean" chosen, which shows its time in large digits: the coffee has the look of its result all the same -----
+
+static Settings clean() {
+  Settings s = settings();
+  s.utility = profileCount() - 1;
+  CHECK(profileAt((uint8_t)s.utility).utility);
+  return s;
+}
+
+// The next coffee of the turns, once it is read: 28 s in place of 31, more in the cup
+static void recallNext(MachineSnapshot &s) {
+  s.pastCoffee.changes++;
+  s.pastCoffee.volumeTenths = 518;
+  s.pastCoffee.durationSeconds = 28;
+}
+
+// The volume and the duration, under the top of the screen
+static bool sameValues(const Picture &a, const Picture &b) {
+  return std::equal(a.begin() + VOLUME_ZONE_Y * 240, a.end(), b.begin() + VOLUME_ZONE_Y * 240);
+}
+
+// The frames of the two values from now on: what was there fades out, then what comes fades in, never anything else nor both
+static void valuesFade(FedInterface &m, const Picture &after) {
+  const Picture before(picture());
+  bool oldSeen = false, newSeen = false;
+  for (uint32_t ms = 1; ms <= FADE_OUT_MS + FADE_IN_MS + 100; ms++) {
+    m.run(1);
+    const bool leaving = ms <= FADE_OUT_MS;
+    const Picture &look = leaving ? before : after;
+    for (int i = VOLUME_ZONE_Y * 240; i < 240 * 240; i++) {
+      if (frameBuffer[i] == COLOR_BG) continue;
+      (leaving ? oldSeen : newSeen) = true;
+      if (look[i] == COLOR_BG) { CHECK(!"a pixel of another look"); return; }
+    }
+  }
+  CHECK(oldSeen && newSeen && sameValues(picture(), after));
+}
+
+enum Look { REST, RESULT, RECALLED, RECALLED_NEXT };
+
+// What the screen must look like, reached straight from its start
+static Picture lookFrom(const Settings &chosen, Look look) {
+  FedInterface m(chosen);
+  m.run(1000);
+  if (look == RESULT) {   // of the coffee that recall() gives
+    m.s.active = true;
+    m.s.state = EXTRACTION_RUNNING;
+    m.s.volumeTenths = 424;
+    m.s.durationSeconds = 31;
+    m.run(100);
+    m.s.active = false;
+    m.s.state = EXTRACTION_FINISHED;
+  } else if (look == RECALLED || look == RECALLED_NEXT) {
+    recall(m.s, false);
+    if (look == RECALLED_NEXT) recallNext(m.s);
+  }
+  m.run(1000);
+  return picture();
+}
+
+static void pastCoffeeOverClean() {
+  const Picture restClean = lookFrom(clean(), REST), result = lookFrom(settings(), RESULT);
+  const Picture first = lookFrom(settings(), RECALLED), second = lookFrom(settings(), RECALLED_NEXT);
+  CHECK(sameValues(first, result) && !sameValues(first, second) && !sameValues(restClean, lookFrom(settings(), REST)));
+
+  FedInterface m(clean());
+  m.run(1000);
+  CHECK(picture() == restClean);
+
+  recall(m.s, false);
+  valuesFade(m, first);
+  CHECK(picture() == first);
+
+  // From one coffee to the next, and before the fade of the first one is over
+  recallNext(m.s);
+  valuesFade(m, second);
+  CHECK(picture() == second);
+  recall(m.s, false);
+  m.s.pastCoffee.changes = 3;
+  m.run(FADE_OUT_MS / 2);
+  recallNext(m.s);
+  m.run(1000);
+  CHECK(picture() == second);
+
+  // Closed: the time of the programme is large again, nothing of the coffee is left
+  m.pastCoffeesClosed();
+  valuesFade(m, restClean);
+  CHECK(picture() == restClean);
+}
+
+// Something starts over the past coffee: from there on, the screen is the one of "Clean" as from its rest
+static void whatFollowsPastCoffeeOverClean() {
+  for (ExtractionState state : {EXTRACTION_MANUAL, EXTRACTION_FLUSHING}) {
+    Picture running[2], after[2];
+    for (int recalled = 0; recalled < 2; recalled++) {
+      FedInterface m(clean());
+      m.run(1000);
+      if (recalled) recall(m.s, false);
+      m.run(1000);
+
+      m.pastCoffeesClosed();
+      m.s.active = true;
+      m.s.utility = true;
+      m.s.state = state;
+      m.s.phaseSecondsLeft = 5;
+      m.run(1000);   // (a whole number of blinks of the tag, from the same moment)
+      running[recalled] = picture();
+
+      m.s.active = false;
+      m.s.state = EXTRACTION_FINISHED;
+      m.run(1000);
+      after[recalled] = picture();
+    }
+    CHECK(running[0] == running[1] && after[0] == after[1] && after[0] == lookFrom(clean(), REST));
+  }
+}
+
 int main() {
+  pastCoffeeOverClean();
+  whatFollowsPastCoffeeOverClean();
   settingsEndResult(true);
   settingsEndResult(false);
   settingsOverPastCoffee();

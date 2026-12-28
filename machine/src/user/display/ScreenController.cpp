@@ -676,7 +676,7 @@ void ScreenController::showPastCoffee(uint16_t volumeTenths, uint16_t durationSe
 }
 
 // The volume and the duration of something that does not run, no tag
-void ScreenController::fadeToValues(int16_t volume, bool inTenths, int16_t duration, bool grams, int16_t weightTenths, int8_t battery) {
+void ScreenController::fadeToValues(int16_t volume, bool pastCoffee, int16_t duration, bool grams, int16_t weightTenths, int8_t battery) {
   // The rows that change (their tag, or their number: "27 s" -> "0 s") fade, as at a change of parameter. A row that is in a fade already
   // (a change of mode) goes on with it.
   const bool animate = canAnimate();
@@ -685,7 +685,7 @@ void ScreenController::fadeToValues(int16_t volume, bool inTenths, int16_t durat
     before[1].tag = PHASE_TAG_NONE;   // the tag is hidden by its blinking: nothing of it to fade out
   }
 
-  setVolume(volume, inTenths);
+  setVolume(volume, pastCoffee, pastCoffee);   // (a target is whole, what was in a cup is in tenths)
   durationShown_ = duration;
   volumeInGrams_ = grams;
   weightTenths_ = weightTenths;
@@ -1036,9 +1036,9 @@ void ScreenController::drawDurationValue(int16_t value, uint8_t progress) {
 }
 
 // "Time": the volume stays in large digits as with the other profiles; the duration takes them only while it is being set. A utility has only its
-// time to show: always.
+// time to show: always, but over a past coffee, which has the look of its own result whatever the profile in use.
 bool ScreenController::timeIsMain(ActiveParameter active) const {
-  return active == PARAMETER_VOLUME && (draft_->utility() || (settingsMode_ && draft_->timed()));
+  return active == PARAMETER_VOLUME && ((draft_->utility() && !valuesOfPastCoffee_) || (settingsMode_ && draft_->timed()));
 }
 
 TextSize ScreenController::durationSize(ActiveParameter active) const {
