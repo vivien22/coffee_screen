@@ -236,7 +236,8 @@ void MachineControl::probeDiagnosis(char *text, size_t size) {
   const unsigned long longestGap = temperature_.takeLongestGap();   // (before the diagnosis, which puts the next reading off)
   temperature_.takeDiagnosis(text, size);
   const size_t used = strlen(text);
-  snprintf(text + used, size - used, " | longest gap %lu ms | heater cuts since the start: %u", longestGap, (unsigned)probeCuts_);
+  snprintf(text + used, size - used, " | config lost: %u | longest gap %lu ms | heater cuts since the start: %u",
+           (unsigned)temperature_.configsLost(), longestGap, (unsigned)probeCuts_);
 }
 
 void MachineControl::notePumpPass(uint32_t startedAtUs) {

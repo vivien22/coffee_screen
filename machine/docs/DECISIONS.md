@@ -808,8 +808,12 @@ entries: add the new one and mark the old one superseded.
   pass of the next reading. The model of the boiler goes on alone meanwhile, told that the relay is off: corrected with a temperature that stands still it
   would learn a loss that does not exist. Simulated, the power asked at the return is within 0.03 of the one of a regulation that saw everything, after 2 to 60 s without a reading.
   With one loop the probe is read in the pass where it is due: only the command `p` sent again and again (it puts the next reading off by 250 ms), or once to
-  a reader that lets the console wait its whole second, makes such a silence. The rule is for the two tasks of the ESP32. It sees a reading that does not COME, not a chip that would give the same value for
-  ever, nor a loop that hangs (the watchdog does).
+  a reader that lets the console wait its whole second, makes such a silence. The rule is for the two tasks of the ESP32. It sees a reading that does not COME, not a loop that hangs (the watchdog does).
+- **2026-12-29, asked by the owner: a MAX31865 that no longer converts and gives its last value for ever is seen.** Its configuration is read with each value, in the same
+  transfer (one byte more, 8 µs by calculation), and compared on the bits that keep what was written (`CONFIG_KEPT`). Different: the value is not used, the chip is set again as at the
+  start, and it is read a whole period later. It is not a fault; if it lasts, the 1 s rule above cuts the heater. A reading that is wrong in itself (fault bit, value out of range) comes
+  first and stays a latched fault, whatever the configuration: a chip that restarted, is absent, or a bus that is stuck, as before.
+  Not seen: a chip stuck with the right configuration. Checked in the datasheet (Maxim, "Address and Data Bytes", Tables 1 and 2); tried on the PC only.
 
 - **2026-12-24, found by a review; never seen on the machine.** After the command `p`, the probe is read again one period (250 ms) after the
   restart of its conversion. The diagnosis stops the conversion, and the register could be read later in the same pass, before the first

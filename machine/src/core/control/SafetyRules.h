@@ -15,7 +15,8 @@
     contactsHeaterOff()  updateHeater(), every pass                   the heater is off until the buttons are read again
     pressureLostRefused()   startPushed()                             no other extraction starts; the one that runs goes on
     probeFaultRefused()     startPushed()                             the same, until a reboot; a utility starts
-    probeSilentHeaterOff()  updateHeater(), every pass                the heater is off until the probe is read again; nothing else changes
+    probeSilentHeaterOff()  updateHeater(), every pass                the heater is off until the probe is read again; nothing else changes. A chip that
+                                                                      lost its configuration counts as not read (TemperatureSensor::sample())
 
   The safeties that are NOT here: each keeps a state or a time of its own, or is a step of a sequence, and is simpler to read where it is.
 

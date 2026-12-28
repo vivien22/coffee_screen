@@ -28,6 +28,7 @@ struct Rig {
     Serial.in.clear();
     Serial.room = 1 << 20;
     t = startsAt;
+    fakeProbe = FakeMax31865();
     m.begin();
     wait(500);
     Serial.out.clear();
@@ -388,6 +389,40 @@ static void heaterWaitsForTheProbe() {
   printf("the heater waits for the probe: ok\n");
 }
 
+// The chip that loses its configuration and gives its last value for ever: set again, or the heater goes off
+static void configurationLost() {
+  for (bool coffee : {false, true}) {
+    Rig r(profileIndexOfSlot(AUTO));
+    probeAt(60.0);
+    if (coffee) r.push();
+    r.wait(3000);
+    calls.clear();
+    // once: one reading missed, the heater does not see it
+    while (probeOf(r.m).sinceReading(t) != 0) r.pass();
+    fakeProbe.config = 0x81;
+    for (int i = 0; i < 50; i++) { r.pass(); CHECK(HEATERON); }
+    CHECK(gapSaid(r) == "longest gap 520 ms | heater cuts since the start: 0" && probeOf(r.m).configsLost() == 1);
+    // for good: off after 1 s, no fault, no coffee lost; then it comes back by itself
+    while (probeOf(r.m).sinceReading(t) != 0) r.pass();
+    const unsigned long from = t;
+    fakeProbe.config = 0x81;
+    fakeProbe.deaf = true;
+    while (t - from < 5000) { r.pass(); CHECK(HEATERON == (t - from <= 1000) && r.m.snapshot().temperatureValid && r.runs() == coffee); }
+    const std::string text = r.say("p");
+    CHECK(text.find("PROBE ok | config 0x81 ") != std::string::npos && text.find(" | config lost: 20 | longest gap ") != std::string::npos);
+    if (!coffee) { r.push(); CHECK(r.runs()); }
+    fakeProbe.deaf = false;
+    r.wait(600);
+    CHECK(HEATERON && !r.m.snapshot().probeSilent && !has("temperr(0,0,0,0)"));
+    // the chip restarts: a fault, as before
+    fakeProbe.config = 0;
+    fakeProbe.held = 0;
+    r.wait(600);
+    CHECK(!HEATERON && !r.m.snapshot().temperatureValid && r.runs());
+  }
+  printf("the configuration lost: ok\n");
+}
+
 // A coffee started and run to its end without a reading is the same to the pass, and so is its line; the next one starts
 static void coffeeWithoutReadings() {
   for (uint8_t profile = 0; profile < profileCount(); profile++) {
@@ -419,7 +454,7 @@ static void coffeeWithoutReadings() {
 int main() {
   SPI.hook = answer;
   coffeeGoesToItsEnd(); noOtherCoffee(); refusedAsBefore(); pausedCoffee(); cleaningAndWater();
-  heaterWaitsForTheProbe(); coffeeWithoutReadings();
+  heaterWaitsForTheProbe(); configurationLost(); coffeeWithoutReadings();
   stubPressureCount = 0;
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
   return fails != 0;
