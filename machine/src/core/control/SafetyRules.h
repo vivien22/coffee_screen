@@ -14,6 +14,7 @@
     contactsFault()      checkContactsFault(), after the dimmer       the same, and nothing that needs water starts (waterRefused())
     contactsHeaterOff()  updateHeater(), every pass                   the heater is off until the buttons are read again
     pressureLostRefused()   startPushed()                             no other extraction starts; the one that runs goes on
+    probeFaultRefused()     startPushed()                             the same, until a reboot; a utility starts
 
   The safeties that are NOT here: each keeps a state or a time of its own, or is a step of a sequence, and is simpler to read where it is.
 
@@ -29,7 +30,7 @@
     the dimmer that is silent      drivers/PumpDimmer: silent()
     the calibration (line c)       pump/PressureCalibration: its own ceiling (PRESSURE_CAL_STOP_BAR), no water, transducer lost, times
     the cooldown of the boiler     boiler/BoilerCooldown: no water, no probe, its largest volume and time
-    the probe                      drivers/TemperatureSensor::fail(): one faulty reading, until a reboot
+    the probe                      drivers/TemperatureSensor::fail(): one faulty reading, until a reboot; what it refuses: probeFaultRefused()
     the heater                     boiler/HeaterController::update(): off without a valid probe, or HEATER_OVERHEAT_C over the setpoint
     the machine switched off       MachineSwitch.h, MachineControl::checkMachineSwitch(): everything stops, a restart when it is switched on again
     the machine forgotten          MachineModes: the timeout of the steaming mode, the standby
@@ -103,4 +104,8 @@ class SafetyRules {
     // The transducer was good and is lost (PressureSensor::lost()). The coffee that runs goes on, at full power where it regulated the pressure (the OPV
     // limits it); no other starts until the pressure is back or the machine restarted (the owner, 2026-12-28). A flush and a warm up do: they have no puck.
     static bool pressureLostRefused(bool lost) { return lost; }
+
+    // The probe failed: the heater is off until a reboot (TemperatureSensor::fail()). The coffee in progress goes to its end, a pause included; no other
+    // starts (the owner, 2026-12-28). A utility, a flush and a warm up do: they need no heat.
+    static bool probeFaultRefused(bool probeValid, bool utility) { return !probeValid && !utility; }
 };

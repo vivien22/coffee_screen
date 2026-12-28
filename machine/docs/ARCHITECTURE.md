@@ -623,7 +623,7 @@ new image in it, then send only the bands that changed. No flicker to avoid any 
   matter to the boiler; what matters is that the task that reads it also takes the pressure (windows of 20 ms), sets the pump (every 50 ms) and
   carries the safeties. So the control NEVER waits for the bus: if the screen holds it, the probe is read in a next pass.
 - *No reading for 1 s: the heater goes off* (**decided by the owner 2026-12-28**), and comes back with the readings. It is not a fault of the probe, which
-  lasts until a reboot. At full power the boiler gains about 1.1 °C per second, and `HEATER_OVERHEAT_C` sees nothing with an old temperature.
+  lasts until a reboot: `TemperatureSensor::isValid()` must stay true then, a false one refuses the next coffee (`SafetyRules::probeFaultRefused()`). At full power the boiler gains about 1.1 °C per second, and `HEATER_OVERHEAT_C` sees nothing with an old temperature.
 - *How the screen leaves the bus:* rule 3 just below.
 - *Until then:* `ScreenController` is not cut up. If the fades of the rows change before the port, they are the one part worth a class of its own.
 

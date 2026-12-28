@@ -248,7 +248,8 @@ Steaming, cooldown, standby
   the setpoint. Leaving the mode cools the boiler (pulses, then a rinse with the valve closed), heater off; the start button stops
   it. The cooldown values are first guesses that WORK (validated by the user): do not retune them unasked.
 - Standby after 30 min without action: heater off, welcome picture, the first action only wakes. Nothing is saved across a reboot.
-- A probe fault is ONE faulty reading, latched until the reboot: "ERR", heater off.
+- A probe fault is ONE faulty reading, latched until the reboot: "ERR", heater off. The coffee in progress goes to its end (a pause included), no other starts; a `"utility"`, a flush and a warm up do
+  (decided by the user 2026-12-28, `SafetyRules::probeFaultRefused()`).
 
 ## Safety and limits
 
@@ -257,7 +258,7 @@ Steaming, cooldown, standby
   the overpressure lock (`PRESSURE_MAX_BAR`, only a reboot clears it), `HEATER_OVERHEAT_C`, the silent dimmer, the watchdog.
 - Where each safety is in the code: the list in the header of `src/core/control/SafetyRules.h`; keep it complete.
 - The user does NOT want other safety limits: no cap of the steaming setpoint, no over-temperature cut-off. Do not add them.
-- The pump never depends on the temperature (no "no pump under 70 degrees").
+- The pump never depends on the temperature (no "no pump under 70 degrees"). Only a probe fault refuses a new coffee.
 - A relay that does not switch is a POWER SUPPLY matter (solved with a dedicated 5 V), not a firmware one: do not look for a
   firmware cause.
 - No software safety replaces an independent thermal fuse.

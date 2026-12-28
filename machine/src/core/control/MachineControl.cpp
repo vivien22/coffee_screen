@@ -666,6 +666,7 @@ void MachineControl::startExtraction(uint32_t pressTime) {
 //   after a no-water error: the error is cleared, nothing is started;
 //   nothing is running and the tank is empty, the buttons are lost or the machine is off: nothing (waterRefused());
 //   nothing is running and the pressure was lost since the start: nothing (SafetyRules::pressureLostRefused());
+//   nothing is running and the probe failed: nothing, but for a utility (SafetyRules::probeFaultRefused());
 //   nothing is running: an extraction starts, in this very pass (what was being set was validated by the interface, before the push).
 void MachineControl::startPushed() {
   if (modes_.steaming()) {
@@ -705,7 +706,8 @@ void MachineControl::startPushed() {
   if (extraction_.settlePending()) {
     return;
   }
-  if (waterRefused() || SafetyRules::pressureLostRefused(pressure_.lost())) {
+  if (waterRefused() || SafetyRules::pressureLostRefused(pressure_.lost()) ||
+      SafetyRules::probeFaultRefused(temperature_.isValid(), settings_.utility)) {
     return;   // before the tare: nothing is asked for a start that does not come
   }
 

@@ -541,6 +541,7 @@ static void stepsAfterAnEnd() {
 }
 
 int main() {
+  SPI.hook = answer;   // a probe that reads: no coffee starts without it
   steps(false);
   steps(true);
   stepsAfterAnEnd();

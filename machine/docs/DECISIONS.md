@@ -781,6 +781,10 @@ entries: add the new one and mark the old one superseded.
   `tools/mpc`: heat-up, blank shots, first coffee); other setpoints and the steaming mode are not recorded.
 - **2026-12-05, asked by the user.** A probe fault is ONE faulty reading, latched until the reboot (3 in a row before): a white,
   larger "ERR" in place of the temperature, heater off.
+- **2026-12-28, decided by the user: after a probe fault the coffee in progress goes to its end, no other starts until the restart** (before, the heater alone was cut and
+  a coffee could be started with a boiler that cools). "Manual" and "Time" are coffees too. "Clean", the flush and the warm up still start, they need no heat; a coffee paused for lack of
+  water is resumed, it is the one in progress. Written as the pressure lost: `SafetyRules::probeFaultRefused()`, asked by `startPushed()`, for both boards; nothing more on the screen,
+  "ERR" says why, and `g start` answers it.
 
 - **2026-12-24, found by a review; never seen on the machine.** After the command `p`, the probe is read again one period (250 ms) after the
   restart of its conversion. The diagnosis stops the conversion, and the register could be read later in the same pass, before the first
