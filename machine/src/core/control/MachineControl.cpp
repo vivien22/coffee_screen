@@ -150,9 +150,9 @@ bool MachineControl::readPastCoffee(uint32_t now) {
   return pastReadNow_;
 }
 
-// The heater, with what the modes allow: after the probe and the standby.
+// The heater, with what the modes allow: after the probe and the standby. Off while the buttons are lost (SafetyRules::contactsHeaterOff()).
 void MachineControl::updateHeater(uint32_t now) {
-  heater_.update(now, temperature_.isValid(), modes_.heating(), temperature_.celsius(), modes_.inflowMlPerSec(), extraction_.waterEnding(),
+  heater_.update(now, temperature_.isValid(), modes_.heating() && !SafetyRules::contactsHeaterOff(platformContactsLost()), temperature_.celsius(), modes_.inflowMlPerSec(), extraction_.waterEnding(),
                  modes_.cooldown());
 }
 

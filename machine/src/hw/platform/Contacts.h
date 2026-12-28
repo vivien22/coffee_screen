@@ -7,7 +7,7 @@
   see xiao_s3/ExpanderInputs.h.
 
   platformContactsLost(): the expander has given no good reading for 500 ms (ExpanderInputs::LOST_MS). The buttons read open whatever the hand does, so the
-  start button cannot stop the pump: the control stops it, and starts nothing (SafetyRules::contactsFault()). Never on the Nano R4, where a button is a pin.
+  start button cannot stop the pump: the control stops it, starts nothing and does not heat (SafetyRules::contactsFault(), contactsHeaterOff()). Never on the Nano R4, where a button is a pin.
 */
 
 #pragma once

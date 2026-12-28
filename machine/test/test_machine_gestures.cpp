@@ -315,6 +315,17 @@ static void contactsLost() {
   CHECK(!PUMPON && !calibrationOf(c.m).active());
   stubContactsLost = false;
   stubPressureCount = 0;
+
+  // the heater is off while they are lost, at rest too, and comes back with them
+  Remote h;
+  probeAt(40.0);
+  const auto heats = [&] { bool on = false; for (int i = 0; i < 100; i++) { step(h.m, 100); on = on || HEATERON; } return on; };
+  CHECK(heats());
+  stubContactsLost = true;
+  step(h.m, 100);
+  CHECK(!HEATERON && !heats());
+  stubContactsLost = false;
+  CHECK(heats());
   printf("buttons lost: ok\n");
 }
 
