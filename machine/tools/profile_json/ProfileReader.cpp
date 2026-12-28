@@ -491,7 +491,7 @@ bool ProfileReader::readSlot(JsonValue json) {
     }
     const uint8_t own = slots->slotOf(profile.id), next = own != PROFILE_NO_SLOT ? own : slots->nextFree();
     if (next == PROFILE_NO_SLOT) {
-      return refuse("slot", "no slot is left for a new profile");
+      return refuse("slot", "no slot is left for a new profile: remove one first");
     }
     slot = next;
   }
@@ -512,7 +512,7 @@ bool ProfileReader::readSlot(JsonValue json) {
     case PROFILE_SLOT_CHANGED:
       return refuse("slot", "the slot of a profile never changes: this one has %u", (unsigned)slots->slotOf(profile.id));
     case PROFILE_SLOT_TAKEN:
-      return refuse("slot", "%u belongs to another profile, there or removed: a slot is never given again", (unsigned)profile.slot);
+      return refuse("slot", "%u belongs to another profile", (unsigned)profile.slot);
     default:
       return true;
   }

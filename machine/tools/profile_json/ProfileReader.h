@@ -54,7 +54,7 @@ struct ProfileRefusal {
 
 // fileName: gives the id of a profile without one, with or without its ".json".
 // slots: the owners of the slots. The slot of the file must follow their rule; a file without one (a GaggiMate file) gets the slot the
-//   profile had, else the next free one. The caller gives it for good (ProfileSlots::give()) once the file is kept.
+//   profile has (its file is replaced), else the lowest free one. The caller gives it (ProfileSlots::give()) once the file is kept.
 //   0 = nothing known: a slot is needed, as for the converter.
 // true: `into` is the profile. false: `why` is filled and `into` is empty.
 bool readProfile(const char *text, size_t length, const char *fileName, const ProfileSlots *slots, OwnedProfile &into, ProfileRefusal &why);

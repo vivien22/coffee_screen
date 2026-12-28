@@ -209,7 +209,7 @@ static void checkSlots() {
   CHECK(slots.check("flat", 6) == PROFILE_SLOT_OK && slots.check("new", 7) == PROFILE_SLOT_OK && slots.check("new", 8) == PROFILE_SLOT_OK);
   CHECK(slots.check("flat", 7) == PROFILE_SLOT_CHANGED && slots.check("flat", 1) == PROFILE_SLOT_CHANGED);
   CHECK(slots.check("new", 6) == PROFILE_SLOT_TAKEN && slots.check("new", 0) == PROFILE_SLOT_TAKEN);
-  CHECK(slots.check("new", 4) == PROFILE_SLOT_TAKEN && slots.check("constant_flow", 4) == PROFILE_SLOT_OK);   // removed: kept for it alone
+  CHECK(slots.check("new", 4) == PROFILE_SLOT_TAKEN && slots.check("constant_flow", 4) == PROFILE_SLOT_OK);
   CHECK(slots.check("new", PROFILE_SLOTS) == PROFILE_SLOT_TAKEN && slots.check("new", PROFILE_NO_SLOT) == PROFILE_SLOT_TAKEN);
   CHECK(!slots.give("new", 4) && !slots.give("flat", 7) && !slots.give("new", 9) && !slots.give("", 7));
   CHECK(!slots.give(std::string(PROFILE_ID_SIZE, 'a').c_str(), 7) && slots.nextFree() == 7);
@@ -224,8 +224,17 @@ static void checkSlots() {
   CHECK(refused(noSlot, "slot"));
 
   // the last one, then none
-  CHECK(slots.give("new", 8) && slots.nextFree() == PROFILE_NO_SLOT && refused(noSlot, "slot", &slots));
-  CHECK(taken(with("8", "7"), &slots));   // a hole that nobody ever had: only when the file asks for it
+  CHECK(slots.give("new", 8) && slots.nextFree() == 7 && slots.give("last", 7));   // the lowest free one, a hole too
+  CHECK(slots.nextFree() == PROFILE_NO_SLOT && refused(noSlot, "slot", &slots));
+
+  // a removed profile: its slot goes to the next one; if it comes back it is a new profile
+  CHECK(slots.remove("constant_flow") && !slots.remove("constant_flow") && sameText(slots.ownerOf(4), ""));
+  CHECK(slots.slotOf("constant_flow") == PROFILE_NO_SLOT && slots.nextFree() == 4);
+  CHECK(taken(noSlot, &slots) && got.profile().slot == 4 && taken(with("8", "4"), &slots) && refused(with("8", "7"), "slot", &slots));
+  CHECK(slots.give("trial", 4) && slots.check("constant_flow", 4) == PROFILE_SLOT_TAKEN && slots.nextFree() == PROFILE_NO_SLOT);
+  CHECK(slots.remove("bloom") && slots.remove("adaptive") && slots.nextFree() == 1 && slots.slotOf("flat") == 6);   // the others do not move
+  // "current_auto" always stays; what is not there cannot go
+  CHECK(!slots.remove("current_auto") && slots.slotOf("current_auto") == 0 && !slots.remove("") && !slots.remove("unknown"));
 
   // "current_auto" is the only one with the slot 0; a utility needs none and takes none
   const std::string automatic = with("trial", "current_auto", with("false", "true", with("\"slot\": 8", "\"slot\": 0")));

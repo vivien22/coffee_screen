@@ -481,13 +481,19 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
     editor names it, the reason). The rules, defaults and rounding are those of the converter: `test/profile_json_compare.py` gives
     thousands of profiles to both and compares every field;
   - `OwnedProfile` holds the names that a `ShotProfile` only points to, and gives that `ShotProfile`, unchanged;
-  - `ProfileSlots`: the owner of each slot, for ever, and the next free one;
+  - `ProfileSlots`: the owner of each slot, and the lowest free one;
   - `JsonText`: a small strict parser of our own rather than ArduinoJson, whose floats are not always rounded as the compiler rounds those
     of `Profiles.h`, and which does not check the UTF-8. It allocates nothing and does not call itself, and adds no library to pin.
 
   **Left for the port:**
-  - keep the files and the owners of the slots, those of the removed profiles too: `constant_flow` had the slot 4. Of the 9 slots, 7 and 8 are
-    the only ones never given: with this rule only two more profiles can ever be added, unless `PROFILE_SLOTS` grows (**to decide**);
+  - keep the files; the owners of the slots come from them at the start. `PROFILE_SLOTS` stays 9 (the owner, 2026-12-28: until the day one is
+    missing): 4, 7 and 8 are free;
+  - when a profile is removed, never during an extraction: its settings and learned values are blanked FIRST, then its file goes, then
+    `ProfileSlots::remove()`. A power cut in between then leaves a profile with its defaults, never a new one with the values of another;
+  - each line of the journal keeps the NAME of its profile beside the slot: once the slot is given again, the old coffees keep the right one;
+  - a GaggiMate file that lacks something (an id the machine takes, a short name, an operator): the PAGE proposes it and the user agrees before the file
+    is sent (the owner, 2026-12-28). The machine stays strict;
+  - `nextSlot()` and the note on the slots of `web/journal_viewer.html` still say "never the one of a removed profile": to follow the rule above;
   - replace what is built on the constant table: `PROFILE_LIST`, `ProfileMenu` (made once, its size fixed), `PROFILE_CURRENT_AUTO`
     and `PROFILE_MANUAL` in `ShotProfile.cpp`, which must then change when a file is written or removed;
   - keep an `AUTO` profile in the firmware, for a board whose files are missing or refused;
