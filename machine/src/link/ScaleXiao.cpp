@@ -5,6 +5,7 @@
 #include <NimBLEDevice.h>
 #include <TimemoreDot.h>
 #include "FlashGate.h"
+#include "LogXiao.h"
 #include "ScaleFeed.h"
 
 static const uint32_t TASK_STACK_BYTES = 8192;    // as on the bridge
@@ -16,6 +17,7 @@ static TimemoreDot dot;
 static ScaleFeed feed;            // the main loop only
 static TareRequest tareRequest;   // the main loop asks, the task sends
 static TaskHandle_t task = nullptr;
+static std::atomic<uint32_t> taken{0};
 
 // Everything but a first pairing: that one writes in the flash (see ScaleXiao.h)
 static bool mayRun() {
@@ -26,6 +28,7 @@ static void runTask(void *) {
   while (!flashGate.open()) {
     vTaskDelay(pdMS_TO_TICKS(100));   // the first start of the radio keeps its calibration in NVS
   }
+  dot.setLog(&scaleLogPrint());
   dot.begin();   // never a tare on connection: the control takes the weight at the start of the extraction as its zero
   for (;;) {
     if (mayRun()) {
@@ -59,6 +62,7 @@ bool scaleTakeWeight(float &grams) {
     return false;
   }
   grams = reading.grams;
+  taken++;
   return true;
 }
 
@@ -67,4 +71,14 @@ void scaleTare() {
   if (task != nullptr) {
     xTaskNotifyGive(task);
   }
+}
+
+ScaleState scaleState() {
+  const TimemoreDot::Reading reading = dot.reading();
+  const bool connected = dot.isConnected();
+  return {connected, connected && reading.sequence != 0, reading.grams, dot.batteryPercent(), taken.load(), TimemoreDot::stateName(dot.state())};
+}
+
+uint32_t scaleStackLeft() {
+  return task != nullptr ? uxTaskGetStackHighWaterMark(task) : 0;
 }

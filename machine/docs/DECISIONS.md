@@ -1438,7 +1438,14 @@ entries: add the new one and mark the old one superseded.
   Before that restart everything that waits is written, one block per pass, for 5 s at most (`MACHINE_RESTART_WAIT_MS`, a first value).
 - **2026-12-28, choices of the assistant, for the ESP32: the scale (`link/`).** A tare that could only be sent more than 0.5 s late is dropped. A scale
   never paired is only connected at rest, because its keys are written in the flash; one already paired comes back during a coffee, as with the bridge.
-  The code of the bridge is used where it is (`bridge/lib`), not copied nor moved: one library, and the bridge in service does not change.
+  The code of the bridge is used where it is (`bridge/lib`, the headers of `bridge/src/bridge`), not copied nor moved: one copy, and the bridge in service
+  serves the same thing.
+- **2026-12-28, choices of the assistant, to confirm by the owner: the network (`link/`).**
+  - Its name is `coffee-screen-esp32` as long as the bridge answers to `coffee-screen`: two boards of one name on a network hide each other.
+  - It restarts the board only when nobody has touched the machine for 10 s and nothing runs (`RESTART_IDLE_MS`), also with the machine off.
+  - A console line of the network waits behind one half typed on the USB port, which is dropped after 5 s.
+  - `/state` has one more key, `machineOff`; every key of the bridge is kept, for the app and the page.
+  - No scan of the Wi-Fi during a coffee, unlike the bridge: the scale shares the radio.
 
 ## 14. Tried and dropped
 

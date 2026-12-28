@@ -22,6 +22,11 @@ done
 # the compiler is started in the build folder and given relative paths only, so that what is in that folder or in another worktree
 # is the same compilation for ccache: the tests and the tools they include go there too (tools/mapping/flash_image.cpp includes ../../src)
 cp -r src test tools "$B/"
+# the headers of the bridge that src/link shares with it, at the same place from the copies of src as from src itself
+mkdir -p "$B/bridge/src/bridge"
+for h in ../bridge/src/bridge/*.h; do
+  case "$h" in */wifi_secrets.h|*/page.h|*/version.h) ;; *) cp "$h" "$B/bridge/src/bridge/";; esac
+done
 cp test/mock/FlowSensor.h "$B/mock/src/hw/drivers/FlowSensor.h"
 cp test/mock/FlowSimulator.h "$B/real/src/hw/drivers/FlowSensor.h"
 status=0
@@ -141,6 +146,7 @@ for t in test/test_*.cpp; do
     test_xiao_platform|test_xiao_pulses|test_xiao_encoder|test_xiao_distance) C="";;   # (the decisions of the ESP32-S3: headers only, or the source included)
     test_xiao_pressure) C="$d/src/hw/drivers/PressureSensor.cpp $d/src/hw/drivers/PressureFilter.cpp";;   # (the windows of the XIAO, then the driver they go to)
     test_xiao_bus|test_xiao_expander) C="";;   # (headers only)
+    test_link_console) C="$d/src/hw/platform/ConsoleOut.cpp";;
     test_link_*) C="";;   # (src/link, for the ESP32: headers only)
     test_xiao_flash) C="$d/src/core/storage/Journal.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/StorageScheduler.cpp $d/src/core/storage/BootLog.cpp $d/src/common/model/Settings.cpp $d/src/common/model/ShotProfile.cpp $d/src/hw/platform/ConsoleOut.cpp $d/src/hw/platform/FormatFixed.cpp $d/src/hw/platform/Perf.cpp";;   # (it includes FlashXiao.cpp, which takes the place of Flash.cpp)
     test_pump_dimmer) C="$d/src/hw/drivers/PumpDimmer.cpp";;

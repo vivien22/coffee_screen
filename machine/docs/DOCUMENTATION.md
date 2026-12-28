@@ -1868,7 +1868,8 @@ overpressure) and `test_machine_arc_bare` is the same without the pressure trans
 `test_machine_gestures` makes the gestures of the console line `g` in every state of the machine, and sends it noise;
 `test_machine_switch` opens the ON/OFF switch of the ESP32 board (what stops and stays refused, what is written before the restart, a flash that fails, a start
 with the switch open);
-`test_machine_link` gives the machine a scale of its own, as on the ESP32 (the same coffee as by the console, the tare, the scale that dies), and `test_link_scale` has the rules of that scale;
+`test_machine_link` gives the machine a scale of its own, as on the ESP32 (the same coffee as by the console, the tare, the scale that dies, the console lines of the network, the restart it asks), `test_link_scale` has the rules of that scale and
+`test_link_console` the way of a line and of its answer between the web server and the loop;
 the whole interface in random walks `test_screen_walk` (the ring, the graph, the settings mode and what runs, mixed), and the ring of the settings mode `test_settings_ring` (the parts and the gap for every count, the gauge of every parameter, the time of
 its glide, the fade out of the part that is left, the whole ring never in the same pass as the rows, and the ring drawn step by step equal to a fresh one).
 The screen animations have their own tests: `test_roll` (the rolling digits), `test_fade` (fade out / fade in of a parameter or of
@@ -1997,6 +1998,14 @@ src/
   link/                    the ESP32 only (port in progress): what the bridge does for the R4
     LinkXiao               what the application gives and takes, model/MachineLink.h
     ScaleXiao              the Bluetooth scale, in a task of its own (the library of bridge/lib)
+    WebXiao                the web server: the routes of the bridge, in a task of its own, and the watch over it
+    WifiXiao               joins the Wi-Fi and keeps it
+    FilesXiao              the fast curves in LittleFS, written at rest, a piece at a time
+    LogXiao                the last events, and the page /log
+    HandOver.h             all that the main loop and the tasks of the link share
+    LineMailbox.h          a console line on its way to the loop (pure logic)
+    ConsoleRing.h, ConsoleTee.h, CommandAnswer.h   what the console says, for the web server, and where an answer ends (pure logic)
+    MachineWord.h          what is told of the machine without the console (pure logic)
     ScaleFeed.h            the battery before the weights, a tare sent at once or never (pure logic)
     FlashGate.h            may a task write in the flash now
   hw/                      the parts of the board

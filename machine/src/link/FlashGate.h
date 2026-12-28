@@ -21,4 +21,4 @@ class FlashGate {
     std::atomic<bool> open_{false};
 };
 
-extern FlashGate flashGate;   // LinkXiao.cpp
+extern FlashGate flashGate;

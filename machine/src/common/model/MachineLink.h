@@ -3,7 +3,9 @@
 
       the control ──> MachineEvents (it extends it) ──> the link: a tare, the samples of a coffee, the journal that changed
       the link    ──> takeBattery(), takeWeight()   ──> the application, which gives them to the control as it does those of the console
-      the application ──> machineIs()               ──> the link: when it may write in the flash
+      the link    ──> read() (ConsoleSource)        ──> the console: a line that came by the network, read as one typed on the USB port
+      the application ──> machineIs()               ──> the link: what the network tells of the machine, and when it may write in the flash
+      the link    ──> restartAsked()                ──> the control, which restarts the board at rest, once all is written
 
   It exists on the ESP32 only (link/LinkXiao.h, given to CoffeeMachine by the sketch). On the Nano R4 there is none: its scale and its network are
   those of the bridge, behind the USB console.
@@ -14,9 +16,19 @@
 
 #pragma once
 #include <stdint.h>
+#include "ConsoleSource.h"
 #include "MachineEvents.h"
 
-class MachineLink : public MachineEvents {
+// What the machine is, copied by the link: its tasks never look at the machine itself
+struct MachineNow {
+  bool flashQuiet;         // a write in the flash, which stops both cores for some tens of ms, delays nothing now
+  bool machineOff;         // its ON/OFF switch is open
+  bool temperatureValid;
+  float celsius;           // as shown
+  bool boiler;             // the setting: the boiler may heat
+};
+
+class MachineLink : public MachineEvents, public ConsoleSource {
   public:
     // At the end of the start: the outputs are off, the settings loaded, the first screen shown. It starts its tasks and returns.
     virtual void begin() = 0;
@@ -27,9 +39,11 @@ class MachineLink : public MachineEvents {
     // The newest weight of the scale (g), once each. A scale that is away gives none: that is how the control knows (SCALE_TIMEOUT_MS).
     virtual bool takeWeight(float &grams) = 0;
 
-    // What the machine is, twice per pass: after the gestures, which may have started the pump, and at the end. flashQuiet: a write in the flash, which
-    // stops both cores for some tens of ms, delays nothing now.
-    virtual void machineIs(bool flashQuiet) = 0;
+    // Twice per pass: after the gestures, which may have started the pump, and at the end
+    virtual void machineIs(const MachineNow &now) = 0;
+
+    // The board is to be restarted (a new firmware is written, or the network is stuck). The control chooses when (MachineControl::askRestart())
+    virtual bool restartAsked() const = 0;
 
   protected:
     ~MachineLink() {}

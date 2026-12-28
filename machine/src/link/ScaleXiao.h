@@ -14,6 +14,18 @@
 #include <stdint.h>
 
 void scaleBegin();                          // starts the task; the radio starts there
-bool scaleTakeBattery(uint8_t &percent);    // the main loop only, like the two below; at every pass, before the weight
+bool scaleTakeBattery(uint8_t &percent);    // the main loop only, like the next one; at every pass, before the weight
 bool scaleTakeWeight(float &grams);
-void scaleTare();
+void scaleTare();                           // any task
+
+// What the web server tells of it
+struct ScaleState {
+  bool connected;
+  bool weighs;           // a weight has come since the connection
+  float grams;
+  int battery;           // %, -1: not known
+  uint32_t taken;        // weights given to the control since the start
+  const char *name;      // of the state of the connection
+};
+ScaleState scaleState();
+uint32_t scaleStackLeft();   // bytes of its task never used

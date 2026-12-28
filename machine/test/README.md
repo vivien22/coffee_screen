@@ -37,8 +37,9 @@ rule of the converter goes into `ProfileReader.cpp` too: this comparison fails u
 `test_xiao_*.cpp` test what is of the ESP32-S3 only, without its hardware. `test_xiao_flash.cpp` is the storage: the journal and the settings over a false
 NVS and LittleFS that refuse a write or lose the power at any of their operations.
 
-`test_link_*.cpp` test the pure logic of `src/link` (the scale held by the ESP32), and `test_machine_link.cpp` the whole machine with a
-false `MachineLink`. The Bluetooth itself is not tested on the PC.
+`test_link_*.cpp` test the pure logic of `src/link` (the scale and the network held by the ESP32), and `test_machine_link.cpp` the whole machine with a
+false `MachineLink`. `src/link` includes headers of the bridge: `run.sh` copies them beside. The Bluetooth, the Wi-Fi and the web server themselves (the `*Xiao.cpp`)
+are not tested on the PC, only built.
 
 ## How a test reaches the firmware
 

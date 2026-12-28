@@ -14,7 +14,8 @@ bool platformWatchdogStart();   // false: the watchdog did not start (the setup 
 void platformWatchdogKick();
 
 // ---------- Why the board restarted ----------
-enum ResetCause : uint8_t { RESET_POWER_ON = 1, RESET_LOW_VOLTAGE, RESET_WATCHDOG, RESET_SOFTWARE, RESET_OTHER };
+enum ResetCause : uint8_t { RESET_POWER_ON = 1, RESET_LOW_VOLTAGE, RESET_WATCHDOG, RESET_SOFTWARE, RESET_OTHER,
+                            RESET_CRASH };   // (a crash of the program, on the ESP32 only)
 
 // The cause of this start, from the reset status flags of the microcontroller, which are cleared: call it once, at start-up.
 uint8_t platformResetCause();

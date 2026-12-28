@@ -63,6 +63,7 @@
 
 #pragma once
 #include <Arduino.h>
+#include "../common/model/ConsoleSource.h"
 #include "../core/storage/Journal.h"
 #include "../core/storage/JournalText.h"
 
@@ -72,6 +73,9 @@ class SerialConsole {
 
     // Opens the serial line.
     void begin();
+
+    // Another way in for the lines (the network of the ESP32); none on the R4
+    void setSource(ConsoleSource *source) { source_ = source; }
 
     // Call on every loop pass: answers the commands received since the last pass. idle: nothing runs (no pump), a long answer
     // may then keep the loop away longer than the watchdog allows. The journal (j) is the exception: it is sent piece by piece, a
@@ -158,6 +162,10 @@ class SerialConsole {
     bool encoderAsked_ = false;
     bool heatAsked_ = false;
     bool perfAsked_ = false;
+
+    int nextCharacter();        // of the serial line, or of the source; -1: none
+    ConsoleSource *source_ = nullptr;
+    uint32_t typedAt_ = 0;      // the last character of the serial line, kept when there is a source: a line left half typed must not hold it for ever
 
     char line_[32] = {};
     uint8_t length_ = 0;

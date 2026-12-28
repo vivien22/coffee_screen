@@ -148,9 +148,23 @@ void MachineControl::checkMachineSwitch(uint32_t now) {
   }
 }
 
-// screenQuiet does not count before a restart: the screen is dark, and nothing runs with the machine off.
+// A restart asked by the link (a new firmware, a network that is stuck): nothing runs, nor has just ended, no steam, and nobody has touched the machine for
+// RESTART_IDLE_MS (a value being set is validated by then). Whatever starts meanwhile puts it off: this is asked again at every pass.
+bool MachineControl::restartAtRest(uint32_t now) {
+  if (!restartAsked_ || busy() || manualValve_ || !flashQuiet() || (int32_t)(now - modes_.lastActivityAt()) < (int32_t)RESTART_IDLE_MS) {
+    restartResting_ = false;
+    return false;
+  }
+  if (!restartResting_) {
+    restartResting_ = true;
+    restartAskedAt_ = now;
+  }
+  return true;
+}
+
+// screenQuiet does not count before a restart: nothing runs, and the screen is about to start again.
 void MachineControl::updateStorage(uint32_t now, bool screenQuiet) {
-  if (!restartWaits_) {
+  if (!restartWaits_ && !restartAtRest(now)) {
     storage_.run(now, flashQuiet() && screenQuiet);
     return;
   }

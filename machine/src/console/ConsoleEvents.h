@@ -20,11 +20,16 @@
   time platform/ConsoleOut.h allows. A sample NEVER waits for the USB: the line goes out whole if there is room for it, else it is lost and the ms
   of the next one jump.
 
-  This class goes with the R4: on the ESP32 another one calls the scale and the web server.
+  This class goes with the R4: on the ESP32 LinkXiao (link/) tares the scale and keeps the samples itself, with the text of sampleLine().
 */
 
 #pragma once
+#include <stddef.h>
 #include "../common/model/MachineEvents.h"
+
+// The line of a sample, without its newline. The longest one, every value at its largest, is about 60 characters
+static const size_t SAMPLE_LINE_SIZE = 96;
+void sampleLine(char (&line)[SAMPLE_LINE_SIZE], const LiveSample &sample);
 
 class ConsoleEvents : public MachineEvents {
   public:

@@ -71,6 +71,7 @@ class CoffeeMachine : private ConsoleHost {
     InterfaceState interfaceState() const override { return ui_.state(); }
 
     void takeFromLink();       // the battery and the weight of the scale the board holds itself, when there is a link
+    void tellLink();           // what the machine is, for that link
 
     MachineLink *const link_;  // null: none (before control_, which tells it what it has to tell)
     ConsoleEvents events_;     // what the control tells by itself, as lines of the console (before control_, which refers to it)

@@ -7,8 +7,7 @@
 #include <string.h>
 #include "../hw/platform/ConsoleOut.h"
 
-// The longest line of a sample, every value at its largest, is about 60 characters
-static const size_t LINE_SIZE = 96;
+static const size_t LINE_SIZE = SAMPLE_LINE_SIZE;
 
 // One more value at the end of the line, in units of 1 / scale
 static void add(char *line, const float *value, float scale) {
@@ -26,9 +25,7 @@ void ConsoleEvents::tareScale(bool idle) {
   consolePrintln("TARE");
 }
 
-// (no consoleStart(): a sample is no answer, it takes the room there is or nothing)
-void ConsoleEvents::sample(const LiveSample &sample) {
-  char line[LINE_SIZE];
+void sampleLine(char (&line)[SAMPLE_LINE_SIZE], const LiveSample &sample) {
   snprintf(line, sizeof(line), "S %lu", (unsigned long)sample.ms);
   add(line, &sample.inMl, 100.0f);
   add(line, &sample.outMl, 100.0f);
@@ -40,6 +37,12 @@ void ConsoleEvents::sample(const LiveSample &sample) {
   add(line, sample.celsius, 10.0f);
   const size_t end = strlen(line);
   snprintf(line + end, sizeof(line) - end, " %u", (unsigned)sample.heaterPercent);
+}
+
+// (no consoleStart(): a sample is no answer, it takes the room there is or nothing)
+void ConsoleEvents::sample(const LiveSample &sample) {
+  char line[LINE_SIZE];
+  sampleLine(line, sample);
   consoleWriteLineNow(line);
 }
 

@@ -1,6 +1,9 @@
 // The machine that holds the scale itself (the ESP32): CoffeeMachine with a MachineLink instead of the lines "w", "a" and TARE of the console. The same
-// coffee as with those lines, a tare asked before anything else, a scale that dies or never comes, and when the link may write in the flash.
+// coffee as with those lines, a tare asked before anything else, a scale that dies or never comes, when the link may write in the flash, the console
+// lines that come by the network, and the restart it asks.
 #include "MachineRig.h"
+#include "src/link/LineMailbox.h"
+#include "src/link/MachineWord.h"
 #include "src/hw/platform/Contacts.h"   // (stubMachineOff)
 
 // The outside of the board, as the main loop sees it: what a real one says at once, without waiting
@@ -9,12 +12,17 @@ struct FakeLink : MachineLink {
   int blocksAtTare = -1; bool pumpAtTare = false;
   bool batteryNew = false; uint8_t battery = 0;
   bool weightNew = false; float weight = 0.0f;
+  LineMailbox lines;
+  MachineNow last = {};
+  bool restart = false;
   bool quiet = false; int closedLate = 0;   // the pump on, or a sample taken, with the flash still allowed
 
   void begin() override { begins++; }
   bool takeBattery(uint8_t &percent) override { if (!batteryNew) return false; batteryNew = false; percent = battery; return true; }
   bool takeWeight(float &grams) override { if (!weightNew) return false; weightNew = false; grams = weight; return true; }
-  void machineIs(bool flashQuiet) override { quiet = flashQuiet; if (PUMPON && flashQuiet) closedLate++; }
+  void machineIs(const MachineNow &now) override { last = now; quiet = now.flashQuiet; if (PUMPON && quiet) closedLate++; }
+  int read(bool lineMayStart) override { return lines.read(lineMayStart); }
+  bool restartAsked() const override { return restart; }
   void tareScale(bool) override { tares++; blocksAtTare = EEPROM.blockOps; pumpAtTare = PUMPON; }
   void sample(const LiveSample &) override { samples++; if (quiet) closedLate++; }
   void samplesOver(bool kept, uint8_t, bool) override { (kept ? ends : drops)++; }
@@ -146,7 +154,107 @@ static void whenItMayWrite() {
   printf("flash: ok\n");
 }
 
+// A line of the network is a line of the console: same answer, same refusals; never in the middle of one typed on the USB port
+static void linesOfTheNetwork() {
+  Rig r;
+  const auto ask = [&](const char *line) { Serial.out.clear(); CHECK(r.link.lines.post(line)); r.pass(); return said(); };
+  CHECK(ask("s temp 94").find("OK temp 94") != std::string::npos && inForce(r.m).temperature == 94);
+  char heat[32];
+  MachineWord word;   // what the web server answers to h without asking the console: the same text
+  word.set(r.link.last); word.heat(heat, sizeof(heat));
+  CHECK(ask("h") == std::string(heat) + "\n" && atoi(heat + 5) > 50);
+  CHECK(ask("v").find("VERSION ") == 0);
+  CHECK(ask("g start").find("OK") == 0 && PUMPON);
+  CHECK(ask("s temp 95").find("ERR") == 0 && inForce(r.m).temperature == 94);   // refused while a coffee runs
+  CHECK(ask("g stop").find("OK") == 0 && !PUMPON);
+  r.wait(8000);
+  // given up by its sender: nothing starts later
+  CHECK(r.link.lines.post("g start") && r.link.lines.cancel());
+  r.wait(500);
+  CHECK(!PUMPON);
+  // one half typed on the USB port: it goes first, whole
+  Serial.in = "s te"; r.pass();
+  Serial.out.clear();
+  CHECK(r.link.lines.post("h"));
+  r.wait(1000);
+  CHECK(said().empty() && !r.link.lines.taken());
+  Serial.in = "mp 92\n"; r.wait(50);
+  CHECK(inForce(r.m).temperature == 92 && said().find("OK temp 92") == 0 && said().find("HEAT") != std::string::npos);
+  // ...or never ends: dropped after 5 s
+  Serial.in = "s temp 9"; r.pass();
+  CHECK(r.link.lines.post("h"));
+  r.wait(4900);
+  CHECK(!r.link.lines.taken());
+  r.wait(200);
+  CHECK(r.link.lines.taken() && inForce(r.m).temperature == 92);
+  Serial.in = "5\nh\n"; Serial.out.clear(); r.wait(50);   // (its tail is not a value)
+  CHECK(inForce(r.m).temperature == 92 && said().find("HEAT") == 0);
+  // switched off: the network still answers, and starts nothing
+  stubMachineOff = true; r.wait(1000);
+  CHECK(r.link.last.machineOff);
+  for (const char *line : {"g start", "g flush", "g steam 1"}) { CHECK(ask(line).find("ERR") == 0); r.wait(300); CHECK(!PUMPON && !HEATERON); }
+  CHECK(ask("h").find("HEAT ") == 0);
+  stubMachineOff = false;
+  printf("lines: ok\n");
+}
+
+extern int stubRestarts;
+// A restart asked by the link: at rest only, everything written, and put off by whatever is done meanwhile
+static void restart() {
+  stubRestarts = 0;
+  Rig r;
+  r.start(); r.wait(500);
+  r.link.restart = true;
+  r.wait(3000);
+  CHECK(PUMPON && stubRestarts == 0);
+  r.tenthsToTheStop();
+  r.wait(RESTART_IDLE_MS - 1000);
+  CHECK(stubRestarts == 0);
+  setDraft(r.m, &Settings::volume, 27); saveDraft(r.m);
+  pressStart(r.m);   // a second coffee
+  r.wait(2000);
+  CHECK(PUMPON && stubRestarts == 0);
+  pressStart(r.m);
+  for (int i = 0; i < 6000 && stubRestarts == 0; i++) r.pass();
+  CHECK(stubRestarts == 1 && !PUMPON);
+  CHECK(!journalOf(r.m).writePending() && !journalOf(r.m).curvePending());
+  { SettingsStore st; CHECK(st.load().volume == 27); }
+
+  for (const char *line : {"g steam 1", "o 1"}) {   // the steam, the valve held by hand
+    stubRestarts = 0;
+    Rig s;
+    Serial.in = std::string(line) + "\n"; s.wait(1000);
+    s.link.restart = true;
+    s.wait(2 * RESTART_IDLE_MS);
+    CHECK(stubRestarts == 0);
+  }
+  // a flash that refuses its writes: they are asked again for a while, then the board restarts all the same
+  stubRestarts = 0;
+  Rig broken;
+  broken.wait(RESTART_IDLE_MS);
+  EEPROM.refuses = true;
+  journalOf(broken.m).setLastCal(20); setStopDelayPending(broken.m);
+  broken.link.restart = true;
+  broken.wait(MACHINE_RESTART_WAIT_MS - 500);
+  CHECK(stubRestarts == 0);
+  broken.wait(1000);
+  CHECK(stubRestarts > 0);
+  EEPROM.refuses = false;
+  // switched off
+  stubRestarts = 0;
+  Rig off;
+  stubMachineOff = true; off.wait(1000);
+  off.link.restart = true;
+  off.wait(RESTART_IDLE_MS + 1000);
+  CHECK(stubRestarts >= 1);
+  stubMachineOff = false;
+  printf("restart: ok\n");
+}
+
 int main() {
+  SPI.hook = answer;   // the probe
+  linesOfTheNetwork();
+  restart();
   theSameCoffee();
   tareInTheStart();
   withoutTheScale();

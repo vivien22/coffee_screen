@@ -10,6 +10,9 @@
 // and every module is started with them.
 void CoffeeMachine::begin() {
   console_.begin();
+  if (link_ != nullptr) {
+    console_.setSource(link_);
+  }
 
   control_.beginOutputs();   // first: heater, pump and valve off
 
@@ -55,9 +58,7 @@ void CoffeeMachine::update() {
 
   // ----- 1. User actions -----
   const uint32_t now = updateInputs();
-  if (link_ != nullptr) {
-    link_->machineIs(control_.flashQuiet());   // at once: a gesture may have started the pump
-  }
+  tellLink();   // at once: a gesture may have started the pump
 
   // ----- 2. Pressure and flow sensors (every pass), then the extraction and the cooldown (not in the steaming mode: no extraction) -----
   updateControl(now);
@@ -82,9 +83,7 @@ void CoffeeMachine::update() {
   // ----- The answer to a gesture of the console: what the machine is AFTER it (the snapshot, the interface), the steaming mode included -----
   commands_.answerGesture();
 
-  if (link_ != nullptr) {
-    link_->machineIs(control_.flashQuiet());
-  }
+  tellLink();
   perfEndTasks(pumpPass);
   if (pumpPass) {
     control_.notePumpPass(passStart);   // the longest of an extraction goes to its line of the journal
@@ -141,6 +140,13 @@ void CoffeeMachine::takeFromLink() {
   float grams;
   if (link_->takeWeight(grams)) {
     control_.scaleWeight(grams, millis());
+  }
+}
+
+void CoffeeMachine::tellLink() {
+  if (link_ != nullptr) {
+    const MachineSnapshot &machine = control_.snapshot();
+    link_->machineIs({control_.flashQuiet(), machine.machineOff, machine.temperatureValid, machine.celsius, control_.settings().boiler});
   }
 }
 
@@ -214,6 +220,9 @@ void CoffeeMachine::updateStorage(uint32_t now) {
   {
     TaskScope task(TASK_RECALL);
     hasRead = control_.readPastCoffee(now);   // for the user who looks at them: long, so nothing is written in that pass
+  }
+  if (link_ != nullptr && link_->restartAsked()) {
+    control_.askRestart();
   }
   {
     TaskScope task(TASK_FLASH);

@@ -5,3 +5,4 @@
 .vscode/ipch
 src/version_generated.h
 src/version_xiao_generated.h
+src/link/page_generated.h

@@ -7,6 +7,10 @@ on:
       - "machine/**"
       - "web/journal_viewer.html"
       - "web/test_profile_editor.js"
+      # what the machine on the ESP32 (src/link) shares with the bridge
+      - "bridge/lib/**"
+      - "bridge/src/bridge/*.h"
+      - "bridge/web/bridge_shim.js"
       - "tools/version.py"
       - ".github/workflows/machine.yml"
   pull_request:
@@ -14,6 +18,10 @@ on:
       - "machine/**"
       - "web/journal_viewer.html"
       - "web/test_profile_editor.js"
+      # what the machine on the ESP32 (src/link) shares with the bridge
+      - "bridge/lib/**"
+      - "bridge/src/bridge/*.h"
+      - "bridge/web/bridge_shim.js"
       - "tools/version.py"
       - ".github/workflows/machine.yml"
 defaults:
@@ -105,6 +113,22 @@ jobs:
       - run: ./tools/check_stack.sh
         env:
           PIO_ENV: ${{ matrix.env }}
+  firmware-esp32:
+    # The same machine for the ESP32-S3 (the port, in progress; no board runs it): it has to go on building. Without wifi_secrets.h: from its example
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # for tools/version.py, as above
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: platformio-esp32-${{ runner.os }}-${{ hashFiles('machine/platformio.ini') }}
+      - run: pip install platformio
+      - run: pio run -e xiao_s3
   cppcheck:
     runs-on: ubuntu-latest
     steps:

@@ -57,6 +57,7 @@ static const uint32_t LINE_DROP_MS = 500;
 // A gesture left without its newline is forgotten after this long: a "g start" cut in the middle must not start the pump when any newline
 // comes much later. Long enough for a line typed by hand, a character at a time.
 static const uint32_t GESTURE_LINE_MS = 5000;
+static const uint32_t HALF_LINE_MS = 5000;   // the same for any line, where the lines of a source wait behind it
 
 static const uint32_t JOURNAL_STALL_MS = 2000;   // nothing read by the host for this long: the rest of the journal is dropped
 static SerialConsole *journalConsole = nullptr;  // the console whose journal finishJournalLine() ends
@@ -223,6 +224,28 @@ void SerialConsole::begin() {
   Serial.begin(115200);
 }
 
+// The lines of the source go between those of the serial line, never into one: a line half typed on the serial line makes the source wait, but not longer
+// than HALF_LINE_MS, after which it is dropped (a terminal closed in the middle of a line).
+int SerialConsole::nextCharacter() {
+  if (source_ == nullptr) {
+    return Serial.available() > 0 ? Serial.read() : -1;
+  }
+  if (Serial.available() <= 0 && (collecting_ || noiseBefore_) && (uint32_t)(millis() - typedAt_) >= HALF_LINE_MS) {
+    collecting_ = 0;
+    noiseBefore_ = false;
+  }
+  const int remote = source_->read(!collecting_ && !noiseBefore_);
+  if (remote >= 0) {
+    typedAt_ = millis();   // (its own line is half read until its newline: not to be dropped either)
+    return remote;
+  }
+  if (Serial.available() <= 0) {
+    return -1;
+  }
+  typedAt_ = millis();
+  return Serial.read();
+}
+
 void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) {
   if (journalTurn) {
     continueJournal();
@@ -234,8 +257,11 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
     collecting_ = 0;
   }
   // (a line that the machine has not taken yet, because a turn of the line g goes on, is not written over)
-  while (!lineReady_ && Serial.available() > 0) {
-    const int command = Serial.read();
+  while (!lineReady_) {
+    const int command = nextCharacter();
+    if (command < 0) {
+      break;
+    }
     if (collecting_ == LINE_DROPPED) {
       if (command == '\n' || command == '\r') {
         collecting_ = 0;

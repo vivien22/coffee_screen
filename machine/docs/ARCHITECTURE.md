@@ -27,7 +27,7 @@ line per include the table does not allow, and refuses a table with a cycle). `t
 | Folder | What belongs there | May include |
 |---|---|---|
 | `config/` | The constants: `Pins.h` (wiring), `Tuning.h` (limits, defaults, thresholds, calibrations, safeties, regulations), `UiConfig.h` (gestures, screen durations, animations). `Config.h` includes the three. | nothing |
-| `model/` | Plain data every layer shares, and the interfaces between the sides: `Settings`, `ShotProfile` / `Profiles.h`, `ExtractionState.h`, `MachineSnapshot.h`, `LearnedValues.h`, `MachineRequests.h`, `ConsoleRequests.h`, `MachineEvents.h`, `MachineLink.h`. Knows nobody. | `config` |
+| `model/` | Plain data every layer shares, and the interfaces between the sides: `Settings`, `ShotProfile` / `Profiles.h`, `ExtractionState.h`, `MachineSnapshot.h`, `LearnedValues.h`, `MachineRequests.h`, `ConsoleRequests.h`, `MachineEvents.h`, `MachineLink.h`, `ConsoleSource.h`. Knows nobody. | `config` |
 | `platform/` | What is specific to the board: interrupts of the flow pulses and of the encoder (`PinInterrupts`: the drivers take what they noted), watchdog, trace of where the loop is, ADC timer of the pressure, I2C bus (dimmer, water level sensor), console output and the text of its numbers, performance trace, use of the stack and of the heap. | `config` |
 | `drivers/` | One sensor or actuator each: encoder, buttons, steam switch, probe, flow sensor, pressure sensor and its filter, pump dimmer, water level sensor, and `DigitalOutput` (an on / off output: the heater relay, the pump SSR, the valve relay). The pins are written here and in `platform/`, never in the layers above. | `config platform` |
 | `pump/` | How the pump is driven: SSR, valve, lock, the regulations (flow limit, pressure, constant flow), the calibration of the pressure. Pure logic over the drivers: `PumpController` decides the levels and their order (valve before pump at a start, pump before valve at a stop), its two `drivers/DigitalOutput` write the pins. | `config model platform drivers` |
@@ -38,7 +38,7 @@ line per include the table does not allow, and refuses a table with a cycle). `t
 | `display/` | Drawing: shows plain data, decides nothing. Reads the draft of the settings through `DraftView.h`. | `config model` |
 | `ui/` | The user's side: gestures, settings mode, draft of the settings, what the screen is fed with. Asks through `model/MachineRequests.h`. | `config model drivers display` |
 | `console/` | The USB serial line: letters and lines read, answers, names and limits of the settings of the phone, and the lines the machine says by itself (`ConsoleEvents`, which answers `model/MachineEvents.h`). Reads the snapshot, asks through `model/ConsoleRequests.h`. | `config model platform drivers storage` and `src/Version.h` |
-| `link/` | The outside held by the board itself, on the ESP32 only: the Bluetooth scale, in a task of its own. Gives and takes through `model/MachineLink.h`, touches nothing of the machine (section 7, step 4). | `config model platform storage console` and `src/Version.h` |
+| `link/` | The outside held by the board itself, on the ESP32 only: the Bluetooth scale, the Wi-Fi and the web server, in tasks of their own. Gives and takes through `model/MachineLink.h`, touches nothing of the machine (section 7, step 4). | `config model platform storage console` and `src/Version.h` |
 | `app/` | The composition: `CoffeeMachine` owns the control, the interface and the console, and orders the pass. Touches no module of the control. | `model platform storage control ui console` |
 | `coffee_screen.ino` | `setup()` and `loop()`; on the ESP32 it gives the link to the application. | `config platform app link` |
 
@@ -527,8 +527,8 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 2. The storage, with the curves away from the settings (`CURVES_IN_SETTINGS_BLOCK` is accepted on the R4 only). **Written 2026-12-28, tested on the PC
    only, never run on a board:** "Step 2, what is written" below.
 3. The ON/OFF contact (after OPEN 1 and 2). **Written 2026-12-28, tested on the PC only, never run on a board:** "Step 3, what is written" below.
-4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5). **The scale: written 2026-12-28, tested on the PC only, never run on a
-   board:** "Step 4, what is written" below.
+4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5). **The scale, the Wi-Fi and the web server: written 2026-12-28, tested on the PC only, never run on
+   a board:** "Step 4, what is written" below.
    Then the profiles read from their JSON files, with the checks of the converter in the firmware, and the tab Profiles that writes them.
 5. The interface in its own task, last, once the transactions of the shared SPI bus are short: "The control and the display, two tasks" below.
 
@@ -552,7 +552,7 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
   the phase holds a pressure (the OPV limits it). No OTHER extraction starts until the pressure is back or the machine restarted ("No sensor"; a flush does).
 - *The timer of the task keeps its phase* after a long stop (`skip_unhandled_events` is false in `I2cTask.cpp`): with true, one write of the flash
   could shift every reading out of its slot for good, and the pressure with its overpressure safety were lost.
-- *Known, to do:* `BootLog` prints the cause 6 (a crash of the ESP32) as "other"; `analogWrite()` sets its timer again at each call, the fades of the
+- *Known, to do:* `analogWrite()` sets its timer again at each call, the fades of the
   backlight are to be looked at.
 - *To measure on the board:* the length of a slot and the jitter of the timer; the ripple with the pump on; how long an SSR stays on after `abort()`;
   the levels of Echo (2.6 V calculated for 2.5 V needed) and of the flow inputs; the encoder during a write of the flash; the screen at 40 MHz;
@@ -605,16 +605,36 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
 
 - *The seam* is `model/MachineLink.h`, which extends `MachineEvents`: the sketch gives a `LinkXiao` to `CoffeeMachine`. The main loop calls it and it
   never waits: the tare asked, the samples and the journal that changed go out, the battery and the newest weight come in, and twice per pass it is told
-  whether the flash may be written (`flashQuiet()`).
-- *Shared with the bridge, by its own files:* `env:xiao_s3` takes the library from `bridge/lib` (`lib_extra_dirs`). Nothing of `bridge/` moves.
+  what the machine is, with whether the flash may be written (`flashQuiet()`).
+- *Shared with the bridge, by its own files:* `env:xiao_s3` takes the libraries from `bridge/lib` (`lib_extra_dirs`), and `link/` includes the pure headers
+  of `bridge/src/bridge/` by their path. Nothing of the bridge moves but the HTML of its console, now in `ConsolePage.h`: the same page, byte for byte. The
+  bridge goes with the R4; these files come here then. The journal page is embedded by `tools/embed_page.py`, with the shim of the bridge.
+- *The tasks:* the main loop is alone on core 1 with the I2C task; the core 0 has the radio, the scale (priority 3), a watch (2) and the web server with the
+  Wi-Fi and the files (1). The events of the Wi-Fi are moved to core 0 (`ARDUINO_EVENT_RUNNING_CORE`), and the watchdog no longer watches the idle task of
+  core 0: a server that spins would have restarted the board in the middle of a coffee. The main loop and the I2C task are watched as before.
+- *The hand-over* (`HandOver.h`, the picture is in `LinkXiao.h`): a line for the console in one place, the text of the console in a ring, one word of state, the
+  samples in the two buffers of `FastCurve`, flags. The loop never waits for the other side, and no task of the link touches the machine.
+- *A console line of the network* is read by `SerialConsole` as one typed on the USB port (`model/ConsoleSource.h`): same answers, same refusals, so nothing starts with the
+  machine off. It never goes into a line half typed on the USB port, which is dropped after 5 s. A line given up by the server (6 s) is
+  taken back: a "g start" cannot act late.
+- *What the console says* goes to the USB port and to the ring (`ConsoleTee`). A USB reader that stalls is waited for 50 ms, then left behind.
+- *The routes* are those of the bridge (`WebXiao.h`), with its checks (`X-Coffee`, the names in `Host`), its formats and the keys of its `/state`, plus
+  `machineOff`. `h`, asked every 2 s, is answered from the word of state with the text of the console (`console/HeatLine.h`). `/log` gives the causes of the starts
+  (`BootLog`), then the events of the network, kept in the RTC memory as on the bridge.
+- *Restart asked by the network* (`MachineControl::askRestart()`): a server frozen for 60 s. The control waits: nothing runs, no steam, no valve held by hand, nobody
+  has touched the machine for 10 s (`RESTART_IDLE_MS`); it writes what waits, one block per pass, then restarts. Whatever starts meanwhile puts it off.
+- *The Wi-Fi* keeps the rules of the bridge. No scan during a coffee: the radio is the one of the scale. Its name is `coffee-screen-esp32` (`LINK_HOST_NAME` in
+  `platformio.ini`) while the bridge is in service under `coffee-screen`.
 - *The scale* (`ScaleXiao`): a task on core 0 runs `TimemoreDot::update()`, which blocks for seconds while it connects, and sends the tare. The main loop
   takes the newest weight itself, a copy under a short lock: no queue, and no old weight can be waiting in one. Its time is the one it is taken at, as for a
   line `w` of the console. The battery first, the weights 1.5 s later at most (`ScaleFeed`): the rules of the bridge.
 - *A tare is sent at once or never:* asked while the scale is away, or more than 0.5 s ago, it is dropped (`TareRequest`).
-- *The flash* (`FlashGate`): a first pairing writes its keys in NVS, so without any paired scale the connection waits for a moment at rest. A start pushed in
+- *The flash* (`FlashGate`): each write of the link is a piece of 4 KB at most, and looks at the gate just before; the radio starts at rest. A start that comes during
+  a piece waits for its end, some tens of ms, then no other begins. A first pairing writes its keys in NVS, so without any paired scale the connection waits for a moment at rest. A start pushed in
   the second or two that such a first pairing lasts can still meet that write. An already paired scale comes back in the middle of a coffee too, as with the bridge.
-- *To measure on the board:* the connection and the weights beside the screen and the I2C task; a coffee started while the scale connects; the stack of the
-  task; the memory left.
+- *Not in step 4 yet:* the profiles read from their JSON files and their routes (above): nothing of it is written.
+- *To measure on the board:* the connection and the weights beside the screen, the Wi-Fi and the I2C task; a coffee started while the scale connects; the stacks and the
+  memory left (`/memory`); how long a piece written by the link delays a start, the search of LittleFS for a free block included; whether the radio writes in NVS by itself.
 
 **An alternative for the order: the machine alone first, the present bridge kept.** PROPOSED BY THE REVIEW of 2026-12-27, **not decided** (part of
 **OPEN 6**). The steps above are unchanged; it says when step 4 begins, and what is in service until then.

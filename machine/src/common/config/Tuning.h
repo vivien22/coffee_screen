@@ -167,6 +167,8 @@
 // Switched on again, the board restarts once what waits is in the data flash. If it still is not this long after (a flash that refuses its
 // writes), the board restarts all the same: the machine must not stay dark. Some tries, FLASH_RETRY_MS apart.
 #define MACHINE_RESTART_WAIT_MS   5000UL
+// A restart asked by the network of the ESP32 (a new firmware) waits until nobody has touched the machine for this long
+#define RESTART_IDLE_MS           10000UL
 // This long after the standby began, the screen is switched off (backlight off, the picture stays drawn under it); any action wakes
 // the machine as above. Asked by the user 2026-12-08, the machine staying powered. 0 = the picture stays lit. The default of the
 // setting "screenoff" of the phone (0 to STANDBY_MINUTES_MAX).

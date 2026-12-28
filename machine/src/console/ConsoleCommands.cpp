@@ -1,6 +1,7 @@
 // ConsoleCommands.cpp: the answers to the commands of the serial console that the machine gives (see ConsoleCommands.h).
 
 #include "ConsoleCommands.h"
+#include "HeatLine.h"
 #include "../common/config/Config.h"
 #include "RemoteSettings.h"
 #include "../core/storage/BootLog.h"
@@ -41,13 +42,8 @@ void ConsoleCommands::answerRequests(uint32_t now) {
   }
   if (m_.console.heatAsked()) {
     consoleStart(m_.control.flashQuiet());
-    const int boiler = m_.settings.boiler ? 1 : 0;
     char line[32];
-    if (m_.snapshot.temperatureValid) {
-      snprintf(line, sizeof(line), "HEAT %d %d", (int)(m_.snapshot.celsius + 0.5f), boiler);   // (celsius: the probe minus the offset)
-    } else {
-      snprintf(line, sizeof(line), "HEAT - %d", boiler);
-    }
+    heatLine(line, sizeof(line), m_.snapshot.temperatureValid, heatDegrees(m_.snapshot.celsius), m_.settings.boiler);   // (celsius: the probe minus the offset)
     consolePrintln((const char *)line);
   }
   if (m_.console.dimmerAsked()) {

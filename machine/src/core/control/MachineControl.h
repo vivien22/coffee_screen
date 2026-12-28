@@ -134,6 +134,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     // unless the application says the screen allows it (screenQuiet). snapshotStale(): the snapshot of the last pass no longer says
     // what the machine is, in a way the screen will draw in this very pass.
     bool snapshotStale() const;
+    void askRestart() { restartAsked_ = true; }   // the board restarts by itself, once nothing runs and nobody touches the machine (updateStorage())
     // The machine switched on again (checkMachineSwitch()): what waits is written without its delays, one block per pass too, then the board
     // restarts here (it does not return), after MACHINE_RESTART_WAIT_MS at most.
     void updateStorage(uint32_t now, bool screenQuiet);
@@ -205,6 +206,9 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     MachineSnapshot snapshot_;        // taken by takeSnapshot() in every pass: the one instance
     MachineSwitch switch_;            // the ON/OFF switch of the machine (always on where it cuts the board: the Nano R4)
     bool restartWaits_ = false;       // it was switched on again: the board restarts once what waits is written (updateStorage())
+    bool restartAsked_ = false;       // the link wants a restart: the same, but at rest only (restartAtRest())
+    bool restartResting_ = false;     // that rest has begun, at restartAskedAt_
+    bool restartAtRest(uint32_t now);
     uint32_t restartAskedAt_ = 0;     // since when
     PressureCalibration calibration_;   // the steps of the calibration of the pressure (console line c)
     bool calibrating_ = false;          // a step was running on the previous pass: its pump is stopped when it ends
