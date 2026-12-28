@@ -31,4 +31,5 @@ Build it with Android Studio (*Open*, the `app` folder at the root of the reposi
 `jbr` folder of Android Studio, `local.properties` with `sdk.dir=...`), then install `app/build/outputs/apk/debug/app-debug.apk` on
 the phone. A debug APK is signed with the key of the computer that built it: one built elsewhere needs the app uninstalled first.
 Later versions can come over the Wi-Fi: `sh tools/check.sh deploy app` (at the root) sends the APK to the bridge, and the app offers to
-install it when it is not the one it runs ([bridge README](../bridge/README.md)).
+install it when it is not the one it runs ([bridge README](../bridge/README.md)). During the download, the background of the
+line that says so fills with the share received.
