@@ -80,6 +80,14 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
 .setting { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .setting .what { grid-column: 1 / -1; }
 .setting .what b { display: block; font-weight: 600; }
+/* The profile and its Reset stay on one line: a long name shortens the menu */
+#settings-profile-row:not([hidden]) { display: flex; align-items: center; gap: 8px; }
+#settings-profile-row label { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#settings-profile { min-width: 0; }
+#settings-reset { flex: none; }
+#settings-reset-ask { border: 1px solid var(--warn); border-radius: 8px; padding: 10px 12px; }
+#settings-reset-ask p { margin: 0 0 10px; }
+#settings-reset-yes { margin-left: 8px; }
 /* The boiler on the home page (app and bridge): the temperature, large, and a switch, green while it is on and red while it is off; a tap
    anywhere on the block switches it */
 #heat { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: calc(100% - 24px); max-width: 420px; margin: 10px auto 0; padding: 12px 16px; text-align: left; font-size: 18px; font-weight: 600; }
@@ -166,7 +174,8 @@ button.icon { border: 0; background: none; padding: 4px 9px; color: var(--muted)
   <section class="card" id="settings-card" hidden>
     <h2>Settings of the machine</h2>
     <p class="note" id="settings-status">not read yet</p>
-    <p id="settings-profile-row" hidden><label>Profile <select id="settings-profile"></select></label></p>
+    <p id="settings-profile-row" hidden><label>Profile <select id="settings-profile"></select></label><button id="settings-reset">Reset</button></p>
+    <div id="settings-reset-ask" role="group" aria-labelledby="settings-reset-text" hidden><p id="settings-reset-text"></p><button id="settings-reset-no">Cancel</button> <button id="settings-reset-yes" class="primary"></button></div>
     <div id="settings-list"></div>
     <p><button id="settings-read">Read again</button></p>
   </section>
@@ -819,8 +828,48 @@ function showProfiles(text) {
   $("settings-profile").replaceChildren(...profiles.map((p) => new Option(p[3] + (p[2] === "1" ? " (on the machine)" : ""), p[1])));
 }
 
+// The button Reset: all the settings of the profile shown, and only those, back to their defaults, by the machine itself ("s @<slot> defaults 1").
+// The machine wants a hold of 3 s for it: here a confirmation, in the page (confirm() shows nothing in the WebView of the app).
+let resetting = null;   // the name of the profile whose reset was sent and is not answered yet
+const NO_NOTE = { text: "", warn: false };
+let resetNote = NO_NOTE;   // what came of it, said with the end of the read that follows
+const shownProfile = () => ($("settings-profile").selectedOptions[0] || { text: "" }).text.replace(/ \(on the machine\)$/, "");
+function askReset() {
+  const name = shownProfile();
+  $("settings-reset-text").textContent = `Put all the settings of "${name}" back to their defaults? That includes its loss, which CAL and the scale correct. Its other learned values and the settings common to all the profiles stay as they are.`;
+  $("settings-reset-yes").textContent = `Reset ${name}`;
+  $("settings-reset-ask").hidden = false;
+  $("settings-reset-no").focus();
+}
+function sendReset() {
+  resetting = shownProfile();
+  settingsBusy(true);
+  settingsStatus(`resetting ${resetting}...`);
+  (APP || browserLink).set(`@${editSlot} defaults`, "1");
+}
+// The answer of the machine; true: it was the one of a reset, and all is said
+function resetReceived(ok, err) {
+  if (ok ? ok[1] !== "defaults" : resetting === null) return false;
+  const name = resetting || shownProfile();
+  resetting = null;
+  if (ok || (err && err[1] === "not saved")) {
+    // applied: the rows are the old values, they go until the machine has given the new ones
+    resetNote = ok ? { text: `${name} is back to its defaults: `, warn: false }
+                   : { text: `${name} has its defaults but they could not be saved, push Reset again: `, warn: true };
+    $("settings-list").replaceChildren();
+    readSettings();
+  } else if (!err) {
+    settingsStatus("No answer to the reset: push Read again to see the settings of the machine.", true);
+  } else if (err[1] === "unknown name") {
+    settingsStatus("Not reset: the firmware of the machine is too old for this button, update it.", true);
+  } else return false;   // refused, for the reason of any other change
+  return true;
+}
+function takeResetNote() { const note = resetNote; resetNote = NO_NOTE; return note; }
+
 function settingsStatus(text, warn) { const p = $("settings-status"); p.textContent = text; p.className = warn ? "msg" : "note"; }
 function settingsBusy(busy) {
+  $("settings-reset-ask").hidden = true;   // what it asked may not be what is shown any more
   for (const b of $("settings-card").querySelectorAll("button")) b.disabled = !connected || busy || b.dataset.same === "1";
 
   // the select asks for a profile; without an answer it goes back to the one of the rows
@@ -865,7 +914,9 @@ function rowChanged(row) {
 function settingsReceived(text) {
   settingsBusy(false);
   const ok = /^OK (\w+) ([\d.]+)/m.exec(text), err = /^ERR (.*?)\s*$/m.exec(text);
-  if (ok) {
+  if (resetReceived(ok, err)) {
+    // said there
+  } else if (ok) {
     const row = $("settings-list").querySelector(`[data-name="${ok[1]}"]`);
     if (ok[1] === "boiler") askHeat();
     else if (row) { row.dataset.value = ok[2]; row.querySelector("input").value = ok[2]; rowChanged(row); }
@@ -875,26 +926,33 @@ function settingsReceived(text) {
     settingsStatus(err[1] === "busy" ? "Not changed: the machine is busy (extraction, flush, steam or cooldown)." : `Not changed: ${err[1]}.`, true);
   } else {
     askedSlot = null;
-    const list = parseSettings(text);
+    const list = parseSettings(text), note = takeResetNote();
     if (!list.length) {
-      settingsStatus("No answer. The machine needs a firmware with the settings command.", true);
+      settingsStatus(note.text + "No answer. The machine needs a firmware with the settings command.", true);
     } else if (editSlot !== null && !/^EDIT \d/m.test(text)) {
-      settingsStatus("Incomplete answer: read again.", true);   // rows of an unknown profile are not shown
+      settingsStatus(note.text + "Incomplete answer: read again.", true);   // rows of an unknown profile are not shown
     } else {
       showProfiles(text);
       showSettings(list.filter((s) => s.name !== "boiler"));
       settingsBusy(false);
-      settingsStatus("read from the machine");
+      settingsStatus(note.text + "read from the machine", note.warn);
     }
   }
   afterCommand();
 }
 function settingsFailed(message) {
+  if (resetting !== null) message += " The reset may have been done or not: push Read again.";
+  resetting = null;
+  if (!settingsWaiting) message = takeResetNote().text + message;   // (else the read that waits says it)
   if (!settingsWaiting) askedSlot = null;   // otherwise the read that waits still has to ask for it
   settingsBusy(false); settingsStatus(message, true); afterCommand();
 }
 // The app refused a command because another one is going on: that one will answer and end the busy state
-function settingsRefused(message) { settingsStatus(message, true); settingsWaiting = true; }
+function settingsRefused(message) {
+  if (resetting !== null) resetNote = { text: `${resetting} was not reset, the machine was answering another command: `, warn: true };   // said once the read that waits is done
+  resetting = null;
+  settingsStatus(message, true); settingsWaiting = true;
+}
 
 function readSettings() {
   if (!connected) { settingsBusy(false); settingsStatus("not connected: push Connect"); return; }
@@ -927,6 +985,9 @@ function startSettings() {
   settingsBusy(false);
   $("settings-read").addEventListener("click", readSettings);
   $("settings-profile").addEventListener("change", () => { askedSlot = $("settings-profile").value; readSettings(); });
+  $("settings-reset").addEventListener("click", askReset);
+  $("settings-reset-no").addEventListener("click", () => { $("settings-reset-ask").hidden = true; $("settings-reset").focus(); });
+  $("settings-reset-yes").addEventListener("click", sendReset);
   $("settings-list").addEventListener("input", (ev) => rowChanged(ev.target.closest(".setting")));
   $("settings-list").addEventListener("click", (ev) => {
     const target = ev.target.closest("button");
@@ -1911,6 +1972,48 @@ function selfTest() {
   settingsReceived(profile(0).replace(/PROFILE.*\n/g, "")); save("98");   // its EDIT line is enough
   const wanted = "@0 temp 94,read 1,@0 temp 95,read 1,read 1,@0 temp 95.5,read 0,read 1,read 1,@1 temp 96,@1 temp 97,@0 temp 98";
   if (sent.join() !== wanted) fails.push("settings sent " + sent);
+  // Reset: asks first, for the profile shown; then the rows are the ones the machine gives
+  sent.length = 0;
+  const ask = $("settings-reset-ask"), told = () => $("settings-status").textContent, warned = () => $("settings-status").className === "msg";
+  const reset = () => { $("settings-reset").click(); $("settings-reset-yes").click(); };
+  const expect = (what, right) => { if (!right) fails.push(`reset: ${what} (${told()} | ${sent})`); };
+  settingsReceived(profile(1).replace("Bloom", "Bloom <b>"));
+  $("settings-reset").click();
+  expect("asks and sends nothing", !ask.hidden && ask.textContent.includes('"Bloom <b>"') && !ask.querySelector("b") && !sent.length);
+  $("settings-reset-no").click();
+  expect("cancelled", ask.hidden && !sent.length);
+  $("settings-reset").click(); choose1();
+  expect("another command closes the question", ask.hidden);
+  settingsReceived(profile(1)); sent.length = 0;
+  reset();
+  expect("sent for the profile shown", sent.join() === "@1 defaults 1" && ask.hidden && $("settings-reset").disabled);
+  settingsReceived("OK boiler 1\n");   // the switch of the home page: not the answer of the reset
+  settingsReceived("OK defaults 1\n");
+  expect("read again, no old value left", sent.join() === "@1 defaults 1,read 1" && !$("settings-list").children.length);
+  settingsReceived(profile(1).replace("temp 93", "temp 91"));
+  expect("the values of the machine", $("settings-list").querySelector("input").value === "91" && told() === "Bloom is back to its defaults: read from the machine" && !warned());
+  settingsReceived(profile(0)); sent.length = 0; reset();
+  settingsReceived("ERR busy\n");
+  expect("busy", /^Not changed: the machine is busy/.test(told()) && warned() && $("settings-list").children.length === 1 && sent.join() === "@0 defaults 1");
+  reset(); settingsReceived("ERR unknown name\n");
+  expect("old firmware", /too old/.test(told()) && warned() && $("settings-list").children.length === 1);
+  reset(); settingsReceived("");
+  expect("no answer", /^No answer to the reset/.test(told()) && warned());
+  reset(); settingsFailed("Wi-Fi lost.");
+  expect("link lost", /^Wi-Fi lost\. The reset may have been done/.test(told()));
+  save("99"); settingsFailed("Wi-Fi lost.");
+  expect("only a reset says so", told() === "Wi-Fi lost.");
+  sent.length = 0; reset(); settingsReceived("ERR not saved\n"); settingsReceived(profile(0));
+  expect("not saved", sent.join() === "@0 defaults 1,read 0" && /^Manual has its defaults but they could not be saved/.test(told()) && warned());
+  reset(); settingsRefused("busy"); journalFailed("x"); settingsReceived(profile(0));
+  expect("refused by the app", /^Manual was not reset/.test(told()) && warned());
+  readSettings(); settingsReceived(profile(0));
+  expect("said once", told() === "read from the machine" && !warned());
+  $("settings-reset").click(); connected = false; settingsBusy(false);
+  expect("not connected", $("settings-reset").disabled && ask.hidden);
+  connected = true; settingsBusy(false);
+  settingsReceived("SETTINGS\nEDIT 0\nSET temp 93 0 150 93 0\nEND\n");
+  expect("no profile listed, no button", $("settings-reset").closest("[hidden]"));
   document.body.classList.remove("settings");
   // the name of a profile is text, never HTML
   settingsReceived(profile(0).replace("Bloom", "X<img src=x>"));

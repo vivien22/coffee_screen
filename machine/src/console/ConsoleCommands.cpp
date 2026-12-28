@@ -132,8 +132,17 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
     return;
   }
 
+  // "s @<slot> defaults 1": every setting of that profile, as the hold of the select button. The profile is always named: the one of the
+  // machine may change between what the page shows and this line.
+  const bool defaults = strcmp(name, "defaults") == 0;
+  if (defaults && !explicitProfile) {
+    consolePrintln("ERR syntax: s @<slot> defaults 1");
+    return;
+  }
+
   // The line is checked first, on the settings as they are: a refused line changes nothing
-  switch (setRemoteSetting(view, name, value)) {
+  const RemoteResult result = !defaults ? setRemoteSetting(view, name, value) : strcmp(value, "1") == 0 ? REMOTE_OK : REMOTE_BAD_VALUE;
+  switch (result) {
     case REMOTE_UNKNOWN_NAME:  consolePrintln("ERR unknown name");  return;
     case REMOTE_BAD_VALUE:     consolePrintln("ERR bad value");     return;
     case REMOTE_OUT_OF_RANGE:  consolePrintln("ERR out of range");  return;
@@ -148,10 +157,18 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
     profile = chosen;
   }
   view.switchProfile(profile);
-  setRemoteSetting(view, name, value);
+  if (defaults) {
+    view.resetProfile();
+  } else {
+    setRemoteSetting(view, name, value);
+  }
   view.switchProfile(chosen);   // back to the profile of the machine, with the change kept under the one edited
   if (!m_.host.applyRemoteSettings(view, strcmp(name, "boiler") == 0)) {
     consolePrintln("ERR not saved");   // applied, but a block of the data flash could not be written: to be sent again
+    return;
+  }
+  if (defaults) {
+    consolePrintln("OK defaults 1");
     return;
   }
   view.switchProfile(profile);   // the answer is the value of the profile edited

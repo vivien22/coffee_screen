@@ -19,6 +19,7 @@ int main() {
   assert(knownCommandKind("s @8 loss 45.5") == 2);
   assert(knownCommandKind("s flowstop 0.45") == 2);
   assert(knownCommandKind("s @8 dropvolume 1,25") == 2);
+  assert(knownCommandKind("s @8 defaults 1") == 2);
   assert(knownCommandKind("s steamtimeout 123456.78") == 2);
   // free commands: what the R4 reads as no value, and every other line
   assert(knownCommandKind("s @9") == 0);

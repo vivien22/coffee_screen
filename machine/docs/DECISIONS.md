@@ -285,6 +285,10 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-08, asked by the user.** EVERY profile keeps its own temperature, volume, pre-infusion, wait, limit, pump level,
   pre-infusion timeout and loss (by slot, in the zone of the settings); the phone sets any profile (`s @<slot> ...`). A setting a profile does
   not use is shown NOWHERE (screen and phone).
+- **2026-12-28, asked by the user: a button "Reset" beside the choice of the profile in the tab Settings of the page**, with the effect of the select button held in the
+  settings mode. Choices of the assistant: a line of its own, `s @<slot> defaults 1`, not `g defaults`, which acts on the profile of the MACHINE and wants its settings mode,
+  while the page may show another one. Written as a setting with a value, it goes through the bridge and the app as they are. The defaults are the
+  ones of the hold, by the same function (`Settings::resetProfile()`). In place of the 3 s, a confirmation in the page that names the profile (`confirm()` shows nothing in the WebView of the app).
 - **2026-12-06, decided by the user.** One learned stop delay per profile (EEPROM 8140, 8 slots; the AUTO profile keeps byte 14
   and the flow limit rule).
 - **2026-12-02, decided.** On the ESP32, changing the temperature with the encoder will modify the JSON of the profile. Nothing
