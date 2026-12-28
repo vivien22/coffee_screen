@@ -24,7 +24,7 @@ do not are written there. `test_machine_samples.cpp` follows the samples of an e
 `test_machine_events.cpp` the lines the machine says by itself (text, order, moment), `test_machine_arc.cpp` the progress arc from the
 start button to the end of its circle (`test_machine_arc_bare.cpp`: the same without the pressure transducer). `test_machine_gestures.cpp` makes the gestures of the console line `g` in every state,
 `test_machine_switch.cpp` opens the ON/OFF switch of the ESP32,
-`test_machine_clean.cpp` runs the cleaning program, `test_machine_probe.cpp` makes the probe of the boiler fail, or leaves it without a reading, `test_machine_flush.cpp` follows the water of a flush on the screen, `test_machine_reset.cpp` holds the select button until the profile has its defaults. They start with `test/stubs/MachineRig.h`: the machine, a screen that logs what is drawn, the helpers.
+`test_machine_clean.cpp` runs the cleaning program, `test_machine_probe.cpp` makes the probe of the boiler fail, leaves it without a reading, or makes its chip lose its configuration (`test/stubs/FakeMax31865.h`), `test_machine_flush.cpp` follows the water of a flush on the screen, `test_machine_reset.cpp` holds the select button until the profile has its defaults. They start with `test/stubs/MachineRig.h`: the machine, a screen that logs what is drawn, the helpers.
 
 `test_profile_json.cpp` reads the JSON profiles as the ESP32 will (`src/common/model/ProfileReader.h`, not used by the Nano R4): each file of
 `docs/profiles` gives the profile of `Profiles.h`, both sides of the limits, the slots, and texts made to break it. `run.sh` builds it with the

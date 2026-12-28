@@ -631,7 +631,7 @@ stack. What ran before `setup()` is not seen. The host tests and the simulator m
 `PROBE ok | config 0xC1 test 0x00 | 40 readings, 0 faults (bits 0x00), 0 out of range | 93.1 to 93.4 C | last rtd 0x2E4C` (config: the
 register of the MAX31865 read back, 0xC1 = bias, continuous conversion, 50 Hz filter; test: the result of its fault detection of the
 inputs, run at that moment, the next reading of the probe coming 250 ms after it; the raw temperatures, without the offset; the fault bits of the MAX31865: 0x80 RTD high, 0x40 RTD low, 0x20 / 0x10 REFIN-, 0x08 RTDIN-, 0x04 over / under voltage; a
-last rtd of 0x0000 or 0xFFFF means the chip does not answer). The line ends with ` | longest gap 268 ms | heater cuts since the start: 0`: the longest time between two
+last rtd of 0x0000 or 0xFFFF means the chip does not answer). The line ends with ` | config lost: 0 | longest gap 268 ms | heater cuts since the start: 0`: how many readings since the start were dropped because the chip had lost its configuration, the longest time between two
 good readings since the previous `p` (250 ms and a pass; up to 250 ms more after a `p`, which puts the next reading off), and how many times the heater was cut because it was over 1 s. When readings were out of range (`VALID_TEMPERATURE_MIN` / `MAX`,
 `src/common/config/Config.h`), one line follows for each of the 8 first ones since the start (the first of them made the probe invalid; they are kept
 until the reboot, `p` does not erase them): `PROBE out 1/7 | 12 s | rtd 0x0000 | 0.0 ohm | -245.0 C` (first of 7 seen since the start,
@@ -1361,7 +1361,7 @@ Where each one is in the code: the header of `src/core/control/SafetyRules.h`.
 | **Maximum duration** | An extraction stops with an error after `DURATION_MAX` seconds (120 by default) |
 | **Pre-infusion timeout** | The pre-infusion ends after `pretimeout` (30 s by default, 5 to 120, set from the phone) even if its volume is not reached |
 | **Temperature sensor** | MAX31865 fault or implausible value, even a single reading: the heater is off and the screen shows **ERR** **until the next reboot** (power off and on), even if the next readings are good |
-| **Probe not read** | The probe is good but has given no reading for 1 s (`PROBE_SILENT_MS`): the heater is off, in every mode, until the next reading. Not a fault: no "ERR", the coffee goes on, the next one starts. The command `p` counts it, `/log` of the ESP32 says it |
+| **Probe not read** | The probe is good but has given no reading for 1 s (`PROBE_SILENT_MS`): the heater is off, in every mode, until the next reading. A chip (MAX31865) that has lost its configuration and repeats its last value counts as not read: it is set again at each try. Not a fault: no "ERR", the coffee goes on, the next one starts. The command `p` counts it, `/log` of the ESP32 says it |
 | **Standby** | Heater off after 30 minutes without activity, the welcome picture is shown |
 | **Watchdog** | If `loop()` is blocked for 5.6 s the board resets (pump and valve relays go back to idle) |
 

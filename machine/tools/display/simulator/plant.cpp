@@ -6,6 +6,7 @@
 #include "replay.h"
 #include "Arduino.h"
 #include "SPI.h"
+#include "FakeMax31865.h"   // rtdRegister, answer()
 #include "src/common/config/Config.h"
 #include "src/core/boiler/BoilerModel.h"
 #include "src/hw/platform/Platform.h"
@@ -160,25 +161,10 @@ static void stepTransducer() {
 // ---------- The boiler: the model identified on the machine, the one its regulator holds (core/boiler/BoilerModel.h) ----------
 
 static double element, block, probe;   // degrees C
-static uint16_t rtdRegister = 0;
-
 // The register of the MAX31865 (PT100, Callendar-Van Dusen), as the tests make it (test/stubs/MachineRig.h)
 static void showProbe(double celsius) {
   const double ohms = RNOMINAL * (1 + 3.9083e-3 * celsius - 5.775e-7 * celsius * celsius);
   rtdRegister = (uint16_t)((uint16_t)(ohms / RREF * 32768.0 + 0.5) << 1);
-}
-
-// One byte of the SPI bus: the address of the RTD register, then its two bytes. Every other register reads 0 (no fault).
-static uint8_t probeByte(uint8_t sent) {
-  static int next = -1;
-  if (sent != 0) {
-    next = sent == 0x01 ? 0 : -1;
-    return 0;
-  }
-  if (next < 0) {
-    return 0;
-  }
-  return next++ == 0 ? (uint8_t)(rtdRegister >> 8) : (uint8_t)rtdRegister;
 }
 
 static int steps = 0;
@@ -283,7 +269,7 @@ int plantTank() { return tankPercent; }
 // ---------- All of it ----------
 
 void plantBegin() {
-  SPI.hook = probeByte;
+  SPI.hook = answer;
   plantSetBoiler(DEFAULT_TEMPERATURE + TEMPERATURE_OFFSET);
 }
 
