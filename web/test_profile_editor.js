@@ -10,8 +10,8 @@ const lines = (file) => fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");   
 
 // The part of the page that has no page in it
 const code = /\/\/ ==== PROFILE LOGIC[^]*\/\/ ==== END OF PROFILE LOGIC/.exec(lines(path.join(__dirname, "journal_viewer.html")))[0];
-const { readProfile, profileText, checkProfile, nextSlot, profileTimeline, phaseEnd, rampWords } =
-  new Function(code + "\nreturn { readProfile, profileText, checkProfile, nextSlot, profileTimeline, phaseEnd, rampWords };")();
+const { readProfile, profileText, checkProfile, nextSlot, profileTimeline, phaseEnd, rampWords, profileGaps } =
+  new Function(code + "\nreturn { readProfile, profileText, checkProfile, nextSlot, profileTimeline, phaseEnd, rampWords, profileGaps };")();
 
 let fails = 0;
 const check = (good, what) => { if (!good) { fails++; console.log("FAIL " + what); } };
@@ -33,6 +33,26 @@ for (const f of files) {
 const highest = Math.max(...known.filter((k) => !k.utility).map((k) => k.slot));
 check(nextSlot(known) === (highest < 8 ? highest + 1 : null) && nextSlot([]) === null, "the next slot");
 check(nextSlot([{ slot: 0 }, { slot: 3 }]) === 4 && nextSlot([{ slot: 0 }, { slot: 8 }]) === null, "the next slot: never a hole, nor one after the last");
+
+// With a machine that keeps its profiles itself, the slot of a removed one may be given again (decided by the owner 2026-12-28)
+check(nextSlot([{ slot: 0 }, { slot: 1 }, { slot: 3 }], true) === 2 && nextSlot([{ slot: 0 }, { utility: true }], true) === 1, "the next slot of such a machine: the lowest free");
+check(nextSlot(Array.from({ length: 9 }, (_, slot) => ({ slot })), true) === null, "the next slot of such a machine: none left");
+
+// ---- what a file of another machine lacks: nothing for ours, and once completed there is no error left
+for (const f of files) {
+  const gaps = profileGaps(readProfile(lines(path.join(folder, f)), f).profile, known);
+  check(!gaps.length, `${f}: ${words(gaps)}`);
+}
+{
+  const foreign = () => ({ label: "9 bar, prélevé à froid", phases: [{ name: "a", phase: "brew", valve: 1, duration: 30, pump: 100, targets: [{ type: "volumetric", value: 36 }, { type: "pressure", operator: "lte", value: 3 }] }] });
+  const p = foreign(), gaps = profileGaps(p, known);
+  check(JSON.stringify(p) === JSON.stringify(foreign()), "the gaps: the profile was changed");
+  check(gaps.map((g) => `${g.at}=${g.value}`).join() === `id=p_9_bar_preleve_a_froid,shortName=9 bar prele,slot=${nextSlot(known, true)},phases.0.targets.0.operator=gte`, "the gaps: " + gaps.map((g) => `${g.at}=${g.value}`).join());
+  Object.assign(p, Object.fromEntries(gaps.slice(0, 3).map((g) => [g.at, g.value])));
+  p.phases[0].targets[0].operator = gaps[3].value;
+  check(!checkProfile(p, known).some((q) => !q.warn) && !profileGaps(p, known).length, "the gaps, completed: " + words(checkProfile(p, known)));
+  check(profileGaps({ ...foreign(), id: "flat" }, known).find((g) => g.at === "slot").value === known.find((k) => k.id === "flat").slot, "the gaps: the slot of a profile that is there");
+}
 
 // ---- the slot of another file read is an error, another slot than the one of its own file a warning (the converter sees one file only)
 {
