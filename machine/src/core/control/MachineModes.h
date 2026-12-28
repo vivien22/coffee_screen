@@ -15,7 +15,7 @@
   standby, screenOff), and ParameterPanel::followModes() makes the screen follow it.
 
   What stays in MachineControl, through MachineModesHost: the setpoint of the mode (applySetpoint() reads steaming()), and whether
-  the tank is empty (tankEmpty()): the steaming mode does not start then, and is left without a cooldown. Nothing is saved here: a mode
+  the tank is empty or the buttons lost (waterRefused()): the steaming mode does not start then, and is left without a cooldown. Nothing is saved here: a mode
   changes no setting.
   The settings mode is ended, and what was being set validated, by the interface when it sees the steaming mode start
   (UserInterface::followMachine()).
@@ -39,7 +39,7 @@ class MachineModesHost {
   public:
     virtual void applySetpoint() = 0;     // the setpoint of the mode (steaming() or not) to the heater
 
-    virtual bool tankEmpty() = 0;         // nothing that needs water may start
+    virtual bool waterRefused() = 0;      // nothing that needs water may start
 
   protected:
     ~MachineModesHost() {}

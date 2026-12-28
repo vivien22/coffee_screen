@@ -61,6 +61,9 @@ static void tankAndDimmer() {
   CHECK(SafetyRules::dimmerFault(true, 1) && SafetyRules::dimmerFault(true, 100));
   CHECK(!SafetyRules::dimmerFault(true, 0));   // the pump is off: nothing to stop
   CHECK(!SafetyRules::dimmerFault(false, 0) && !SafetyRules::dimmerFault(false, 100));
+
+  CHECK(SafetyRules::contactsFault(true, 1) && !SafetyRules::contactsFault(true, 0) && !SafetyRules::contactsFault(false, 100));
+  CHECK(SafetyRules::pressureLostRefused(true) && !SafetyRules::pressureLostRefused(false));
 }
 
 int main() {

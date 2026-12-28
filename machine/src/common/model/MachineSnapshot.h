@@ -31,6 +31,7 @@ struct MachineSnapshot {
   // ----- Pressure -----
   bool pressurePresent = false;     // the transducer is read (PRESSURE_SENSOR)
   bool pressureValid = false;       // its value can be trusted
+  bool pressureLost = false;        // it was good and is faulty: no other extraction starts (SafetyRules::pressureLostRefused())
   float bar = 0.0f;                 // filtered; 0 while it cannot be trusted
   // The phase that runs lets the encoder change its pressure, now (not in a pause): what it aims at (where its setpoint goes, not where it is on
   // the way), and a count of the turns taken in this phase, 0 before the first one (the screen then shows the target for a moment)
@@ -70,6 +71,7 @@ struct MachineSnapshot {
   bool waterSensor = false;         // the water level sensor was detected at the start
   int8_t waterPercent = -1;         // the level, measured at rest and kept while water runs; -1 = not known
   bool tankEmpty = false;           // nothing that needs water starts (MachineControl::tankEmpty()): the drop blinks, to say why
+  bool contactsLost = false;        // the buttons are not read any more: nothing that needs water starts either
 
   // ----- Scale -----
   bool scaleReady = false;          // weights arrive: the target at rest is a weight

@@ -17,7 +17,6 @@
 #include "../Platform.h"
 #include "BusRequest.h"
 #include "BusSchedule.h"
-#include "ContactsLost.h"
 #include "ExpanderInputs.h"
 #include "I2cPort.h"
 #include "PressureSampler.h"

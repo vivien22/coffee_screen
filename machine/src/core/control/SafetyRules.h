@@ -11,6 +11,8 @@
     utilityRefused()     startExtraction()                            the programme does not start
     tankIsEmpty()        whatever starts with water (tankEmpty())     it does not start; what runs is never stopped by it
     dimmerFault()        checkDimmerFault(), after the dimmer         the pump stops, the extraction ends in error
+    contactsFault()      checkContactsFault(), after the dimmer       the same, and nothing that needs water starts (waterRefused())
+    pressureLostRefused()   startPushed()                             no other extraction starts; the one that runs goes on
 
   The safeties that are NOT here: each keeps a state or a time of its own, or is a step of a sequence, and is simpler to read where it is.
 
@@ -87,4 +89,12 @@ class SafetyRules {
 
     // The dimmer hung while the pump runs: nobody knows its power any more
     static bool dimmerFault(bool silent, uint8_t pumpLevel) { return silent && pumpLevel > 0; }
+
+    // The buttons are not read any more while the pump runs: nobody could stop it (the owner, 2026-12-28). Only on a board whose buttons go through
+    // an expander (platform/Contacts.h)
+    static bool contactsFault(bool lost, uint8_t pumpLevel) { return lost && pumpLevel > 0; }
+
+    // The transducer was good and is lost (PressureSensor::lost()). The coffee that runs goes on, at full power where it regulated the pressure (the OPV
+    // limits it); no other starts until the pressure is back or the machine restarted (the owner, 2026-12-28). A flush and a warm up do: they have no puck.
+    static bool pressureLostRefused(bool lost) { return lost; }
 };

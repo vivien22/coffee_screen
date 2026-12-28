@@ -14,7 +14,7 @@
     - the chip is reset and configured again (about 30 ms when it answers at once), then tried every RETRY_MS;
     - a BUTTON (start, select) reads open, and stays so until it has been SEEN OPEN: nothing starts because a chip came back;
     - a SWITCH (steam, ON/OFF) keeps its last good position: a move of the switch is an order, a fault of the chip is not.
-  lost(): no good reading for LOST_MS. The start button cannot stop the pump: see ContactsLost.h.
+  lost(): no good reading for LOST_MS. The start button cannot stop the pump: see Contacts.h.
 
   Pure logic: test/test_xiao_expander.cpp.
 */

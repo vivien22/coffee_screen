@@ -48,6 +48,8 @@ class PressureSensor {
     // The pressure can be trusted: read, not faulty, and filtered since the last good window (what the regulation of the pump and the
     // pressure targets of the profiles need)
     bool valid() const { return started_ && !faulty_ && filtered_; }
+    // It was good since the start, and is faulty now. Not a transducer that never gave anything: a machine used without it goes on as before
+    bool lost() const { return faulty_ && wasGood_; }
 
     // PRESSURE_MAX_WINDOWS windows in a row at or over PRESSURE_MAX_BAR (never while faulty): the machine stops the pump for good
     bool overLimit() const { return overWindows_ >= PRESSURE_MAX_WINDOWS; }
@@ -67,6 +69,7 @@ class PressureSensor {
     float toBar(float ratio) const;
 
     PressureFilter filter_;
+    bool wasGood_ = false;      // a good window came since the start
     bool started_ = false;
     float zeroRatio_;
 

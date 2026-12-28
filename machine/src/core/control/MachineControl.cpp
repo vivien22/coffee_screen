@@ -8,6 +8,7 @@
 #include "../volume/LossCalibration.h"
 #include "JournalLines.h"
 #include "SafetyRules.h"
+#include "../../hw/platform/Contacts.h"
 #include "../../hw/platform/ConsoleOut.h"
 #include "../../hw/platform/FormatFixed.h"
 #include <math.h>
@@ -103,6 +104,14 @@ void MachineControl::checkDimmerFault() {
     modes_.stopCooldown();
     stopCalibration("the pump dimmer does not answer");
     extraction_.pumpFault();   // the dimmer hung: the pump stops, the extraction ends in error (END_DIMMER)
+  }
+}
+
+void MachineControl::checkContactsFault() {
+  if (SafetyRules::contactsFault(platformContactsLost(), extraction_.pumpLevel())) {
+    modes_.stopCooldown();
+    stopCalibration("the buttons do not answer");
+    extraction_.pumpFault(END_BUTTONS);
   }
 }
 
@@ -357,6 +366,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
 
   s.pressurePresent = pressure_.present();
   s.pressureValid = pressure_.valid();
+  s.pressureLost = pressure_.lost();
   s.bar = pressure_.bar();
   s.pressureAdjustable = extraction_.pressureAdjustable();
   s.pressureTargetBar = s.pressureAdjustable ? extraction_.pressureTargetBar() : 0.0f;
@@ -394,6 +404,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.waterSensor = waterLevel_.present();
   s.waterPercent = waterLevel_.percent(settings_.tankFullMm, settings_.tankEmptyMm);
   s.tankEmpty = tankEmpty();
+  s.contactsLost = platformContactsLost();
 
   s.scaleReady = cup_.scaleReady(now);
   s.scaleShown = cup_.scaleShown(now);
@@ -485,9 +496,13 @@ bool MachineControl::tankEmpty() {
   return SafetyRules::tankIsEmpty(waterLevel_.percent(settings_.tankFullMm, settings_.tankEmptyMm));
 }
 
+bool MachineControl::waterRefused() {
+  return tankEmpty() || platformContactsLost();
+}
+
 // A flush or a warm up can start (what was being set was validated by the interface, before the push)
 bool MachineControl::readyForWater() {
-  if (extraction_.isActive() || extraction_.hasNoWaterError() || tankEmpty()) {
+  if (extraction_.isActive() || extraction_.hasNoWaterError() || waterRefused()) {
     return false;
   }
   saveSettingsNow();   // before the pump starts: it will not be written while it runs
@@ -594,7 +609,8 @@ void MachineControl::startExtraction(uint32_t pressTime) {
 //   an extraction waits for water (paused): it goes on;
 //   something is running: it is ended (extraction, MANUAL, flush, warm up);
 //   after a no-water error: the error is cleared, nothing is started;
-//   nothing is running and the tank is empty: nothing (tankEmpty());
+//   nothing is running and the tank is empty, or the buttons are lost: nothing (waterRefused());
+//   nothing is running and the pressure was lost since the start: nothing (SafetyRules::pressureLostRefused());
 //   nothing is running: an extraction starts, in this very pass (what was being set was validated by the interface, before the push).
 void MachineControl::startPushed() {
   if (modes_.steaming()) {
@@ -631,7 +647,7 @@ void MachineControl::startPushed() {
   if (extraction_.settlePending()) {
     return;
   }
-  if (tankEmpty()) {
+  if (waterRefused() || SafetyRules::pressureLostRefused(pressure_.lost())) {
     return;   // before the tare: nothing is asked for a start that does not come
   }
 

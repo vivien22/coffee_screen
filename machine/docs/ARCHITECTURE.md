@@ -540,11 +540,10 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 - *A crash does not release the pins* on this chip: the three SSRs are put off at the start of the panic, at a restart and before `setup()`.
 - *Traps of this board:* no `attachInterrupt()` (`GpioInterruptsXiao.h`), no `SPI.end()` nor `Wire`, no internal pull-up on the flow inputs.
 - *Not in step 1:* the storage. `storage/FlashXiao.cpp` is a stand-in in RAM: **nothing is kept after a restart.** Nor the ON/OFF contact (read, not used).
-- **OPEN 8: the buttons are lost while the pump runs** (`platformContactsLost()`, 500 ms without the expander). The start button cannot stop the pump then.
-  Proposed: as for a silent dimmer (`checkDimmerFault()`), the pump stops, and no start is taken. NOT CALLED YET: to be decided before a pump is connected.
-- **OPEN 9: the pressure is lost in the middle of a coffee.** Today, on the R4 too, a phase that holds a pressure goes on at full power and the OPV limits
-  it (`PumpController::step()`). The spec of the board asks to stop, or to go to a fixed level. More likely on the new board: the ADC is behind
-  a ribbon and a shared bus.
+- **OPEN 8, decided by the owner 2026-12-28, coded:** the buttons are lost while the pump runs (`platformContactsLost()`, 500 ms without the expander):
+  the pump stops (`checkContactsFault()`, reason `BUTTONS` in the journal), nothing that needs water starts, the screen says "No button". Never on the R4.
+- **OPEN 9, decided by the owner 2026-12-28, coded for both boards:** the pressure is lost in the middle of a coffee: it goes on, as before, at full power where
+  the phase holds a pressure (the OPV limits it). No OTHER extraction starts until the pressure is back or the machine restarted ("No sensor"; a flush does).
 - *Known, to do:* `BootLog` prints the cause 6 (a crash of the ESP32) as "other"; `analogWrite()` sets its timer again at each call, the fades of the
   backlight are to be looked at.
 - *To measure on the board:* the length of a slot and the jitter of the timer; the ripple with the pump on; how long an SSR stays on after `abort()`;

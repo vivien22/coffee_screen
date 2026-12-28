@@ -1,6 +1,7 @@
 // The gestures made from the console (the line g: ConsoleCommands::handleGestureLine(), UserInput::pollRemote()): what each does in each
 // state of the whole machine, its answer, and that nothing but an exact line acts.
 #include "MachineRig.h"
+#include "../src/hw/platform/Contacts.h"
 
 static const float SHOT_ML_PER_PASS = 0.05f;   // 5 ml/s, in passes of 10 ms
 
@@ -223,6 +224,72 @@ static void pressureLock() {
   }
   CHECK(r.now("g stop").find("OK nothing to stop: pressure lock, ") == 0);
   printf("pressure lock: ok\n");
+}
+
+// The transducer is unplugged in the middle of a coffee (a ratio of 0): the coffee goes on to its end, no other starts, a flush does. It comes
+// back: they start again. A transducer that never gave anything refuses nothing.
+static void windows(Remote &r, float ratio, int passes) {
+  for (int i = 0; i < passes; i++) {
+    stubPressureCount = 1;
+    stubPressureWindows[0].count = PRESSURE_WINDOW_SAMPLES;
+    stubPressureWindows[0].sum = (uint32_t)(ratio * 16384.0f * PRESSURE_WINDOW_SAMPLES);
+    flowOf(r.m).in += PUMPON ? 0.06f : 0.0f;
+    step(r.m, 20);
+  }
+}
+
+static void pressureLost() {
+  const float AT_REST = PRESSURE_ZERO_RATIO;
+  {
+    Remote r;
+    windows(r, 0.0f, 20);
+    CHECK(!r.m.snapshot().pressureValid && !r.m.snapshot().pressureLost);
+    SAYS(r.now("g start"), "OK extraction");
+    r.now("g stop");
+  }
+  Remote r;
+  windows(r, AT_REST, 20);
+  SAYS(r.now("g start"), "OK extraction");
+  windows(r, AT_REST, 50);
+  windows(r, 0.0f, 100);
+  CHECK(r.m.snapshot().pressureLost && r.m.snapshot().active && PUMPON);   // it goes on
+  r.now("g stop");
+  CHECK(!PUMPON);
+  windows(r, 0.0f, (int)(STOP_SETTLE_MS / 20) + 50);
+  SAYS(r.now("g start"), "ERR pressure lost: check the transducer");
+  CHECK(!PUMPON && !r.m.snapshot().active);
+  SAYS(r.now("g flush"), "OK flush");
+  r.now("g stop");
+  windows(r, AT_REST, 20);
+  CHECK(!r.m.snapshot().pressureLost);
+  SAYS(r.now("g start"), "OK extraction");
+  r.now("g stop");
+  stubPressureCount = 0;
+  printf("pressure lost in a coffee: ok\n");
+}
+
+// The buttons are not read any more (the expander of the XIAO): what pumps stops at once, nothing starts until they are back
+static void contactsLost() {
+  for (const char *line : {"g start", "g flush", "g warm"}) {
+    Remote r;
+    r.now(line);
+    CHECK(PUMPON);
+    stubContactsLost = true;
+    r.pass();
+    CHECK(!PUMPON && !r.m.snapshot().active && extractionOf(r.m).endReason() == END_BUTTONS);
+    r.wait(STOP_SETTLE_MS + 1000);
+    for (const char *again : {"g start", "g flush", "g warm", "g steam 1"}) {
+      SAYS(r.now(again), "ERR the buttons do not answer");
+      r.wait(100);
+      CHECK(!PUMPON && !r.m.snapshot().steaming);
+    }
+    stubContactsLost = false;
+    r.pass();
+    CHECK(!PUMPON);   // nothing starts by itself
+    SAYS(r.now("g start"), "OK extraction");
+    r.now("g stop");
+  }
+  printf("buttons lost: ok\n");
 }
 
 static void emptyTank() {
@@ -539,7 +606,7 @@ static void handAfterConsole() {
 
 int main() {
   SPI.hook = answer;
-  startAndStop(); stopJustAfterTheEnd(); linesInARow(); flushAndWarm(); pausedCoffee(); noWaterError(); pressureLock(); emptyTank(); standby();
+  startAndStop(); stopJustAfterTheEnd(); linesInARow(); flushAndWarm(); pausedCoffee(); noWaterError(); pressureLock(); emptyTank(); pressureLost(); contactsLost(); standby();
   settingsMode(); profiles(); linesAfterATurn(); pastCoffees(); tare(); pressureTurned(); steam(); calibration(); garbage(); duringTheJournal();
   handAfterConsole();
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
