@@ -33,6 +33,7 @@
     the probe                      drivers/TemperatureSensor::fail(): one faulty reading, until a reboot; what it refuses: probeFaultRefused()
     the heater                     boiler/HeaterController::update(): off without a valid probe, or HEATER_OVERHEAT_C over the setpoint
     the machine switched off       MachineSwitch.h, MachineControl::checkMachineSwitch(): everything stops, a restart when it is switched on again
+    a restart by the network       MachineControl::restartAtRest(): never over a fault that it would clear (faultLatched()), only on the ESP32
     the machine forgotten          MachineModes: the timeout of the steaming mode, the standby
     the loop that hangs            the watchdog (platform/Platform.h, coffee_screen.ino); the outputs off first at a start (beginOutputs())
     the loop that waits            no write of the data flash while the pump may have to stop (flashQuiet()); the short wait of the console

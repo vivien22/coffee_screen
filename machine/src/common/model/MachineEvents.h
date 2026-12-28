@@ -5,7 +5,7 @@
 
   An order to the scale (tareScale()), and what happens to a coffee: its samples, their end, the journal that changed. The control says WHAT
   and when, never how it travels. On the R4 it is a line of text for the bridge or the phone app (console/ConsoleEvents.h); on the ESP32
-  the scale and the web server will be called directly.
+  the scale is called directly (link/LinkXiao.h, through model/MachineLink.h).
 
   It is in model/, beside MachineRequests.h and ConsoleRequests.h, which go the other way. What is shown is not here (that is the snapshot,
   model/MachineSnapshot.h), nor the lines meant for a person who reads the console (the calibration, HELD FLOW, CAL OPV stored).

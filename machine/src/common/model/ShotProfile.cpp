@@ -1,7 +1,19 @@
-// ShotProfile.cpp: the profile of an extraction, made from the constant profiles of Profiles.h and the settings of the user.
+// ShotProfile.cpp: the profile of an extraction, made from the profiles (Profiles.h, or the list given) and the settings of the user.
 
 #include "ShotProfile.h"
 #include "Profiles.h"
+#include <string.h>
+
+// The list in use, and those of its profiles the machine knows by their role. Filled at compile time: any static object may ask for it
+struct ProfileList {
+  const ShotProfile *const *profiles;
+  uint8_t count;
+  const ShotProfile *automatic, *manual, *time;
+};
+static const uint8_t BUILT_IN_COUNT = sizeof(PROFILE_LIST) / sizeof(PROFILE_LIST[0]);
+static_assert(BUILT_IN_COUNT <= PROFILE_PLACES, "the profiles of Profiles.h fit in a list");
+static ProfileList list_ = {PROFILE_LIST, BUILT_IN_COUNT, &PROFILE_CURRENT_AUTO, &PROFILE_MANUAL, &PROFILE_TIME};
+static const ShotProfile &autoProfile() { return *list_.automatic; }
 
 // A phase of the pre-infusion kind whose pump runs is the pre-infusion itself; the one whose pump is off is the wait (the puck soaks).
 static bool isPreinfusion(const ProfilePhase &phase) {
@@ -24,7 +36,7 @@ static uint16_t preinfusionSetting(const ProfileTarget &end) {
 }
 
 ShotProfile makeAutoProfile(const MenuValues &values) {
-  return makeMenuProfile(PROFILE_CURRENT_AUTO, values);
+  return makeMenuProfile(autoProfile(), values);
 }
 
 ShotProfile makeMenuProfile(const ShotProfile &source, const MenuValues &values) {
@@ -86,8 +98,8 @@ ShotProfile makeMenuProfile(const ShotProfile &source, const MenuValues &values)
 }
 
 uint16_t profileVolumeMl() {
-  for (uint8_t i = 0; i < PROFILE_CURRENT_AUTO.phaseCount; i++) {
-    const ProfileTarget *target = PROFILE_CURRENT_AUTO.phases[i].find(PROFILE_TARGET_VOLUMETRIC);
+  for (uint8_t i = 0; i < autoProfile().phaseCount; i++) {
+    const ProfileTarget *target = autoProfile().phases[i].find(PROFILE_TARGET_VOLUMETRIC);
     if (target) {
       return (uint16_t)target->value;
     }
@@ -96,8 +108,8 @@ uint16_t profileVolumeMl() {
 }
 
 uint16_t profilePreinfusionMl() {
-  for (uint8_t i = 0; i < PROFILE_CURRENT_AUTO.phaseCount; i++) {
-    const ProfilePhase &phase = PROFILE_CURRENT_AUTO.phases[i];
+  for (uint8_t i = 0; i < autoProfile().phaseCount; i++) {
+    const ProfilePhase &phase = autoProfile().phases[i];
     const ProfileTarget *end = preinfusionEnd(phase);
     if (isPreinfusion(phase) && end) {
       return preinfusionSetting(*end);
@@ -107,40 +119,41 @@ uint16_t profilePreinfusionMl() {
 }
 
 uint16_t profileWaitSeconds() {
-  for (uint8_t i = 0; i < PROFILE_CURRENT_AUTO.phaseCount; i++) {
-    if (isWait(PROFILE_CURRENT_AUTO.phases[i])) {
-      return PROFILE_CURRENT_AUTO.phases[i].durationSeconds;
+  for (uint8_t i = 0; i < autoProfile().phaseCount; i++) {
+    if (isWait(autoProfile().phases[i])) {
+      return autoProfile().phases[i].durationSeconds;
     }
   }
   return 0;
 }
 
 uint16_t profilePreinfusionTimeoutSeconds() {
-  for (uint8_t i = 0; i < PROFILE_CURRENT_AUTO.phaseCount; i++) {
-    if (isPreinfusion(PROFILE_CURRENT_AUTO.phases[i])) {
-      return PROFILE_CURRENT_AUTO.phases[i].durationSeconds;
+  for (uint8_t i = 0; i < autoProfile().phaseCount; i++) {
+    if (isPreinfusion(autoProfile().phases[i])) {
+      return autoProfile().phases[i].durationSeconds;
     }
   }
   return 0;
 }
 
 ShotProfile makeManualProfile() {
-  return PROFILE_MANUAL;
+  return *list_.manual;
 }
 
 ShotProfile makeTimeProfile(uint16_t seconds) {
-  ShotProfile profile = PROFILE_TIME;
+  ShotProfile profile = *list_.time;
   profile.phases[0].durationSeconds = seconds;
   return profile;
 }
 
 const ShotProfile &profileOfSlot(uint8_t slot) {
-  for (const ShotProfile *profile : PROFILE_LIST) {
-    if (profile->slot == slot) {
+  for (uint8_t i = 0; i < list_.count; i++) {
+    const ShotProfile *profile = list_.profiles[i];
+    if (!profile->utility && profile->slot == slot) {
       return *profile;
     }
   }
-  return PROFILE_CURRENT_AUTO;
+  return autoProfile();
 }
 
 ProfileJsonValues profileJsonValues(const ShotProfile &profile) {
@@ -164,7 +177,7 @@ ProfileJsonValues profileJsonValues(const ShotProfile &profile) {
 }
 
 uint16_t profileTimeSeconds() {
-  return PROFILE_TIME.phases[0].durationSeconds;
+  return list_.time->phases[0].durationSeconds;
 }
 
 ProfileStyle profileStyle(uint8_t index) {
@@ -172,10 +185,10 @@ ProfileStyle profileStyle(uint8_t index) {
   if (profile->utility) {
     return PROFILE_STYLE_UTILITY;
   }
-  if (profile == &PROFILE_MANUAL) {
+  if (profile == list_.manual) {
     return PROFILE_STYLE_MANUAL;
   }
-  return profile == &PROFILE_TIME ? PROFILE_STYLE_TIME : PROFILE_STYLE_VOLUME;
+  return profile == list_.time ? PROFILE_STYLE_TIME : PROFILE_STYLE_VOLUME;
 }
 
 // The usual quadratic easing curves; fraction is the part of the time of the transition that went by
@@ -202,24 +215,64 @@ static const uint8_t FITTED_SENSORS = PROFILE_SENSOR_FLOW_OUT
 #endif
   ;
 
-// The menu: the profiles of PROFILE_LIST, in its order, without those that need a sensor that is not fitted
+// The menu: the profiles of the list, in its order, without those that need a sensor that is not fitted
 struct ProfileMenu {
-  const ShotProfile *profiles[sizeof(PROFILE_LIST) / sizeof(PROFILE_LIST[0])];
+  const ShotProfile *profiles[PROFILE_PLACES];
   uint8_t count;
 
-  ProfileMenu() : count(0) {
-    for (const ShotProfile *profile : PROFILE_LIST) {
-      if ((profile->requiredSensors() & ~FITTED_SENSORS) == 0) {
-        profiles[count++] = profile;
+  ProfileMenu() { fill(); }
+  void fill() {
+    count = 0;
+    for (uint8_t i = 0; i < list_.count; i++) {
+      if ((list_.profiles[i]->requiredSensors() & ~FITTED_SENSORS) == 0) {
+        profiles[count++] = list_.profiles[i];
       }
     }
   }
 };
 
 // Made at the first use (so it is ready whatever asks for it, even a static object)
-static const ProfileMenu &profileMenu() {
-  static const ProfileMenu menu;
+static ProfileMenu &profileMenu() {
+  static ProfileMenu menu;
   return menu;
+}
+
+const ShotProfile *const *builtInProfiles(uint8_t &count) {
+  count = BUILT_IN_COUNT;
+  return PROFILE_LIST;
+}
+
+static const ShotProfile *findId(const ShotProfile *const *profiles, uint8_t count, const char *id) {
+  for (uint8_t i = 0; i < count; i++) {
+    if (strcmp(profiles[i]->id, id) == 0) {
+      return profiles[i];
+    }
+  }
+  return nullptr;
+}
+
+static uint16_t keptSlots_ = 0;
+
+bool profileSlotKept(uint8_t slot) {
+  return (keptSlots_ >> slot & 1) != 0;
+}
+
+bool profileUseList(const ShotProfile *const *profiles, uint8_t count, uint16_t keptSlots) {
+  const ShotProfile *automatic = findId(profiles, count, PROFILE_CURRENT_AUTO.id);
+  if (automatic == nullptr || count > PROFILE_PLACES) {
+    return false;
+  }
+  // "Manual" and "Time" keep a profile when the list has them not: what is asked of them (the default of the duration) has an answer
+  const ShotProfile *manual = findId(profiles, count, PROFILE_MANUAL.id);
+  const ShotProfile *time = findId(profiles, count, PROFILE_TIME.id);
+  list_ = {profiles, count, automatic, manual != nullptr ? manual : &PROFILE_MANUAL, time != nullptr ? time : &PROFILE_TIME};
+  keptSlots_ = keptSlots;
+  profileMenu().fill();
+  return true;
+}
+
+bool profileInMenu(const ShotProfile &profile) {
+  return (profile.requiredSensors() & ~FITTED_SENSORS) == 0;
 }
 
 uint8_t profileCount() {
@@ -229,10 +282,10 @@ uint8_t profileCount() {
 uint8_t profileIndexOfSlot(uint8_t slot) {
   uint8_t autoIndex = 0;
   for (uint8_t i = 0; i < profileCount(); i++) {
-    if (profileAt(i).slot == slot) {
+    if (!profileAt(i).utility && profileAt(i).slot == slot) {
       return i;
     }
-    if (&profileAt(i) == &PROFILE_CURRENT_AUTO) {
+    if (&profileAt(i) == list_.automatic) {
       autoIndex = i;
     }
   }
@@ -240,14 +293,15 @@ uint8_t profileIndexOfSlot(uint8_t slot) {
 }
 
 const ShotProfile &profileAt(uint8_t index) {
-  return index < profileCount() ? *profileMenu().profiles[index] : PROFILE_CURRENT_AUTO;
+  return index < profileCount() ? *profileMenu().profiles[index] : autoProfile();
 }
 
 const char *profileNameOfSlot(uint8_t slot) {
-  for (const ShotProfile *profile : PROFILE_LIST) {
-    if (profile->slot == slot) {
+  for (uint8_t i = 0; i < list_.count; i++) {
+    const ShotProfile *profile = list_.profiles[i];
+    if (!profile->utility && profile->slot == slot) {
       return profile->shortName;
     }
   }
-  return PROFILE_CURRENT_AUTO.shortName;
+  return autoProfile().shortName;
 }

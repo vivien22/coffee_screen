@@ -148,9 +148,30 @@ void MachineControl::checkMachineSwitch(uint32_t now) {
   }
 }
 
-// screenQuiet does not count before a restart: the screen is dark, and nothing runs with the machine off.
+// What only a restart (or somebody at the machine) clears, of the list of SafetyRules.h: the probe, without which nothing heats; the overpressure; the transducer
+// lost; an extraction that ended in error (no water, dimmer, buttons), which the start button clears: the blinking drop must be seen.
+bool MachineControl::faultLatched() const {
+  return !temperature_.isValid() || extraction_.pressureLocked() || extraction_.hasNoWaterError() || pressure_.lost();
+}
+
+// A restart asked by the link (a new firmware, a network that is stuck): nothing runs, nor has just ended, no steam, and nobody has touched the machine for
+// RESTART_IDLE_MS (a value being set is validated by then). Not while a fault that a restart would clear is there (faultLatched()): clearing it is
+// for whoever stands by the machine, with its switch. Whatever starts meanwhile puts it off: this is asked again at every pass.
+bool MachineControl::restartAtRest(uint32_t now) {
+  if (!restartAsked_ || busy() || manualValve_ || !flashQuiet() || faultLatched() || !modes_.idleFor(now, RESTART_IDLE_MS)) {
+    restartResting_ = false;
+    return false;
+  }
+  if (!restartResting_) {
+    restartResting_ = true;
+    restartAskedAt_ = now;
+  }
+  return true;
+}
+
+// screenQuiet does not count before a restart: nothing runs, and the screen is about to start again.
 void MachineControl::updateStorage(uint32_t now, bool screenQuiet) {
-  if (!restartWaits_) {
+  if (!restartWaits_ && !restartAtRest(now)) {
     storage_.run(now, flashQuiet() && screenQuiet);
     return;
   }
@@ -813,6 +834,28 @@ bool MachineControl::replaceSettings(const Settings &settings, bool boilerSwitch
     modes_.wakeUp();
   }
   return written;
+}
+
+bool MachineControl::profilesFree(uint32_t now) const {
+  return !busy() && flashQuiet() && !manualValve_ && !extraction_.hasNoWaterError() && !settings_.utility && !restartWaits_ && !restartAsked_ &&
+         !journal_.waiting() && !journal_.writePending() && !journal_.curvePending() &&
+         modes_.idleFor(now, PROFILE_CHANGE_IDLE_MS);
+}
+
+void MachineControl::beforeProfilesChange() {
+  learning_.flushProfile();
+  saveSettingsNow();
+}
+
+// The chosen profile is found again by its slot; a slot without a profile any more gives "current_auto". CAL is no longer offered: its loss may be
+// the one of a profile that is gone.
+void MachineControl::profilesChanged() {
+  settings_ = store_.load();
+  calOffered_ = false;
+  applyCupSettings();
+  learning_.profilesChanged((uint8_t)settings_.profile);
+  saveSettingsNow();   // the slot of the profile found, else the one that takes the slot later would be chosen with it
+  settingsReplaced_++;
 }
 
 // The settings in force are to be written to the EEPROM once the user has stopped changing things for SETTINGS_SAVE_DELAY_MS (storage_: a

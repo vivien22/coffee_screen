@@ -27,7 +27,7 @@ line per include the table does not allow, and refuses a table with a cycle). `t
 | Folder | What belongs there | May include |
 |---|---|---|
 | `config/` | The constants: `Pins.h` (wiring), `Tuning.h` (limits, defaults, thresholds, calibrations, safeties, regulations), `UiConfig.h` (gestures, screen durations, animations). `Config.h` includes the three. | nothing |
-| `model/` | Plain data every layer shares, and the interfaces between the sides: `Settings`, `ShotProfile` / `Profiles.h`, `ExtractionState.h`, `MachineSnapshot.h`, `LearnedValues.h`, `MachineRequests.h`, `ConsoleRequests.h`, `MachineEvents.h`. Knows nobody. | `config` |
+| `model/` | Plain data every layer shares, and the interfaces between the sides: `Settings`, `ShotProfile` / `Profiles.h`, `ExtractionState.h`, `MachineSnapshot.h`, `LearnedValues.h`, `MachineRequests.h`, `ConsoleRequests.h`, `MachineEvents.h`, `MachineLink.h`, `ConsoleSource.h`. Knows nobody. | `config` |
 | `platform/` | What is specific to the board: interrupts of the flow pulses and of the encoder (`PinInterrupts`: the drivers take what they noted), watchdog, trace of where the loop is, ADC timer of the pressure, I2C bus (dimmer, water level sensor), console output and the text of its numbers, performance trace, use of the stack and of the heap. | `config` |
 | `drivers/` | One sensor or actuator each: encoder, buttons, steam switch, probe, flow sensor, pressure sensor and its filter, pump dimmer, water level sensor, and `DigitalOutput` (an on / off output: the heater relay, the pump SSR, the valve relay). The pins are written here and in `platform/`, never in the layers above. | `config platform` |
 | `pump/` | How the pump is driven: SSR, valve, lock, the regulations (flow limit, pressure, constant flow), the calibration of the pressure. Pure logic over the drivers: `PumpController` decides the levels and their order (valve before pump at a start, pump before valve at a stop), its two `drivers/DigitalOutput` write the pins. | `config model platform drivers` |
@@ -38,8 +38,9 @@ line per include the table does not allow, and refuses a table with a cycle). `t
 | `display/` | Drawing: shows plain data, decides nothing. Reads the draft of the settings through `DraftView.h`. | `config model` |
 | `ui/` | The user's side: gestures, settings mode, draft of the settings, what the screen is fed with. Asks through `model/MachineRequests.h`. | `config model drivers display` |
 | `console/` | The USB serial line: letters and lines read, answers, names and limits of the settings of the phone, and the lines the machine says by itself (`ConsoleEvents`, which answers `model/MachineEvents.h`). Reads the snapshot, asks through `model/ConsoleRequests.h`. | `config model platform drivers storage` and `src/Version.h` |
+| `link/` | The outside held by the board itself, on the ESP32 only: the Bluetooth scale, the Wi-Fi and the web server, in tasks of their own. Gives and takes through `model/MachineLink.h`, touches nothing of the machine (section 7, step 4). | `config model platform storage console` and `src/Version.h` |
 | `app/` | The composition: `CoffeeMachine` owns the control, the interface and the console, and orders the pass. Touches no module of the control. | `model platform storage control ui console` |
-| `coffee_screen.ino` | `setup()` and `loop()`. | `config platform app` |
+| `coffee_screen.ino` | `setup()` and `loop()`; on the ESP32 it gives the link to the application. | `config platform app link` |
 
 Three regulations (`pump/`, `boiler/`, `volume/`) do not know each other, and neither do the three sides (`control/`, `ui/` with
 `display/`, `console/`): what one side needs of another goes through `model/`.
@@ -477,30 +478,17 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
     `Settings::menuValues()` only) to a profile marked `"menu": true`;
   - a GaggiMate JSON must keep loading, within what the machine can do (`docs/profiles/ARCHITECTURE.md`).
 
-  **Ready since 2026-12-28, tested on the PC only: the reading and the checks** (`tools/profile_json/`: out of `src/`, so neither in the build
-  nor in the version of the R4; its files go to `common/model/` at the port, which the table of the layers allows):
-  - `readProfile()` (`ProfileReader.h`): the text of a file in, a profile or a refusal out (the phase, the path of the field as the profile
+  **Written 2026-12-28, tested on the PC only, never run on a board** (the files, the routes and the tab: "Step 4, what is written" below). The reading:
+  - `readProfile()` (`model/ProfileReader.h`): the text of a file in, a profile or a refusal out (the phase, the path of the field as the profile
     editor names it, the reason). The rules, defaults and rounding are those of the converter: `test/profile_json_compare.py` gives
     thousands of profiles to both and compares every field;
   - `OwnedProfile` holds the names that a `ShotProfile` only points to, and gives that `ShotProfile`, unchanged;
-  - `ProfileSlots`: the owner of each slot, and the lowest free one;
+  - `ProfileSlots`: the owner of each slot, and the lowest free one. `PROFILE_SLOTS` stays 9 (the owner, 2026-12-28: until the day one is
+    missing): 4, 7 and 8 are free;
   - `JsonText`: a small strict parser of our own rather than ArduinoJson, whose floats are not always rounded as the compiler rounds those
     of `Profiles.h`, and which does not check the UTF-8. It allocates nothing and does not call itself, and adds no library to pin.
 
-  **Left for the port:**
-  - keep the files; the owners of the slots come from them at the start. `PROFILE_SLOTS` stays 9 (the owner, 2026-12-28: until the day one is
-    missing): 4, 7 and 8 are free;
-  - when a profile is removed, never during an extraction: its settings and learned values are blanked FIRST, then its file goes, then
-    `ProfileSlots::remove()`. A power cut in between then leaves a profile with its defaults, never a new one with the values of another;
-  - each line of the journal keeps the NAME of its profile beside the slot: once the slot is given again, the old coffees keep the right one;
-  - a GaggiMate file that lacks something (an id the machine takes, a short name, an operator): the PAGE proposes it and the user agrees before the file
-    is sent (the owner, 2026-12-28). The machine stays strict;
-  - `nextSlot()` and the note on the slots of `web/journal_viewer.html` still say "never the one of a removed profile": to follow the rule above;
-  - replace what is built on the constant table: `PROFILE_LIST`, `ProfileMenu` (made once, its size fixed), `PROFILE_CURRENT_AUTO`
-    and `PROFILE_MANUAL` in `ShotProfile.cpp`, which must then change when a file is written or removed;
-  - keep an `AUTO` profile in the firmware, for a board whose files are missing or refused;
-  - never write an `OwnedProfile` during an extraction: the copy that runs still points to its names;
-  - the routes, and the check of the page kept as a help only.
+  The menu is a list that can be replaced (`profileUseList()`, `ShotProfile.h`); on the R4 it is `PROFILE_LIST` for good.
 
 **On the R4, now** (no change of behaviour; each can be tried on the machine in use):
 
@@ -526,13 +514,14 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 2. The storage, with the curves away from the settings (`CURVES_IN_SETTINGS_BLOCK` is accepted on the R4 only). **Written 2026-12-28, tested on the PC
    only, never run on a board:** "Step 2, what is written" below.
 3. The ON/OFF contact (after OPEN 1 and 2). **Written 2026-12-28, tested on the PC only, never run on a board:** "Step 3, what is written" below.
-4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5).
-   Then the profiles read from their JSON files, with the checks of the converter in the firmware, and the tab Profiles that writes them.
+4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5). **The scale, the Wi-Fi, the web server and the updates: written 2026-12-28, tested on the PC only, never
+   run on a board:** "Step 4, what is written" below.
+   The profiles read from their JSON files, with the checks of the converter in the firmware, and the tab Profiles that writes them: written too, same state.
 5. The interface in its own task, last, once the transactions of the shared SPI bus are short: "The control and the display, two tasks" below.
 
 **Step 1, what is written** (2026-12-28, env `xiao_s3`, `src/hw/platform/xiao_s3/`; the wiring is in `config/PinsXiao.h`). The R4 does not build any of it.
 
-- *The I2C bus has its own task* (`I2cTask.cpp`), which takes the place of the timer interrupt of the R4; the rest stays in one loop. Every 2.5 ms:
+- *The I2C bus has its own task* (`I2cTask.cpp`), woken by a timer of the chip whose interrupt is on its core, away from the radio; the rest stays in one loop. Every 2.5 ms:
   a reading of the pressure, then ONE other thing (the dimmer asked by the loop, else the buttons). OPEN 3: 8 single readings started by the
   ESP32 make a window of 20 ms; readings that run freely would let some of the 50 Hz through, the clock of the ADS1115 being good to 10 % only.
   OPEN 4: the order is pressure, dimmer, expander, but an expander that is late goes first.
@@ -548,11 +537,11 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
   heater is off too, whatever runs, until the buttons are back (`contactsHeaterOff()`, decided the same day). Never on the R4.
 - **OPEN 9, decided by the owner 2026-12-28, coded for both boards:** the pressure is lost in the middle of a coffee: it goes on, as before, at full power where
   the phase holds a pressure (the OPV limits it). No OTHER extraction starts until the pressure is back or the machine restarted ("No sensor"; a flush does).
-- *The timer of the task keeps its phase* after a long stop (`skip_unhandled_events` is false in `I2cTask.cpp`): with true, one write of the flash
-  could shift every reading out of its slot for good, and the pressure with its overpressure safety were lost.
-- *Known, to do:* `BootLog` prints the cause 6 (a crash of the ESP32) as "other"; `analogWrite()` sets its timer again at each call, the fades of the
+- *The timer of the task keeps its phase* after a long stop: it reloads itself, its interrupt is in IRAM and goes on during a write of the flash, and the slots are counted by its
+  ticks (`SlotClock.h`). Readings shifted out of their slot would lose the pressure, and its overpressure safety with it.
+- *Known, to do:* `analogWrite()` sets its timer again at each call, the fades of the
   backlight are to be looked at.
-- *To measure on the board:* the length of a slot and the jitter of the timer; the ripple with the pump on; how long an SSR stays on after `abort()`;
+- *To measure on the board:* that the ticks do go on during a write of the flash; the length of a slot and the jitter of the timer; the ripple with the pump on; how long an SSR stays on after `abort()`;
   the levels of Echo (2.6 V calculated for 2.5 V needed) and of the flow inputs; the encoder during a write of the flash; the screen at 40 MHz;
   R33 to R36, before they are soldered (`PressureWindows.h`).
 
@@ -597,6 +586,79 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
 - *TB5 unplugged or its wire cut reads as off:* dark screen, nothing works; the console says why.
 - *To measure on the board:* that no spike with the pump on holds 100 ms; that the outputs stay off through the restart; that the dimmer, which
   stays powered, reads 0 Hz after the mains was cut and that the reset of its driver brings it back; the dark screen at a start with the switch open.
+
+**Step 4, what is written** (2026-12-28, `src/link/`, `model/MachineLink.h`). Nothing of it has run on a board. The Nano R4 builds none of it, and its
+`CoffeeMachine` has no link: its scale stays the one of the bridge.
+
+- *The seam* is `model/MachineLink.h`, which extends `MachineEvents`: the sketch gives a `LinkXiao` to `CoffeeMachine`. The main loop calls it and it
+  never waits: the tare asked, the samples and the journal that changed go out, the battery and the newest weight come in, and twice per pass it is told
+  what the machine is, with whether the flash may be written (`flashQuiet()`).
+- *Shared with the bridge, by its own files:* `env:xiao_s3` takes the libraries from `bridge/lib` (`lib_extra_dirs`), and `link/` includes the pure headers
+  of `bridge/src/bridge/` by their path. Nothing of the bridge moves but the HTML of its console, now in `ConsolePage.h`: the same page, byte for byte. The
+  bridge goes with the R4; these files come here then. The journal page is embedded by `tools/embed_page.py`, with the shim of the bridge.
+- *The tasks:* the main loop is alone on core 1 with the I2C task; the core 0 has the radio, the scale (priority 3), a watch (2) and the web server with the
+  Wi-Fi and the files (1). The events of the Wi-Fi are moved to core 0 (`ARDUINO_EVENT_RUNNING_CORE`), and the watchdog no longer watches the idle task of
+  core 0: a server that spins would have restarted the board in the middle of a coffee. The main loop and the I2C task are watched as before.
+- *The hand-over* (`HandOver.h`, the picture is in `LinkXiao.h`): a line for the console in one place, the text of the console in a ring, one word of state, the
+  samples in the two buffers of `FastCurve`, flags. The loop never waits for the other side, and no task of the link touches the machine.
+- *A console line of the network* is read by `SerialConsole` as one typed on the USB port (`model/ConsoleSource.h`): same answers, same refusals, so nothing starts with the
+  machine off. It never goes into a line half typed on the USB port, which is dropped after 5 s. A line given up by the server (6 s) is
+  taken back: a "g start" cannot act late.
+- *A line that waited is refused:* the server answers one request at a time, so a `g start` behind a slow download would act when its sender has given up. If the server was not idle in the
+  last 2 s (`HeldServer.h`), what may start the pump or open the valve (`console/LateLine.h`) and the tare get 503; what stops never does. One answer lasts 60 s at most.
+- *A limit of this core:* the body of a POST is read whole in memory before any handler is called, for every route but the uploads, whatever its `Content-Length`. No early refusal is possible
+  without changing the core. A huge one ends in a failed allocation (in the PSRAM) and a closed connection: to try on the board.
+- *What the console says* goes to the USB port and to the ring (`ConsoleTee`). A USB reader that stalls is waited for 50 ms, then left behind.
+- *The routes* are those of the bridge (`WebXiao.h`), with its checks (`X-Coffee`, the names in `Host`), its formats and the keys of its `/state`, plus
+  `machineOff`. `h`, asked every 2 s, is answered from the word of state with the text of the console (`console/HeatLine.h`). `/log` gives the causes of the starts
+  (`BootLog`), then the events of the network, kept in the RTC memory as on the bridge.
+- *Restart asked by the network* (`MachineControl::askRestart()`): a new firmware received, or a server frozen for 60 s. The control waits: nothing runs, no steam, no valve held by hand, no
+  fault that the restart would clear (`faultLatched()`: probe, overpressure, transducer lost, no water: the boiler must not heat again with nobody there), nobody has touched the machine for
+  10 s (`RESTART_IDLE_MS`); it writes what waits, one block per pass, then restarts. Whatever starts meanwhile puts it off.
+- *The Wi-Fi* keeps the rules of the bridge. No scan during a coffee, the radio is the one of the scale: the core, which joins again by itself after a loss, is held back too
+  (`setAutoReconnect()`). A network lost during a coffee comes back after it. Its name is `coffee-screen-esp32` (`LINK_HOST_NAME` in
+  `platformio.ini`) while the bridge is in service under `coffee-screen`.
+- *The scale* (`ScaleXiao`): a task on core 0 runs `TimemoreDot::update()`, which blocks for seconds while it connects, and sends the tare. The main loop
+  takes the newest weight itself, a copy under a short lock: no queue, and no old weight can be waiting in one. Its time is the one it is taken at, as for a
+  line `w` of the console. The battery first, the weights 1.5 s later at most (`ScaleFeed`): the rules of the bridge.
+- *A tare is sent at once or never:* asked while the scale is away, or more than 0.5 s ago, it is dropped (`TareRequest`).
+- *The flash* (`FlashGate`): each write of the link is a piece of 4 KB at most, and looks at the gate just before; the radio starts at rest. A start that comes during
+  a piece waits for its end, some tens of ms, then no other begins. A pairing writes its keys in NVS: a scale whose key is not kept here is connected at rest only, and the keys are neither written nor deleted
+  while the gate is closed (a scale that lost its own key, a start pushed during a pairing): it is paired again at rest. An already paired scale comes back in the middle of a coffee too, as with the bridge.
+- *The updates* (`UpdatesXiao`, `GuardedUpload.h`): `POST /update` takes the firmware of this board, `POST /app` the phone app, `/app.apk` gives it to the phone, with
+  the Digest of the bridge. OPEN 5: refused (409) while the machine works, and an upload in progress is dropped for good at the first piece that comes after
+  a start. Each piece received (1.4 KB at most, so one sector of 4 KB erased) looks at the gate.
+  - *The firmware* goes in the partition that does not run. It is used only if it is whole, verified by its hash, for this chip, and holds the text
+    `COFFEE_BOARD=xiao_s3`: the firmware of the bridge is a valid image for the same board, and would leave a machine without its program. Then the
+    restart is asked, as above: at rest only. The partition is chosen during that restart, the only moment when nothing can be delayed (the image is verified once more): a power cut
+    before it keeps the old firmware.
+  - *No way back by itself,* as on the bridge: the Arduino core takes a new firmware for good as soon as it begins (one that crashes before is left by the
+    bootloader). One that starts but does not join the network is replaced by the USB port. No ArduinoOTA: one way in, with one set of rules.
+  - *The app:* what a dropped upload leaves is removed at rest, not when it is dropped (closing a file writes).
+- *The profiles* (`storage/ProfileFilesXiao`): 12 places, one file each in LittleFS (`/profile_<n>.json`): 0 to 8 are the slots, 9 to 11 the utilities. A place without a file has
+  the profile of the firmware; a file that says "removed", with the ids it is about, leaves it empty. So a new board has the menu of the R4.
+  - *A file refused, damaged or gone* (NVS records which places had one) never stops the start: the profile of the firmware comes in if it is the same one, else nothing, and the place is kept:
+    settings, learned values and name in the journal wait for the profile to be sent again, or removed. `/log` and the list say why, and `GET /profiles?id=` still gives the text.
+    `current_auto` is always there.
+  - *The file system* is formatted only if it cannot be mounted, 3 times in a row for one that holds something. The log says it, and the cause.
+  - *A change is checked first,* in the task of the web server: the reader, the slots, and what this machine asks over it (`onThisBoard()`: the defaults of the settings
+    fit in their limits, "Manual" and "Time" have the one phase the machine runs its own way). A refusal names the field.
+  - *Then the text is written apart* (`/profile.tmp`, pieces of 4 KB, each looks at `FlashGate`) and read back.
+  - *Then the main loop takes it,* in its storage step (`CoffeeMachine::changeProfile()`), and only at rest: nothing runs or waits to be written, nobody has touched
+    the machine for 2 s (`PROFILE_CHANGE_IDLE_MS`), no setting being edited, no result nor past coffee on the screen, "Clean" not chosen. After 5 s without that the web server
+    takes it back and answers 409: nothing has changed, nothing acts late.
+  - *The order in the flash:* the names for the old lines of the journal, the blank settings when the place changes hands, then the RENAME of the file, which alone decides, and the owner of the place
+    (NVS). A refusal before the rename puts the settings and the learned values back. A cut before it leaves the old profile (with its default settings, if it was being replaced by another or removed), after it the new one; the start
+    repairs the rest. Never half a file, never the settings of another.
+  - *A line of the journal* whose slot has changed hands or name keeps the old name (NVS, `journalUseNames()`), told by its number and its values.
+  - *The routes* (`ProfilesXiao`): `GET /profiles` the list, `GET /profiles?id=` the text of one, `POST /profiles` (the JSON as the body) writes, `POST /profiles/remove?id=` removes, with
+    `X-Coffee: 1` as the other actions. 400 refused (`{"field", "why"}`), 409 the machine is in use, 500 the flash refuses.
+  - *The tab Profiles* works with them when the page says `window.machineProfiles`, which `tools/embed_page.py` adds for this board only. Elsewhere (the bridge, a file, the app)
+    the same page sends nothing, as before. What a GaggiMate file lacks is proposed there, and written when the user agrees.
+- *To measure on the board:* the connection and the weights beside the screen, the Wi-Fi and the I2C task; a coffee started while the scale connects; the stacks and the
+  memory left (`/memory`); how long the loop stops for a change of profile (up to some five
+  writes in one pass, at rest) and the stack it takes there; how long a piece written by the link delays a start, the search of LittleFS for a free block included; whether the radio writes in NVS by itself;
+  the coffee and the scale while the rest of a dropped upload still arrives; an update from end to end.
 
 **An alternative for the order: the machine alone first, the present bridge kept.** PROPOSED BY THE REVIEW of 2026-12-27, **not decided** (part of
 **OPEN 6**). The steps above are unchanged; it says when step 4 begins, and what is in service until then.

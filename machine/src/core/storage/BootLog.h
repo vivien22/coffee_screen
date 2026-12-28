@@ -22,3 +22,7 @@ bool bootLogWrite();
 
 // Prints the line "BOOT <cause>, <cause>..."; a restart by the watchdog says where: "watchdog (in screen, last command j)"
 void bootLogPrint();
+
+// The same line as text, cut to the size (BOOT_LOG_TEXT_SIZE holds the longest one): for the page /log of the ESP32
+static const size_t BOOT_LOG_TEXT_SIZE = 480;
+void bootLogText(char *text, size_t size);

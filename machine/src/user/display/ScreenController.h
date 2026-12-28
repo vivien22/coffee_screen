@@ -74,6 +74,8 @@ class ScreenController {
     // The settings of the editor were replaced (from the phone, while nothing runs; the volume is selected and drawn already): the
     // temperature follows the new offset. The caller shows the ready state with them (showReady())
     void settingsReplaced();
+    // The profiles are others (the ESP32): the name of the one chosen may have changed without a turn of the encoder
+    void profilesReplaced();
 
     // Steaming mode: the screen shows the temperature alone, in large digits (the rest of the screen is cleared); the encoder sets
     // the steaming temperature (shown STEAM_SETPOINT_SHOW_MS after each turn, then the measured one again). leaveSteaming()

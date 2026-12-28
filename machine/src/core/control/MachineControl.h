@@ -112,6 +112,12 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     // first). Asked by the application, which replaces the draft of the interface too: not a request of the console alone.
     bool replaceSettings(const Settings &settings, bool boilerSwitched);
 
+    // The profiles of a board that keeps them in files (model/ProfileKeeper.h; not the Nano R4), changed by the application at rest only.
+    // profilesFree(): nothing runs nor has just ended, no utility is chosen, the last coffee is written, and nobody has touched the machine for PROFILE_CHANGE_IDLE_MS.
+    bool profilesFree(uint32_t now) const;
+    void beforeProfilesChange();   // what waits for the profiles as they are is written
+    void profilesChanged();        // the settings and the learned values are read again: the places in the menu may have moved
+
     // ----- The steps of a pass, in the order the application calls them (app/CoffeeMachine.cpp: update()) -----
     // What came by the serial line
     void scaleWeight(float grams, uint32_t at) { cup_.sample(grams, at); }   // a weight of the Bluetooth scale (volume/Scale.h)
@@ -134,6 +140,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     // unless the application says the screen allows it (screenQuiet). snapshotStale(): the snapshot of the last pass no longer says
     // what the machine is, in a way the screen will draw in this very pass.
     bool snapshotStale() const;
+    void askRestart() { restartAsked_ = true; }   // the board restarts by itself, once nothing runs and nobody touches the machine (updateStorage())
     // The machine switched on again (checkMachineSwitch()): what waits is written without its delays, one block per pass too, then the board
     // restarts here (it does not return), after MACHINE_RESTART_WAIT_MS at most.
     void updateStorage(uint32_t now, bool screenQuiet);
@@ -205,6 +212,10 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     MachineSnapshot snapshot_;        // taken by takeSnapshot() in every pass: the one instance
     MachineSwitch switch_;            // the ON/OFF switch of the machine (always on where it cuts the board: the Nano R4)
     bool restartWaits_ = false;       // it was switched on again: the board restarts once what waits is written (updateStorage())
+    bool restartAsked_ = false;       // the link wants a restart: the same, but at rest only (restartAtRest())
+    bool restartResting_ = false;     // that rest has begun, at restartAskedAt_
+    bool restartAtRest(uint32_t now);
+    bool faultLatched() const;
     uint32_t restartAskedAt_ = 0;     // since when
     PressureCalibration calibration_;   // the steps of the calibration of the pressure (console line c)
     bool calibrating_ = false;          // a step was running on the previous pass: its pump is stopped when it ends

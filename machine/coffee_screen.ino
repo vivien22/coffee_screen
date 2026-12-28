@@ -18,7 +18,14 @@
 #include "src/hw/platform/ConsoleOut.h"
 #include "src/hw/platform/MemoryUse.h"
 
-CoffeeMachine machine;
+#ifdef BOARD_XIAO_S3
+#include "src/core/storage/ProfileFilesXiao.h"
+#include "src/link/LinkXiao.h"
+static LinkXiao outside;             // the Bluetooth scale, held by this board itself
+CoffeeMachine machine(&outside, &profileFiles());   // its profiles are files, over those of the firmware
+#else
+CoffeeMachine machine;               // its scale is the one of the bridge, behind the USB console
+#endif
 
 void setup()
 {

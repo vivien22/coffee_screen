@@ -4,9 +4,8 @@
   (docs/ARCHITECTURE.md section 7). It has the rules, the limits, the defaults and the conversions of tools/profile_to_header.py, whose
   header describes the format; test/test_profile_json.cpp compares the two.
 
-  Not used by the Nano R4, and out of its build: tools/ is left out by build_src_filter, and by custom_version_paths too, so that a change here
-  does not make the R4 look out of date. At the port the .h and .cpp of this folder go to src/common/model/ (they include model/ and
-  the standard library only, which is what tools/check_layers.sh allows there). No file, no network, no task here.
+  Not used by the Nano R4: platformio.ini leaves it out of its build and of its version. No file, no network, no task here: the files are
+  storage/ProfileFilesXiao.h.
 
   Stricter than the converter on purpose, because the text may come from the network: the size of the text, of the label and of the names, the
   depth of the JSON, a number that a float cannot hold, a control character in a name, NaN and Infinity (not JSON, Python takes them).
@@ -15,7 +14,7 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
-#include "../../src/common/model/ShotProfile.h"
+#include "ShotProfile.h"
 #include "ProfileSlots.h"
 
 #define PROFILE_TEXT_MAX         16384   // bytes of a JSON file; the longest of docs/profiles has 4132, notes included

@@ -16,6 +16,7 @@ static const char *nameOf(uint8_t cause) {
     case RESET_LOW_VOLTAGE: return "low voltage";
     case RESET_WATCHDOG: return "watchdog";
     case RESET_SOFTWARE: return "software";
+    case RESET_CRASH: return "crash";
     default: return "other (reset button, upload)";
   }
 }
@@ -72,26 +73,48 @@ bool bootLogWrite() {
 }
 
 // " (in <step>, last command <letter>)"
-static void printTrace(uint8_t trace) {
+typedef void (*Out)(const char *piece, void *context);
+
+static void putTrace(uint8_t trace, Out out, void *context) {
   static const char *const STEPS[] = {"?", "console", "inputs", "extraction", "dimmer", "flash", "probe", "heater", "screen",
                                       "usb room", "usb write", "usb flush", "journal read"};
   static const char *const COMMANDS[] = {"none", "j", "s", "p"};
   const uint8_t step = trace & 0x0F, command = trace >> 4;
   char text[48];
   snprintf(text, sizeof(text), " (in %s, last command %s)", step < sizeof(STEPS) / sizeof(STEPS[0]) ? STEPS[step] : "?", command < 4 ? COMMANDS[command] : "?");
-  consolePrint((const char *)text);
+  out(text, context);
+}
+
+// Piece by piece: the whole line is too long for the stack of the R4
+static void putLog(Out out, void *context) {
+  uint8_t bytes[IMAGE_SIZE];
+  image(bytes);
+  out("BOOT", context);
+  for (uint8_t i = 0; i < BOOT_LOG_COUNT && bytes[1 + i] != 0 && bytes[1 + i] != 0xFF; i++) {
+    out(i == 0 ? " " : ", ", context);
+    out(nameOf(bytes[1 + i]), context);
+    if (bytes[1 + i] == RESET_WATCHDOG) {
+      putTrace(bytes[1 + BOOT_LOG_COUNT + i], out, context);
+    }
+  }
 }
 
 void bootLogPrint() {
-  uint8_t bytes[IMAGE_SIZE];
-  image(bytes);
-  consolePrint("BOOT");
-  for (uint8_t i = 0; i < BOOT_LOG_COUNT && bytes[1 + i] != 0 && bytes[1 + i] != 0xFF; i++) {
-    consolePrint(i == 0 ? " " : ", ");
-    consolePrint(nameOf(bytes[1 + i]));
-    if (bytes[1 + i] == RESET_WATCHDOG) {
-      printTrace(bytes[1 + BOOT_LOG_COUNT + i]);
-    }
-  }
+  putLog([](const char *piece, void *) { consolePrint(piece); }, nullptr);
   consolePrintln("");
+}
+
+struct TextOut {
+  char *text;
+  size_t size;
+};
+
+void bootLogText(char *text, size_t size) {
+  text[0] = '\0';
+  TextOut to = {text, size};
+  putLog([](const char *piece, void *context) {
+    TextOut &out = *static_cast<TextOut *>(context);
+    const size_t used = strlen(out.text);
+    snprintf(out.text + used, out.size - used, "%s", piece);
+  }, &to);
 }

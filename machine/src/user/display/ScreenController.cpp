@@ -412,6 +412,12 @@ void ScreenController::settingsReplaced() {
   temperatureKey_ = -1;   // the offset may have changed: the temperature is displayed again at once
 }
 
+void ScreenController::profilesReplaced() {
+  if (canDraw() && !steamScreen() && !replacesName(topShown_)) {
+    drawTop(true);
+  }
+}
+
 // The selection of the editor moved (navigation of the settings mode, see ParameterPanel::moveSelection())
 void ScreenController::selectionMoved() {
   if (FADE_OUT_MS + FADE_IN_MS == 0 || NAVIGATION_SETTLE_MS == 0 || steamScreen()) {

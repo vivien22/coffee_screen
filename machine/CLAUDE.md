@@ -125,7 +125,7 @@ dated notes, no history here.
   bridge, the journal page (`../web/journal_viewer.html`) and the app: change every side in the same commit. A change of the `j` or
   `s` answers or of the page needs the app rebuilt (`./gradlew assembleDebug` in `../app`, `JAVA_HOME` = the `jbr` of Android
   Studio); a debug APK built elsewhere needs the app uninstalled first.
-- A new command, or a new form of one, is added to the list "Commands" of the bridge page `/status` too (`handleStatus()` in `../bridge/src/bridge/main.cpp`).
+- A new command, or a new form of one, is added to the list "Commands" of the bridge page `/status` too (`CONSOLE_COMMANDS` in `../bridge/src/bridge/ConsolePage.h`, shared with the page of the ESP32).
 
 ## Tests (host, no Arduino)
 

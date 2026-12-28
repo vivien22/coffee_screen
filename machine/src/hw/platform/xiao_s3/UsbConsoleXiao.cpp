@@ -25,6 +25,10 @@ class UsbSerialJtag : public ConsoleDestination {
 };
 static UsbSerialJtag usb;
 
+ConsoleDestination &usbConsole() {
+  return usb;
+}
+
 void usbConsoleBegin() {
   Serial.setRxBufferSize(RECEIVE_BYTES);
   Serial.setTxBufferSize(SEND_BYTES);

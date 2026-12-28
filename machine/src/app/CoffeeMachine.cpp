@@ -10,6 +10,9 @@
 // and every module is started with them.
 void CoffeeMachine::begin() {
   console_.begin();
+  if (link_ != nullptr) {
+    console_.setSource(link_);
+  }
 
   control_.beginOutputs();   // first: heater, pump and valve off
 
@@ -17,6 +20,9 @@ void CoffeeMachine::begin() {
   platformTraceCommand(TRACE_COMMAND_NONE);
   platformTrace(TRACE_OTHER);
 
+  if (profiles_ != nullptr) {
+    profiles_->begin();      // before the settings: they are those of the profiles there are
+  }
   control_.loadSettings();
 
   ui_.begin(control_.settings(), control_.beginSwitch());   // the welcome picture is shown from here, for WELCOME_MS (nothing with the machine off)
@@ -27,6 +33,10 @@ void CoffeeMachine::begin() {
 
   ui_.showFirstScreen();
   control_.activity(millis());
+
+  if (link_ != nullptr) {
+    link_->begin();   // last: the machine is whole without it
+  }
 }
 
 // One pass of the main loop, called as often as possible (no delay anywhere). A row of steps, in this order:
@@ -51,6 +61,7 @@ void CoffeeMachine::update() {
 
   // ----- 1. User actions -----
   const uint32_t now = updateInputs();
+  tellLink();   // at once: a gesture may have started the pump
 
   // ----- 2. Pressure and flow sensors (every pass), then the extraction and the cooldown (not in the steaming mode: no extraction) -----
   updateControl(now);
@@ -75,6 +86,7 @@ void CoffeeMachine::update() {
   // ----- The answer to a gesture of the console: what the machine is AFTER it (the snapshot, the interface), the steaming mode included -----
   commands_.answerGesture();
 
+  tellLink();
   perfEndTasks(pumpPass);
   if (pumpPass) {
     control_.notePumpPass(passStart);   // the longest of an extraction goes to its line of the journal
@@ -114,6 +126,30 @@ void CoffeeMachine::updateConsole() {
     if (console_.takeBattery(battery)) {
       control_.scaleBatteryArrived(battery, millis());   // the scale has just connected: the interface sees it in the snapshot
     }
+    takeFromLink();
+  }
+}
+
+// The same two, from the scale the board holds itself. The time of a weight is the one it is taken at, as for a line of the console: each pass
+// takes the newest one, a pass (some ms) after its arrival.
+void CoffeeMachine::takeFromLink() {
+  if (link_ == nullptr) {
+    return;
+  }
+  uint8_t battery;
+  if (link_->takeBattery(battery)) {
+    control_.scaleBatteryArrived(battery, millis());
+  }
+  float grams;
+  if (link_->takeWeight(grams)) {
+    control_.scaleWeight(grams, millis());
+  }
+}
+
+void CoffeeMachine::tellLink() {
+  if (link_ != nullptr) {
+    const MachineSnapshot &machine = control_.snapshot();
+    link_->machineIs({control_.flashQuiet(), machine.machineOff, machine.temperatureValid, machine.celsius, control_.settings().boiler});
   }
 }
 
@@ -188,9 +224,32 @@ void CoffeeMachine::updateStorage(uint32_t now) {
     TaskScope task(TASK_RECALL);
     hasRead = control_.readPastCoffee(now);   // for the user who looks at them: long, so nothing is written in that pass
   }
+  if (link_ != nullptr && link_->restartAsked()) {
+    control_.askRestart();
+  }
   {
     TaskScope task(TASK_FLASH);
-    control_.updateStorage(now, !hasRead && !ui_.animating() && !control_.snapshotStale());
+    const bool screenQuiet = !hasRead && !ui_.animating() && !control_.snapshotStale();
+    if (screenQuiet) {
+      changeProfile(now);
+    }
+    control_.updateStorage(now, screenQuiet);
+  }
+}
+
+// Never under a coffee, a flush, a value being set, a profile being chosen, a result or a past coffee on the screen: the change waits, and the one who sent
+// it gives it up after a few seconds. The screen, the draft and the settings then follow as after a change from the phone.
+void CoffeeMachine::changeProfile(uint32_t now) {
+  if (profiles_ == nullptr || !profiles_->changeWaits() || !control_.profilesFree(now) || !ui_.showsRest()) {
+    return;
+  }
+  ui_.validateDraft();
+  control_.beforeProfilesChange();
+  if (profiles_->applyChange()) {
+    control_.profilesChanged();
+    ui_.profilesReplaced(control_.settings());
+  } else {
+    control_.beforeProfilesChange();   // the settings are written again, if the change blanked some before the flash refused it
   }
 }
 

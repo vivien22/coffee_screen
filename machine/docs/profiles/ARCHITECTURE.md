@@ -29,7 +29,8 @@ src/core/volume/Volume (interface) water, cup, stop before the target
 ## The format
 
 The R4 has no JSON parser: the converter writes C++ tables, and `test/run.sh` checks that `Profiles.h` is up to date (when
-`python3` is usable). A profile has 1 to 9 phases, a phase 3 targets at most.
+`python3` is usable). The ESP32 (port in progress) has these tables too, and reads the files kept on the board over them with the same rules
+(`ProfileReader`; [`../ARCHITECTURE.md`](../ARCHITECTURE.md), section 7). A profile has 1 to 9 phases, a phase 3 targets at most.
 
 - **Phase:** `preinfusion` or `brew`, valve, duration (0 = no limit), transition (`instant`, `linear`, `ease-in`, `ease-out`,
   `ease-in-out`; `adaptive` = from the measured value), pump, targets.

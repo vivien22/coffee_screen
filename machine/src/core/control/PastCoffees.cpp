@@ -77,6 +77,7 @@ void PastCoffees::readSelected() {
   coffee_.curve.total = coffee_.curve.count;   // whole: nothing is still to come
   coffee_.number = line.sequence;
   coffee_.profile = line.profile;
+  coffee_.name = journalKeptName(line);
   coffee_.grams = line.weighed;
   coffee_.volumeTenths = line.cupTenths;
   coffee_.durationSeconds = line.duration;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The profile reader of the ESP32 (tools/profile_json) against tools/profile_to_header.py: the same profiles are given to both.
+"""The profile reader of the ESP32 (src/common/model/ProfileReader.h) against tools/profile_to_header.py: the same profiles are given to both.
 
     python3 test/profile_json_compare.py <the test_profile_json that was built> <a folder for the cases>     (test/run.sh does it)
 
@@ -228,7 +228,7 @@ def make_cases(folder):
 
     # the characters: those that leave something, a few of the others beside them. New ones come with each version of Unicode: only those that
     # both this Python and the table of the reader know are compared, so that a newer Python does not fail for a character of its own
-    with open(os.path.join(HERE, "../tools/profile_json/AsciiFoldTable.h"), encoding="ascii") as handle:
+    with open(os.path.join(HERE, "../src/common/model/AsciiFoldTable.h"), encoding="ascii") as handle:
         table = handle.read()
     version = [int(part) for part in re.search(r"Unicode ([0-9.]+)\)", table).group(1).split(".")]
     newer = [int(part) for part in unicodedata.unidata_version.split(".")] > version

@@ -9,10 +9,6 @@
 #include <esp_system.h>
 #endif
 
-// A crash (panic) is none of the causes of the Nano R4, which has no such thing. The number is kept in the log of the starts as it is;
-// the command p prints it as "other" until BootLog.cpp has a word for it.
-static const uint8_t RESET_CRASH = RESET_OTHER + 1;
-
 inline uint8_t resetCauseOf(esp_reset_reason_t reason) {
   switch (reason) {
     case ESP_RST_POWERON: return RESET_POWER_ON;       // the RESET button of the XIAO too: the chip cannot tell them apart

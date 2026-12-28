@@ -1,0 +1,36 @@
+/*
+  LinkXiao: the machine and its outside on the ESP32 (model/MachineLink.h): the Bluetooth scale and the Wi-Fi, held by the board itself. It does what the
+  bridge does for the Nano R4, in tasks of the core 0; the machine has the core 1.
+
+      the main loop (core 1)                                              the tasks of the link (core 0)
+        takeBattery(), takeWeight()  <── the newest sample, under a short lock ──  the scale (ScaleXiao)
+        tareScale()                  ── a flag ─────────────────────────────────>  the scale
+        read(): a console line       <── one place (LineMailbox) ────────────────  the web server (WebXiao)
+        the text of the console      ── a ring (ConsoleTee, ConsoleRing) ───────>  the web server
+        the samples of a coffee      ── two buffers (FastCurve) ────────────────>  the web server, which writes them in the flash
+        machineIs()                  ── a word (MachineWord), a flag (FlashGate) ─>  both
+        a profile takes its place    <── one place (storage/ProfileFilesXiao) ──  the web server, which waits for it
+        restartAsked()               <── a flag ─────────────────────────────────  the web server, its watch
+
+  No other way in or out: no task of the link touches the machine, and the loop never waits for one of them. Nothing here decides anything of a coffee,
+  and a coffee needs none of it: without the scale the flow sensors stop it, without the network nothing changes.
+*/
+
+#pragma once
+#include "../common/model/MachineLink.h"
+
+class LinkXiao : public MachineLink {
+  public:
+    void begin() override;
+    bool takeBattery(uint8_t &percent) override;
+    bool takeWeight(float &grams) override;
+    int read(bool lineMayStart) override;
+    void machineIs(const MachineNow &now) override;
+    bool restartAsked() const override;
+
+    // What the machine says by itself (MachineEvents). No line of the console here: the scale and the web server are told directly
+    void tareScale(bool idle) override;
+    void sample(const LiveSample &sample) override;
+    void samplesOver(bool kept, uint8_t sequence, bool idle) override;
+    void journalChanged() override {}   // the journal is read from the machine itself, at each request: no copy to renew
+};

@@ -74,7 +74,8 @@ size_t formatJournalEntry(const JournalEntry &entry, char *out, size_t size) {
   // spaces as '_' so that the line keeps one word per field
   if (entry.profile != 0) {
     char name[12];
-    snprintf(name, sizeof(name), "%s", profileNameOfSlot(entry.profile));
+    const char *kept = journalKeptName(entry);
+    snprintf(name, sizeof(name), "%s", kept != nullptr ? kept : profileNameOfSlot(entry.profile));
     for (char *c = name; *c; c++) {
       if (*c == ' ') *c = '_';
     }

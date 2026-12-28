@@ -31,7 +31,7 @@ bool MachineModes::enterSteamingWhenFree(uint32_t now) {
   if (m_.host.waterRefused()) {
     return false;   // refused for good: water added later must not make the boiler heat to the steaming temperature by itself
   }
-  lastActivityAt_ = now;
+  noteActivity(now);
   enterSteaming();
   return true;
 }
@@ -67,7 +67,7 @@ void MachineModes::leaveSteaming(uint32_t now) {
   if (m_.host.waterRefused()) {
     // No water for a cooldown: the boiler cools by itself, the heater being off as long as the probe is too far above the setpoint
     // (HEATER_OVERHEAT_C). The brewing screen comes back at once, its blinking drop says why. No standby right behind it.
-    lastActivityAt_ = now;
+    noteActivity(now);
     return;
   }
   cooldown_.begin(now, m_.flow.getVolumeIn());
@@ -81,7 +81,7 @@ void MachineModes::updateCooldown(uint32_t now) {
   if (!cooldown_.active()) {
     return;
   }
-  lastActivityAt_ = now;
+  noteActivity(now);
   const float setpoint = m_.settings.temperature + m_.settings.tempOffset;
   cooldown_.update(now, m_.flow.getVolumeIn(), m_.temperature.isValid(), m_.temperature.celsius(), setpoint);
 
@@ -120,13 +120,14 @@ float MachineModes::inflowMlPerSec() const {
 // again, it can come late.
 // The time since the standby began needs none: standbySince_ is always the `now` of an earlier pass.
 void MachineModes::updateStandby(uint32_t now) {
+  longIdle_ = idleFor(now, RESTART_IDLE_MS);
   if (switchedOff_) {
     return;
   }
   const Settings &settings = m_.settings;
   const int32_t standbyAfter = (int32_t)settings.standbyMinutes * 60000L;
   if (m_.extraction.isActive()) {
-    lastActivityAt_ = now;
+    noteActivity(now);
     wakeUp();
   } else if (!standby_ && standbyAfter > 0 && (int32_t)(now - lastActivityAt_) >= standbyAfter) {
     standby_ = true;

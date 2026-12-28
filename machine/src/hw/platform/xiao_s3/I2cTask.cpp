@@ -9,6 +9,7 @@
 // (WindowSilence), the contacts are lost (platformContactsLost()), the dimmer is silent. A task that hangs for good restarts the chip (task watchdog).
 
 #include <Arduino.h>
+#include <driver/timer.h>
 #include <esp_task_wdt.h>
 #include <esp_timer.h>
 #include "../../../common/config/Config.h"
@@ -20,6 +21,7 @@
 #include "ExpanderInputs.h"
 #include "I2cPort.h"
 #include "PressureSampler.h"
+#include "SlotClock.h"
 
 static const uint32_t TASK_STACK_BYTES = 4096;
 static const UBaseType_t TASK_PRIORITY = 20;      // over the loop (1), under the timers (22)
@@ -31,7 +33,7 @@ static const uint32_t CONTACTS_WAIT_MS = 100;     // the first reading of the co
 enum WakeBit : uint32_t { WAKE_TICK = 1, WAKE_REQUEST = 2 };
 
 static TaskHandle_t task = nullptr;
-static int64_t slotsFromUs = 0;                   // the beginning of the slot 0
+static SlotClock slots;                           // told by the interrupt of the timer, read by the task
 static volatile bool pressureWanted = false;
 
 // ---------- Between the task and the loop: under the lock ----------
@@ -58,7 +60,7 @@ class Lock {
     ~Lock() { portEXIT_CRITICAL(&lock); }
 };
 
-static uint64_t elapsedUs() { return (uint64_t)(esp_timer_get_time() - slotsFromUs); }
+static uint64_t elapsedUs() { return slots.elapsedUs(esp_timer_get_time); }
 
 // ---------- The pressure (ADS1115) ----------
 struct Ads1115 {
@@ -144,24 +146,38 @@ static void serveRequest() {
 }
 
 // ---------- The task ----------
-static void onTick(void *) { xTaskNotify(task, WAKE_TICK, eSetBits); }
+// A timer of the chip and not esp_timer, whose callbacks come from a task of core 0: the radio there would make the ticks late, a late tick loses a reading, and
+// 100 ms of them lose the pressure. Its interrupt is on the core of this task, which asks for it. In IRAM with all it calls, so that a write of the flash
+// does not hold it back: the ticks go on being counted (SlotClock), and the task, which waits for the end of that write, finds the slot it is in.
+static const timer_group_t TICK_GROUP = TIMER_GROUP_1;
+static const timer_idx_t TICK_TIMER = TIMER_1;
+
+static bool IRAM_ATTR onTick(void *) {
+  slots.tick(esp_timer_get_time());
+  BaseType_t woken = pdFALSE;
+  xTaskNotifyFromISR(task, WAKE_TICK, eSetBits, &woken);
+  return woken == pdTRUE;
+}
+
+// The timer reloads itself: a tick served late does not move the next ones, which stay on the slots
+static bool startTicks() {
+  timer_config_t config = {};
+  config.divider = APB_CLK_FREQ / 1000000;   // 1 us
+  config.counter_dir = TIMER_COUNT_UP;
+  config.counter_en = TIMER_PAUSE;
+  config.alarm_en = TIMER_ALARM_EN;
+  config.auto_reload = TIMER_AUTORELOAD_EN;
+  return timer_init(TICK_GROUP, TICK_TIMER, &config) == ESP_OK && timer_set_counter_value(TICK_GROUP, TICK_TIMER, 0) == ESP_OK &&
+         timer_set_alarm_value(TICK_GROUP, TICK_TIMER, BusSchedule::SLOT_US) == ESP_OK && timer_enable_intr(TICK_GROUP, TICK_TIMER) == ESP_OK &&
+         timer_isr_callback_add(TICK_GROUP, TICK_TIMER, onTick, nullptr, ESP_INTR_FLAG_IRAM) == ESP_OK && timer_start(TICK_GROUP, TICK_TIMER) == ESP_OK;
+}
 
 static void runTask(void *) {
   esp_task_wdt_add(nullptr);
   pinMode(PIN_EXPANDER_INT, INPUT);   // its pull-up is on the carrier
   i2cPortOpen();
 
-  esp_timer_create_args_t args = {};
-  args.callback = onTick;
-  args.name = "i2c";
-  // false: with true, a tick 5 ms late or more (a write of the flash stops both cores) sets the next one to "now + 2.5 ms" (esp_timer.c). All the ticks after it
-  // would then be shifted from the slots, for good: too late for a conversion in most cases, and the pressure lost until another long stop.
-  args.skip_unhandled_events = false;
-  esp_timer_handle_t timer = nullptr;
-  slotsFromUs = esp_timer_get_time();
-  if (esp_timer_create(&args, &timer) == ESP_OK) {
-    esp_timer_start_periodic(timer, BusSchedule::SLOT_US);
-  }   // else the task goes on every TICK_WAIT_MS: the pressure is a fault, the rest works
+  startTicks();   // (refused: the task goes on every TICK_WAIT_MS, the pressure is a fault, the rest works)
 
   for (;;) {
     uint32_t woken = 0;

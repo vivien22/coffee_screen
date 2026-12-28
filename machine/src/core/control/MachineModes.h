@@ -61,8 +61,15 @@ class MachineModes {
     explicit MachineModes(const Modules &modules) : m_(modules) {}
 
     // An action of the user (or anything that counts as one): the standby and the timeouts start again
-    void noteActivity(uint32_t now) { lastActivityAt_ = now; }
+    void noteActivity(uint32_t now) {
+      lastActivityAt_ = now;
+      longIdle_ = false;
+    }
     uint32_t lastActivityAt() const { return lastActivityAt_; }
+
+    // Nobody has touched the machine for at least ms (RESTART_IDLE_MS at most). Kept once true, until the next action: the difference of the times, which is signed
+    // (updateStandby()), says nothing any more after 24.8 days
+    bool idleFor(uint32_t now, uint32_t ms) const { return longIdle_ || (int32_t)(now - lastActivityAt_) >= (int32_t)ms; }
 
     // Steaming mode. steamSwitched(): a move of the switch (closed asks for the mode, open leaves it); enterSteamingWhenFree(): in
     // section 4 of the pass, the mode asked starts once nothing is going on (true: it has started); checkSteamTimeout(): left, through
@@ -111,4 +118,5 @@ class MachineModes {
     bool switchedOff_ = false;         // the machine is off: a standby that nothing ends
     uint32_t standbySince_ = 0;        // when it began: the screen goes off screenOffMinutes later
     uint32_t lastActivityAt_ = 0;
+    bool longIdle_ = false;            // for RESTART_IDLE_MS, at some pass since the last action
 };

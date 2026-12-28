@@ -26,8 +26,16 @@ class FlashMedium {
     // Replaces the file. true does not prove that it is whole: LittleFS tells no error for the last bytes, which leave at the close.
     virtual bool writeFile(const char *name, const void *data, size_t size) = 0;
 
+    // The same bytes added to its end: a long file is written by pieces, so that no one write keeps the two cores stopped for long
+    virtual bool appendFile(const char *name, const void *data, size_t size) = 0;
+
     virtual bool renameFile(const char *from, const char *to) = 0;   // takes the place of `to`, which stays if it fails
     virtual void removeFile(const char *name) = 0;                   // nothing if there is none
+
+    // A file that readFile() gives nothing of, although it is there: it is damaged, which is not the same as no file
+    virtual bool fileExists(const char *name) = 0;
+    // What happened to the files at begin(), in words, "" = nothing: they are all gone, or none can be read
+    virtual const char *filesProblem() const = 0;
 
   protected:
     ~FlashMedium() {}

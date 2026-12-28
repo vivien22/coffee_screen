@@ -14,3 +14,6 @@
 
 // Call it before Serial.begin() (SerialConsole::begin()): the sizes of the buffers are only taken there
 void usbConsoleBegin();
+
+class ConsoleDestination;
+ConsoleDestination &usbConsole();   // for whoever sends the console to another place too (link/ConsoleTee.h)

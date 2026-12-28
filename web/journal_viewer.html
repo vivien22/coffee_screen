@@ -190,10 +190,14 @@ button.icon { border: 0; background: none; padding: 4px 9px; color: var(--muted)
         <button id="profile-new">New</button>
         <button id="profile-copy" title="The same phases as a new profile">Copy as new</button>
         <button id="profile-save" class="primary">Download JSON</button>
+        <button id="profile-send" class="primary" hidden>Send to the machine</button>
+        <button id="profile-remove" hidden>Remove from the machine</button>
       </div>
     </div>
     <p class="note" id="profile-slot-rule" hidden><b>Never change the slot of a profile, nor take the one of another, even removed</b>: the machine keeps its settings and its journal under it. A new profile takes the next one: open all the files of machine/docs/profiles together and it is filled in.</p>
+    <p class="note" id="profile-machine-rule" hidden><b>The slot of a profile never changes</b>: the machine keeps its settings and its journal under it. A new profile takes a free one, which may be the one of a profile that was removed.</p>
     <p class="msg" id="profile-message"></p>
+    <div id="profile-gaps" hidden><p>The machine does not take this file as it is. To complete it:</p><ul></ul><p><button id="profile-complete">Complete the profile</button></p></div>
     <div id="profile-chart"></div>
     <div id="profile-phases"></div>
     <div data-field="phases"><div class="why"></div></div>
@@ -206,13 +210,15 @@ button.icon { border: 0; background: none; padding: 4px 9px; color: var(--muted)
       <textarea id="profile-paste" rows="3" aria-label="JSON to open"></textarea>
       <p><button id="profile-paste-open">Open this text</button></p></details>
     <details><summary>Help</summary><div class="note">
-      <p><b>Nothing is sent to the machine</b>: its profiles are compiled into its firmware. To add this one:</p>
+      <div id="profile-help-files" hidden><p><b>The profiles are files kept by the machine.</b> The list is hers: choose one, change it, send it. She checks everything again and says what she refuses. Nothing is replaced while she works, while a value is being set, or while a result is on her screen: try again at rest.</p>
+      <p>A profile sent with the id of another one replaces it and keeps its settings. Removing one also removes its settings and what was learned for it; the coffees of the journal keep its name. "Ascaso" (current_auto) always stays. A file that cannot be read any more leaves the profile of the firmware in its place.</p></div>
+      <div id="profile-help-header"><p><b>Nothing is sent to the machine</b>: its profiles are compiled into its firmware. To add this one:</p>
       <ol>
         <li>Put the file in <code>machine/docs/profiles/</code>.</li>
         <li>In <code>machine/</code>, run <code>tools/profile_to_header.py</code> with every JSON of that folder (the command is in its header): it writes <code>src/common/model/Profiles.h</code>.</li>
         <li>A new profile: add its id and its slot to <code>test/test_profile_slots.cpp</code> (it also takes a slot without a profile as an example: if it is the new one, use another number there). The tests that count the profiles or their places in the menu expect one more too (<code>test_profile_menu</code>, <code>test_profile_run</code>, <code>test_machine</code>), and <code>tools/mapping/flash_map.sh</code> draws the map of the data flash again.</li>
         <li>At the root, run <code>sh tools/check.sh</code>, then flash the machine.</li>
-      </ol>
+      </ol></div>
       <p><b>Chart.</b> Every phase at its longest. Dashed end with ◂: it may end earlier, on a condition. "no limit": no duration, drawn with 30 s. Dashed line: a limit. A ramp from the measured value starts from a guess of it. A ramp over the weight or the water pumped is dashed and drawn over the whole phase: nobody knows the time it takes.</p>
       <p><b>Ramp</b>: how the pump goes to its setpoint. It moves with the time (s), with <b>the weight in the cup</b> (g on the scale, else ml of the flow sensors) or with <b>the water pumped</b> (ml), always counted from the start of the phase; the setpoint never goes back. Length 0: up to the condition of the phase of the same kind (the volume set on the machine), without one over the duration of the phase. As <code>"target"</code> of a GaggiMate transition, so their files load. A ramp over the water cannot start from 0: the pump would give none. Nor is it possible with "Settings of the menu". Without the scale the cup stays at 0 until the pressure has held 1 bar.</p>
       <p><b>Flow of the phase before</b> (<code>"flow": -1</code>, "maintain flow" of GaggiMate), after a phase that holds a pressure only. The flow <b>through the puck</b> at the end of that phase is held (on a GaggiMate it is the flow of the pump), 0.5 ml/s at least. If its pressure was not held (more than 0.5 bar under), 2.2 ml/s of the pump are held instead.</p>
@@ -971,7 +977,10 @@ function showTab(name) {
   for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.tab === name);
   if (name === "journal") drawChartsAgain();   // read, or the window resized, while another tab was shown: they had no width
   if (name === "settings") readSettings();
-  if (name === "profiles") showProfileState();   // its chart has the width of the tab once it is shown
+  if (name === "profiles") {
+    showProfileState();   // its chart has the width of the tab once it is shown
+    if (machineKeeps && !machineListed) readMachineProfiles();
+  }
 }
 
 function startTabs() {
@@ -1111,7 +1120,7 @@ $("choose").addEventListener("click", async () => {
 
 // ==== PROFILE LOGIC: the JSON of a profile, read, checked and written. Nothing of the page in this part: web/test_profile_editor.js
 // runs it alone and compares it with machine/tools/profile_to_header.py, whose limits these are (to be changed on both sides).
-const PROFILE_LIMITS = { phases: 9, targets: 3, slot: 8, shortName: 11, bar: 11, seconds: 600 };
+const PROFILE_LIMITS = { phases: 9, targets: 3, slot: 8, id: 31, shortName: 11, bar: 11, seconds: 600 };
 const EXTRACTION_MAX_S = 120;   // DURATION_MAX of the firmware: an error after that
 const OPEN_PHASE_S = 30;        // how long a phase without a duration is drawn
 const PUMP_MODES = { level: "Power (%)", pressure: "Pressure (bar)", flow: "Flow (ml/s)", "held-flow": "Flow of the phase before", "constant-flow": "Constant flow (measured)" };
@@ -1191,9 +1200,47 @@ function blankProfile(slot) {
 
 // The next slot is the one after the highest: a hole may be the slot of a removed profile, never given again. null: not known (the file of
 // slot 0 was not read, so the others are probably missing too) or none left.
-function nextSlot(known) {
+// free: a machine that keeps its profiles itself, and has said them all: the lowest one free, a removed profile has left nothing there
+function nextSlot(known, free = false) {
+  if (free) {
+    const taken = known.filter((k) => !k.utility).map((k) => k.slot);
+    for (let slot = 1; slot <= PROFILE_LIMITS.slot; slot++) if (!taken.includes(slot)) return slot;
+    return null;
+  }
   const slots = known.filter((k) => !k.utility && Number.isInteger(k.slot)).map((k) => k.slot), next = Math.max(...slots) + 1;
   return slots.includes(0) && slots.length > 1 && next <= PROFILE_LIMITS.slot ? next : null;
+}
+
+function idOfName(name) {
+  const id = asciiText(name).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  return /^\d/.test(id) ? "p_" + id : id;
+}
+
+// What a file of another machine (GaggiMate) lacks for this one, and what is proposed: [{ at, text, value }]. Nothing is changed here: the
+// user agrees first (decided by the owner 2026-12-28), the machine stays strict.
+function profileGaps(p, known) {
+  const gaps = [], add = (at, text, value) => { gaps.push({ at, value, text: `${text}: ${value}` }); };
+  const name = typeof p.label === "string" && p.label ? p.label : typeof p.id === "string" ? p.id : "";
+  if (!p.label && name) add("label", "a name", name);
+  const id31 = idOfName(name).slice(0, PROFILE_LIMITS.id).replace(/_$/, "");
+  if ((typeof p.id !== "string" || !/^[A-Za-z][A-Za-z0-9_]*$/.test(p.id) || p.id.length > PROFILE_LIMITS.id) && id31) add("id", `an id of letters, digits and _, ${PROFILE_LIMITS.id} at most`, id31);
+  const short = p.shortName || p.label, shown = typeof short === "string" ? asciiText(short) : "";
+  if (shown.length < 1 || shown.length > PROFILE_LIMITS.shortName || !/^[A-Za-z0-9 /]+$/.test(shown)) {
+    const cut = asciiText(name).replace(/[^A-Za-z0-9 /]+/g, " ").replace(/ +/g, " ").trim().slice(0, PROFILE_LIMITS.shortName).trim();
+    if (cut) add("shortName", "a short name for the screen", cut);
+  }
+  const id = (gaps.find((g) => g.at === "id") || { value: p.id }).value, same = known.find((k) => k.id === id);
+  const slot = same ? same.slot : nextSlot(known, true);
+  if (!p.utility && (p.slot === undefined || p.slot === null) && slot !== null) add("slot", same ? "the slot this profile has" : "a free slot", slot);
+  (Array.isArray(p.phases) ? p.phases : []).forEach((phase, i) => (phase.targets || []).forEach((target, j) => {
+    if (target.operator === undefined && target.type !== "resistance") add(`phases.${i}.targets.${j}.operator`, `phase ${i + 1}, condition ${j + 1}, when it is met`, "gte");
+  }));
+  return gaps;
+}
+
+// What the machine that keeps its profiles refuses over the rules of the converter, and that is easy to miss: the pre-infusion switched off leaves nothing to run
+function machineProblems(p) {
+  return p.menu && !p.phases.some((phase) => phase.phase === "brew") ? [{ at: "menu", warn: false, text: "with the settings of the menu, the pre-infusion can be switched off: a phase \"brew\" is needed" }] : [];
 }
 
 // What is wrong: { at: the path of the field, text, warn }. An error is what profile_to_header.py refuses (or a value that is not
@@ -1394,10 +1441,14 @@ function phaseEnd(phase) {
 // ==== END OF PROFILE LOGIC
 
 // ---- the tab Profiles: the form of the profile, its chart and its text. It works without the machine and sends it nothing.
+// With a machine that keeps its profiles in files (the ESP32, whose page says window.machineProfiles), it also reads them there, sends and removes them.
 // edited: { profile, style, saved: its text when it was opened, slot: its slot then, open: the phase being edited (-1: none),
 //           idFollows: a new profile, whose id is made from its name until one is typed }
 let edited = null;
 const knownFiles = [];    // the files read or downloaded: { id, slot, name, utility, text }
+let machineKeeps = window.machineProfiles === true && !IN_PHONE_APP;   // knownFiles is then the list of the machine, a text null until it is read
+let machineBusy = false;     // a change is asked of it: one at a time
+let machineListed = false;                                             // ...and it has been read
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);   // what a file says is text, never HTML
 
 // at: the path of the value in the JSON ("phases.0.pump.flow"); data-kind: how what is typed is read
@@ -1422,7 +1473,7 @@ const checkField = (at, label, value) => fieldBox(at, "&nbsp;", `<label><input t
 function headFields(p) {
   const slots = Array.from({ length: PROFILE_LIMITS.slot + 1 }, (_, n) => {
     const user = knownFiles.find((k) => k.slot === n && !k.utility);
-    return [n, `${n}${user ? ": " + user.name : n === 0 ? ": current_auto" : knownFiles.length ? ": in no file read" : ""}`];
+    return [n, `${n}${user ? ": " + user.name : n === 0 ? ": current_auto" : machineListed ? ": free" : knownFiles.length ? ": in no file read" : ""}`];
   });
   return textField("label", "Name", p.label) + textField("shortName", "Name on the screen", p.shortName) + choiceField("slot", "Slot", p.slot, slots, "number");
 }
@@ -1546,7 +1597,7 @@ function showProfile() {
   $("profile-phases").innerHTML = p.phases.map((phase, i) => phaseLine(p, phase, i)).join("");
   $("profile-add").disabled = p.phases.length >= PROFILE_LIMITS.phases;
   $("profile-known").hidden = knownFiles.length < 2;
-  $("profile-known").replaceChildren(new Option(`${knownFiles.length} files read`, ""), ...knownFiles.map((k) => new Option(`${k.slot ?? "-"}: ${k.name}`, k.id)));
+  $("profile-known").replaceChildren(new Option(machineKeeps ? "In the machine" : `${knownFiles.length} files read`, ""), ...knownFiles.map((k) => new Option(`${k.slot ?? "-"}: ${k.name}`, k.id)));
   showProfileState();
   if (focused) focusProfileField(focused);
 }
@@ -1559,7 +1610,7 @@ function focusProfileField(at) {
 // The problems told to the user: without a name, the id and the short name that come from it are not problems of their own
 function profileProblems() {
   const p = edited.profile;
-  return checkProfile(p, knownFiles).filter((q) => p.label || !((q.at === "id" && edited.idFollows) || (q.at === "shortName" && !p.shortName)));
+  return checkProfile(p, knownFiles).concat(machineKeeps ? machineProblems(p) : []).filter((q) => p.label || !((q.at === "id" && edited.idFollows) || (q.at === "shortName" && !p.shortName)));
 }
 // The box of a path, or the nearest one around it (the field may not be shown). null: in a phase that is not open
 function problemBox(at) {
@@ -1597,7 +1648,10 @@ function showProfileState() {
   $("profile-status").hidden = !problems.length;
   $("profile-status").classList.toggle("problem", errors > 0);
   $("profile-status").textContent = errors ? count(errors, "error") : count(problems.length, "warning");
-  $("profile-slot-rule").hidden = p.slot === edited.slot && !problems.some((q) => q.at === "slot");
+  const slotKept = p.slot === edited.slot && !problems.some((q) => q.at === "slot");
+  $("profile-slot-rule").hidden = slotKept || machineKeeps;
+  $("profile-machine-rule").hidden = slotKept || !machineKeeps;
+  if (machineKeeps) showMachineState(errors);
 }
 
 // The first error (or warning): its phase or its block is opened, its field is focused
@@ -1621,11 +1675,6 @@ function readNumber(text) {
   return typed === "" || Number.isNaN(value) ? null : value;   // null: "a number is needed"
 }
 // "Pré 9 bar" -> "pre_9_bar"
-function idOfName(name) {
-  const id = asciiText(name).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-  return /^\d/.test(id) ? "p_" + id : id;
-}
-
 // Something was typed or chosen in the form
 function profileTyped(ev) {
   const input = ev.target, { at, kind } = input.dataset;
@@ -1692,9 +1741,10 @@ function editProfile(profile, style, isNew = false) {
 function mayLeaveProfile() {
   return profileText(edited.profile, edited.style) === edited.saved || confirm("Leave the profile being edited? Its changes are lost.");
 }
-function blankProfileOpened() { editProfile(blankProfile(nextSlot(knownFiles)), jsonStyle(""), true); }
+function blankProfileOpened() { editProfile(blankProfile(nextSlot(knownFiles, machineListed)), jsonStyle(""), true); }
 
 function rememberFile({ id, slot, label, shortName, utility }, text) {
+  if (machineKeeps) return;   // the list is the one of the machine, a file read here is not in it until it is sent
   const entry = { id, slot, name: String(shortName || label || id), utility: !!utility, text }, index = knownFiles.findIndex((k) => k.id === id);
   if (index >= 0) knownFiles[index] = entry; else knownFiles.push(entry);
   knownFiles.sort((a, b) => a.slot - b.slot);
@@ -1714,7 +1764,7 @@ function openProfiles(files) {
   else {
     // the blank profile gets its slot when the files are read after it was made
     const untouched = profileText(edited.profile, edited.style) === edited.saved;
-    if (edited.profile.slot === null) edited.slot = edited.profile.slot = nextSlot(knownFiles);
+    if (edited.profile.slot === null) edited.slot = edited.profile.slot = nextSlot(knownFiles, machineListed);
     if (untouched) edited.saved = profileText(edited.profile, edited.style);
     showProfile();
   }
@@ -1737,12 +1787,117 @@ function saveProfile() {
   showProfile();
 }
 
+// ---- the profiles of the machine that keeps them itself (machine/src/link/ProfilesXiao.h: the routes)
+const MACHINE_ACTION = { method: "POST", headers: { "X-Coffee": "1" } };
+
+// The buttons of the machine, and what the file lacks for it
+function showMachineState(errors) {
+  const p = edited.profile, there = knownFiles.find((k) => k.id === p.id), gaps = machineListed ? profileGaps(p, knownFiles) : [];
+  $("profile-send").disabled = errors > 0 || !machineListed || machineBusy;
+  $("profile-remove").disabled = machineBusy;
+  $("profile-remove").hidden = !there || p.id === "current_auto";
+  // of a new profile being typed, what is missing is still to come
+  $("profile-gaps").hidden = !gaps.length || edited.idFollows;
+  $("profile-gaps").querySelector("ul").replaceChildren(...gaps.map((gap) => { const line = document.createElement("li"); line.textContent = gap.text; return line; }));
+}
+
+function completeProfile() {
+  const p = edited.profile;
+  for (const { at, value } of profileGaps(p, knownFiles)) {
+    const path = at.split("."), last = path.pop();
+    path.reduce((of, key) => of[key], p)[last] = value;
+  }
+  edited.slot = p.slot;
+  showProfile();
+}
+
+async function machineAnswer(path, options) {
+  const answer = await fetch(path, { cache: "no-store", ...options }), text = await answer.text();
+  if (answer.ok) return text;
+  let why = text.trim() || "it answered " + answer.status;
+  try { const refusal = JSON.parse(text); why = "refused, " + (refusal.field ? refusal.field + ": " : "") + refusal.why; } catch (e) { /* a text, as it is */ }
+  throw new Error(why);
+}
+
+// say: what to tell once the list is there (else the files the machine refuses)
+async function readMachineProfiles(say = "") {
+  try {
+    const list = JSON.parse(await machineAnswer("/profiles"));
+    knownFiles.splice(0, knownFiles.length, ...list.map((k) => ({ id: k.id, slot: k.utility ? undefined : k.slot, name: k.name, utility: k.utility, problem: k.problem, text: null })));
+    machineListed = true;
+    if (edited.profile.slot === null && !edited.profile.utility) {   // the blank one gets its slot, now that they are known
+      const untouched = profileText(edited.profile, edited.style) === edited.saved;
+      edited.slot = edited.profile.slot = nextSlot(knownFiles, true);
+      if (untouched) edited.saved = profileText(edited.profile, edited.style);
+    }
+    showProfile();
+    const refused = list.filter((k) => k.problem).map((k) => `${k.name || "slot " + k.slot}: ${k.problem} (${k.from === "none" ? "nothing in its place" : "the one of the firmware is used"})`);
+    $("profile-message").textContent = say || (refused.length ? "Files the machine cannot use: " + refused.join("; ") : "");
+  } catch (e) { $("profile-message").textContent = "The profiles of the machine are not read: " + e.message; }
+}
+
+async function openMachineProfile(id) {
+  let text;
+  try {
+    text = await machineAnswer("/profiles?id=" + encodeURIComponent(id));
+    const { profile, style } = readProfile(text, id);
+    editProfile(profile, style);
+  } catch (e) {
+    const there = knownFiles.find((k) => k.id === id);
+    if (!there || !there.problem) { $("profile-message").textContent = "Not read: " + e.message; return; }
+    // Its file is damaged or gone, its place is kept: an empty one with its id, to be filled and sent, or removed
+    editProfile({ ...blankProfile(there.utility ? undefined : there.slot), id, label: there.name, shortName: there.name.slice(0, PROFILE_LIMITS.shortName), ...(there.utility ? { utility: true } : {}) }, jsonStyle(""));
+    $("profile-message").textContent = `The machine cannot use the file of "${there.name}": ${there.problem}. Its place and its settings are kept: this is an EMPTY profile with its id, send it or open its file to replace it, or remove it.`
+      + (text ? " What the file holds: " + text.slice(0, 300) : "");
+  }
+  $("profile-known").value = id;
+}
+
+// One at a time: the machine serves one request at a time, and a second push would send the same again
+// true: done. What is typed meanwhile stays, and is not in the machine
+async function machineChange(path, options, done) {
+  if (machineBusy) return;
+  machineBusy = true;
+  const asked = edited, slot = edited.profile.slot;
+  $("profile-message").textContent = "Asked of the machine...";
+  showProfileState();
+  try {
+    await machineAnswer(path, { ...MACHINE_ACTION, ...options });
+    if (options.body) {
+      asked.saved = options.body;
+      asked.slot = slot;
+      asked.idFollows = false;
+    }
+    await readMachineProfiles(done);
+  } catch (e) { $("profile-message").textContent = e.message; }
+  machineBusy = false;
+  showProfileState();
+}
+
+async function sendProfile() {
+  const p = edited.profile, there = knownFiles.find((k) => k.id === p.id);
+  if (there && !confirm(`Replace "${there.name}" in the machine? Its settings stay.`)) return;
+  await machineChange("/profiles", { headers: { ...MACHINE_ACTION.headers, "Content-Type": "application/json" }, body: $("profile-json").value }, `"${p.shortName || p.label}" is in the machine.`);
+}
+
+async function removeProfile() {
+  const id = edited.profile.id, there = knownFiles.find((k) => k.id === id);
+  if (!there || !confirm(`Remove "${there.name}" from the machine? Its settings and what was learned for it are lost. The text stays here, to download it.`)) return;
+  await machineChange("/profiles/remove?id=" + encodeURIComponent(id), {}, `"${there.name}" is no longer in the machine.`);
+}
+
+function showMachineControls() {
+  for (const id of ["profile-send", "profile-help-files"]) $(id).hidden = !machineKeeps;
+  $("profile-help-header").hidden = machineKeeps;
+  $("profile-save").classList.toggle("primary", !machineKeeps);
+}
+
 function startProfiles(inApp) {
   if (inApp) { $("tabs").querySelector('[data-tab="profiles"]').remove(); return; }   // decided by the user: not in the Android app
   blankProfileOpened();
   $("profile-new").addEventListener("click", () => { if (mayLeaveProfile()) blankProfileOpened(); });
   $("profile-copy").addEventListener("click", () => {
-    const slot = nextSlot(knownFiles), label = `${edited.profile.label} copy`;
+    const slot = nextSlot(knownFiles, machineListed), label = `${edited.profile.label} copy`;
     Object.assign(edited.profile, { id: idOfName(label), slot, label, shortName: "" });
     Object.assign(edited, { slot, idFollows: true });
     showProfile();
@@ -1753,7 +1908,8 @@ function startProfiles(inApp) {
   $("profile-paste-open").addEventListener("click", () => { if (mayLeaveProfile()) openProfiles([{ name: "the text", text: $("profile-paste").value }]); });
   $("profile-known").addEventListener("change", () => {
     const file = knownFiles.find((k) => k.id === $("profile-known").value);
-    if (file && mayLeaveProfile()) { const { profile, style } = readProfile(file.text, file.id); editProfile(profile, style); } else $("profile-known").value = "";
+    if (file && machineKeeps) { if (mayLeaveProfile()) openMachineProfile(file.id); else $("profile-known").value = ""; }
+    else if (file && mayLeaveProfile()) { const { profile, style } = readProfile(file.text, file.id); editProfile(profile, style); } else $("profile-known").value = "";
   });
   $("profile-status").addEventListener("click", goToProblem);
   $("profile-chart").addEventListener("click", (ev) => {
@@ -1764,6 +1920,10 @@ function startProfiles(inApp) {
   $("profiles-card").addEventListener("input", (ev) => profileTyped(ev));
   $("profile-phases").addEventListener("click", profileAction);
   $("profile-save").addEventListener("click", saveProfile);
+  $("profile-send").addEventListener("click", sendProfile);
+  $("profile-remove").addEventListener("click", removeProfile);
+  $("profile-complete").addEventListener("click", completeProfile);
+  showMachineControls();
   // execCommand: navigator.clipboard does not exist in a page of http:// (the bridge)
   $("profile-clip").addEventListener("click", () => {
     $("profile-json").select();
@@ -1824,7 +1984,7 @@ function loadExample() {
   setStatus("example (not read from the machine)");
 }
 
-function selfTest() {
+async function selfTest() {
   const fails = [];
   const e = parse(EXAMPLE + "garbage line\n#9 broken\n");
   if (e.length !== 6) fails.push("count " + e.length);
@@ -2082,10 +2242,89 @@ function selfTest() {
   $("tabs").querySelector('[data-tab="journal"]').click();
   if (document.body.className || !$("profiles-card").hidden || $("read").hidden) fails.push("back to the journal " + document.body.className);
   if (chartNow() !== chartShown) fails.push(`the chart of the journal ${chartNow()} wide, not ${chartShown}`);
+  await selfTestMachineProfiles(fails);
   // in the Android app: no tab, and nothing opens it (last: the button is gone)
   startProfiles(true); showTab("profiles");
   if ($("tabs").children.length !== 2 || document.body.className || !$("profiles-card").hidden) fails.push("profiles in the app");
   document.title = fails.length ? "FAIL " + fails.join(" ; ") : "ALL OK";
+}
+
+// The tab Profiles with a machine that keeps them: what it asks of it, and what it shows of the answers. Without it nothing is ever asked.
+async function selfTestMachineProfiles(fails) {
+  const asked = [], realFetch = window.fetch, realConfirm = window.confirm;
+  let list = [{ id: "current_auto", slot: 0, name: "Ascaso", label: "Ascaso", utility: false, from: "firmware", shown: true, problem: "" },
+              { id: "bloom", slot: 1, name: "Bloom", label: "Bloom", utility: false, from: "firmware", shown: true, problem: "phases: <b>bad" },
+              { id: "clean", slot: 0, name: "Clean", label: "Clean", utility: true, from: "file", shown: true, problem: "" }];
+  let status = 200, body = "OK\n";
+  const bloom = profileText({ id: "bloom", slot: 1, label: "Bloom", phases: [{ name: "All", phase: "brew", valve: 1, duration: 30, pump: 100 }] }, jsonStyle(""));
+  window.fetch = async (path, options = {}) => {
+    asked.push([options.method || "GET", path, options]);
+    if (options.method === "POST") return new Response(body, { status });
+    return path === "/profiles" ? new Response(JSON.stringify(list)) : path === "/profiles?id=bloom" ? new Response(bloom) : new Response("No.\n", { status: 404 });
+  };
+  window.confirm = () => true;
+  const calls = () => asked.splice(0).map(([method, path]) => method + " " + path).join(", ");
+  const says = (what, text) => { if (!$("profile-message").textContent.includes(text)) fails.push(`${what}: ${$("profile-message").textContent}`); };
+
+  showTab("profiles"); await null;
+  if (calls() || !$("profile-send").hidden || !$("profile-remove").hidden || !$("profile-gaps").hidden || !$("profile-help-files").hidden || $("profile-help-header").hidden) fails.push("the tab without such a machine");
+  showTab("journal");
+
+  machineKeeps = true; showMachineControls(); knownFiles.splice(0); blankProfileOpened();
+  await readMachineProfiles();
+  if (calls() !== "GET /profiles" || $("profile-send").hidden || edited.profile.slot !== 2 || !$("profile-help-header").hidden) fails.push("the list of the machine, slot " + edited.profile.slot);
+  says("a file it cannot use", "Bloom: phases: <b>bad (the one of the firmware is used)");
+  await openMachineProfile("bloom");
+  if (calls() !== "GET /profiles?id=bloom" || $("profile-json").value !== bloom || $("profile-remove").hidden || $("profile-send").disabled) fails.push("a profile of the machine " + $("profile-status").textContent);
+  await sendProfile();
+  const sent = asked[0] && asked[0][2];
+  if (!sent || sent.body !== bloom || sent.headers["X-Coffee"] !== "1") fails.push("what is sent");
+  if (calls() !== "POST /profiles, GET /profiles") fails.push("sent");
+  says("sent", '"Bloom" is in the machine');
+  status = 400; body = '{"field":"phases.0.pump","why":"too much"}'; edited.profile.label = "Mine"; await sendProfile(); calls();
+  says("refused", "refused, phases.0.pump: too much");
+  if (mayLeaveProfile() !== true || profileText(edited.profile, edited.style) === edited.saved) fails.push("a refusal keeps what was typed");
+  status = 409; body = "The machine is in use.\n"; await removeProfile();
+  if (calls() !== "POST /profiles/remove?id=bloom") fails.push("a removal refused");
+  says("in use", "The machine is in use.");
+  status = 200; list = list.filter((k) => k.id !== "bloom"); await removeProfile();
+  if (calls() !== "POST /profiles/remove?id=bloom, GET /profiles" || !$("profile-remove").hidden || nextSlot(knownFiles, true) !== 1) fails.push("removed");
+  window.confirm = () => false; edited.profile.id = "clean"; await sendProfile(); await removeProfile();
+  if (calls()) fails.push("sent without the agreement of the user");
+
+  // typed while it is sent: not in the machine; and no second push meanwhile
+  window.confirm = () => true; list = [{ id: "bloom", slot: 1, name: "Bloom", label: "Bloom", utility: false, from: "none", shown: false, problem: "its file is gone" }];
+  await readMachineProfiles(); await openMachineProfile("bloom"); calls();
+  const answers = window.fetch; let go;
+  window.fetch = async (path, options = {}) => { if (options.method === "POST") await new Promise((done) => { go = done; }); return answers(path, options); };
+  edited.profile.label = "Sent"; showProfileState(); const body1 = $("profile-json").value, sending = sendProfile();
+  if (!$("profile-send").disabled || !$("profile-remove").disabled) fails.push("sent twice");
+  edited.profile.label = "Typed"; showProfileState(); sendProfile(); removeProfile();
+  if (!$("profile-send").disabled || !$("profile-remove").disabled) fails.push("the buttons come back while it is sent");
+  go(); await sending;
+  if (calls() !== "POST /profiles, GET /profiles" || edited.saved !== body1 || edited.profile.label !== "Typed" || $("profile-send").disabled || $("profile-remove").disabled) fails.push("typed while it is sent");
+  window.fetch = answers;
+
+  // a file that is damaged, or gone: its place, to be sent again or removed
+  const answersBefore = window.fetch;
+  window.fetch = async (path, options = {}) => path === "/profiles?id=bloom" ? new Response("{ <b>broken") : answersBefore(path, options);
+  await openMachineProfile("bloom"); calls();
+  if (edited.profile.id !== "bloom" || edited.profile.slot !== 1 || $("profile-remove").hidden || $("profile-send").disabled) fails.push("a damaged file " + $("profile-status").textContent);
+  says("a damaged file", "its file is gone"); says("a damaged file", "{ <b>broken");
+  window.fetch = answersBefore;
+  await openMachineProfile("nobody"); says("not there", "Not read"); calls();
+  list = [];
+  await readMachineProfiles(); calls();
+  edited.saved = profileText(edited.profile, edited.style);
+
+  // a GaggiMate file: what is proposed is written only once the user agrees
+  openProfiles([{ name: "The Best Espresso!.json", text: JSON.stringify({ label: "The Best Espresso!", phases: [{ name: "All", phase: "brew", valve: 1, duration: 30, pump: 100, targets: [{ type: "volumetric", value: 36 }] }] }) }]);
+  if ($("profile-gaps").hidden || !$("profile-send").disabled || edited.profile.phases[0].targets[0].operator !== undefined) fails.push("what is missing " + $("profile-gaps").textContent);
+  $("profile-complete").click();
+  if (!$("profile-gaps").hidden || $("profile-send").disabled || edited.profile.id !== "the_best_espresso" || edited.profile.shortName !== "The Best Es" || edited.profile.slot !== 1) fails.push("completed " + $("profile-json").value);
+
+  machineKeeps = machineListed = false; showMachineControls(); knownFiles.splice(0); blankProfileOpened();
+  window.fetch = realFetch; window.confirm = realConfirm;
 }
 
 // ---- start: nothing to do but wait for a click, unless the port of the machine is already allowed (then the journal is read at once)

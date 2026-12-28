@@ -41,19 +41,45 @@ static bool hasProfile(uint8_t slot) {
   return profileOfSlot(slot).slot == slot;
 }
 
-// Blanks what is left in the slots without a profile: the profile that takes the number later starts from its own defaults
+// Blanks what is left in the slots without a profile: the profile that takes the number later starts from its own defaults. Not that of a profile that is only
+// missing for now (profileSlotKept())
 static void blankFreeSlots() {
   uint8_t blank[LEARNED_RECORD_SIZE];   // the longer of the two records
   memset(blank, 0xFF, sizeof(blank));
   FlashRange ranges[2 * PROFILE_SLOTS];
   uint8_t count = 0;
   for (uint8_t slot = 0; slot < PROFILE_SLOTS; slot++) {
-    if (!hasProfile(slot)) {
+    if (!hasProfile(slot) && !profileSlotKept(slot)) {
       ranges[count++] = {PROFILE_VALUES_ADDRESS + slot * PROFILE_RECORD_SIZE, blank, PROFILE_RECORD_SIZE};
       ranges[count++] = {learnedAddress(slot, LEARNED_STOP_DELAY), blank, LEARNED_RECORD_SIZE};
     }
   }
   flashWrite(ranges, count);   // nothing to write once it is done
+}
+
+bool SettingsStore::forgetProfile(uint8_t slot) const {
+  uint8_t blank[LEARNED_RECORD_SIZE];
+  memset(blank, 0xFF, sizeof(blank));
+  const FlashRange ranges[] = {
+    {PROFILE_VALUES_ADDRESS + slot * PROFILE_RECORD_SIZE, blank, PROFILE_RECORD_SIZE},
+    {learnedAddress(slot, LEARNED_STOP_DELAY), blank, LEARNED_RECORD_SIZE},
+  };
+  return flashWrite(ranges, 2).written;
+}
+
+SettingsStore::SlotRecords SettingsStore::slotRecords(uint8_t slot) const {
+  SlotRecords records;
+  flashGet(PROFILE_VALUES_ADDRESS + slot * PROFILE_RECORD_SIZE, records.values, sizeof(records.values));
+  flashGet(learnedAddress(slot, LEARNED_STOP_DELAY), records.learned, sizeof(records.learned));
+  return records;
+}
+
+bool SettingsStore::restoreSlot(uint8_t slot, const SlotRecords &records) const {
+  const FlashRange ranges[] = {
+    {PROFILE_VALUES_ADDRESS + slot * PROFILE_RECORD_SIZE, records.values, sizeof(records.values)},
+    {learnedAddress(slot, LEARNED_STOP_DELAY), records.learned, sizeof(records.learned)},
+  };
+  return flashWrite(ranges, 2).written;
 }
 
 static float readFloat(int address) {
