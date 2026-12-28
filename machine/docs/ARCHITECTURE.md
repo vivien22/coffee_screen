@@ -500,3 +500,14 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5).
    Then the profiles read from their JSON files, with the checks of the converter in the firmware, and the tab Profiles that writes them.
 5. The interface in its own task, last, once the transactions of the shared SPI bus are short.
+
+**An alternative for the order: the machine alone first, the present bridge kept.** PROPOSED BY THE REVIEW of 2026-12-27, **not decided** (part of
+**OPEN 6**). The steps above are unchanged; it says when step 4 begins, and what is in service until then.
+
+- *What:* port the machine alone (steps 1 to 3) and use it with the present bridge, on its own board, still connected by the USB. `link/` joins
+  afterwards, once the control is proven on the new board.
+- *Why:* on one chip a crash of the network code restarts everything, the control included, while today the R4 goes on (see "A failure of
+  the network must not cost a coffee" above). The control would be proven before the network shares its chip. The causes of the bridge's
+  own starts are now kept (top of its `/log`): they tell how often that happens, and so what this order is worth.
+- *Cost:* the bridge finds the R4 by its USB vendor / product and updates it by its DFU bootloader. An ESP32-S3 has another USB identity and another
+  update method: both must be adapted in the bridge, work that is thrown away when `link/` replaces it.
