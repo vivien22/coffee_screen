@@ -2,6 +2,7 @@
 #include "../ConsoleOut.h"
 #include "FlashMedium.h"
 #include <LittleFS.h>
+#include <esp_partition.h>
 #include <nvs.h>
 #include <nvs_flash.h>
 
@@ -23,6 +24,7 @@ class XiaoFlash : public FlashMedium {
       }
       filesReady_ = beginFiles();
       if (!filesReady_) {
+        problem_ = "the file system cannot be used";
         say("ERR flash: LittleFS not usable, the journal is not kept");
       }
     }
@@ -64,6 +66,9 @@ class XiaoFlash : public FlashMedium {
       }
     }
 
+    bool fileExists(const char *name) override { return filesReady_ && LittleFS.exists(name); }
+    const char *filesProblem() const override { return problem_; }
+
   private:
     bool put(const char *name, const char *mode, const void *data, size_t size) {
       File file = filesReady_ ? LittleFS.open(name, mode) : File();
@@ -89,18 +94,46 @@ class XiaoFlash : public FlashMedium {
       return error == ESP_OK && nvs_open_from_partition(PARTITION, NAMESPACE, NVS_READWRITE, &values_) == ESP_OK;
     }
 
-    // Formatted only if it cannot be mounted: the first start of a board, or a file system that is damaged
+    // The partition was never written: the first start of a board
+    static bool filesBlank() {
+      const esp_partition_t *partition = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, nullptr);
+      uint8_t bytes[64];
+      if (partition == nullptr || esp_partition_read(partition, 0, bytes, sizeof(bytes)) != ESP_OK) {
+        return false;
+      }
+      for (uint8_t byte : bytes) {
+        if (byte != 0xFF) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    // Formatted only if it cannot be mounted: the first start of a board, or a file system that is damaged. The second one loses the journal and the profiles: not
+    // for one failure, which may be of the supply that has just come.
     bool beginFiles() {
       if (LittleFS.begin(false)) {
         return true;
       }
+      const bool blank = filesBlank();
+      for (int tries = 1; !blank && tries < MOUNT_TRIES; tries++) {
+        delay(MOUNT_PAUSE_MS);
+        if (LittleFS.begin(false)) {
+          return true;
+        }
+      }
+      problem_ = blank ? "the file system was formatted at this start (it was blank)" : "the file system was formatted at this start (it could not be mounted)";
       say("FLASH LittleFS formatted, the journal starts empty");   // (no ERR: it is so at the first start of a board)
       return LittleFS.begin(true);
     }
 
+    static const int MOUNT_TRIES = 3;
+    static const uint32_t MOUNT_PAUSE_MS = 100;
+
     nvs_handle_t values_ = 0;
     bool valuesReady_ = false;
     bool filesReady_ = false;
+    const char *problem_ = "";
 };
 
 FlashMedium &flashMedium() {

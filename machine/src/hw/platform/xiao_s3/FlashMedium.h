@@ -32,6 +32,11 @@ class FlashMedium {
     virtual bool renameFile(const char *from, const char *to) = 0;   // takes the place of `to`, which stays if it fails
     virtual void removeFile(const char *name) = 0;                   // nothing if there is none
 
+    // A file that readFile() gives nothing of, although it is there: it is damaged, which is not the same as no file
+    virtual bool fileExists(const char *name) = 0;
+    // What happened to the files at begin(), in words, "" = nothing: they are all gone, or none can be read
+    virtual const char *filesProblem() const = 0;
+
   protected:
     ~FlashMedium() {}
 };

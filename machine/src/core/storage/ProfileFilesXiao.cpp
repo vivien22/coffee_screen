@@ -11,8 +11,7 @@
 #include "SettingsStore.h"
 
 static const char *const TEMP_FILE = "/profile.tmp";
-static const char REMOVED[] = "removed\n";
-static const size_t REMOVED_LENGTH = sizeof(REMOVED) - 1;
+static const char REMOVED[] = "removed ";   // then the ids that stay away, one or two, each followed by a space or the end of the line
 static const char *const OWNERS = "profiles";   // in NVS
 static const char *const NAMES = "names";
 static_assert(PROFILE_PLACES > PROFILE_SLOTS, "a place at least for the utilities");
@@ -34,6 +33,17 @@ static bool refuse(ProfileRefusal &why, const char *field, const char *text) {
   return false;
 }
 
+// (Asked of the phases: profileJsonValues() gives 101 ml for "Auto" too)
+static bool pumpedOver(const ShotProfile &profile, float ml) {
+  for (uint8_t i = 0; i < profile.phaseCount; i++) {
+    const ProfileTarget *target = profile.phases[i].kind == PROFILE_KIND_PREINFUSION ? profile.phases[i].find(PROFILE_TARGET_PUMPED) : nullptr;
+    if (target != nullptr && target->value > ml) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // ------------------------------------------------------------
 // What this machine asks of a profile over the reader, whose rules are those of the converter of the Nano R4: there the profiles were chosen by hand,
 // here one of them comes from the network. The defaults of the settings are read from the phases, and must fit in them.
@@ -51,10 +61,11 @@ static bool onThisBoard(const ShotProfile &profile, ProfileRefusal &why) {
     return good || refuse(why, "phases.0.duration", manual ? "\"manual\" runs until a push: 0 is needed" : "\"time\" needs from 1 to 120 s");
   }
 
-  bool volume = false;
+  bool volume = false, brews = false;
   for (uint8_t i = 0; i < profile.phaseCount; i++) {
     const ProfileTarget *target = profile.phases[i].find(PROFILE_TARGET_VOLUMETRIC);
     volume = volume || target != nullptr;
+    brews = brews || profile.phases[i].kind == PROFILE_KIND_BREW;
     if (target != nullptr && (target->value < 1.0f || target->value > VOLUME_MAX)) {
       return refuse(why, "phases", "the volume in the cup is a setting of the machine: from 1 to 99");
     }
@@ -65,8 +76,11 @@ static bool onThisBoard(const ShotProfile &profile, ProfileRefusal &why) {
   if (!profile.menu) {
     return true;
   }
+  if (!brews) {   // makeMenuProfile() would leave none
+    return refuse(why, "menu", "with the settings of the menu: the pre-infusion can be switched off, a phase \"brew\" is needed");
+  }
   const ProfileJsonValues values = profileJsonValues(profile);
-  if (values.preinfusion > PREINFUSION_AUTO || values.wait > PREINFUSION_WAIT_MAX_SECONDS || values.timeout < PREINFUSION_TIMEOUT_MIN_SECONDS ||
+  if (pumpedOver(profile, PREINFUSION_MAX_ML) || values.wait > PREINFUSION_WAIT_MAX_SECONDS || values.timeout < PREINFUSION_TIMEOUT_MIN_SECONDS ||
       values.timeout > PREINFUSION_TIMEOUT_MAX_SECONDS) {
     return refuse(why, "menu", "with the settings of the menu: the pre-infusion has 100 ml at most in 5 to 120 s, the wait 30 s at most");
   }
@@ -78,6 +92,30 @@ static bool onThisBoard(const ShotProfile &profile, ProfileRefusal &why) {
 }
 
 static void copyName(char *to, size_t size, const char *from) { snprintf(to, size, "%s", from); }
+
+// The profile the firmware has for this place, or null
+static const ShotProfile *builtInOf(uint8_t place) {
+  uint8_t count;
+  const ShotProfile *const *builtIns = builtInProfiles(count);
+  uint8_t utilityPlace = PROFILE_SLOTS;
+  for (uint8_t i = 0; i < count; i++) {
+    if ((builtIns[i]->utility ? utilityPlace++ : builtIns[i]->slot) == place) {
+      return builtIns[i];
+    }
+  }
+  return nullptr;
+}
+
+// Is this id in the text of a removal? (each id has a space before it, a space or the end of the line after it)
+static bool isRemoved(const char *text, size_t length, const char *id) {
+  const size_t idLength = strlen(id);
+  for (size_t at = sizeof(REMOVED) - 1; at + idLength < length; at++) {
+    if (text[at - 1] == ' ' && memcmp(text + at, id, idLength) == 0 && (text[at + idLength] == ' ' || text[at + idLength] == '\n')) {
+      return true;
+    }
+  }
+  return false;
+}
 
 // ------------------------------------------------------------
 // The start
@@ -108,7 +146,7 @@ void ProfileFiles::begin() {
 }
 
 void ProfileFiles::load(char *text) {
-  bool removed[PROFILE_PLACES] = {}, refused[PROFILE_PLACES] = {};
+  bool removed[PROFILE_PLACES] = {};
   for (uint8_t place = 0; place < PROFILE_PLACES; place++) {
     places_[place] = Place();
     if (text == nullptr) {
@@ -116,21 +154,34 @@ void ProfileFiles::load(char *text) {
     } else {
       loadFile(place, text, removed[place]);
     }
-    refused[place] = places_[place].why[0] != '\0';
   }
-  takeBuiltIns(removed, refused);
+  takeBuiltIns(removed);
   useList();
-  settle(refused);
+  settle();
+}
+
+// Nothing was read of this place: there is no file, and all is well, or it is lost
+void ProfileFiles::explainAbsence(uint8_t index) {
+  char *why = places_[index].why;
+  const size_t size = sizeof(places_[index].why);
+  const char *problem = flashMedium().filesProblem();
+  if (flashMedium().fileExists(FileName(index).text)) {
+    copyName(why, size, "the file cannot be read");
+  } else if (owners_.of[index].fromFile) {
+    snprintf(why, size, "its file is gone%s%s", problem[0] ? ": " : "", problem);
+  }
 }
 
 void ProfileFiles::loadFile(uint8_t index, char *text, bool &removed) {
   Place &place = places_[index];
   const size_t length = flashMedium().readFile(FileName(index).text, text, PROFILE_TEXT_MAX);
   if (length == 0) {
+    explainAbsence(index);
     return;
   }
-  if (length == REMOVED_LENGTH && memcmp(text, REMOVED, REMOVED_LENGTH) == 0 && index != 0) {
-    removed = true;
+  if (length >= sizeof(REMOVED) && length <= sizeof(mark_) && memcmp(text, REMOVED, sizeof(REMOVED) - 1) == 0 && index != 0) {
+    const ShotProfile *builtIn = builtInOf(index);
+    removed = builtIn != nullptr && isRemoved(text, length, builtIn->id);
     return;
   }
 
@@ -161,22 +212,16 @@ void ProfileFiles::loadFile(uint8_t index, char *text, bool &removed) {
 }
 
 // The profiles of the firmware, where no file says otherwise
-void ProfileFiles::takeBuiltIns(const bool *removed, const bool *refused) {
-  uint8_t count;
-  const ShotProfile *const *builtIns = builtInProfiles(count);
-  uint8_t utilityPlace = PROFILE_SLOTS;
-  for (uint8_t i = 0; i < count; i++) {
-    const ShotProfile &profile = *builtIns[i];
-    const uint8_t index = profile.utility ? utilityPlace++ : profile.slot;
-    if (index >= PROFILE_PLACES || removed[index] || places_[index].profile != nullptr || idElsewhere(profile.id, index)) {
+void ProfileFiles::takeBuiltIns(const bool *removed) {
+  for (uint8_t index = 0; index < PROFILE_PLACES; index++) {
+    const ShotProfile *profile = builtInOf(index);
+    if (profile == nullptr || removed[index] || places_[index].profile != nullptr || idElsewhere(profile->id, index)) {
       continue;
     }
-    // Behind a file that is refused: only if the place was not the one of another profile
-    const char *owner = owners_.of[index].id;
-    if (refused[index] && owner[0] != '\0' && strcmp(owner, profile.id) != 0) {
-      continue;
+    if (isKept(index) && strcmp(owners_.of[index].id, profile->id) != 0) {
+      continue;   // the place of another one, whose file cannot be used
     }
-    places_[index].profile = &profile;
+    places_[index].profile = profile;
     places_[index].origin = BUILT_IN;
   }
 }
@@ -217,24 +262,30 @@ void ProfileFiles::useList() {
     }
     list_[at] = place.profile;
   }
-  profileUseList(list_, count_);   // (never refused: "current_auto" is in place 0, from a file or from the firmware)
+  uint16_t kept = 0;
+  for (uint8_t slot = 0; slot < PROFILE_SLOTS; slot++) {
+    kept |= isKept(slot) ? (uint16_t)(1u << slot) : 0;
+  }
+  profileUseList(list_, count_, kept);   // (never refused: "current_auto" is in place 0, from a file or from the firmware)
 }
 
-// The record follows what was found: a firmware with other profiles, a file system that was lost, a change cut before its end
-void ProfileFiles::settle(const bool *refused) {
+// The record follows what was found: a firmware with other profiles, a change cut before its end
+void ProfileFiles::settle() {
   bool changed = !recorded_;
   for (uint8_t i = 0; i < PROFILE_PLACES; i++) {
     const ShotProfile *profile = places_[i].profile;
-    if (profile == nullptr && refused[i]) {
-      continue;   // still the place of the one whose file cannot be read
+    if (isKept(i)) {
+      continue;
     }
     Owner now = {};
     if (profile != nullptr) {
       copyName(now.id, sizeof(now.id), profile->id);
       copyName(now.name, sizeof(now.name), profile->shortName);
+      // (its file cannot be used, the one of the firmware is there meanwhile: it is still expected)
+      now.fromFile = places_[i].origin == FROM_FILE || (places_[i].why[0] != '\0' && owners_.of[i].fromFile);
     }
     Owner &owner = owners_.of[i];
-    if (memcmp(owner.id, now.id, sizeof(now.id)) == 0 && memcmp(owner.name, now.name, sizeof(now.name)) == 0) {
+    if (memcmp(&owner, &now, sizeof(now)) == 0) {
       continue;
     }
     if (recorded_ && !changeHands(i, owner, now)) {
@@ -251,21 +302,33 @@ void ProfileFiles::settle(const bool *refused) {
 // ------------------------------------------------------------
 // A place that goes from a profile to another one (or to none), or a profile that is renamed
 
+bool ProfileFiles::changesHands(uint8_t place, const Owner &from, const Owner &to) {
+  return place < PROFILE_SLOTS && from.id[0] != '\0' && strcmp(from.id, to.id) != 0;
+}
+
 bool ProfileFiles::changeHands(uint8_t place, const Owner &from, const Owner &to) {
   if (place >= PROFILE_SLOTS || from.id[0] == '\0') {
     return true;   // nothing is kept of a utility; nothing was there, and the values of a slot without a profile are blank (SettingsStore::load())
   }
-  if (!keepNames(place, from.name)) {
-    return false;
+  if (strcmp(from.name, to.name) != 0 || changesHands(place, from, to)) {
+    if (!keepNames(place, from.name)) {
+      return false;
+    }
   }
-  return strcmp(from.id, to.id) == 0 || SettingsStore().forgetProfile(place);
+  return !changesHands(place, from, to) || SettingsStore().forgetProfile(place);
 }
 
 static uint16_t markOf(const JournalEntry &entry) {   // what no one changes afterwards (the weight of CAL is added to a line)
   return (uint16_t)(entry.inTenths * 31u + entry.outTenths * 7u + entry.duration);
 }
 
+// Also the lines of a profile whose file cannot be used: no profile has their slot now
 const char *ProfileFiles::nameOf(const JournalEntry &entry) const {
+  const char *kept = keptNameOf(entry);
+  return kept == nullptr && entry.profile < PROFILE_SLOTS && isKept(entry.profile) ? owners_.of[entry.profile].name : kept;
+}
+
+const char *ProfileFiles::keptNameOf(const JournalEntry &entry) const {
   for (const KeptName &line : names_.line) {
     if (line.used && line.sequence == entry.sequence && line.mark == markOf(entry)) {
       return line.name;
@@ -285,7 +348,7 @@ bool ProfileFiles::keepNames(uint8_t slot, const char *name) {
     if (!journal.read(age, entry)) {
       continue;
     }
-    const char *before = nameOf(entry);
+    const char *before = keptNameOf(entry);
     if (before == nullptr && entry.profile != slot) {
       continue;
     }
@@ -318,7 +381,7 @@ bool ProfileFiles::check(const char *text, size_t length, ProfileRefusal &why) {
   for (uint8_t slot = 1; slot < PROFILE_SLOTS; slot++) {
     const char *owner = ownerOf(slot);
     char id[4] = {'#', (char)('0' + slot), '\0'};
-    const bool taken = places_[slot].profile != nullptr || places_[slot].why[0] != '\0';   // (a file that cannot be read keeps its place)
+    const bool taken = places_[slot].profile != nullptr || isKept(slot);   // (a file nobody can say anything of, its owner included, keeps nothing)
     if (taken) {
       slots.give(owner[0] != '\0' ? owner : id, slot);
     }
@@ -338,7 +401,7 @@ bool ProfileFiles::check(const char *text, size_t length, ProfileRefusal &why) {
     for (uint8_t i = PROFILE_PLACES; i-- > PROFILE_SLOTS;) {
       if (strcmp(ownerOf(i), profile.id) == 0) {
         place = i;
-      } else if (places_[i].profile == nullptr && places_[i].why[0] == '\0') {
+      } else if (places_[i].profile == nullptr && !isKept(i)) {
         free = i;
       }
     }
@@ -363,11 +426,15 @@ bool ProfileFiles::checkRemoval(const char *id, ProfileRefusal &why) {
     return refuse(why, "id", PROFILE_AUTO_ID " always stays");
   }
   for (uint8_t i = 1; i < PROFILE_PLACES && id[0] != '\0'; i++) {
-    if (strcmp(ownerOf(i), id) == 0 && (places_[i].profile != nullptr || places_[i].why[0] != '\0')) {
+    if (strcmp(ownerOf(i), id) == 0 && (places_[i].profile != nullptr || isKept(i))) {
+      // The profile the firmware has behind it stays away too: it was removed before, or it was never seen
+      const ShotProfile *builtIn = builtInOf(i);
+      const bool two = builtIn != nullptr && strcmp(builtIn->id, id) != 0;
+      snprintf(mark_, sizeof(mark_), "%s%s%s%s\n", REMOVED, id, two ? " " : "", two ? builtIn->id : "");
       next_.place = i;
       next_.removal = true;
-      next_.text = REMOVED;
-      next_.length = REMOVED_LENGTH;
+      next_.text = mark_;
+      next_.length = strlen(mark_);
       next_.written = 0;
       return true;
     }
@@ -416,22 +483,24 @@ const char *ProfileFiles::apply() {
   if (!next_.removal) {
     copyName(after.id, sizeof(after.id), next_.profile.profile().id);
     copyName(after.name, sizeof(after.name), next_.profile.profile().shortName);
+    after.fromFile = 1;
   }
 
-  if (memcmp(&before, &after, sizeof(before)) != 0) {
-    if (!changeHands(index, before, after)) {
-      return "the flash refused a write, the profiles are as they were";
+  const bool blanked = changesHands(index, before, after);
+  const SettingsStore store;
+  const SettingsStore::SlotRecords records = store.slotRecords(blanked ? index : 0);
+  const bool ready = changeHands(index, before, after);
+  if (!ready || !flashMedium().renameFile(TEMP_FILE, FileName(index).text)) {
+    if (blanked) {
+      store.restoreSlot(index, records);
     }
-    owners_.of[index] = after;
-    if (!flashMedium().writeValue(OWNERS, &owners_, sizeof(owners_))) {
-      owners_.of[index] = before;
-      return "the flash refused a write, the profiles are as they were";
-    }
+    return ready ? "the flash refused the file, the profiles are as they were" : "the flash refused a write, the profiles are as they were";
   }
-  if (!flashMedium().renameFile(TEMP_FILE, FileName(index).text)) {
-    owners_.of[index] = before;
-    flashMedium().writeValue(OWNERS, &owners_, sizeof(owners_));   // (refused too: the next start finds the difference)
-    return "the flash refused the file, the profiles are as they were";
+
+  // The change is done. The record after it: a record that is ahead would keep the place of a file that never came. Refused: the next start finds the difference
+  if (memcmp(&before, &after, sizeof(before)) != 0) {
+    owners_.of[index] = after;
+    flashMedium().writeValue(OWNERS, &owners_, sizeof(owners_));
   }
 
   Place &place = places_[index];

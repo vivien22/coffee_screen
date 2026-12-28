@@ -127,6 +127,14 @@ class SettingsStore {
     // defaults. The caller reads the settings again, else the next save() writes the old ones back. One block operation per zone.
     bool forgetProfile(uint8_t slot) const;
 
+    // The same bytes before it, to put back if the change of profile then fails. What the slot learned is only in the flash
+    struct SlotRecords {
+      uint8_t values[PROFILE_RECORD_SIZE];
+      uint8_t learned[LEARNED_RECORD_SIZE];
+    };
+    SlotRecords slotRecords(uint8_t slot) const;
+    bool restoreSlot(uint8_t slot, const SlotRecords &records) const;
+
     // The zero of the pressure transducer: PRESSURE_ZERO_RATIO when none was taken (or out of PRESSURE_ZERO_MIN/MAX_RATIO)
     float loadPressureZero() const;
     bool savePressureZero(float ratio) const;   // one block operation

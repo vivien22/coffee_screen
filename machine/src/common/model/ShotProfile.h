@@ -282,7 +282,9 @@ ProfileStyle profileStyle(uint8_t index);
 static const uint8_t PROFILE_PLACES = 12;   // the most profiles a list has: the dots of the profile screen have room for no more
 // The coffees in the order of the menu, then the utilities; one of them must be "current_auto". The profiles stay where they are as long as
 // the list is in use. false: refused (no "current_auto", or too many), the list in use stays.
-bool profileUseList(const ShotProfile *const *profiles, uint8_t count);
+// keptSlots: a bit per slot without a profile now, but whose profile is expected back (its file is damaged): its values stay in the flash
+bool profileUseList(const ShotProfile *const *profiles, uint8_t count, uint16_t keptSlots = 0);
+bool profileSlotKept(uint8_t slot);
 const ShotProfile *const *builtInProfiles(uint8_t &count);   // those of Profiles.h, in the same order
 bool profileInMenu(const ShotProfile &profile);              // false: a sensor it needs is not fitted
 

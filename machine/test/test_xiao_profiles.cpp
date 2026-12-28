@@ -208,6 +208,34 @@ static void checksOfTheBoard() {
   CHECK(files->check(wait.c_str(), wait.size(), refusal));
   wait.replace(wait.rfind("\"duration\": 30"), 14, "\"duration\": 31");
   CHECK(refused(wait, "menu"));
+
+  // the limits of the settings, both sides
+  const auto menuProfile = [](int pumped, int timeout, const char *brew, const char *phase = "brew") {
+    return "{ \"id\": \"soak\", \"label\": \"Soak\", \"menu\": true, \"phases\": [ { \"name\": \"Pre\", \"phase\": \"preinfusion\", \"valve\": 1, \"duration\": " +
+      std::to_string(timeout) + ", \"pump\": 100, \"targets\": [ { \"type\": \"pumped\", \"operator\": \"gte\", \"value\": " + std::to_string(pumped) +
+      " } ] }, { \"name\": \"All\", \"phase\": \"" + phase + "\", \"valve\": 1, \"duration\": 60, \"pump\": " + brew + " } ] }";
+  };
+  const auto taken = [](const std::string &text) {
+    const bool yes = files->check(text.c_str(), text.size(), refusal);
+    if (!yes) printf("  %s: %s\n", refusal.field, refusal.why);
+    return yes;
+  };
+  CHECK(taken(menuProfile(PREINFUSION_MAX_ML, 30, "100")) && refused(menuProfile(PREINFUSION_MAX_ML + 1, 30, "100"), "menu"));   // (101 would read as "Auto")
+  CHECK(taken(menuProfile(10, 120, "100")) && refused(menuProfile(10, 121, "100"), "menu"));
+  CHECK(taken(menuProfile(10, 5, "100")) && refused(menuProfile(10, 4, "100"), "menu"));
+  const auto held = [](const char *bar) { return std::string("{ \"target\": \"pressure\", \"pressure\": ") + bar + " }"; };
+  CHECK(taken(menuProfile(10, 30, held("9").c_str())) && refused(menuProfile(10, 30, held("9.5").c_str()), "menu") && refused(menuProfile(10, 30, held("0.5").c_str()), "menu"));
+  // the pre-infusion switched off leaves nothing to run
+  CHECK(refused(menuProfile(10, 30, "0", "preinfusion"), "menu") && refused(menuProfile(10, 30, "100", "preinfusion"), "menu"));
+  // "Manual" and "Time": one phase
+  const auto one = [](const char *id, int slot, const char *duration, const char *second = "") {
+    return std::string("{ \"id\": \"") + id + "\", \"label\": \"One\", \"slot\": " + std::to_string(slot) +
+      ", \"phases\": [ { \"name\": \"All\", \"phase\": \"brew\", \"valve\": 1, \"duration\": " + duration + ", \"pump\": 100 }" + second + " ] }";
+  };
+  const char *second = ", { \"name\": \"More\", \"phase\": \"brew\", \"valve\": 1, \"duration\": 5, \"pump\": 100 }";
+  CHECK(taken(one("manual", 2, "0")) && refused(one("manual", 2, "5"), "phases.0.duration") && refused(one("manual", 2, "0", second), "phases"));
+  CHECK(taken(one("time", 3, "120")) && refused(one("time", 3, "121"), "phases.0.duration") && refused(one("time", 3, "0"), "phases.0.duration") &&
+        refused(one("time", 3, "30", second), "phases"));
   CHECK(fake.written.empty() || fake.files.empty());   // a refusal writes nothing
 
   // places: the last slots, then no more; three utilities
@@ -247,7 +275,7 @@ static void slotsAndNames() {
   CHECK(nameOfLine(0) == "Plate" && nameOfLine(1) == "Flat");
 
   CHECK(removeProfile("flat"));
-  CHECK(settings.slot() == 0 && menu().find("Plate") == std::string::npos && fileText("/profile_6.json") == "removed\n");
+  CHECK(settings.slot() == 0 && menu().find("Plate") == std::string::npos && fileText("/profile_6.json") == "removed flat\n");
   CHECK(nameOfLine(0) == "Plate" && nameOfLine(1) == "Flat");
   start();
   CHECK(menu().find("Flat") == std::string::npos && nameOfLine(0) == "Plate" && nameOfLine(1) == "Flat" && nameOfLine(3) == "Flat");
@@ -285,13 +313,112 @@ static void slotsAndNames() {
   start();
   CHECK(removeProfile("third") && send(profile("fourth", "Fourth", "6")));
 
-  // the file system is lost, not the settings: the profiles of the firmware, whose slots do not take the settings of the others
-  settings.stored[6].volume = 77;
-  store.save(settings);
-  for (auto it = fake.files.begin(); it != fake.files.end();) it = it->first.find("/profile_") == 0 ? fake.files.erase(it) : std::next(it);
-  start();
-  CHECK(menu() == firmwareMenu() && settings.stored[6].volume != 77 && nameOfLine(0) == "Third");
+  CHECK(nameOfLine(0) == "Third");
   printf("slots and names: ok\n");
+}
+
+// A file that cannot be used, or that is lost with its file system: the slot, its settings, what it learned and its name wait for it
+static void keptPlaces() {
+  const std::string mine = profile("mine", "Mine", "7"), plate = profile("flat", "Plate", "6");
+  enum Loss { DAMAGED, UNREADABLE, GONE, FORMATTED, NOT_MOUNTED, LOSSES };
+  for (int loss = 0; loss < LOSSES; loss++) {
+    newBoard();
+    CHECK(send(mine) && send(plate));
+    settings.stored[7].volume = 61; settings.stored[6].volume = 62;
+    store.save(settings);
+    store.saveProfileStopDelay(profileIndexOfSlot(7), 1.25f);
+    addLine(7, 100); addLine(6, 200);
+    const auto wait = [&] {
+      if (loss == DAMAGED) { putFile("/profile_7.json", "{"); putFile("/profile_6.json", "{"); }
+      if (loss == UNREADABLE) fake.unreadable = {"/profile_7.json", "/profile_6.json"};
+      if (loss >= GONE && loss <= FORMATTED) { fake.files.erase("/profile_7.json"); fake.files.erase("/profile_6.json"); }
+      if (loss == FORMATTED) fake.problem = "formatted";
+      if (loss == NOT_MOUNTED) { fake.filesMount = false; fake.problem = "not usable"; }
+    };
+    wait();
+    for (int again = 0; again < 3; again++) {
+      start();
+      CHECK(files->place(7).profile == nullptr && strcmp(files->ownerOf(7), "mine") == 0);
+      CHECK(strstr(whyOf(7), loss == DAMAGED ? "JSON" : loss == UNREADABLE ? "cannot be read" : "gone") != nullptr);
+      CHECK(loss < FORMATTED || strstr(whyOf(7), fake.problem.c_str()) != nullptr);
+      // the one of the firmware has the same id: it is there meanwhile, with the settings
+      CHECK(files->place(6).origin == ProfileFiles::BUILT_IN && whyOf(6)[0] != 0 && settings.stored[6].volume == 62);
+      CHECK(whyOf(5)[0] == 0 && whyOf(1)[0] == 0 && menu() == firmwareMenu());
+      char line[PROFILE_LINE_SIZE];
+      CHECK(profileLine(line, sizeof(line), *files, 7) && strstr(line, "\"id\":\"mine\"") && strstr(line, "\"from\":\"none\""));
+      CHECK(profilePlace(*files, "mine") == 7 && profilePlace(*files, "flat") == 6 && profilePlace(*files, "nobody") == PROFILE_PLACES && profilePlace(*files, "") == PROFILE_PLACES);
+      if (loss != NOT_MOUNTED) {   // (the journal is a file too)
+        CHECK(nameOfLine(1) == "Mine" && nameOfLine(0) == "Plate");
+        store.save(settings);      // as the machine does all the time
+      }
+      static char back[PROFILE_TEXT_MAX];
+      CHECK(files->readText(7, back) == (loss == DAMAGED ? 1u : 0u));
+      // nobody else takes the slot
+      CHECK(!files->check(profile("next", "Next", "7").c_str(), profile("next", "Next", "7").size(), refusal) && strcmp(refusal.field, "slot") == 0);
+    }
+    // it comes back: all is there
+    fake.filesMount = true; fake.unreadable.clear(); fake.problem.clear();
+    start();
+    CHECK(send(mine) && profileOfSlot(7).slot == 7 && whyOf(7)[0] == 0);
+    CHECK(settings.stored[7].volume == 61 && store.loadProfileStopDelay(profileIndexOfSlot(7)) == 1.25f && nameOfLine(1) == "Mine");
+    start();
+    CHECK(settings.stored[7].volume == 61 && whyOf(7)[0] == 0);
+    // or it is removed: then the slot is free, and blank
+    wait();
+    if (loss == NOT_MOUNTED) continue;
+    start();
+    CHECK(removeProfile("mine") && nameOfLine(1) == "Mine" && send(profile("next", "Next", "7")));
+    CHECK(settings.stored[7].volume == 33 && store.loadProfileStopDelay(profileIndexOfSlot(7)) == STOP_DELAY_DEFAULT_S && nameOfLine(1) == "Mine");
+  }
+  // a bad file nobody knows the owner of keeps nothing: the slot can be taken
+  newBoard();
+  putFile("/profile_7.json", "{");
+  start();
+  CHECK(whyOf(7)[0] != 0 && send(mine) && profileOfSlot(7).slot == 7);
+  printf("kept places: ok\n");
+}
+
+// A removal is the one of a profile, not of its place: another one that a later firmware has there comes in
+static void theMarkOfARemoval() {
+  newBoard();
+  CHECK(removeProfile("flat") && removeProfile("clean"));
+  start();
+  CHECK(menu().find("Flat") == std::string::npos && menu().find("Clean") == std::string::npos && whyOf(6)[0] == 0 && whyOf(9)[0] == 0);
+  for (const char *text : {"removed older\n", "removed flat2 xflat\n", "removed fla\n", "removed a b\n"}) {   // (as if "flat" were the new one)
+    putFile("/profile_6.json", text);
+    start();
+    CHECK(menu().find("Flat") != std::string::npos && whyOf(6)[0] == 0);
+  }
+  // one that took its place, removed in turn: the first one does not come back
+  CHECK(removeProfile("flat") && send(profile("other", "Other", "6")) && removeProfile("other"));
+  CHECK(fileText("/profile_6.json") == "removed other flat\n");
+  start();
+  CHECK(menu().find("Flat") == std::string::npos && menu().find("Other") == std::string::npos);
+  const std::string longId(PROFILE_ID_SIZE - 1, 'x');
+  CHECK(send(profile(longId.c_str(), "Long", "6")) && removeProfile(longId.c_str()));
+  start();
+  CHECK(menu().find("Flat") == std::string::npos && menu().find("Long") == std::string::npos && whyOf(6)[0] == 0);
+  printf("the mark of a removal: ok\n");
+}
+
+// A change that fails in the middle: what the profile learned, which is in the flash only, is put back
+static void failedRemoval() {
+  for (Refusal kind : {RENAME_REFUSED}) {
+    newBoard();
+    CHECK(send(profile("mine", "Mine", "7")));
+    settings.stored[7].volume = 61;
+    store.save(settings);
+    store.saveProfileStopDelay(profileIndexOfSlot(7), 1.25f);
+    store.saveBarLoss(profileIndexOfSlot(7), 4.5f);
+    fake.refusal = kind;
+    CHECK(!removeProfile("mine") && fake.refusal == NONE);
+    for (int again = 0; again < 2; again++) {
+      const uint8_t index = profileIndexOfSlot(7);
+      CHECK(profileOfSlot(7).slot == 7 && store.load().stored[7].volume == 61 && store.loadProfileStopDelay(index) == 1.25f && store.loadBarLoss(index) == 4.5f);
+      start();
+    }
+  }
+  printf("a change that fails: ok\n");
 }
 
 // The power is lost at every operation of a change: at the next start the profile is the old one or the new one, whole, and never with the
@@ -331,9 +458,31 @@ static void powerCuts(const char *what, const std::function<bool()> &change, con
   printf("%s: the power lost at %d places, ok\n", what, cuts);
 }
 
+// The same in a place that never had a file: the profile is there or not, and no place is kept for a file that never came
+static void cutWhileAdding() {
+  for (int at = 0;; at++) {
+    newBoard();
+    fake.cutAfter(at);
+    bool cut = false;
+    try { send(profile("mine", "Mine", "8")); } catch (PowerCut) { cut = true; }
+    if (!cut) { CHECK(at > 5); break; }
+    start();
+    CHECK(whyOf(8)[0] == 0 && files->place(8).origin != ProfileFiles::BUILT_IN);
+    CHECK(send(profile("next", "Next", files->place(8).profile == nullptr ? "8" : "7")));
+  }
+  printf("cut while adding: ok\n");
+}
+
 // The flash says no at each write in turn: what is refused changes nothing, and is said
 static void refusedWrites() {
-  for (Refusal kind : {WRITE_REFUSED, STORED_BUT_REFUSED, FILE_CUT_SHORT, RENAME_REFUSED}) {
+  // the record alone, written once the profile is in place: the change is done, the next start writes the record
+  newBoard();
+  CHECK(send(profile("mine", "Mine", "7")));
+  fake.refusal = STORED_BUT_REFUSED;   // (the first write in NVS)
+  CHECK(send(profile("mine", "Mine too", "7")) && fake.refusal == NONE);
+  start();
+  CHECK(menu().find("Mine too") != std::string::npos && whyOf(7)[0] == 0);
+  for (Refusal kind : {WRITE_REFUSED, FILE_CUT_SHORT, RENAME_REFUSED}) {
     newBoard();
     CHECK(send(profile("mine", "Mine", "7")));
     const std::string before = menu();
@@ -435,6 +584,9 @@ int main() {
   theFilesOfTheRepository();
   checksOfTheBoard();
   slotsAndNames();
+  keptPlaces();
+  theMarkOfARemoval();
+  failedRemoval();
   powerCuts("a profile replaced", [] { return send(profile("mine", "Mine", "7", "\"menu\": false, ")); }, "mine", "mine");
   powerCuts("a profile removed", [] { return removeProfile("mine"); }, "mine", "");
   // (removed whole, then the power is lost while the new one takes the slot)
@@ -442,6 +594,7 @@ int main() {
     if (profileOfSlot(7).slot == 7 && strcmp(profileOfSlot(7).id, "mine") == 0 && !removeProfile("mine")) return false;
     return send(profile("next", "Next", "7"));
   }, "mine", "next");
+  cutWhileAdding();
   refusedWrites();
   theOrder();
   theAnswers();

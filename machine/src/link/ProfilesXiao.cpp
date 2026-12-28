@@ -2,6 +2,7 @@
 
 #include "ProfilesXiao.h"
 #include <Arduino.h>
+#include "../hw/platform/xiao_s3/FlashMedium.h"
 #include "HandOver.h"
 #include "LogXiao.h"
 #include "ProfileAnswers.h"
@@ -11,35 +12,39 @@
 static const char *const JSON = "application/json";
 
 void profilesTellLog() {
+  if (flashMedium().filesProblem()[0] != '\0') {
+    logEvent("Flash: %s", flashMedium().filesProblem());
+  }
   unsigned files = 0;
   for (uint8_t i = 0; i < PROFILE_PLACES; i++) {
     const ProfileFiles::Place &place = profileFiles().place(i);
     files += place.origin == ProfileFiles::FROM_FILE;
     if (place.why[0] != '\0') {
       logEvent("Profile, file %u refused: %s", (unsigned)i, place.why);
-      logEvent("Profile, place %u: %s", (unsigned)i, place.profile != nullptr ? "the one of the firmware is used" : "nothing is there until its file is sent again");
+      logEvent("Profile, place %u: %s", (unsigned)i, place.profile != nullptr ? "the one of the firmware is used" : "kept for its profile, to be sent again or removed");
     }
   }
   logEvent("Profiles: %u from files", files);
 }
 
+// The text of its file, also when it is refused: the page shows it, to be corrected. Else the one of the firmware
 static void answerText(WebServer &web, const String &id) {
   static char *text = nullptr;   // (kept: one task only)
-  for (uint8_t i = 0; i < PROFILE_PLACES; i++) {
-    const ShotProfile *profile = profileFiles().place(i).profile;
-    if (profile == nullptr || id != profile->id) {
-      continue;
-    }
-    if (profileFiles().place(i).origin == ProfileFiles::FROM_FILE) {
-      text = text != nullptr ? text : static_cast<char *>(ps_malloc(PROFILE_TEXT_MAX));
-      const size_t length = text != nullptr ? profileFiles().readText(i, text) : 0;
-      if (length > 0) {
-        web.send_P(200, JSON, text, length);
-      } else {
-        web.send(500, "text/plain", "The file cannot be read.\n");
-      }
+  const uint8_t index = profilePlace(profileFiles(), id.c_str());
+  if (index == PROFILE_PLACES) {
+    web.send(404, "text/plain", "No profile of the machine has this id.\n");
+    return;
+  }
+  const ProfileFiles::Place &place = profileFiles().place(index);
+  if (place.origin == ProfileFiles::FROM_FILE || place.why[0] != '\0') {
+    text = text != nullptr ? text : static_cast<char *>(ps_malloc(PROFILE_TEXT_MAX));
+    const size_t length = text != nullptr ? profileFiles().readText(index, text) : 0;
+    if (length > 0) {
+      web.send_P(200, JSON, text, length);
       return;
     }
+  }
+  if (place.origin == ProfileFiles::BUILT_IN) {
     for (const EmbeddedProfile &embedded : EMBEDDED_PROFILES) {
       if (id == embedded.id) {
         web.send_P(200, JSON, reinterpret_cast<PGM_P>(embedded.text), embedded.length);
@@ -47,7 +52,7 @@ static void answerText(WebServer &web, const String &id) {
       }
     }
   }
-  web.send(404, "text/plain", "No profile of the machine has this id.\n");
+  web.send(410, "text/plain", place.why[0] != '\0' ? String(place.why) + ".\n" : String("The file cannot be read.\n"));
 }
 
 void profilesAnswer(WebServer &web) {

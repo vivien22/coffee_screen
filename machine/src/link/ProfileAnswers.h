@@ -28,6 +28,17 @@ inline size_t jsonText(char *out, size_t size, const char *text) {
 
 static const size_t PROFILE_LINE_SIZE = 640;
 
+// The place of this id as the list gives it: the profile there, or the one whose file cannot be used. PROFILE_PLACES: none
+inline uint8_t profilePlace(const ProfileFiles &files, const char *id) {
+  for (uint8_t i = 0; i < PROFILE_PLACES && id[0] != '\0'; i++) {
+    const ProfileFiles::Place &place = files.place(i);
+    if (strcmp(id, place.profile != nullptr ? place.profile->id : place.why[0] != '\0' ? files.ownerOf(i) : "") == 0) {
+      return i;
+    }
+  }
+  return PROFILE_PLACES;
+}
+
 // {"id":"flat","slot":6,"name":"Flat","label":"Flat","utility":false,"from":"firmware","shown":true,"problem":""}
 //   from: "firmware", "file", or "none" (a file that is refused, with nothing behind it); shown: in the menu of the machine (its sensors are fitted);
 //   problem: why the file of this place is refused, "" = it is not

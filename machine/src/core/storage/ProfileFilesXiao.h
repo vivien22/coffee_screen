@@ -3,21 +3,22 @@
 
   PLACES. A profile has a fixed place: the coffee of slot 5 is "/profile_5.json", the utilities ("Clean") are "/profile_9.json" and up. No list of files to
   keep, nothing to search. What a place holds, at the start:
-    - no file: the profile of the firmware for that place, if it has one. An empty, damaged or new file system gives them all.
+    - no file: the profile of the firmware for that place, if it has one.
     - a good file: its profile.
-    - the text "removed": nothing. That is how a profile of the firmware stays away.
-    - a file refused (by the reader, model/ProfileReader.h, or by onThisBoard()): the profile of the firmware for that place, unless the place belonged
-      to another one. The file stays, the reason is kept (Place::why) for the log and the page.
+    - the text "removed", then ids: nothing. That is how a profile of the firmware stays away; another one that a later firmware has for this place comes in.
+    - a file that cannot be used: refused (by the reader, model/ProfileReader.h, or by onThisBoard()), damaged, or GONE although the record below knows it (a
+      file system that was formatted). The profile of the firmware if it is the same one (its id), else nothing, and the place is KEPT for its profile: its
+      settings, what it learned and its name in the journal stay, until it is sent again or removed. The reason is in Place::why, for the log and the page.
   So there is always a list, with "current_auto" in it, and the start never stops.
 
   SLOTS (decided by the owner 2026-12-28): the slot of a profile never changes, the one of a removed profile is free for another. Who has each place is
-  RECORDED in NVS (id, short name). Where the record and the profiles do not agree, the slot has changed hands: its lines of the journal keep the name they
+  RECORDED in NVS (id, short name, whether it came from a file). Where the record and the profiles do not agree, the slot has changed hands: its lines of the journal keep the name they
   had (JournalNames, in NVS too), then its settings and what was learned for it are blanked, then the record follows.
 
   A CHANGE goes from the web server to the main loop, and stays one at a time:
 
       the task: check() ──> writePiece() until it is done (a file apart, read back) ──> post() ──> taken(), or cancel()
-      the loop:                                                        changeWaits() ──> applyChange(): the names, the values, the record, the RENAME
+      the loop:                                                        changeWaits() ──> applyChange(): the names, the values, the RENAME, the record
 
   The rename is the step that decides. A power cut before it leaves the old profile, after it the new one, never a part of a file; what was left undone
   of the rest is done at the next start, by the comparison above (the old profile may then have lost its settings, never got those of another).
@@ -48,7 +49,7 @@ class ProfileFiles : public ProfileKeeper, public JournalNames {
     // ----- The task (one only) -----
     const Place &place(uint8_t index) const { return places_[index]; }   // from 0 to PROFILE_PLACES - 1
     const char *ownerOf(uint8_t index) const { return owners_.of[index].id; }   // also of a place whose file is refused: it is still the one of that id
-    // The text of a file, `text` having room for PROFILE_TEXT_MAX bytes; 0: no file
+    // The text of a file, also of one that is refused, `text` having room for PROFILE_TEXT_MAX bytes; 0: no file, or none that can be read
     size_t readText(uint8_t index, char *text) const;
 
     // A profile to keep: read and checked, nothing is written. text stays where it is until the change is over. false: `why` says it
@@ -78,6 +79,7 @@ class ProfileFiles : public ProfileKeeper, public JournalNames {
     struct Owner {
       char id[PROFILE_ID_SIZE];
       char name[PROFILE_SHORT_NAME_SIZE];
+      uint8_t fromFile;   // 1: its file must be there; 0: the one of the firmware
     };
     struct Owners {
       Owner of[PROFILE_PLACES];
@@ -105,9 +107,13 @@ class ProfileFiles : public ProfileKeeper, public JournalNames {
 
     void load(char *text);
     void loadFile(uint8_t place, char *text, bool &removed);
-    void takeBuiltIns(const bool *removed, const bool *refused);
+    void explainAbsence(uint8_t place);
+    void takeBuiltIns(const bool *removed);
     void useList();
-    void settle(const bool *refused);
+    void settle();
+    bool isKept(uint8_t place) const { return places_[place].profile == nullptr && places_[place].why[0] != '\0' && owners_.of[place].id[0] != '\0'; }
+    const char *keptNameOf(const JournalEntry &entry) const;
+    static bool changesHands(uint8_t place, const Owner &from, const Owner &to);
     bool changeHands(uint8_t place, const Owner &from, const Owner &to);
     bool keepNames(uint8_t slot, const char *name);
     bool idElsewhere(const char *id, uint8_t place) const;
@@ -122,6 +128,7 @@ class ProfileFiles : public ProfileKeeper, public JournalNames {
     bool recorded_ = false;                        // owners_ was found in NVS: not the first start with these files
     KeptNames names_ = {};
     Change next_;
+    char mark_[2 * PROFILE_ID_SIZE + 16];          // the text of a removal
     std::atomic<State> state_{IDLE};
     const char *failure_ = nullptr;
 };

@@ -251,7 +251,13 @@ static const ShotProfile *findId(const ShotProfile *const *profiles, uint8_t cou
   return nullptr;
 }
 
-bool profileUseList(const ShotProfile *const *profiles, uint8_t count) {
+static uint16_t keptSlots_ = 0;
+
+bool profileSlotKept(uint8_t slot) {
+  return (keptSlots_ >> slot & 1) != 0;
+}
+
+bool profileUseList(const ShotProfile *const *profiles, uint8_t count, uint16_t keptSlots) {
   const ShotProfile *automatic = findId(profiles, count, PROFILE_CURRENT_AUTO.id);
   if (automatic == nullptr || count > PROFILE_PLACES) {
     return false;
@@ -260,6 +266,7 @@ bool profileUseList(const ShotProfile *const *profiles, uint8_t count) {
   const ShotProfile *manual = findId(profiles, count, PROFILE_MANUAL.id);
   const ShotProfile *time = findId(profiles, count, PROFILE_TIME.id);
   list_ = {profiles, count, automatic, manual != nullptr ? manual : &PROFILE_MANUAL, time != nullptr ? time : &PROFILE_TIME};
+  keptSlots_ = keptSlots;
   profileMenu().fill();
   return true;
 }

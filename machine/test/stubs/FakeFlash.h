@@ -3,6 +3,7 @@
 // A program includes it once: it DEFINES flashMedium().
 #pragma once
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 #include "src/hw/platform/xiao_s3/FlashMedium.h"
@@ -23,6 +24,8 @@ class FakeFlash : public FlashMedium {
   public:
     std::map<std::string, Bytes> values, files;
     bool valuesMount = true, filesMount = true;
+    std::set<std::string> unreadable;       // files that are there and give nothing
+    std::string problem;                    // what the start says of the files
     Refusal refusal = NONE;                 // of the next write, once
     bool setIsStored = false;               // NVS between the set and the commit: the new value may be there already, or not
     std::vector<std::string> written;       // the names, in the order of the writes (a file: the one renamed)
@@ -36,7 +39,9 @@ class FakeFlash : public FlashMedium {
     void begin() override { valuesReady_ = valuesMount; filesReady_ = filesMount; }
 
     size_t readValue(const char *name, void *data, size_t size) override { return valuesReady_ ? read(values, name, data, size) : 0; }
-    size_t readFile(const char *name, void *data, size_t size) override { return filesReady_ ? read(files, name, data, size) : 0; }
+    size_t readFile(const char *name, void *data, size_t size) override { return filesReady_ && !unreadable.count(name) ? read(files, name, data, size) : 0; }
+    bool fileExists(const char *name) override { return filesReady_ && files.count(name); }
+    const char *filesProblem() const override { return problem.c_str(); }
 
     bool writeValue(const char *name, const void *data, size_t size) override {
       if (!valuesReady_ || take(WRITE_REFUSED)) {
