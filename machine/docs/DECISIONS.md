@@ -1425,6 +1425,13 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-28, decided by the owner, for the ESP32.** The control and the display are two tasks: copies and one queue between them, one lock for
   the SPI bus, for which the control never waits. The start button is read by the control. One loop first, the tasks last
   (`ARCHITECTURE.md`, section 7).
+- **2026-12-28, decided by the owner, for the ESP32: what the machine keeps is in NVS and in LittleFS.** The settings, the learned values and the
+  causes of the starts are in NVS: small, and it only erases when a page is full. The journal and the curves are files of LittleFS, which the JSON
+  profiles need anyway: if it must be formatted, the settings are elsewhere. Each zone is stored apart, so a curve never rewrites the settings.
+- **2026-12-28, decided by the owner, for the ESP32: a partition of NVS for the machine alone** (`machine`, 64 KB taken from LittleFS). The Arduino core
+  erases the whole partition `nvs` when it is full or of another version, and the Wi-Fi writes in it.
+- **2026-12-28, decided by the owner, for the ESP32.** The causes of the last starts survive a power cut (OPEN 7). The map of the settings may be made
+  again later: the table of the zones stays in one place (`storage/FlashZonesXiao.h`).
 
 ## 14. Tried and dropped
 

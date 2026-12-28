@@ -37,8 +37,8 @@ static const int SETTINGS_ZONE_SIZE = 128;
 
 // The ring of the curves enters the block of the settings (7168 .. 8063) and the one of the learned values (1152 .. 2047): the curve
 // of an extraction that falls there erases and programs that block, and a power cut at that moment loses the settings (or what was
-// learned). Known and ACCEPTED on the R4 by the user (2026-12-22), who does not accept it on the ESP32: its storage must keep the
-// curves out of those blocks. test_machine (flashOfManyExtractions) follows every write of whole extractions and allows this one only.
+// learned). Known and ACCEPTED on the R4 by the user (2026-12-22), who does not accept it on the ESP32: there the addresses are the same,
+// but each zone is stored apart (storage/FlashZonesXiao.h, to be changed with this map). test_machine (flashOfManyExtractions) follows every write of whole extractions and allows this one only.
 static const bool CURVES_IN_SETTINGS_BLOCK = CURVE_AREA_END > SETTINGS_ADDRESS / 1024 * 1024;
 
 static_assert(SETTINGS_ADDRESS + SETTINGS_ZONE_SIZE == 8192, "the settings end the data flash");

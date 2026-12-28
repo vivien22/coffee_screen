@@ -33,6 +33,9 @@ that cannot be read. Then `profile_json_compare.py` (needs `python3`) gives some
 profile of them. `GAGGIMATE=<a clone of the GaggiMate repository> ./test/run.sh test_profile_json` adds the profiles of a GaggiMate. A new
 rule of the converter goes into `ProfileReader.cpp` too: this comparison fails until it does.
 
+`test_xiao_*.cpp` test what is of the ESP32-S3 only, without its hardware. `test_xiao_flash.cpp` is the storage: the journal and the settings over a false
+NVS and LittleFS that refuse a write or lose the power at any of their operations.
+
 ## How a test reaches the firmware
 
 No test redefines the keywords `private` or `protected` (`run.sh` refuses it): what a test may touch is explicit, small and named.

@@ -29,6 +29,14 @@ static void bootLog(){
   resetCause=1; memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
 }
 
+// The machine is a global object: its constructor runs before setup(), and reads nothing in the data flash (on the ESP32 NVS and LittleFS are made ready
+// at the first reading, which must find the system started and the console open)
+static void constructorsReadNoFlash(){
+  const long reads=EEPROM.reads; const int ops=EEPROM.blockOps;
+  CoffeeMachine m; CHECK(EEPROM.reads==reads && EEPROM.blockOps==ops);
+  t=1000; m.begin(); CHECK(EEPROM.reads>reads);
+}
+
 // Every write of whole extractions, whoever makes it (the line of the journal, the curve, what was learned, the settings of a start):
 // each pass is compared with the flash before it, until the ring of the curves has turned once. What an extraction writes never
 // CHANGES a byte of the settings, and lands only in the zones of the map (storage/FlashMap.h). The block of the settings is erased
@@ -234,5 +242,5 @@ static void consolePassBudget(){
 }
 
 int main(){ SPI.hook=answer; probeAt(93.0); pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; encSet(1,1);
-  bootLog(); flashOfManyExtractions(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); calibrationLinesWait(); consolePassBudget();
+  constructorsReadNoFlash(); bootLog(); flashOfManyExtractions(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); calibrationLinesWait(); consolePassBudget();
   printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

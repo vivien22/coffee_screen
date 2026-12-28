@@ -355,7 +355,7 @@ Facts about the code as it stands, what the target board changes, then a propose
 
 **What is already isolated:**
 
-- `storage/Flash` is the only file that includes `<EEPROM.h>`, reads included: another storage changes this module only;
+- `storage/Flash` is the only file that includes `<EEPROM.h>`, reads included: another storage changes this module only (`FlashXiao.cpp` on the ESP32);
 - board specific code is only in `platform/`;
 - the modules of pure logic (`BoilerControl`, `PressureFilter`, `PressureControl`, `FlowLimit`, `HoldMeasure`, `PuckResistance`, `SafetyRules`, `NoFlowWatch`, `PhaseSetpoint`, `OnDemandWater`, `PhaseProgress`, `FirstDrop`,
   `StopDelay`, `ScaleVolume`, `LossCalibration`...) use no Arduino call beyond the types.
@@ -460,7 +460,8 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
   (`scaleWeight()` and `scaleBatteryArrived()` are members of `MachineControl` today, in no interface). The web server uses
   `ConsoleRequests`, `ConsoleHost` for the settings, the snapshot, the learned values and the text of the journal (`storage/JournalText`).
 - **The event log of the bridge** (`bridge/lib/EventLog`) goes to `platform/` and absorbs `storage/BootLog`. It is in RTC memory, which a power
-  cut clears, where `BootLog` is in the data flash. **OPEN 7:** must the causes of the last starts survive a power cut?
+  cut clears, where `BootLog` is in the data flash. **OPEN 7, decided by the owner 2026-12-28: yes**, the causes of the last starts survive a power
+  cut: `BootLog` stays as it is, one small write per start.
 - **What goes with the R4:** the USB host, the DFU, the console gateway and the pending image of the bridge.
 - **The profiles are JSON files kept on the board** (decided by the owner 2026-12-24, not part of what OPEN 6 leaves to validate): the
   machine reads them at run time to describe its profiles, and the tab Profiles of the journal page lists, writes and removes them, where
@@ -521,7 +522,8 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 
 1. `platform/` and the drivers, still in one loop (after OPEN 3 and 4). **Written 2026-12-28, tested on the PC only, never run on a board:** "Step 1,
    what is written" below.
-2. The storage, with the curves away from the settings (`CURVES_IN_SETTINGS_BLOCK` is accepted on the R4 only).
+2. The storage, with the curves away from the settings (`CURVES_IN_SETTINGS_BLOCK` is accepted on the R4 only). **Written 2026-12-28, tested on the PC
+   only, never run on a board:** "Step 2, what is written" below.
 3. The ON/OFF contact (after OPEN 1 and 2).
 4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5).
    Then the profiles read from their JSON files, with the checks of the converter in the firmware, and the tab Profiles that writes them.
@@ -539,7 +541,7 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
   those levels are dropped if it is not the one written; a button must then be seen open before a push counts.
 - *A crash does not release the pins* on this chip: the three SSRs are put off at the start of the panic, at a restart and before `setup()`.
 - *Traps of this board:* no `attachInterrupt()` (`GpioInterruptsXiao.h`), no `SPI.end()` nor `Wire`, no internal pull-up on the flow inputs.
-- *Not in step 1:* the storage. `storage/FlashXiao.cpp` is a stand-in in RAM: **nothing is kept after a restart.** Nor the ON/OFF contact (read, not used).
+- *Not in step 1:* the storage (step 2, below). Nor the ON/OFF contact (read, not used).
 - **OPEN 8, decided by the owner 2026-12-28, coded:** the buttons are lost while the pump runs (`platformContactsLost()`, 500 ms without the expander):
   the pump stops (`checkContactsFault()`, reason `BUTTONS` in the journal), nothing that needs water starts, the screen says "No button". Never on the R4.
 - **OPEN 9, decided by the owner 2026-12-28, coded for both boards:** the pressure is lost in the middle of a coffee: it goes on, as before, at full power where
@@ -548,6 +550,30 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
   backlight are to be looked at.
 - *To measure on the board:* the length of a slot and the jitter of the timer; the ripple with the pump on; how long an SSR stays on after `abort()`;
   the levels of Echo (2.6 V calculated for 2.5 V needed) and of the flow inputs; the encoder during a write of the flash; the screen at 40 MHz.
+
+**Step 2, what is written** (2026-12-28, `storage/FlashXiao.cpp`). Nothing of it has run on a board. `Flash.h`, the addresses of `FlashMap.h` and all that
+uses them are those of the R4.
+
+- *A copy in RAM* of the 8 KB, loaded at the first use, answers every read. A write stores each zone that changes, whole, then changes the copy. A
+  zone refused leaves the copy as it was and `written` false: its owner asks again, as on the R4.
+- *The zones are in one table*, `storage/FlashZonesXiao.h`, checked at the build (no hole, no overlap). A zone whose size has changed reads as blank.
+
+| Zone | Where |
+|---|---|
+| the settings; the learned values; the causes of the starts | NVS, partition `machine`, one value each |
+| the lines of the journal, with the address of the newest curve | LittleFS, one file |
+| the curves | LittleFS, one file per block of 1 KB |
+
+- *A file* has a header (magic, size, CRC-32), because LittleFS does not check what a file holds. It is written under another name, read back, then
+  renamed. Missing or damaged: that zone is blank, the others are kept.
+- *The partition `machine`* (`partitions_xiao_s3.csv`) is not `nvs`, which the Arduino core erases at a start when it is full or of another version. It
+  is erased in the same two cases, by our code, which says it on the console (nobody reads the console that early: to look at on the board).
+- *A medium that does not work* does not stop the machine: its zones are blank, and nothing is written there.
+- *The access to NVS and LittleFS* is behind `platform/xiao_s3/FlashMedium.h`. `test/test_xiao_flash.cpp` puts a false one there, and cuts the power
+  at each of its operations. It proves our order of the writes, not NVS nor LittleFS.
+- *Before the first flash of the board:* the table of the partitions goes by the USB. An update over the Wi-Fi does not change it.
+- *To measure on the board:* the longest write in NVS and in LittleFS (both cores stop), above all `saveSettingsNow()` and `flushCurve()` before the pump
+  starts; the first start, which formats LittleFS with the screen still dark; 30 power cuts during writes.
 
 **An alternative for the order: the machine alone first, the present bridge kept.** PROPOSED BY THE REVIEW of 2026-12-27, **not decided** (part of
 **OPEN 6**). The steps above are unchanged; it says when step 4 begins, and what is in service until then.

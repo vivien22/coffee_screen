@@ -1953,6 +1953,7 @@ src/
       JournalText            the whole text of the journal (the answer to j), made piece by piece for whoever sends it
       BootLog                why the board restarted, for the last starts
       Flash                  the only door to the EEPROM (reads and writes), one block operation per block touched
+                               (FlashXiao.cpp, FlashZonesXiao.h: the same door on the ESP32-S3, in NVS and LittleFS; port in progress)
   user/                    the user's side: the gestures and the screen
     ui/
       UserInterface          the user's side: what the gestures do, the settings mode, the draft of the settings and the screen; reads the snapshot only
