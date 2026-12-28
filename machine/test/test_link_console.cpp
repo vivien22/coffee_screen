@@ -11,6 +11,7 @@ static void copyOfRing(void *to, const void *from, size_t size) { if (ringCopy) 
 
 #include "src/link/CommandAnswer.h"
 #include "src/link/ConsoleTee.h"
+#include "src/link/HeldServer.h"
 #include "src/link/LineMailbox.h"
 #include "src/link/MachineWord.h"
 
@@ -248,7 +249,18 @@ static void word() {
   printf("word: ok\n");
 }
 
+// A request is no older than the last moment when the server had nothing to do
+static void heldServer() {
+  HeldServer held;
+  const uint32_t from = 0xFFFFFF00u;
+  held.idle(from);
+  CHECK(!held.late(from) && !held.late(from + 1999) && held.late(from + 2000) && held.late(from + 60000));
+  held.idle(from + 60000);
+  CHECK(!held.late(from + 60001));
+}
+
 int main() {
+  heldServer();
   mailbox();
   ring();
   ringHalfWritten();

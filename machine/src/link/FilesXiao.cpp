@@ -66,6 +66,7 @@ bool makeRoom(size_t needed) {
 // ----- The curve being written: aside, then renamed, so that a restart leaves no half curve -----
 static File writing;
 static size_t written = 0;
+static bool closed = false;   // whole and closed, only its name is missing
 static FastFile added;
 
 static void failed(const char *why) {
@@ -102,8 +103,14 @@ static bool openCurve() {
   return (bool)writing;
 }
 
+// Two steps, the gate looked at before each: the close writes, and takes its time
 static void closeCurve() {
-  writing.close();
+  if (!closed) {
+    writing.close();
+    closed = true;
+    return;
+  }
+  closed = false;
   // The last bytes go to the flash at the close, which tells no error: the size of the file does
   File kept = LittleFS.open(TEMP_FILE, "r");
   const bool whole = kept && kept.size() == added.size;
@@ -119,6 +126,10 @@ static void closeCurve() {
 
 void filesUpdate() {
   if (!fastCurve.ready() || !flashGate.open()) {
+    return;
+  }
+  if (closed) {
+    closeCurve();
     return;
   }
   if (!writing) {

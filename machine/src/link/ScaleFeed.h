@@ -7,6 +7,8 @@
   And TareRequest: a tare asked by the loop, sent by the task of the scale. One that could only be sent LATE (the scale was away, or connecting) is
   dropped: a scale put to zero in the middle of a coffee would falsify its weight.
 
+  And mayRunScale(): may the task go on with the connection now?
+
   No Arduino and no Bluetooth here: test/test_link_scale.cpp.
 */
 
@@ -48,6 +50,12 @@ class ScaleFeed {
     bool done_ = false;
     uint32_t since_ = 0;
 };
+
+// The library of the scale pairs by itself with one it has no key for, and that writes in the flash. With the gate closed only what cannot pair goes on.
+//   finding: it looks for a scale; else it is about to connect to `bonded` or not, a scale whose key is kept
+inline bool mayRunScale(bool connected, bool gateOpen, bool finding, bool anyBond, bool bonded) {
+  return connected || gateOpen || (finding ? anyBond : bonded);
+}
 
 class TareRequest {
   public:

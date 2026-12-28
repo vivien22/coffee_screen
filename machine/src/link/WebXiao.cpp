@@ -11,9 +11,11 @@
 #include "../../../bridge/src/bridge/HostName.h"
 #include "../../../bridge/src/bridge/LoopWatch.h"
 #include "../Version.h"
+#include "../console/LateLine.h"
 #include "CommandAnswer.h"
 #include "FilesXiao.h"
 #include "HandOver.h"
+#include "HeldServer.h"
 #include "LogXiao.h"
 #include "ProfilesXiao.h"
 #include "ScaleXiao.h"
@@ -27,7 +29,10 @@ static const UBaseType_t WEB_PRIORITY = 1;      // the lowest one above idle: th
 static const UBaseType_t WATCH_PRIORITY = 2;    // above the server, which can read empty lines without ever sleeping
 static const BaseType_t LINK_CORE = 0;          // never the core of the machine
 
+static const uint32_t SEND_MAX_MS = 60000;      // one answer: a client that takes it slower than that is left, the others wait behind it
+
 static LoopWatch webWatch;   // the server advances
+static HeldServer held;      // ...and how long a request may have waited
 
 // As the one of the bridge: every route wants a name of the machine in the header Host, and an answer is sent by pieces, each a sign of life (the core gives up a
 // browser that takes nothing for 10 s)
@@ -58,6 +63,9 @@ class PieceWebServer : public WebServer {
       });
     }
 
+    // No request in progress, and no client waiting
+    bool idle() { return _currentStatus == HC_NONE && !_server.hasClient(); }
+
     // The number given with the last 401 is good for ONE request: an answer caught on the network cannot be sent again
     void spendNonce() { _snonce = ""; }
 
@@ -65,7 +73,8 @@ class PieceWebServer : public WebServer {
     size_t _currentClientWrite(const char *data, size_t length) override {
       static const size_t PIECE = 1024;
       size_t sent = 0;
-      while (sent < length) {
+      const uint32_t from = millis();
+      while (sent < length && millis() - from < SEND_MAX_MS) {
         const size_t piece = min(length - sent, PIECE);
         const size_t taken = _currentClient.write(data + sent, piece);
         sent += taken;
@@ -102,6 +111,15 @@ static bool actionAllowed() {
     web.sendHeader("Allow", "POST");
   }
   web.send(refusal, "text/plain", "Use POST with the header X-Coffee: 1 (an old page or app: reload or update it).\n");
+  return false;
+}
+
+// The same, for what must be done now or never: a request that waited behind a long one is refused, its sender may have given up
+static bool stillWanted() {
+  if (!held.late(millis())) {
+    return true;
+  }
+  web.send(503, "text/plain", "Not done: the server was busy for too long before this request. Send it again.\n");
   return false;
 }
 
@@ -196,7 +214,7 @@ static void handleCommand() {
   }
   int kind;
   const String line = lineOfRequest(kind);
-  if (kind != 0) {
+  if (kind != 0 && (!lateLineMayStart(line.c_str()) || stillWanted())) {
     exchange(line.c_str(), kind);
   }
 }
@@ -212,7 +230,7 @@ static void handleSend() {
   }
   int kind;
   const String line = lineOfRequest(kind);
-  if (kind != 0) {
+  if (kind != 0 && (!lateLineMayStart(line.c_str()) || stillWanted())) {
     const bool sent = sendLine(line.c_str());
     web.send(sent ? 200 : 503, "text/plain", sent ? "sent\n" : "The machine does not take the line.\n");
   }
@@ -255,7 +273,8 @@ static void sendFile(File &file, const char *type) {
   WiFiClient client = web.client();
   uint8_t piece[1024];
   size_t length;
-  while ((length = file.read(piece, sizeof(piece))) > 0 && client.write(piece, length) == length) {
+  const uint32_t from = millis();
+  while (millis() - from < SEND_MAX_MS && (length = file.read(piece, sizeof(piece))) > 0 && client.write(piece, length) == length) {
     webWatch.alive(millis());
   }
 }
@@ -378,17 +397,17 @@ static void handleUpdate() {
   }
   logEvent("Firmware %s received: restart asked, at rest", uploadedVersion());
   char text[160];
-  snprintf(text, sizeof(text), "STARTED: %s is in place (%u bytes), the machine restarts with it once nobody has used it for some seconds.\n",
+  snprintf(text, sizeof(text), "STARTED: %s is received (%u bytes), the machine restarts with it once nobody has used it for some seconds.\n",
            uploadedVersion(), (unsigned)firmwareUpload.length());
   web.send(202, "text/plain", text);
   web.client().flush();
   restartWanted.store(true);
 }
 
-// The route of the bridge, where an update can wait for the R4. Here it is in place as soon as it is received
+// The route of the bridge, where an update can wait for the R4. Here it is taken as soon as it is received
 static void handleUpdateCancel() {
   if (updateAllowed()) {
-    web.send(firmwareWaits() ? 409 : 404, "text/plain", firmwareWaits() ? "The new firmware is in place: too late to cancel.\n" : "No pending update.\n");
+    web.send(firmwareWaits() ? 409 : 404, "text/plain", firmwareWaits() ? "The new firmware is received: too late to cancel.\n" : "No pending update.\n");
   }
 }
 
@@ -442,6 +461,9 @@ static void handleTare() {
   if (!actionAllowed()) {
     return;
   }
+  if (!stillWanted()) {   // (a tare in the middle of the next coffee would falsify its weight)
+    return;
+  }
   const bool there = scaleState().connected;
   if (there) {
     scaleTare();
@@ -465,7 +487,7 @@ static void handleState() {
            "\"bridgeVersion\":\"" FIRMWARE_VERSION "\",\"r4Version\":\"" FIRMWARE_VERSION "\",\"pending\":null,\"pendingMinutes\":-1,\"pendingTries\":0,"
            "\"appMd5\":\"%s\",\"machineOff\":%s}",
            scale.name, grams, scale.connected ? scale.battery : -1, (unsigned long)scale.taken, (int)WiFi.RSSI(), firmwareWaits() ? "true" : "false",
-           firmwareWaits() ? "in place, waits for the restart" : "none since the start", appMd5(), machineWord.machineOff() ? "true" : "false");
+           firmwareWaits() ? "received, waits for the restart" : "none since the start", appMd5(), machineWord.machineOff() ? "true" : "false");
   web.sendHeader("Cache-Control", "no-store");
   web.send(200, "application/json", json);
 }
@@ -586,6 +608,9 @@ static void webTask(void *) {
     filesUpdate();
     updatesUpdate();
     sampleMemory();
+    if (web.idle()) {
+      held.idle(millis());
+    }
     web.handleClient();
     delay(2);
   }

@@ -54,7 +54,19 @@ static void tare() {
   printf("tare: ok\n");
 }
 
+// What may pair a scale waits for the gate; what cannot goes on
+static void whenItMayRun() {
+  for (int bits = 0; bits < 32; bits++) {
+    const bool connected = bits & 1, gate = bits & 2, finding = bits & 4, anyBond = bits & 8, bonded = bits & 16;
+    const bool may = mayRunScale(connected, gate, finding, anyBond, bonded);
+    if (connected || gate) CHECK(may);
+    else if (finding) CHECK(may == anyBond);
+    else CHECK(may == bonded);   // a second scale, unknown, with one already paired: at rest
+  }
+}
+
 int main() {
+  whenItMayRun();
   batteryFirst();
   aBatteryThatNeverComes();
   tare();

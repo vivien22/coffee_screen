@@ -1,6 +1,7 @@
 // The task of the I2C bus of the XIAO: who has the bus when (BusSchedule), and the request of the loop and its answer (BusRequest)
 #include "src/hw/platform/xiao_s3/BusRequest.h"
 #include "src/hw/platform/xiao_s3/BusSchedule.h"
+#include "src/hw/platform/xiao_s3/SlotClock.h"
 #include "TestSupport.h"
 
 static const uint32_t SLOT = BusSchedule::SLOT_US;
@@ -97,8 +98,44 @@ static void requests() {
   CHECK(!r.collect(n, ok, out) && r.take(job));
 }
 
+// The clock of the slots follows the ticks, whatever the difference between the timer and the clock of the chip, or a tick served late
+static void clockOfTheSlots() {
+  for (int period : {2499, 2500, 2501, 2525}) {
+    SlotClock clock;
+    BusSchedule schedule;
+    int64_t us = 1000;
+    int fresh = 0, late = 0;
+    const int N = 400000;   // 1000 s
+    for (int i = 0; i < N; i++) {
+      us += period;
+      const int served = i % 97 == 0 ? 60 : 3;
+      clock.tick(us + served);
+      const BusSchedule::Slot slot = schedule.wake(clock.elapsedUs([&] { return us + served + 5; }));
+      fresh += slot.isNew && slot.missed == 0;
+      late += !slot.onTime;
+      CHECK(!schedule.wake(clock.elapsedUs([&] { return us + 2400; })).isNew);
+    }
+    CHECK(fresh == N && late == 0);
+  }
+  // the flash is written: the ticks are counted, the task finds the slot it is in; then a tick that never comes begins no slot
+  SlotClock clock;
+  BusSchedule schedule;
+  int64_t us = 0;
+  for (int i = 0; i < 20; i++) clock.tick(us += 2500);
+  BusSchedule::Slot slot = schedule.wake(clock.elapsedUs([&] { return us + 700; }));
+  CHECK(slot.isNew && slot.missed == 19 && slot.onTime);
+  CHECK(!schedule.wake(clock.elapsedUs([&] { return us + 90000; })).isNew);
+  clock.tick(us += 100000);
+  slot = schedule.wake(clock.elapsedUs([&] { return us; }));
+  CHECK(slot.isNew && slot.missed == 0 && slot.onTime);
+  // a tick between the two readings of the task: the time is the one of the new slot
+  int reads = 0;
+  CHECK(clock.elapsedUs([&] { if (reads++ == 0) { clock.tick(us + 2500); return us + 2400; } return us + 2510; }) == 22 * 2500 + 10 && reads == 2);
+}
+
 int main() {
   slots();
+  clockOfTheSlots();
   services();
   requests();
   printf(fails ? "%d FAILED\n" : "all passed\n", fails);

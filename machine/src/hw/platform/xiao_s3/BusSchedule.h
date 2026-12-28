@@ -35,7 +35,7 @@ class BusSchedule {
       bool onTime;         // a conversion may be started
     };
 
-    // elapsedUs: since the timer was started
+    // elapsedUs: since the timer was started (SlotClock.h)
     Slot wake(uint64_t elapsedUs) {
       const uint64_t index = elapsedUs / SLOT_US;
       Slot slot = {false, 0, false};

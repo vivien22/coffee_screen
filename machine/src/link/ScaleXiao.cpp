@@ -19,9 +19,34 @@ static TareRequest tareRequest;   // the main loop asks, the task sends
 static TaskHandle_t task = nullptr;
 static std::atomic<uint32_t> taken{0};
 
-// Everything but a first pairing: that one writes in the flash (see ScaleXiao.h)
+// Everything but a pairing, which writes in the flash (see ScaleXiao.h). An unknown scale found in the middle of a coffee is connected at rest
 static bool mayRun() {
-  return dot.isConnected() || flashGate.open() || NimBLEDevice::getNumBonds() > 0;
+  const bool connecting = dot.state() == TimemoreDot::STATE_CONNECTING;
+  return mayRunScale(dot.isConnected(), flashGate.open(), !connecting, NimBLEDevice::getNumBonds() > 0,
+                     connecting && NimBLEDevice::isBonded(NimBLEAddress(dot.deviceAddress())));
+}
+
+// The pairing is made in the task of the Bluetooth, on its own when the scale has lost the key kept here (the key is deleted, then made again), or while a coffee
+// starts. So the gate is looked at under it too: with the gate closed nothing is deleted, the connection fails and is tried again; nor kept, and
+// the scale is paired again at rest.
+static ble_store_write_fn *writeKey = nullptr;
+static ble_store_delete_fn *deleteKey = nullptr;
+
+static int writeKeyAtRest(int type, const union ble_store_value *value) {
+  return flashGate.open() ? writeKey(type, value) : BLE_HS_ESTORE_FAIL;
+}
+
+static int deleteKeyAtRest(int type, const union ble_store_key *key) {
+  return flashGate.open() ? deleteKey(type, key) : BLE_HS_ESTORE_FAIL;
+}
+
+static void guardKeys() {
+  writeKey = ble_hs_cfg.store_write_cb;
+  deleteKey = ble_hs_cfg.store_delete_cb;
+  if (writeKey != nullptr && deleteKey != nullptr) {
+    ble_hs_cfg.store_write_cb = writeKeyAtRest;
+    ble_hs_cfg.store_delete_cb = deleteKeyAtRest;
+  }
 }
 
 static void runTask(void *) {
@@ -30,6 +55,7 @@ static void runTask(void *) {
   }
   dot.setLog(&scaleLogPrint());
   dot.begin();   // never a tare on connection: the control takes the weight at the start of the extraction as its zero
+  guardKeys();   // (before any connection: update() makes them)
   for (;;) {
     if (mayRun()) {
       dot.update();

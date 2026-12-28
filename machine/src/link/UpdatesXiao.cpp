@@ -4,7 +4,9 @@
 #include <LittleFS.h>
 #include <MD5Builder.h>
 #include <esp_ota_ops.h>
+#include <esp_system.h>
 #include "FilesXiao.h"
+#include "LogXiao.h"
 #include "UploadChecks.h"
 
 // ---------------------------------------------------------------- The firmware
@@ -37,9 +39,17 @@ class FirmwareTarget : public UploadTarget {
       return esp_ota_end(handle_) == ESP_OK ? nullptr : "the image is damaged";
     }
 
+    // Nothing is written yet (select()): a coffee may start right after the gate was looked at
     const char *keep() override {
-      waits = esp_ota_set_boot_partition(partition_) == ESP_OK;
-      return waits ? nullptr : "the image is refused";
+      waits = true;
+      return nullptr;
+    }
+
+    // It is the one of the next start: the whole image is read and verified again, then the choice is written
+    void select() {
+      if (waits && esp_ota_set_boot_partition(partition_) != ESP_OK) {
+        logEvent("Firmware: the new image is refused, the old one starts again");
+      }
     }
 
     void drop() override {
@@ -58,6 +68,12 @@ class FirmwareTarget : public UploadTarget {
 static FirmwareTarget firmwareTarget;
 static FirmwareCheck firmwareCheck(BOARD_TAG + sizeof("COFFEE_BOARD=") - 1);
 GuardedUpload firmwareUpload(flashGate, firmwareTarget, firmwareCheck);
+
+// The control restarts the board at rest only (MachineControl::updateStorage()), its writes done: the one moment when nothing can be delayed. A power cut before
+// it keeps the old firmware, and the new one is to be sent again. (A crash does not come here.)
+static void beforeRestart() {
+  firmwareTarget.select();
+}
 
 bool firmwareWaits() {
   return waits;
@@ -161,6 +177,7 @@ const char *appMd5() {
 }
 
 void updatesBegin() {
+  esp_register_shutdown_handler(beforeRestart);
   File file = LittleFS.exists(APP_MD5_FILE) ? LittleFS.open(APP_MD5_FILE, "r") : File();
   const String md5 = file ? file.readStringUntil('\n') : String();
   file.close();

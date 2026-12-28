@@ -5,9 +5,8 @@
   takes what has arrived (takeBattery(), takeWeight(): a copy under a lock of a few instructions) and leaves a request (tare()). So a scale that is off,
   far, or that fails to connect costs the loop nothing.
 
-  The flash: the pairing with a NEW scale writes its keys in NVS, and a write there stops both cores. So the search only starts at rest, and without any
-  scale paired yet the connection waits for a moment at rest too. With one already paired it comes back whenever it can, in the middle of a coffee too, as with the
-  bridge.
+  The flash: a pairing writes its keys in NVS, and a write there stops both cores. So the search only starts at rest, and a scale whose key is not kept here
+  waits for a moment at rest too, as one that has lost its own key. A paired one comes back whenever it can, in the middle of a coffee too, as with the bridge.
 */
 
 #pragma once

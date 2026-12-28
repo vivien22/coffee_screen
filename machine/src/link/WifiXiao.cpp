@@ -121,6 +121,9 @@ void wifiUpdate() {
   static bool preferredTried = false;  // the preferred one was asked and has not connected yet: the next try takes the best
   static int roamRssi = 0;             // the bad signal that started the scan to roam
   const uint32_t now = millis();
+  // The core joins again by itself after a loss, whatever goes on, and scans when it does not find the access point: not during a coffee. Nothing tells it to
+  // start again afterwards, so a network lost meanwhile is joined below, 10 s after its loss at the earliest.
+  WiFi.setAutoReconnect(flashGate.open());
   savePreferredAp();
   if (wifiDropped) {
     wifiDropped = false;
