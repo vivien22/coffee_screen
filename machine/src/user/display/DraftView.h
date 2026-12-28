@@ -56,6 +56,11 @@ class DraftView {
 
     // The fields when nothing is going on: the target volume (0 without one) and the target duration (0 without one)
     uint16_t readyVolume() const { return manualLike() ? 0 : settings().volume; }
+    // The steps of the programme of a utility, which take the place of the volume; 0: not a utility, a volume is shown
+    uint8_t readySteps() const {
+      const ShotProfile &profile = profileAt(settings().chosenProfile());
+      return profile.utility ? profile.pumpPhasesBefore(profile.phaseCount) : 0;
+    }
     uint16_t readyDuration() const {
       const ShotProfile &profile = profileAt(settings().chosenProfile());
       return profile.utility ? profile.secondsBefore(profile.phaseCount) : timed() ? settings().timeSeconds : 0;

@@ -49,6 +49,10 @@ struct MachineSnapshot {
   bool noWaterError = false;        // the drop blinks (no water, a pause, the overpressure)
   bool pressureLocked = false;      // the overpressure safety: nothing starts any more, only a reboot clears it
   bool utility = false;             // the profile that runs, or the last one that ran, is a utility ("Clean"): not a coffee, nothing to keep on the screen
+  // The programme of a utility while it runs: its phases with the pump on are its steps. All 0 when none runs
+  uint8_t step = 0;                 // the step in progress, from 1; in a phase with the pump off, the one just done
+  uint8_t stepCount = 0;            // how many the programme has
+  bool stepPumps = false;           // the pump pushes in the phase in progress; false: a pause between two steps
   bool basketMissing = false;       // it ended because the blind basket is not there; until something else than a flush is started
   uint16_t volumeTenths = 0;        // in the cup, tenths of ml or of g
   uint16_t flushTenths = 0;         // the water of the flush that runs, tenths of ml: volumeTenths stays the one of the last extraction

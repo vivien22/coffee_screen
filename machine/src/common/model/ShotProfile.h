@@ -215,6 +215,16 @@ struct ShotProfile {
     return seconds;
   }
 
+  // The phases before this one in which the pump runs: phaseCount gives those of the whole programme. They are the steps of a utility
+  // that the screen counts ("3/5")
+  uint8_t pumpPhasesBefore(uint8_t phaseIndex) const {
+    uint8_t count = 0;
+    for (uint8_t i = 0; i < phaseIndex; i++) {
+      count += phases[i].pumpRuns() ? 1 : 0;
+    }
+    return count;
+  }
+
   // The sensors the profile needs (ProfileSensor bits), read from what its phases do: nothing to declare in the JSON
   uint8_t requiredSensors() const {
     uint8_t sensors = 0;

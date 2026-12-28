@@ -244,6 +244,22 @@ int main() {
     CHECK(count(COLOR_TAG) > 100);                        // the full color is there (the heart of the strokes)
     CHECK(farFromTheRing());
   }
+  // The steps of a utility, "3/5": digits and slash clear of one another and of the tag, on the middle of a small volume; PUMP and WAIT at
+  // the place of the other tags of the field
+  for (const PhaseTag tag : {PHASE_TAG_STEPS, PHASE_TAG_STEPS_PUMP, PHASE_TAG_STEPS_WAIT}) {
+    for (int step = 0; step <= 9; step++) {
+      beginDisplay(); drawSteps((uint8_t)step, 9, tag, true);
+      const int slash = VOLUME_X + DIGIT_CELL_SMALL + STEPS_SLASH_DX, total = slash + 7 + STEPS_SLASH_DX;
+      const Ink numbers = inkIn(VOLUME_X, VOLUME_ZONE_Y, total + DIGIT_CELL_SMALL, 240);
+      CHECK(numbers.y0 >= VOLUME_ZONE_Y && numbers.y1 <= STEPS_BASELINE + 1 && total + DIGIT_CELL_SMALL < VOLUME_TAG_X - 8);
+      CHECK(!inkIn(VOLUME_X + DIGIT_CELL_SMALL, 0, slash, 240).valid && inkIn(slash, 0, total, 240).valid);
+      CHECK(inkIn(total, 0, total + DIGIT_CELL_SMALL, 240).valid && !inkIn(total + DIGIT_CELL_SMALL, 0, VOLUME_TAG_X, 240).valid);
+      const Ink label = inkIn(VOLUME_TAG_X, 0, 240, 240);
+      CHECK(label.valid == (tag != PHASE_TAG_STEPS) && (!label.valid || (label.y0 >= VOLUME_ZONE_Y && label.y1 <= VOLUME_TAG_BASELINE + 1)));
+      CHECK(farFromTheRing());
+    }
+  }
+
   beginDisplay(); drawFlowLimit(25, true);                // "LIMIT"
   Ink limit = inkIn(VOLUME_TAG_X - 2, VOLUME_TAG_BASELINE - 16, 240, VOLUME_TAG_BASELINE + 1);
   CHECK(limit.valid && limit.x1 - limit.x0 <= 48 && farFromTheRing());

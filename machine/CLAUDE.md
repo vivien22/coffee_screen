@@ -217,6 +217,8 @@ Extraction
   before the tared weight arrives is not counted (accepted).
 
 Screen
+- With a `"utility"` profile the volume field holds its steps, never a volume nor what the scale says (decided by the user 2026-12-28): "3/5" in small digits, both numbers from the
+  phases of the profile, with the tag PUMP, or WAIT in the pause after the step; "0/5" at rest and as soon as the programme ends. Only a flush (its water) and a past coffee take the field.
 - The numbers never change colour; the tags (PRE, WAIT, FLUSH, CAL...) use the icon orange. A tag keeps its place and is not redrawn
   when only the number changes. One exception (asked by the user 2026-12-24): while the water of the pre-infusion runs, the right edge of PRE
   is the one of the "l" of "ml"; it moves with the "ml", and is still not redrawn when only the digits change. The units move as little as possible while a value is set. A number of the settings mode changes size around its middle.

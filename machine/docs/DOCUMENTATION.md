@@ -168,7 +168,7 @@ The screen moves a little when something changes, and never blinks:
   pass of the loop, the row of the parameter reached **fades in** (`FADE_IN_MS` = 550 ms from `FADE_IN_START_PERCENT` = 40 % of the brightness,
   ease-out; this order asked by the user 2026-12-24). Two parameters of the same row: the new look replaces the old one, and fades in. A turn
   during the fade in: once it has settled, the row that was coming goes to its small size, and the sequence starts again for the one reached.
-- **Phase tags and return to ready** (extraction): a tag that appears or disappears (PRE, WAIT, FLUSH) fades the row it belongs to: out in
+- **Phase tags and return to ready** (extraction): a tag that appears or disappears (PRE, WAIT, FLUSH, and PUMP of the [cleaning program](#the-cleaning-program)) fades the row it belongs to: out in
   `FADE_OUT_MS`, then in in `FADE_IN_MS` = 550 ms, from `FADE_IN_START_PERCENT` = 40 % of the brightness to 100 % (ease-out;
   no zoom, old and new never drawn together; started only when the look of the row changes). So does the return to ready after the result (`showReady()`: "27 s" -> "0 s", the volume of the extraction ->
   the target), whose rows fade when their tag or their number changes. The blinking of the FLUSH tag during the flush is unchanged (it
@@ -542,8 +542,12 @@ pump holds 9 bar against the blind basket for 10 s, then the valve lets that wat
 3. Take the portafilter off, rinse the basket, lock it again without detergent.
 4. Push the start button **again**: the same program, with clear water. Clean is still chosen, there is nothing else to do.
 
-- **On the screen:** the time left in large digits, the arc over the whole program, the name Clean, the water sent in small. No graph, and nothing of it
-  is kept at the end: the screen goes back to the program, ready to start.
+- **On the screen:** the time left in large digits, the arc over the whole program, the name Clean, and **the steps in place of the volume**, in small beside the drop (decided by the
+  user 2026-12-28): "3/5" with the orange tag **PUMP** while the pump pushes for the third time, then "3/5" with **WAIT** in the pause after it. Both numbers come from
+  the phases of the profile: the steps are those with the pump on. At rest "0/5" without a tag. The row fades when the tag changes, as for the other tags. No graph, and
+  nothing of it is kept at the end, reached or not: the screen goes back at once to "0/5" and 90 s, ready to start.
+- **With the scale** the steps keep that place, at rest too: neither its weight nor its battery is shown while Clean is chosen, but during a flush, which shows its water or the
+  weight as with any profile. A [past coffee](#the-past-coffees) recalled over Clean keeps the look of its own result.
 - **To stop it:** the start button (or `g stop`), as for everything else: pump off at once, then the valve, which releases the pressure.
 - **"No basket"**, in orange in place of the name: the pressure was under 5 bar (`UTILITY_PRESSURE_BAR`) at the end of the 10 s of a pressurise phase. The blind basket was
   forgotten, or it leaks: the program ends there. The words go at the next start, or when another profile is chosen.
@@ -551,7 +555,7 @@ pump holds 9 bar against the blind basket for 10 s, then the valve lets that wat
 - **A flush with the basket still in place** stops by itself when the pressure climbs over 5 bar (`UTILITY_FLUSH_RISE_BAR_S`): without it the pump, at 100 %, could
   reach the overpressure lock. Only while Clean is chosen.
 - **No water in the tank:** no flow is normal against a blind basket while the pressure is up. No flow under 5 bar is the no-water error, the
-  drop blinks: a push of the start button clears it, another one starts the program from its beginning.
+  drop blinks: a push of the start button clears it, another one starts the program from its beginning. It is stopped, not paused as a coffee: the steps are back at "0/5".
 - **It is not a coffee:** nothing in the journal, no curve, no tare, no stop on the weight nor on the volume, no last drops, nothing learned, no CAL. The scale may
   stay on. Only an overpressure is written, as for a flush.
 - **It is chosen for the moment:** after a standby or a restart the coffee profile used before is back, so that nobody starts a cleaning
@@ -1145,7 +1149,7 @@ heater and the arc use In - Out as before.
   100 g, no decimal from 1000 g): at rest, during the extraction and after it. Tare the scale (button of the journal page) to read the
   coffee alone. If the scale goes while the result of a weighed coffee is shown, the weight of that coffee takes its place, to the tenth
   too. The target is shown while it is set: in the settings mode, and `WEIGHT_TARGET_SHOW_MS` = 2 s after a turn of
-  the encoder. The countdown of the pre-infusion in ml (tag PRE), the settings and the steaming screen keep their place. The
+  the encoder. The countdown of the pre-infusion in ml (tag PRE), the steps of the [cleaning program](#the-cleaning-program), the settings and the steaming screen keep their place. The
   extraction is still stopped on the weight counted from its start; the journal and the loss use that.
 - **The anticipation** is at most `SCALE_ANTICIPATION_MAX_G` = 20 g (8 g at first: water tests ran 6 g over every time).
   ![The screen as the display of the scale](images/scale-negative.png)
@@ -1862,7 +1866,7 @@ The progress arc has `test_arc` (the ring between its two radii, each segment at
 and its dot `test_arc_progress` (at the tip at every step, the ring drawn step by step equal to a fresh one, also on the hold and on the gauge of the settings mode in both ways, none on the parts, its cost; the water, the weight and the time that fill one circle without a jump).
 `test_machine_arc` follows it over whole coffees of the machine (the first drops, the wait, each way to end, the scale lost and back, the probe fault, the
 overpressure) and `test_machine_arc_bare` is the same without the pressure transducer;
-`test_machine_clean` runs the cleaning program on the whole machine (its five cycles, what it must not keep, the basket forgotten, the tank empty, the transducer lost, a flush with the basket still in place, the choice that goes);
+`test_machine_clean` runs the cleaning program on the whole machine (its five cycles, its steps on the screen with and without the scale, what it must not keep, the basket forgotten, the tank empty, the transducer lost, a flush with the basket still in place, the choice that goes);
 `test_machine_flush` follows the water of a flush on the screen (from rest, over a result, into a warm up, with the scale);
 `test_machine_reset` holds the select button in the settings mode (given up, to its end, cut by a start or by the steam; what goes back to the defaults and what stays);
 `test_machine_gestures` makes the gestures of the console line `g` in every state of the machine, and sends it noise;

@@ -102,7 +102,7 @@ class ExtractionController {
 
     // The profile of the extraction in progress (or the last one)
     const ShotProfile &profile() const { return profile_; }
-    uint8_t phaseIndex() const { return phaseIndex_; }   // read by the tests only
+    uint8_t phaseIndex() const { return phaseIndex_; }   // of profile()
 
     // The setpoint of the pump now, in a phase that regulates it (with its transition): bar for a PRESSURE pump, ml/s for a FLOW pump,
     // the flow measured for a CONSTANT_FLOW pump (0 while it is measured) or a HELD_FLOW one; 0 otherwise

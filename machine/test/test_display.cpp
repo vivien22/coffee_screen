@@ -120,6 +120,41 @@ int main() {
   }
 
   printf("%d sequences: %s\n", sequences, fails ? "FAILED" : "ok");
+  // The steps of a utility, "3/5": the same property, among themselves and with every other look of the field
+  for (int n = 0; n < 400; n++, sequences++) {
+    const auto drawRandomSteps = [](int &tag, int &count, bool whole) {
+      const int newTag = PHASE_TAG_STEPS + rand() % 3, newCount = rand() % 4 ? count : 1 + rand() % 9;
+      const bool redraw = whole || newTag != tag || newCount != count || rand() % 4 == 0;
+      tag = newTag; count = newCount;
+      const int step = rand() % (count + 1);
+      drawSteps((uint8_t)step, (uint8_t)count, (PhaseTag)tag, redraw);
+      return step;
+    };
+    beginDisplay();
+    int tag = 0, count = 5, step = 0;
+    for (int i = 1 + rand() % 12; i > 0; i--) {
+      if (rand() % 3 == 0) {
+        Call other = randomCall(1, tag);
+        other.redraw = true;
+        apply(other);
+        tag = 0;
+      }
+      step = drawRandomSteps(tag, count, tag == 0);
+    }
+    const Picture incremental = snapshot();
+    beginDisplay();
+    drawSteps((uint8_t)step, (uint8_t)count, (PhaseTag)tag, true);
+    CHECK(incremental == snapshot());
+    // and what comes after them leaves nothing of them
+    Call other = randomCall(1, tag);
+    other.redraw = true;
+    apply(other);
+    const Picture after = snapshot();
+    beginDisplay();
+    apply(other);
+    CHECK(after == snapshot());
+  }
+
   CHECK(unfinishedWindows() == 0);
   return fails != 0;
 }
