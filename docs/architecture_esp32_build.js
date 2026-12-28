@@ -353,7 +353,8 @@ details{max-width:900px;border-top:1px solid light-dark(#54483f55,#b5a69a55);pad
 /* a phone shows the state under the name: the last column is out of its sight */
 .sm{display:none}
 @media(max-width:640px){.st{display:none}.sm{display:block;margin-top:4px}#toc ol{columns:1}dl{grid-template-columns:1fr;gap:2px}dd{margin-bottom:8px}#legend{font-size:12px;padding:6px 12px;gap:3px 5px}#legend .lt{margin-right:4px}#legend .tag{font-size:11px;padding:1px 5px}h2{margin-top:44px}html{scroll-padding-top:90px}}
-@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}#legend{position:static}.scroll{overflow:visible}.fig{max-width:100%;height:auto}section{break-before:auto}figure,.decision,tr{break-inside:avoid}}
+@media (min-width:1200px){.fig{max-width:100%;height:auto}}
+@media print{h2,h3,h4{break-after:avoid}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}#legend{position:static}.scroll{overflow:visible}.fig{max-width:100%;height:auto}section{break-before:auto}figure,.decision,tr{break-inside:avoid}}
 `;
 
 // A click on a block keeps its links only; a second click shows all again

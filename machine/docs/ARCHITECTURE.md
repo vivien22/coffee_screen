@@ -449,7 +449,8 @@ returns at once (accepted / refused, saved / not saved, the zero of the transduc
 
 ### Target module map and order of the steps
 
-PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (**OPEN 6**).
+PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (**OPEN 6**), but for the split in two tasks, control and display,
+decided on 2026-12-28 (end of this section).
 
 | Task | What runs in it | What changes |
 |---|---|---|
@@ -703,3 +704,5 @@ Everything runs in one loop first (steps 1 to 4), so that a fault of the port is
 *The start button is read by the control*, not by the display: a display that hangs must not keep the pump running, so its push STOPS whatever happens.
 **To design at step 5:** a push that STARTS while a setting is being edited. Today the interface validates the draft before the push
 (`UserInterface`, `validateDraft()`), so that the coffee starts with it, and at once (invariant 5); the order of the two must stay the same.
+**Also to design at step 5:** the list of the profiles. The display reads it (names, `profileAt()`) and the control replaces a profile of it when the
+network sends one (`CoffeeMachine::changeProfile()`): with two tasks the display needs its own copy (D27 of `docs/architecture_esp32_fr.html`).
