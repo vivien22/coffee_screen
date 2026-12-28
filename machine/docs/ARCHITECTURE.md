@@ -27,7 +27,7 @@ line per include the table does not allow, and refuses a table with a cycle). `t
 | Folder | What belongs there | May include |
 |---|---|---|
 | `config/` | The constants: `Pins.h` (wiring), `Tuning.h` (limits, defaults, thresholds, calibrations, safeties, regulations), `UiConfig.h` (gestures, screen durations, animations). `Config.h` includes the three. | nothing |
-| `model/` | Plain data every layer shares, and the interfaces between the sides: `Settings`, `ShotProfile` / `Profiles.h`, `ExtractionState.h`, `MachineSnapshot.h`, `LearnedValues.h`, `MachineRequests.h`, `ConsoleRequests.h`. Knows nobody. | `config` |
+| `model/` | Plain data every layer shares, and the interfaces between the sides: `Settings`, `ShotProfile` / `Profiles.h`, `ExtractionState.h`, `MachineSnapshot.h`, `LearnedValues.h`, `MachineRequests.h`, `ConsoleRequests.h`, `MachineEvents.h`. Knows nobody. | `config` |
 | `platform/` | What is specific to the board: interrupts of the flow pulses and of the encoder (`PinInterrupts`: the drivers take what they noted), watchdog, trace of where the loop is, ADC timer of the pressure, I2C bus (dimmer, water level sensor), console output and the text of its numbers, performance trace, use of the stack and of the heap. | `config` |
 | `drivers/` | One sensor or actuator each: encoder, buttons, steam switch, probe, flow sensor, pressure sensor and its filter, pump dimmer, water level sensor, and `DigitalOutput` (an on / off output: the heater relay, the pump SSR, the valve relay). The pins are written here and in `platform/`, never in the layers above. | `config platform` |
 | `pump/` | How the pump is driven: SSR, valve, lock, the regulations (flow limit, pressure, constant flow), the calibration of the pressure. Pure logic over the drivers: `PumpController` decides the levels and their order (valve before pump at a start, pump before valve at a stop), its two `drivers/DigitalOutput` write the pins. | `config model platform drivers` |
@@ -37,7 +37,7 @@ line per include the table does not allow, and refuses a table with a cycle). `t
 | `control/` | The extraction, the modes, the learning, the journal of an extraction, and `MachineControl`, which owns them. Never the user's side. | all of the above |
 | `display/` | Drawing: shows plain data, decides nothing. Reads the draft of the settings through `DraftView.h`. | `config model` |
 | `ui/` | The user's side: gestures, settings mode, draft of the settings, what the screen is fed with. Asks through `model/MachineRequests.h`. | `config model drivers display` |
-| `console/` | The USB serial line: letters and lines read, answers, names and limits of the settings of the phone. Reads the snapshot, asks through `model/ConsoleRequests.h`. | `config model platform drivers storage` and `src/Version.h` |
+| `console/` | The USB serial line: letters and lines read, answers, names and limits of the settings of the phone, and the lines the machine says by itself (`ConsoleEvents`, which answers `model/MachineEvents.h`). Reads the snapshot, asks through `model/ConsoleRequests.h`. | `config model platform drivers storage` and `src/Version.h` |
 | `app/` | The composition: `CoffeeMachine` owns the control, the interface and the console, and orders the pass. Touches no module of the control. | `model platform storage control ui console` |
 | `coffee_screen.ino` | `setup()` and `loop()`. | `config platform app` |
 
@@ -68,18 +68,19 @@ Three regulations (`pump/`, `boiler/`, `volume/`) do not know each other, and ne
 | `waterLevel_` | `drivers/WaterLevel` | the water of the tank: asked at rest, in the passes where the dimmer leaves the bus free |
 | `heater_` | `boiler/HeaterController` | the relay of the heater, with `BoilerControl` (the model) |
 | `cup_` | `volume/CupCounter` | the sources of the volume and what is learned on them; given by reference to the extraction and the learning |
-| `extraction_` | `control/ExtractionController` | the sequencer of an extraction, flush, warm up: the states, the starts and the stops, the order of the steps of a pass; decides WHAT the pump does; holds `pump/PumpController`, which knows HOW. What it sequences is beside it in `control/`, small files of pure logic: the classes `NoFlowWatch` (the no-flow safety), `PhaseSetpoint` (the setpoint of a regulated pump and its transition), `OnDemandWater` (what the flush and the warm up count), `PuckResistance`, `WaterEnd`; the data of `ExtractionOutcome` (what it gave and how it ended); the functions of `PhaseProgress` (the countdowns and the progress for the screen) |
+| `extraction_` | `control/ExtractionController` | the sequencer of an extraction, flush, warm up: the states, the starts and the stops, the order of the steps of a pass; decides WHAT the pump does; holds `pump/PumpController`, which knows HOW. What it sequences is beside it in `control/`, small files of pure logic (`SafetyRules`, beside them too, is asked by `MachineControl`): the classes `NoFlowWatch` (the no-flow safety), `PhaseSetpoint` (the setpoint of a regulated pump and its transition), `OnDemandWater` (what the flush and the warm up count), `PuckResistance`, `WaterEnd`; the data of `ExtractionOutcome` (what it gave and how it ended); the functions of `PhaseProgress` (the countdowns and the progress for the screen) |
 | `learning_` | `control/ShotLearning` | stop delays, barloss, first drop: learned per profile, outside the settings |
 | `modes_` | `control/MachineModes` | steaming, cooldown (`boiler/BoilerCooldown`), standby, time of the last action; tells the heater whether it may heat |
 | `calibration_` | `pump/PressureCalibration` | the steps of the console line `c` |
-| `journal_` | `control/ExtractionJournal` | the line and the curve of the extraction (`FlowRecorder`, `storage/Journal`), its samples on the console (`LiveSamples`) |
+| `journal_` | `control/ExtractionJournal` | the line and the curve of the extraction (`FlowRecorder`, `storage/Journal`), its samples, told while it runs (`LiveSamples`) |
 | `store_`, `storage_` | `storage/SettingsStore`, `StorageScheduler` | where the settings are kept; the writes that can wait |
 | `settings_` | `model/Settings` | the settings IN FORCE |
 | `snapshot_` | `model/MachineSnapshot` | the one instance of the snapshot |
 
 Starts, stops, flush, warm up, tare, calibration, safeties (overpressure, dimmer), the loss and its corrections, the journal and
 the writes to the data flash are decided there, on its real state. It includes nothing of `ui/`, `display/`, `console/`, `app/` and
-never calls the interface. Its public members are the only way in: the requests (section 3), `snapshot()`, `settings()` and
+never calls the interface. What it tells by itself goes out through one interface, `model/MachineEvents.h`
+(section 3). Its public members are the only way in: the requests (section 3), `snapshot()`, `settings()` and
 `journal()` read only, `replaceSettings()`, and the steps of a pass. It has no loop of its own and measures no time of its own.
 
 **`ui/UserInterface`** owns the user's side:
@@ -100,8 +101,9 @@ machine. It holds six references and no module: the console, the settings in for
 (`model/LearnedValues.h`, read only), `ConsoleRequests`
 (the control) and `ConsoleHost` (the application). `RemoteSettings` is the table of the names and limits of the line `s`. The
 commands `b`, `p`, `d`, `l` print status lines the control hands over; `e` reads the static counters of the encoder driver.
+`ConsoleEvents` makes the lines `TARE`, `S ...`, `S END` / `S DROP` and `NEWSHOT` of what the control tells by itself.
 
-**`app/CoffeeMachine`** owns `control_`, `console_`, `ui_`, `commands_` and nothing else but `oddPass_` and `pumpWasOn_`.
+**`app/CoffeeMachine`** owns `events_` (given to the control), `control_`, `console_`, `ui_`, `commands_` and nothing else but `oddPass_` and `pumpWasOn_`.
 `begin()` and `update()` are the ORDER of the steps of the three (section 4). It answers `ConsoleHost`, the one thing that needs
 two sides at once. It decides nothing about the pump, the valve, the heater or the settings.
 
@@ -115,6 +117,8 @@ two sides at once. It decides nothing about the pump, the valve, the heater or t
    serial line ──> ConsoleCommands ──(ConsoleRequests)──────┤
                      └──(ConsoleHost)──> CoffeeMachine ─────┘  (and the draft of the interface)
                                               └──(a gesture, line g)──> UserInterface, as one of the hand
+
+   MachineControl ──(MachineEvents)──> ConsoleEvents ──> the USB: the bridge or the phone app (tare, samples, journal changed)
 ```
 
 **The snapshot** (`model/MachineSnapshot.h`). Plain values of what is shown and of what the gestures and the console are judged
@@ -151,6 +155,13 @@ asks the control nothing for a list; `setLearnedValue()` publishes before it ret
   `UserInput`, whose `poll()` makes it first in section 1 of the same pass, through the functions of the hand (`encoderMoved()`, `startPushed()`...) and the same
   `UserEvent`s: no rule is written twice. The drivers do not see it, so nothing believes that a button is held. A turn takes one pass per detent
   (`gestureGoingOn()`), the next lines wait for it. The answer is made at the end of the pass from the snapshot and `interfaceState()`.
+
+**What the control tells by itself** (`model/MachineEvents.h`, answered by `console/ConsoleEvents` on the R4): an order to the scale,
+`tareScale()` (the line `TARE`), and events for whoever keeps the coffees: `sample()` (`S ...`), `samplesOver()` (`S END` / `S DROP`) and
+`journalChanged()` (`NEWSHOT`). The control decides WHAT and WHEN, the implementation how it travels; `idle` tells it how long it may wait
+(invariant 4), and a sample never waits. The lines for a person who reads the console are not events and are still printed by their owner through
+`platform/ConsoleOut`: `HELD FLOW`, those of a calibration, `CAL OPV stored`. `test_machine_events` checks the text, the order and the
+moment of the lines.
 
 **Draft and settings in force.** `MachineControl::settings_` is what the control, the boiler, the modes, the learning, the journal
 and the storage read. `UserInterface::editor_` is what the user edits and what the screen draws. The only way from the draft to
@@ -229,6 +240,21 @@ the sensors started under it (ending with the first snapshot), the first screen.
 8. **The journal and the screen take turns** while a journal is sent (`oddPass_`): together they could make a pass longer than the
    period of the pump regulation.
 
+### Where every safety is
+
+The list with one line for each, and who carries it out, is the header of `control/SafetyRules.h`: start there. In short:
+
+- **`control/SafetyRules`** (pure functions, one per rule, tested alone by `test_safety_rules`): the overpressure and the transducer over its range
+  while the pump runs, a utility on a pressure that cannot be trusted (running, or refused at its start), a flush against the blind basket, the empty
+  tank, the dimmer that is silent. `MachineControl` gives the measures at the place of each in the pass and carries the verdict out: `checkPressure()` and
+  `checkUtilityPressure()` in step 3 (every mode), `checkDimmerFault()` in step 4, the two others where something starts.
+- **Left where they are**, because each has a state or a time of its own, or is a step of a sequence: `NoFlowWatch` and the steps of
+  `ExtractionController` (no water, pause, `DURATION_MAX`, basket forgotten), the lock of `PumpController`, `PressureSensor` (how many windows make an
+  overpressure or a fault), `PumpDimmer::silent()`, `PressureCalibration`, `BoilerCooldown`, `TemperatureSensor::fail()`, `HeaterController`, the standby and the
+  steaming timeout of `MachineModes`, the watchdog.
+
+A new safety, or one that moves, is written in that header. The user does not want other limits (`../CLAUDE.md`, "Safety and limits").
+
 ## 5. Adding things
 
 - **A new decision** (about the pump, the valve, the heater, the settings, the journal): in `MachineControl`, or in the module of
@@ -242,6 +268,8 @@ the sensors started under it (ending with the first snapshot), the first screen.
   rank, with its tag (which says the unit).
 - **A new once-only event** towards the interface: a count in the snapshot (and its time if it is shown from then), compared by
   the reader with the count it handled last. Not a call from the control.
+- **A new thing told to the bridge, the app or the scale, asked by nobody**: a function of `model/MachineEvents.h`, called by the control; its line in
+  `console/ConsoleEvents`. Not a line printed from `core/`.
 - **A new gesture**: its meaning in `UserInput` (a `UserEventType`), what it does in `UserInterface::userEvent()`; if the machine
   must act, a new function of `MachineRequests`, decided by `MachineControl` on its real state.
 - **A new console command**: the letter or the line in `SerialConsole`; the answer in `ConsoleCommands`, from the snapshot and the
@@ -329,7 +357,7 @@ Facts about the code as it stands, what the target board changes, then a propose
 
 - `storage/Flash` is the only file that includes `<EEPROM.h>`, reads included: another storage changes this module only;
 - board specific code is only in `platform/`;
-- the modules of pure logic (`BoilerControl`, `PressureFilter`, `PressureControl`, `FlowLimit`, `HoldMeasure`, `PuckResistance`, `NoFlowWatch`, `PhaseSetpoint`, `OnDemandWater`, `PhaseProgress`, `FirstDrop`,
+- the modules of pure logic (`BoilerControl`, `PressureFilter`, `PressureControl`, `FlowLimit`, `HoldMeasure`, `PuckResistance`, `SafetyRules`, `NoFlowWatch`, `PhaseSetpoint`, `OnDemandWater`, `PhaseProgress`, `FirstDrop`,
   `StopDelay`, `ScaleVolume`, `LossCalibration`...) use no Arduino call beyond the types.
 
 **The seams that become queues or copies between tasks:**
@@ -408,9 +436,12 @@ returns at once (accepted / refused, saved / not saved, the zero of the transduc
   - *a crash* (memory overwritten, watchdog of the chip): nothing can delay it, the coffee is lost. **To check on the board:** the pump, valve
     and heater outputs stay off during the whole restart. How often the bridge crashes by itself is not known yet: read
     the causes of its starts before `link/` joins the control (step 4 on the board).
-- **The lines the machine says by itself need a destination** other than the USB, since the scale and the page are in the same
-  firmware: `TARE` (`MachineControl::askTare()`), the lines of a calibration (`updateCalibration()`, `stopCalibration()`), the samples `S ...` (`LiveSamples`, `ExtractionJournal::tellSamplesOver()`), `NEWSHOT` and
-  `CAL OPV stored` (`StorageScheduler::run()`).
+- **What the machine says by itself has its interface** (since 2026-12-27): `model/MachineEvents.h` (section 3). At the port another class than
+  `ConsoleEvents` calls the scale (`tareScale()`) and gives the samples, their end and the journal that changed to the web server; `core/` does not
+  change. It is called from the control task: it hands over and returns, and copies a `LiveSample`, whose pointers are only good during the call.
+  Still plain console text, left where they are because only a person reads them: the lines of a calibration (`updateCalibration()`,
+  `stopCalibration()`), `CAL OPV stored` (`StorageScheduler::run()`) and `HELD FLOW` (`tellHeldFlow()`). They follow the destination of `ConsoleOut`, which
+  must then be the one of whoever typed the command `c`.
 - **The control keeps its own snapshot and publishes a copy.** It reads the one of the pass before in `updateExtraction()`,
   `snapshotStale()`, `busy()`, `readPastCoffee()` and `takePressureCurve()`.
 
@@ -458,6 +489,8 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
    `platform/` alone.
 4. **Done 2026-12-26: `PastCoffees` keeps sequence numbers**, no longer addresses of the data flash: `Journal::listCoffees()` gives them,
    `Journal::readCoffee()` looks for the number in the chain and refuses one whose line or curve has been overwritten since.
+5. **Done 2026-12-27: the orders and the events are apart from their text.** The control calls `MachineEvents` (`tareScale()`, `sample()`,
+   `samplesOver()`, `journalChanged()`), `console/ConsoleEvents` prints the same lines as before. The lines for a person stay where they were.
 
 **On the board:**
 
@@ -467,3 +500,14 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5).
    Then the profiles read from their JSON files, with the checks of the converter in the firmware, and the tab Profiles that writes them.
 5. The interface in its own task, last, once the transactions of the shared SPI bus are short.
+
+**An alternative for the order: the machine alone first, the present bridge kept.** PROPOSED BY THE REVIEW of 2026-12-27, **not decided** (part of
+**OPEN 6**). The steps above are unchanged; it says when step 4 begins, and what is in service until then.
+
+- *What:* port the machine alone (steps 1 to 3) and use it with the present bridge, on its own board, still connected by the USB. `link/` joins
+  afterwards, once the control is proven on the new board.
+- *Why:* on one chip a crash of the network code restarts everything, the control included, while today the R4 goes on (see "A failure of
+  the network must not cost a coffee" above). The control would be proven before the network shares its chip. The causes of the bridge's
+  own starts are now kept (top of its `/log`): they tell how often that happens, and so what this order is worth.
+- *Cost:* the bridge finds the R4 by its USB vendor / product and updates it by its DFU bootloader. An ESP32-S3 has another USB identity and another
+  update method: both must be adapted in the bridge, work that is thrown away when `link/` replaces it.

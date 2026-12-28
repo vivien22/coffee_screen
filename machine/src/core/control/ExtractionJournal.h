@@ -1,17 +1,18 @@
 /*
   ExtractionJournal: what the journal of the last extractions (storage/Journal.h) gets from the AUTO extraction in progress: its line
-  and the curve of its flow In and Out (FlowRecorder). Over the same time, its samples printed on the console (LiveSamples).
+  and the curve of its flow In and Out (FlowRecorder). Over the same time, its samples told to the outside (LiveSamples).
 
   The curve is recorded from the push. Once the extraction is over and its volumes are final, the machine gives its line (capture()). It
   is written to the data flash by write(), which the machine (storage/StorageScheduler.h) calls only when a block operation (some milliseconds) can delay nothing:
   never while the pump may have to stop. The curve follows, one piece per pass (stepCurve()).
 
-  "Manual" and "Time" are not kept: no line, no curve in the data flash, no number, no samples on the console. Their curve is recorded all the
+  "Manual" and "Time" are not kept: no line, no curve in the data flash, no number, no samples told. Their curve is recorded all the
   same, in RAM, for the graph on the screen only (startUnkept(), asked by the user 2026-12-26).
 */
 
 #pragma once
 #include <Arduino.h>
+#include "../../common/model/MachineEvents.h"
 #include "../../common/model/PressureCurve.h"
 #include "../storage/Journal.h"
 #include "../storage/StorageScheduler.h"
@@ -20,6 +21,9 @@
 
 class ExtractionJournal : public JournalWrites {
   public:
+    // events: who is told the samples and their end (model/MachineEvents.h)
+    explicit ExtractionJournal(MachineEvents &events) : events_(events), samples_(events) {}
+
     const Journal &journal() const { return journal_; }   // read by the serial console
 
     // Before an extraction starts, the pump still off: the line of the previous extraction is written if it was not, and its curve
@@ -109,14 +113,15 @@ class ExtractionJournal : public JournalWrites {
       return changed;
     }
 
-    // The line that ends the samples of the last extraction on the console, once: "S END <number of its line>" if it went to its end,
-    // "S DROP" otherwise. After consoleStart(): it may wait, on the budget of the pass.
-    void tellSamplesOver() override;
+    // The samples of the last extraction are over, told once: kept with the number of its line if it went to its end, dropped otherwise.
+    // idle: nothing runs and nothing is about to (MachineEvents.h)
+    void tellSamplesOver(bool idle) override;
 
     bool curvePending() const override { return journal_.curvePending(); }
     bool stepCurve() override { return journal_.stepCurve() != Journal::CURVE_REFUSED; }
 
   private:
+    MachineEvents &events_;
     Journal journal_;
     FlowRecorder recorder_;
     LiveSamples samples_;

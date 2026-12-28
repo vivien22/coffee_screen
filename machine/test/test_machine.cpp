@@ -887,7 +887,7 @@ static void dimmerFaultThenWater(PushEvent push){
 // them before the buffer is used again.
 static void curveEndsWithItsLine(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
-  ExtractionJournal j; uint32_t now=0; static uint8_t flows[CURVE_BYTES]; uint16_t kept=0; JournalEntry e;
+  ConsoleEvents events; ExtractionJournal j(events); uint32_t now=0; static uint8_t flows[CURVE_BYTES]; uint16_t kept=0; JournalEntry e;
   const auto record=[&](int samples){ for(int i=0;i<samples;i++){ now+=CURVE_SAMPLE_MS; j.record(now,true,40.0f,0.0f,nullptr,nullptr,0,nullptr,nullptr,10); } };
   const auto extraction=[&](int samples){ j.prepare(); j.start(now,93); record(samples);
     JournalEntry line={}; line.reason=END_USER; j.capture(line); record(30); j.write(); };

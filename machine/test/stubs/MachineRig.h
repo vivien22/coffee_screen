@@ -82,7 +82,7 @@ void drawSteamPressure(float b,bool v){char s[40];snprintf(s,sizeof s,"spres(%.1
 #define HEATERON (pins[PIN_HEATER_RELAY]==1)   // the relay of the heater, as PUMPON: the pins are those of the machine that ran last
 static bool has(const char*s){ for(auto&c:calls) if(c==s) return true; return false; }
 static void step(CoffeeMachine&m,unsigned long dt){ t+=dt; m.update(); }
-// What the console said, without the samples of the extraction (control/LiveSamples.h: test_machine_samples.cpp looks at them)
+// What the console said, without the samples of the extraction (console/ConsoleEvents.h: test_machine_samples.cpp looks at them)
 static std::string said(){
   std::string kept;
   for(size_t at=0; at<Serial.out.size();){

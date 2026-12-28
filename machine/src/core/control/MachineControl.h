@@ -7,8 +7,8 @@
       temperature probe ──> heater controller (+ the flow of the extraction)
       extraction, temperature, heater, modes ──> the snapshot ──> whoever shows the machine
 
-  What it does: starts, stops, flush, warm up, the tare, the calibration of the pressure, the safeties (overpressure,
-  dimmer), the loss and its corrections (CAL, the scale), the journal of the extractions, the writes to the data flash. The modules
+  What it does: starts, stops, flush, warm up, the tare, the calibration of the pressure, the safeties (their rules, and the list of
+  all of them: SafetyRules.h), the loss and its corrections (CAL, the scale), the journal of the extractions, the writes to the data flash. The modules
   (TemperatureSensor, HeaterController, ExtractionController, CupCounter, ShotLearning, MachineModes...) do not know each other:
   every decision that involves several of them is here.
 
@@ -20,6 +20,9 @@
       measures no time of its own, so that the order of a pass is written in ONE place;
     - the snapshot (model/MachineSnapshot.h), taken once per pass, and the settings in force, both read only: all that the screen
       and the console know of the machine. What they must see once (the scale has just connected) is a count in the snapshot.
+
+  And one way out: what it tells by itself (the tare asked of the scale, the samples of an extraction, the journal that changed) goes to
+  model/MachineEvents.h, given by the application. Only the lines for a person (calibration, HELD FLOW) are printed here.
 
   The settings in force are its own (settings_): the control, the boiler, the modes, the journal and the storage read them. What
   the user is setting is a draft, in the interface; settingsValidated() is the only way from the draft to the settings in force (the
@@ -43,6 +46,7 @@
 #include "../../hw/drivers/WaterLevel.h"
 #include "../../common/model/Settings.h"
 #include "../../common/model/MachineSnapshot.h"
+#include "../../common/model/MachineEvents.h"
 #include "../../common/model/MachineRequests.h"
 #include "../../common/model/ConsoleRequests.h"
 #include "../storage/SettingsStore.h"
@@ -58,7 +62,7 @@
 
 class MachineControl : public MachineRequests, public ConsoleRequests, private MachineModesHost {
   public:
-    MachineControl();
+    explicit MachineControl(MachineEvents &events);   // events: who is told the tare, the samples, the journal (model/MachineEvents.h)
 
     // ----- The start, in this order. The application records why the board restarted between the first two, and the interface
     // shows its welcome picture between the last two (the sensors start under it).
@@ -152,7 +156,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
 
     void startExtraction(uint32_t pressTime);   // write the settings and start the extraction of the profile in force
     void tellHeldFlow();   // the line "HELD FLOW ..." on the console, once, when a phase takes the flow of the one before
-    void askTare(bool idle);   // the line "TARE" on the console: the bridge or the phone app tares the scale (idle: nothing is starting)
+    void askTare(bool idle);   // the scale is to be tared, and counted for the snapshot (idle: nothing is starting)
     void handleExtractionPush();   // what the start / stop button does while something runs: end the extraction, the flush or the warm up
     void startFlush();         // push of the select button, nothing running
     void startWarm();          // double or long push of the select button: replaces the flush
@@ -177,9 +181,10 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     bool valveTaken() const { return busy() || calibration_.active() || extraction_.pressureLocked(); }   // not to be held by hand
     bool writeJournalEntry();   // the entry that waits is written before a value it was made with changes
 
+    MachineEvents &events_;
     FlowSensor flow_;
     SettingsStore store_;
-    ExtractionJournal journal_;   // the line and the flow curve of the AUTO extraction, for the journal of the last extractions
+    ExtractionJournal journal_{events_};   // the line and the flow curve of the AUTO extraction, for the journal of the last extractions
     TemperatureSensor temperature_;
     HeaterController heater_;
     CupCounter cup_{flow_};   // the sources of the volume (flow sensors, scale) and what is learned on them (before extraction_ and learning_)
@@ -189,7 +194,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     WaterLevel waterLevel_;   // the water of the tank, on the bus of the dimmer
     ShotLearning learning_{extraction_, cup_, store_};   // the stop delays, barloss and first drop learned, and their writes (after both)
     Settings settings_ = {};   // the settings in force, from settingsValidated(): what everything but the interface reads (before storage_ and modes_)
-    StorageScheduler storage_{store_, settings_, journal_, learning_};   // the writes to the data flash that can wait, and their order
+    StorageScheduler storage_{store_, settings_, journal_, learning_, events_};   // the writes to the data flash that can wait, and their order
     MachineSnapshot snapshot_;        // taken by takeSnapshot() in every pass: the one instance
     PressureCalibration calibration_;   // the steps of the calibration of the pressure (console line c)
     bool calibrating_ = false;          // a step was running on the previous pass: its pump is stopped when it ends
@@ -202,7 +207,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)
     uint8_t scaleBattery_ = 0;        // the battery of the scale (%), from its last line
     bool scaleBatteryKnown_ = false;  // a battery line was received: it is shown again when the scale goes
-    uint8_t taresAsked_ = 0;   // the lines TARE said (wraps around)
+    uint8_t taresAsked_ = 0;   // how many tares were asked of the scale (wraps around)
     uint8_t scaleBatteryLines_ = 0;   // how many were received (wraps around) and when the last one came: the interface sees the scale
     uint32_t scaleBatteryAt_ = 0;     // connect in the snapshot, and shows the battery a moment
     uint8_t settingsReplaced_ = 0;    // how many times the settings in force were replaced from the phone (wraps around): the snapshot

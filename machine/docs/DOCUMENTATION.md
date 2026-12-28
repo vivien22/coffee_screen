@@ -650,7 +650,7 @@ alternate: the journal goes on in one, the screen draws in the next (`CoffeeMach
 answer to `p`, a TARE) first ends the journal line being written, then the journal goes on. A host that reads nothing for 2 s drops the
 rest of the journal.
 
-**The samples of an extraction** (`src/core/control/LiveSamples.h`, 2026-12-26). Without being asked, the machine prints its measures every
+**The samples of an extraction** (`src/core/control/LiveSamples.h`, their text `src/console/ConsoleEvents.h`, 2026-12-26). Without being asked, the machine prints its measures every
 100 ms (`LIVE_SAMPLE_MS`) while an extraction that goes to the journal runs, for the bridge to keep; the R4 keeps nothing of them. They cover the
 span of the [flow curves](#the-journal-of-the-last-extractions): from the push to the end of the drops, 90 s at most, nothing during a pause. One line each, whole numbers:
 
@@ -1326,6 +1326,8 @@ before the target and learns the delay itself, see [The stop before the target](
 
 ## 🛡 Safeties
 
+Where each one is in the code: the header of `src/core/control/SafetyRules.h`.
+
 | Safety | What it does |
 |---|---|
 | **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the pump stops and the drop blinks. A pump that the regulation of a profile phase has stopped itself (the pressure over the setpoint or the limit of the phase: a choked puck) does not run: that time is not counted, the 5 s start again when the pump runs again (review 2026-12-21; `DURATION_MAX` still ends a shot that stays choked). **AUTO / profile extraction** (pre-infusion or main phase, asked 2026-12-06): it is only **paused**, the valve stays as it was and the phase is kept; after refilling the tank, a push of the start button makes it **go on where it stopped** (the pause counts neither in the duration nor in the curve, nor for `DURATION_MAX`), up to the target; a second push ends it as usual. Nobody comes back: after **5 min** (`NO_WATER_PAUSE_MAX_MS`) the extraction ends in the no-water error (the valve closes) and the standby can come. No CAL is offered after it and the scale does not correct the loss. **MANUAL, the cup warming and the [cleaning program](#the-cleaning-program)** stop (against its blind basket no flow is normal while the pressure is 5 bar or more: that time is not counted): a push of the start button clears the error (the only way) |
@@ -1909,6 +1911,8 @@ src/
       ExtractionController   the sequencer of an extraction, a flush, a warm up: states, starts and stops, the steps of a pass  (its `update()` is a row of steps: pause, no-flow safety, end of the phase, countdowns, target volume, maximum duration)
       ShotLearning           what is learned from the extractions outside the settings (stop delays, barloss, first drop), kept per profile and written when quiet
       MachineModes           the steaming mode, the cooldown of the boiler that follows it and the standby; whether the boiler may heat
+      SafetyRules.h          the rules of the safeties the control carries out (overpressure, utility, empty tank, silent dimmer), and in its header the list of
+                               ALL the safeties of the machine with their place (pure logic)
       NoFlowWatch.h          the no-flow safety: the pump runs, no water enters (pure logic)
       PhaseSetpoint.h        the setpoint of a regulated pump, with the transition of its phase, over the time or the water (pure logic)
       OnDemandWater.h        what the flush and the warm up count; a warm up that goes on from a flush (pure logic)
@@ -1919,7 +1923,7 @@ src/
       PastCoffees            the past coffees shown again at rest: the list, the one chosen, its readings of the data flash, one per pass
       JournalLines           the two places that make a line of the journal (extraction end, overpressure stop), pure functions
       FlowRecorder           the curve of the flow In and Out of an extraction
-      LiveSamples            the measures of an extraction printed on the console every 100 ms, for the bridge
+      LiveSamples            the measures of an extraction told every 100 ms, for the bridge (as lines: ConsoleEvents)
       PuckResistance.h       the end of an "Auto" pre-infusion: the puck resists (pure logic)
     volume/
       Volume                 where the water of an extraction is counted (the interface the sequencer asks)
@@ -1979,6 +1983,7 @@ src/
     SerialConsole          the commands of the USB serial line (j = journal, p = performance trace)
     RemoteSettings         the names and the limits of the settings of the line s (the phone)
     ConsoleCommands        the answers that need the machine (s settings, c calibration, o valve, g gestures, status lines); reads the snapshot and the settings in force, asks the control through ConsoleRequests (a change of the settings: the application, ConsoleHost)
+    ConsoleEvents          the lines the machine says by itself (TARE, the samples S, S END / S DROP, NEWSHOT), for the bridge and the app
   hw/                      the parts of the board
     drivers/
       CJMCU111               rotary encoder + push button (short, double, long push)
@@ -2013,6 +2018,7 @@ src/
       RemoteGesture          a gesture made from the console, and where the user is in the menus, for its answer
       LearnedValues          what the machine learned (stop delays, barloss, first drop of each profile), published by the control for the list of the console
       ConsoleRequests        what the console asks of the control (a learned value set, calibration of the pressure, valve, status lines of its drivers)
+      MachineEvents          what the control tells by itself: the tare asked of the scale, the samples of an extraction and their end, the journal changed
       PressureCalibrationStep.h  the names of the steps of the calibration of the pressure
 test/                      host tests (run.sh, stubs, mocks)
 tools/                     size and RAM budget (check_flash.sh), layers (check_layers.sh), profiles (profile_to_header.py)
