@@ -511,3 +511,17 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
   own starts are now kept (top of its `/log`): they tell how often that happens, and so what this order is worth.
 - *Cost:* the bridge finds the R4 by its USB vendor / product and updates it by its DFU bootloader. An ESP32-S3 has another USB identity and another
   update method: both must be adapted in the bridge, work that is thrown away when `link/` replaces it.
+
+**The screen drawn in memory first (a full image).** PROPOSED 2026-12-28, **to measure on the board, not decided.** Today each element is drawn
+straight on the screen, because an image of 240 x 240 pixels takes 115 KB and the R4 has 32 KB of RAM. Much of `ScreenController` comes from that: what
+is dirty, what to erase and in which order, a drawing spread over several passes. The ESP32-S3 board has PSRAM for a full image: draw the
+new image in it, then send only the bands that changed. No flicker to avoid any more, and much of that tracking goes.
+
+- *Order:* port the screen as it is first, to have a reference to compare with; then this trial, with step 5.
+- *To measure:* the time to send an image (about 23 ms at 40 MHz by calculation, for a full one) and the time to draw in PSRAM, slower than the
+  internal RAM.
+- *The probe on the same SPI bus:* it is read every 250 ms (`SENSOR_PERIOD_MS`), 3 bytes at 1 MHz (about 0.03 ms). A reading some ms late does not
+  matter to the boiler; what matters is that the task that reads it also takes the pressure (windows of 20 ms), sets the pump (every 50 ms) and
+  carries the safeties. So the control NEVER waits for the bus: if the screen holds it, the probe is read in a next pass. The bands stay short
+  (1 to 2 ms), so that it finds the bus free, and a probe not read for too long (limit to choose) counts as a fault: the heater goes off.
+- *Until then:* `ScreenController` is not cut up. If the fades of the rows change before the port, they are the one part worth a class of its own.
