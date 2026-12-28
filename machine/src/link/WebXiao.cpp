@@ -599,9 +599,14 @@ static void webTask(void *) {
   web.collectHeaders(headers, 3);
   web.begin();
 
+  bool probeSilent = false;   // as last written in the log
   for (;;) {
     webWatch.alive(millis());
     wifiUpdate();
+    if (machineWord.probeSilent() != probeSilent) {
+      probeSilent = !probeSilent;
+      logEvent(probeSilent ? "Probe: not read for 1 s, the heater is off" : "Probe: read again, the heater may go on");
+    }
     if (curveLost.exchange(false)) {
       logEvent("Fast curve: a coffee is lost, the one before was not written yet");
     }

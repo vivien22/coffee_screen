@@ -27,6 +27,7 @@ struct MachineSnapshot {
   bool temperatureValid = false;    // false: the probe failed (ERR on the screen, the heater is off, no other coffee starts: SafetyRules::probeFaultRefused())
   float celsius = 0.0f;             // the temperature SHOWN: the probe minus the offset of the settings (tempOffset)
   bool heaterOn = false;            // the relay of the heater (the dot of the screen)
+  bool probeSilent = false;         // the probe has not been read for PROBE_SILENT_MS: no heat until it is. Not a fault: the screen says nothing of it
 
   // ----- Pressure -----
   bool pressurePresent = false;     // the transducer is read (PRESSURE_SENSOR)

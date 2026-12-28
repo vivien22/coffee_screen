@@ -21,6 +21,36 @@ static int onMs(HeaterController &h, uint32_t start, int windows, bool valid, fl
   }
   return on;
 }
+// The probe not read while silentFrom <= t < silentTo, on the simulated boiler (as below) at its setpoint, with `flow` ml/s from `waterFrom` on. The probe gives
+// its last value meanwhile, then what the filter of the driver makes of the first reading. twin: the readings go on, but the heat is not
+// allowed in the same passes: what a regulation that sees everything asks for after the same cut.
+struct Return { float before, after, twinAfter; float highest; bool cut; };
+static Return silence(uint32_t silentFrom, uint32_t silentTo, float flow, uint32_t waterFrom, float startAt = SETPOINT) {
+  Return r = {0, 0, 0, 0, true};
+  for (int twin = 0; twin < 2; twin++) {
+    HeaterController h(PIN_HEATER_RELAY); t = 0; h.begin(); h.setSetpoint(SETPOINT);
+    double e = startAt, b = startAt, s = startAt, p = startAt, given = startAt; uint32_t readAt = 0; 
+    double arriving[4000 / 25] = {};   // the water reaches the block late (BoilerModel.h)
+    for (t = 0; t < silentTo + 200000; t += 25) {
+      const bool silent = t >= silentFrom && t < silentTo;
+      if (t - readAt >= SENSOR_PERIOD_MS && (twin || !silent)) { const double dt = (t - readAt) / 1000.0; readAt = t; given += dt / (2 + dt) * (p - given); }
+      const bool old = !twin && t - readAt > PROBE_SILENT_MS;
+      const bool off = t > silentFrom + PROBE_SILENT_MS - SENSOR_PERIOD_MS && t < silentTo;
+      const float water = t >= waterFrom ? flow : 0;
+      h.update(t, true, !(twin && off), (float)given, water, false, false, old);
+      if (old && (h.isOn() || h.dutyPercent() != 0)) r.cut = false;
+      if (t == silentTo - 25 && !twin) r.before = dutyOf(h);
+      if (t == silentTo + SENSOR_PERIOD_MS) { if (twin) r.twinAfter = dutyOf(h); else r.after = dutyOf(h); }
+      if (!twin && t > silentTo) r.highest = fmaxf(r.highest, (float)given);
+      const int slot = (int)(t / 25 % (4000 / 25)); const double cold = arriving[slot]; arriving[slot] = water;
+      const double dt = 0.025, g = BoilerModel::ELEMENT_TO_BLOCK_W_PER_C, q = (e - b) * g, z = 2.4 * (b - s);
+      e += dt * (1100.0 * h.isOn() - q) / 490.5;
+      b += dt * (q - z - 0.62 * (b - 21) - BoilerModel::WATER_J_PER_ML_C * cold * (b - BoilerModel::INLET_C)) / 510.5;
+      s += dt * z / 609; p += dt * (b - p) / 18;
+    }
+  }
+  return r;
+}
 static HeaterController fresh() { HeaterController h(PIN_HEATER_RELAY); t = 0; h.begin(); h.setSetpoint(SETPOINT); return h; }
 
 int main() {
@@ -89,6 +119,31 @@ int main() {
   { HeaterController h = fresh(); uint32_t last = 0; int steps = 0;
     for (t = 0; t <= 10010; t += 70) { h.update(t, true, true, 93, 0); if (stepDueAt(h) != last) { steps += last ? (stepDueAt(h) - last) / SENSOR_PERIOD_MS : 1; last = stepDueAt(h); } }
     CHECK(steps == 41); }
+
+  // ---- the probe not read (SafetyRules::probeSilentHeaterOff()): the relay off in the same pass, whatever asks for heat, on again in the first pass
+  // with a reading; also from the very first pass
+  for (int steam = 0; steam < 2; steam++) {
+    HeaterController h = fresh(); if (steam) h.setFullPowerBelow(STEAM_FULL_POWER_BELOW);
+    onMs(h, 0, 1, true, 60, 0); CHECK(h.isOn());
+    t += 1; h.update(t, true, true, 60, 0, false, false, true); CHECK(!h.isOn() && HEATER == 0 && h.dutyPercent() == 0);
+    t += 1; h.update(t, true, true, 60, 0, false, false, false); CHECK(h.isOn() && h.dutyPercent() == 100);
+    HeaterController n = fresh(); if (steam) n.setFullPowerBelow(STEAM_FULL_POWER_BELOW);
+    for (t = 0; t < 3000; t += 10) { n.update(t, true, true, 60, 0, false, false, true); CHECK(!n.isOn() && dutyOf(n) == 0); }
+    HeaterController late = fresh(); t = 3000; late.update(t, true, true, 96.8f, 0); n.update(t, true, true, 96.8f, 0);   // the model starts there, as new
+    CHECK(dutyOf(n) == dutyOf(late));
+  }
+
+  // ---- the model goes on without the probe: at its return it asks what a regulation that saw everything asks, without a jump, at rest, in the
+  // middle of water, and in a long silence
+  { struct { uint32_t from, to; float flow; uint32_t waterFrom; float startAt; } cases[] = {
+      {100000, 102000, 0, 0, SETPOINT}, {100000, 110000, 0, 0, SETPOINT}, {100000, 160000, 0, 0, SETPOINT},
+      {110000, 113000, 2, 100000, SETPOINT}, {110000, 120000, 2, 100000, SETPOINT}, {20000, 25000, 0, 0, 60}};
+    for (const auto &c : cases) {
+      const Return r = silence(c.from, c.to, c.flow, c.waterFrom, c.startAt);
+      printf("silence of %lu s, %.0f ml/s: power %.3f before the return, %.3f after, %.3f with the readings; highest %+.2f C\n", (unsigned long)(c.to - c.from) / 1000,
+             c.flow, r.before, r.after, r.twinAfter, r.highest - SETPOINT);
+      CHECK(r.cut && fabsf(r.after - r.before) < 0.05f && fabsf(r.after - r.twinAfter) < 0.05f);
+    } }
 
   // ---- the whole of it on a simulated boiler (the one of BoilerModel.h with its slow mass), passes of 15 ms: the cold start, then the
   // relay kept off for 60 s and allowed again. A wrong account of the relay or of the time would show here.

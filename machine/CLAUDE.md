@@ -75,7 +75,7 @@ dated notes, no history here.
 - The state of the drawing (the screen, the brightness of the texts, the cache of the arc) is private to its file of `display/`:
   no `extern` variable there; the screen is reached by `screen()` (`Screen.h`), from the files of `display/` only.
 - The model of the boiler never stops while the probe is valid: do not skip `heater_.update()` in a new state, pass `heatAllowed`
-  false. A state where water goes through the boiler must give its flow, and say whether it is a cooldown.
+  false (`probeSilent` true when its temperature is too old: the model goes on without it). A state where water goes through the boiler must give its flow, and say whether it is a cooldown.
 - The R4 mechanisms (`oddPass_`, `PerfScope` / `TaskScope`, `platformTrace`, the journal sent in pieces) stay until the ESP32 port.
   Do not simulate tasks, queues or mutexes on the R4. Adafruit GFX is kept on the ESP32: the core of `ScreenController` stays as
   it is, nothing more leaves it. `ProfileScreen`, `ProgressRing` and `PressureGraph` are classes of their own, which it owns: it decides
@@ -255,7 +255,7 @@ Steaming, cooldown, standby
 
 - The limits in force: the coffee temperature is set between `BREWING_TEMPERATURE_MIN` and `_MAX` (85 to 100 °C), the steaming one by hand
   up to `TEMPERATURE_MAX` 150, `DURATION_MAX` 120 s, the no-flow safety,
-  the overpressure lock (`PRESSURE_MAX_BAR`, only a reboot clears it), `HEATER_OVERHEAT_C`, the silent dimmer, the watchdog.
+  the overpressure lock (`PRESSURE_MAX_BAR`, only a reboot clears it), `HEATER_OVERHEAT_C`, no heat with a probe not read for 1 s (`PROBE_SILENT_MS`: not a fault, it comes back with the reading), the silent dimmer, the watchdog.
 - Where each safety is in the code: the list in the header of `src/core/control/SafetyRules.h`; keep it complete.
 - The user does NOT want other safety limits: no cap of the steaming setpoint, no over-temperature cut-off. Do not add them.
 - The pump never depends on the temperature (no "no pump under 70 degrees"). Only a probe fault refuses a new coffee.

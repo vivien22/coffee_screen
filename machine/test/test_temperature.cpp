@@ -89,5 +89,24 @@ int main(){
     CHECK(kept==TemperatureSensor::OUT_OF_RANGE_KEPT);
     CHECK(s.outOfRangeLine(0,line,sizeof(line)) && std::string(line).find("PROBE out 1/22 | 12 s |")==0);
   }
+  // How old the last good reading is, also across the wrap of millis() and after a silence longer than it
+  for(uint32_t start : {1000u, 0xFFFFFFFFu-600u}){
+    const double A=3.9083e-3,B=-5.775e-7; const double r=RNOMINAL*(1+A*93+B*93*93);
+    const uint16_t good=(uint16_t)(((uint16_t)(r/RREF*32768.0+0.5))<<1);
+    TemperatureSensor s(6); CHECK(s.sinceReading(start)==0 && s.sinceReading(start+5000)==0);   // never read
+    rtdRegister=good; t=start; s.begin(); CHECK(s.sinceReading(start)==0 && s.sinceReading(start+1100)==1100 && s.isValid());
+    t=(uint32_t)(start+300); s.update(t); CHECK(s.sinceReading(t)==0);
+    t=(uint32_t)(start+1200); CHECK(s.takeLongestGap()==900);                         // the one going on
+    s.update(t); CHECK(s.sinceReading(t)==0 && s.takeLongestGap()==900);              // the same, once it is over
+    CHECK(s.takeLongestGap()==0);
+    for(int n=0;n<4;n++){ t=(uint32_t)(t+SENSOR_PERIOD_MS); s.update(t); } CHECK(s.takeLongestGap()==SENSOR_PERIOD_MS);
+    // asked in every pass (every 10 min here) for 100 days without a reading: it never looks recent again
+    uint32_t now=t; bool old=true;
+    for(uint32_t i=0;i<100u*24u*6u;i++){ now+=600000u; old=old && s.sinceReading(now)>=600000u; }
+    CHECK(old && s.isValid());
+    s.update(now); CHECK(s.sinceReading(now)==0);
+    // a faulty reading is not a good one: the age goes on, the fault is latched
+    rtdRegister=0; now+=SENSOR_PERIOD_MS; s.update(now); CHECK(s.sinceReading(now)==SENSOR_PERIOD_MS && !s.isValid());
+  }
   printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0;
 }
