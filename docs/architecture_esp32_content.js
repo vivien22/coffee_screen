@@ -578,7 +578,7 @@ const SECTIONS = [
       ["pc", "Machine sur OFF", "S'arrête", "Refusé", "Coupée", "Noir", "ON"],
     ]],
     `<p class="mut">Le capteur de niveau n'est pas câblé sur la R4 : sa règle est dans le programme en service, mais elle n'a jamais joué.</p>`,
-    ["p", "pc", "<b>Sonde muette ou sonde en défaut : deux choses.</b> En défaut, elle a donné une valeur fausse : on ne la croit plus avant ON/OFF. Muette, elle n'a pas été lue, par exemple parce que l'écran tenait le bus : la température affichée est vieille, donc on ne chauffe plus, et tout revient avec la lecture suivante. Avec une seule boucle ce cas est rare. Il comptera avec les deux tâches ({D:spi})."],
+    ["p", "pc", "<b>Sonde muette ou sonde en défaut : deux choses.</b> En défaut, elle a donné une valeur fausse : on ne la croit plus avant ON/OFF. Muette, elle n'a pas été lue, par exemple parce que l'écran tenait le bus, ou sa puce a perdu sa configuration et répète sa dernière valeur (elle est alors reconfigurée) : la température affichée est vieille, donc on ne chauffe plus, et tout revient avec la lecture suivante. Avec une seule boucle ce cas est rare. Il comptera avec les deux tâches ({D:spi})."],
     ["p", "pc", "Une boucle bloquée laisse la pompe et la chauffe dans leur état pendant 6 s au plus (5,6 s sur la R4)."],
     ["p", "new", "Avec deux tâches on peut faire mieux : {D:hangcontrol}."],
     `<p><b>Ce qu'aucun programme ne remplace.</b> Un SSR en panne reste souvent fermé : la chauffe est alors bloquée en marche et le programme n'y peut rien. Il faut un fusible thermique indépendant sur la chaudière. À vérifier de ses yeux avant de remettre le 230 V. Pour la pression, l'OPV joue ce rôle.</p>`,
