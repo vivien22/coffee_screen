@@ -12,17 +12,18 @@ const ELK = require("elkjs/lib/elk.bundled.js");
 
 const PANELS = [
 { id: "control", title: "La passe et MachineControl",
-  text: "CoffeeMachine appelle les étapes dans l’ordre. MachineControl possède tous les modules et relie ceux qui ne se connaissent pas. Ordre d’une passe : console, gestes, pression, extraction, dimmer, réponses de la console, flash, chaudière, snapshot, écran.",
+  text: "CoffeeMachine appelle les étapes dans l’ordre. Les règles des sécurités sont dans SafetyRules (toutes les sécurités : planche « Les sécurités »). MachineControl possède tous les modules et relie ceux qui ne se connaissent pas. Ordre d’une passe : console, gestes, pression, extraction, dimmer, réponses de la console, flash, chaudière, snapshot, écran.",
   nodes: {
     ino: ["app", "coffee_screen.ino", "setup, loop, watchdog"],
     app: ["app", "CoffeeMachine", "ordre de la passe"],
     ui: ["ui+ref", "UserInterface"], con: ["con+ref", "ConsoleCommands"],
     mc: ["ctl", "MachineControl", "décisions, sécurités, réglages en vigueur, snapshot"],
+    saf: ["ctl", "SafetyRules", "règles des sécurités"],
     mod: ["ctl+ref", "MachineModes"], hea: ["ctl+ref", "HeaterController"], ext: ["ctl+ref", "ExtractionController"], cal: ["ctl+ref", "PressureCalibration"],
     cup: ["ctl+ref", "CupCounter"], lea: ["ctl+ref", "ShotLearning"], jou: ["ctl+ref", "ExtractionJournal"], sto: ["sto+ref", "Mémoire", "storage"],
     tem: ["hw+ref", "TemperatureSensor"], pre: ["hw+ref", "PressureSensor"], flo: ["hw+ref", "FlowSensor"], dim: ["hw+ref", "PumpDimmer"], wat: ["hw+ref", "WaterLevel"] },
   groups: [],
-  links: [["ino", "app", "begin, update"], ["app", "mc", "étapes, poids, batterie"], ["app", "ui", "étapes de l’interface"], ["app", "con", "lignes reçues"], ["con", "app", "ConsoleHost"],
+  links: [["mc", "saf", "mesures, états ; verdict", "<>"], ["ino", "app", "begin, update"], ["app", "mc", "étapes, poids, batterie"], ["app", "ui", "étapes de l’interface"], ["app", "con", "lignes reçues"], ["con", "app", "ConsoleHost"],
     ["ui", "mc", "MachineRequests"], ["mc", "ui", "MachineSnapshot"], ["con", "mc", "ConsoleRequests"], ["mc", "con", "snapshot, réglages, appris"],
     ["tem", "mc", "°C"], ["pre", "mc", "bar, bar/s"], ["flo", "mc", "ml In, Out ; bar", "<>"], ["wat", "mc", "eau %"], ["dim", "mc", "niveau % ; muet", "<>"],
     ["mc", "mod", "activité, vapeur, réglages ; consigne", "<>"], ["mc", "hea", "consigne, °C, débit"], ["mc", "ext", "départ, bar ; état, niveau", "<>"], ["mc", "cal", "bar, ml, g ; niveau, vanne", "<>"],
@@ -117,6 +118,22 @@ const PANELS = [
     ["hflo", "pin", "impulsions"], ["pin", "flo", "impulsions datées"], ["flo", "fv", "ml In, Out"], ["flo", "mc", "ml In, Out"], ["mc", "flo", "bar"], ["hpre", "adc", "0,5 à 4,5 V"], ["adc", "pre", "moyennes"], ["pre", "mc", "bar"],
     ["htem", "tem", "SPI", "<>"], ["tem", "mc", "°C"], ["mc", "dim", "niveau %", "<>"], ["dim", "i2c", "", "<>"], ["wat", "mc", "eau %"], ["wat", "i2c", "", "<>"], ["i2c", "hdim", "I2C", "<>"], ["i2c", "hwat", "I2C", "<>"],
     ["act", "out", "SSR, vanne"], ["hea", "out", "chauffe"], ["out", "hout", "broches"]] },
+
+{ id: "safety", title: "Les sécurités",
+  text: "Les règles que MachineControl applique sont dans SafetyRules, dont l’en-tête liste toutes les sécurités. Les autres gardent un état ou un délai : elles restent dans leur module. Aucune ne remplace un fusible thermique indépendant.",
+  nodes: {
+    pre: ["hw+ref", "PressureSensor"], wat: ["hw+ref", "WaterLevel"], dim: ["hw+ref", "PumpDimmer"], flo: ["hw+ref", "FlowSensor"], tem: ["hw+ref", "TemperatureSensor"],
+    over: ["ctl", "Surpression", "12 bar, ou hors échelle pompe en marche"], bas: ["ctl", "Panier aveugle", "utilitaire sans pression fiable, rinçage contre le panier"],
+    tan: ["ctl", "Réservoir vide", "rien ne démarre"], mut: ["ctl", "Dimmer muet", "pompe en marche"],
+    mc: ["ctl+ref", "MachineControl"], ext: ["ctl+ref", "ExtractionController"], nof: ["ctl", "Pas d’eau", "NoFlowWatch, 2 ml en 5 s"], lon: ["ctl", "Extraction trop longue", "DURATION_MAX, panier oublié"],
+    loc: ["ctl", "Verrou de la pompe", "PumpController, jusqu’au redémarrage"], cal: ["ctl+ref", "PressureCalibration"], coo: ["ctl+ref", "BoilerCooldown"],
+    pro: ["hw", "Défaut de sonde", "une seule lecture, jusqu’au redémarrage"], hea: ["ctl", "Chauffe coupée", "HeaterController : sonde, dépassement"], mod: ["ctl", "Machine oubliée", "MachineModes : veille, fin de la vapeur"],
+    pum: ["ctl+ref", "PumpController"], relay: ["ctl+ref", "HeaterController"], dog: ["hw", "Chien de garde", "boucle figée 5,6 s"], rst: ["app", "Redémarrage", "sorties coupées d’abord"] },
+  groups: [["ctl", "core/control/SafetyRules.h", ["over", "bas", "tan", "mut"]]],
+  links: [["pre", "over", "5 fenêtres de suite"], ["pre", "bas", "bar, bar/s, fiable"], ["wat", "tan", "0 %"], ["dim", "mut", "silence"],
+    ["over", "mc", "tout arrêter"], ["bas", "mc", "arrêter, refuser"], ["tan", "mc", "refuser le départ"], ["mut", "mc", "arrêter"], ["mc", "loc", "surpression"], ["mc", "ext", "arrêt"], ["loc", "pum", "pompe bloquée"],
+    ["flo", "nof", "ml In"], ["nof", "ext", "pause ou erreur"], ["lon", "ext", "erreur"], ["ext", "pum", "arrêt"], ["cal", "mc", "11,5 bar, sans eau, capteur"], ["coo", "ext", "sans eau, sans sonde, limites"],
+    ["tem", "pro", "défaut, valeur absurde"], ["pro", "hea", "ERR"], ["mod", "hea", "ne pas chauffer"], ["hea", "relay", "relais ouvert"], ["dog", "rst", ""]] },
 
 { id: "bridge", title: "Le pont ESP32",
   text: "La réception USB, la balance, les poids, la mise à jour du R4 et la surveillance ont leur tâche. Le serveur web et le reste tournent dans loop().",

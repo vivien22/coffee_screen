@@ -250,6 +250,7 @@ Steaming, cooldown, standby
 - The limits in force: the coffee temperature is set between `BREWING_TEMPERATURE_MIN` and `_MAX` (85 to 100 °C), the steaming one by hand
   up to `TEMPERATURE_MAX` 150, `DURATION_MAX` 120 s, the no-flow safety,
   the overpressure lock (`PRESSURE_MAX_BAR`, only a reboot clears it), `HEATER_OVERHEAT_C`, the silent dimmer, the watchdog.
+- Where each safety is in the code: the list in the header of `src/core/control/SafetyRules.h`; keep it complete.
 - The user does NOT want other safety limits: no cap of the steaming setpoint, no over-temperature cut-off. Do not add them.
 - The pump never depends on the temperature (no "no pump under 70 degrees").
 - A relay that does not switch is a POWER SUPPLY matter (solved with a dedicated 5 V), not a firmware one: do not look for a

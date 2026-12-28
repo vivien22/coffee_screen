@@ -68,7 +68,7 @@ Three regulations (`pump/`, `boiler/`, `volume/`) do not know each other, and ne
 | `waterLevel_` | `drivers/WaterLevel` | the water of the tank: asked at rest, in the passes where the dimmer leaves the bus free |
 | `heater_` | `boiler/HeaterController` | the relay of the heater, with `BoilerControl` (the model) |
 | `cup_` | `volume/CupCounter` | the sources of the volume and what is learned on them; given by reference to the extraction and the learning |
-| `extraction_` | `control/ExtractionController` | the sequencer of an extraction, flush, warm up: the states, the starts and the stops, the order of the steps of a pass; decides WHAT the pump does; holds `pump/PumpController`, which knows HOW. What it sequences is beside it in `control/`, small files of pure logic: the classes `NoFlowWatch` (the no-flow safety), `PhaseSetpoint` (the setpoint of a regulated pump and its transition), `OnDemandWater` (what the flush and the warm up count), `PuckResistance`, `WaterEnd`; the data of `ExtractionOutcome` (what it gave and how it ended); the functions of `PhaseProgress` (the countdowns and the progress for the screen) |
+| `extraction_` | `control/ExtractionController` | the sequencer of an extraction, flush, warm up: the states, the starts and the stops, the order of the steps of a pass; decides WHAT the pump does; holds `pump/PumpController`, which knows HOW. What it sequences is beside it in `control/`, small files of pure logic (`SafetyRules`, beside them too, is asked by `MachineControl`): the classes `NoFlowWatch` (the no-flow safety), `PhaseSetpoint` (the setpoint of a regulated pump and its transition), `OnDemandWater` (what the flush and the warm up count), `PuckResistance`, `WaterEnd`; the data of `ExtractionOutcome` (what it gave and how it ended); the functions of `PhaseProgress` (the countdowns and the progress for the screen) |
 | `learning_` | `control/ShotLearning` | stop delays, barloss, first drop: learned per profile, outside the settings |
 | `modes_` | `control/MachineModes` | steaming, cooldown (`boiler/BoilerCooldown`), standby, time of the last action; tells the heater whether it may heat |
 | `calibration_` | `pump/PressureCalibration` | the steps of the console line `c` |
@@ -240,6 +240,21 @@ the sensors started under it (ending with the first snapshot), the first screen.
 8. **The journal and the screen take turns** while a journal is sent (`oddPass_`): together they could make a pass longer than the
    period of the pump regulation.
 
+### Where every safety is
+
+The list with one line for each, and who carries it out, is the header of `control/SafetyRules.h`: start there. In short:
+
+- **`control/SafetyRules`** (pure functions, one per rule, tested alone by `test_safety_rules`): the overpressure and the transducer over its range
+  while the pump runs, a utility on a pressure that cannot be trusted (running, or refused at its start), a flush against the blind basket, the empty
+  tank, the dimmer that is silent. `MachineControl` gives the measures at the place of each in the pass and carries the verdict out: `checkPressure()` and
+  `checkUtilityPressure()` in step 3 (every mode), `checkDimmerFault()` in step 4, the two others where something starts.
+- **Left where they are**, because each has a state or a time of its own, or is a step of a sequence: `NoFlowWatch` and the steps of
+  `ExtractionController` (no water, pause, `DURATION_MAX`, basket forgotten), the lock of `PumpController`, `PressureSensor` (how many windows make an
+  overpressure or a fault), `PumpDimmer::silent()`, `PressureCalibration`, `BoilerCooldown`, `TemperatureSensor::fail()`, `HeaterController`, the standby and the
+  steaming timeout of `MachineModes`, the watchdog.
+
+A new safety, or one that moves, is written in that header. The user does not want other limits (`../CLAUDE.md`, "Safety and limits").
+
 ## 5. Adding things
 
 - **A new decision** (about the pump, the valve, the heater, the settings, the journal): in `MachineControl`, or in the module of
@@ -342,7 +357,7 @@ Facts about the code as it stands, what the target board changes, then a propose
 
 - `storage/Flash` is the only file that includes `<EEPROM.h>`, reads included: another storage changes this module only;
 - board specific code is only in `platform/`;
-- the modules of pure logic (`BoilerControl`, `PressureFilter`, `PressureControl`, `FlowLimit`, `HoldMeasure`, `PuckResistance`, `NoFlowWatch`, `PhaseSetpoint`, `OnDemandWater`, `PhaseProgress`, `FirstDrop`,
+- the modules of pure logic (`BoilerControl`, `PressureFilter`, `PressureControl`, `FlowLimit`, `HoldMeasure`, `PuckResistance`, `SafetyRules`, `NoFlowWatch`, `PhaseSetpoint`, `OnDemandWater`, `PhaseProgress`, `FirstDrop`,
   `StopDelay`, `ScaleVolume`, `LossCalibration`...) use no Arduino call beyond the types.
 
 **The seams that become queues or copies between tasks:**

@@ -7,8 +7,8 @@
       temperature probe ──> heater controller (+ the flow of the extraction)
       extraction, temperature, heater, modes ──> the snapshot ──> whoever shows the machine
 
-  What it does: starts, stops, flush, warm up, the tare, the calibration of the pressure, the safeties (overpressure,
-  dimmer), the loss and its corrections (CAL, the scale), the journal of the extractions, the writes to the data flash. The modules
+  What it does: starts, stops, flush, warm up, the tare, the calibration of the pressure, the safeties (their rules, and the list of
+  all of them: SafetyRules.h), the loss and its corrections (CAL, the scale), the journal of the extractions, the writes to the data flash. The modules
   (TemperatureSensor, HeaterController, ExtractionController, CupCounter, ShotLearning, MachineModes...) do not know each other:
   every decision that involves several of them is here.
 

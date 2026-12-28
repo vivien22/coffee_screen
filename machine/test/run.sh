@@ -102,6 +102,7 @@ for t in test/test_*.cpp; do
   case "$n" in
     test_remote_settings) C="$d/src/hw/platform/ConsoleOut.cpp $d/src/console/RemoteSettings.cpp $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp $d/src/common/model/ShotProfile.cpp";;
     test_puck_resistance) C="$C $d/src/user/ui/ParameterEditor.cpp $d/src/common/model/Settings.cpp";;
+    test_safety_rules) C="";;   # (header only: control/SafetyRules.h)
     test_loss_calibration) C="";;   # (header only: volume/LossCalibration.h)
     test_first_drop|test_menu_values) C="$C $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp";;
     test_flow_recorder) C="$d/src/core/control/FlowRecorder.cpp";;

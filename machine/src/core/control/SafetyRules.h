@@ -1,0 +1,90 @@
+/*
+  SafetyRules: the rules of the safeties that MachineControl carries out, and the list of ALL the safeties of the machine.
+
+  Each function takes measures and states and says whether its rule is broken: nothing is kept, nothing is stopped here. Who asks, when
+  (its place in the pass) and what is done about it stay in MachineControl: the pump and the valve, the journal, the messages. One function per
+  rule, on purpose: two rules that look alike were decided apart and may change apart.
+
+    rule                 asked by                                     what is done
+    overpressure()       checkPressure(), every pass, every mode      everything stops, locked until a reboot, journalled
+    utilityFault()       checkUtilityPressure(), every pass           the programme or the flush stops
+    utilityRefused()     startExtraction()                            the programme does not start
+    tankIsEmpty()        whatever starts with water (tankEmpty())     it does not start; what runs is never stopped by it
+    dimmerFault()        checkDimmerFault(), after the dimmer         the pump stops, the extraction ends in error
+
+  The safeties that are NOT here: each keeps a state or a time of its own, or is a step of a sequence, and is simpler to read where it is.
+
+    the water does not come in     NoFlowWatch.h (the rule), ExtractionController::waterMissing() (what is done: a pause, or an error);
+                                   a pause nobody ends: ExtractionController::pauseExpired()
+    an extraction too long         ExtractionController::tooLong() (DURATION_MAX)
+    the blind basket forgotten     ExtractionController::nextPhaseOrEnd() (END_NO_BASKET)
+    no warm up with a utility      MachineControl::startWarm()
+    nothing starts after a fault   ExtractionController (the no-water error, until the start button), PumpController::lock() (the overpressure,
+                                   until a reboot: its latch)
+    the transducer                 drivers/PressureSensor: the windows in a row that make an overpressure (overLimit()), a reading over the
+                                   range (saturated()), a fault (valid())
+    the dimmer that is silent      drivers/PumpDimmer: silent()
+    the calibration (line c)       pump/PressureCalibration: its own ceiling (PRESSURE_CAL_STOP_BAR), no water, transducer lost, times
+    the cooldown of the boiler     boiler/BoilerCooldown: no water, no probe, its largest volume and time
+    the probe                      drivers/TemperatureSensor::fail(): one faulty reading, until a reboot
+    the heater                     boiler/HeaterController::update(): off without a valid probe, or HEATER_OVERHEAT_C over the setpoint
+    the machine forgotten          MachineModes: the timeout of the steaming mode, the standby
+    the loop that hangs            the watchdog (platform/Platform.h, coffee_screen.ino); the outputs off first at a start (beginOutputs())
+    the loop that waits            no write of the data flash while the pump may have to stop (flashQuiet()); the short wait of the console
+                                   (platform/ConsoleOut.h)
+
+  None of them replaces an independent thermal fuse.
+
+  Pure logic (no Arduino, no state): test/test_safety_rules.cpp.
+*/
+
+#pragma once
+#include <stdint.h>
+#include "../../common/config/Config.h"
+#include "../../common/model/ExtractionState.h"
+
+// What a utility programme ("Clean"), or a flush while one is chosen, must stop for
+enum UtilityFault : uint8_t {
+  UTILITY_OK,
+  UTILITY_BLIND,        // the programme runs on a pressure that cannot be trusted
+  UTILITY_BASKET_IN     // a flush runs against the blind basket
+};
+
+class SafetyRules {
+  public:
+    // The overpressure safety (PRESSURE_MAX_BAR, asked by the user 2026-12-06).
+    // overLimit, saturated: PressureSensor's, each PRESSURE_MAX_WINDOWS windows in a row. locked: it has already been carried out.
+    // A reading over the top of the range while the pump runs counts too (asked by the user 2026-12-11): a pressure that jumped over
+    // what the transducer reads within PRESSURE_MAX_WINDOWS windows would otherwise be only a "fault" and the pump would go on.
+    static bool overpressure(bool overLimit, bool saturated, uint8_t pumpLevel, bool locked) {
+      const bool over = overLimit || (saturated && pumpLevel > 0);
+      return over && !locked;
+    }
+
+    // With a utility chosen the blind basket may be in place, and nothing but the regulation then keeps the pressure under the overpressure lock:
+    // - its programme does not run on a transducer that cannot be trusted (the pump of a regulated phase would go to full power, which a coffee
+    //   accepts); utilityRefused() does not let it start either;
+    // - a flush, which nothing regulates, stops when the pressure shows that the basket is still there.
+    static UtilityFault utilityFault(bool utility, ExtractionState state, bool pressureValid, float bar, float rateBarPerS) {
+      if (!utility) {
+        return UTILITY_OK;
+      }
+      if (state == EXTRACTION_MANUAL && !pressureValid) {
+        return UTILITY_BLIND;
+      }
+      if (state == EXTRACTION_FLUSHING && pressureValid && bar >= UTILITY_PRESSURE_BAR && rateBarPerS >= UTILITY_FLUSH_RISE_BAR_S) {
+        return UTILITY_BASKET_IN;
+      }
+      return UTILITY_OK;
+    }
+
+    // The programme of a utility does not start without a pressure to trust (the screen says "No sensor")
+    static bool utilityRefused(bool utility, bool pressureValid) { return utility && !pressureValid; }
+
+    // The sensor of the tank reads 0 %: nothing that needs water starts (extraction, flush, warm up, steaming mode, cooldown; the owner,
+    // 2026-12-23), the blinking drop says why. Without a sensor, or once it is lost, the level is -1: nothing is refused.
+    static bool tankIsEmpty(int8_t percent) { return percent == 0; }
+
+    // The dimmer hung while the pump runs: nobody knows its power any more
+    static bool dimmerFault(bool silent, uint8_t pumpLevel) { return silent && pumpLevel > 0; }
+};

@@ -1326,6 +1326,8 @@ before the target and learns the delay itself, see [The stop before the target](
 
 ## 🛡 Safeties
 
+Where each one is in the code: the header of `src/core/control/SafetyRules.h`.
+
 | Safety | What it does |
 |---|---|
 | **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the pump stops and the drop blinks. A pump that the regulation of a profile phase has stopped itself (the pressure over the setpoint or the limit of the phase: a choked puck) does not run: that time is not counted, the 5 s start again when the pump runs again (review 2026-12-21; `DURATION_MAX` still ends a shot that stays choked). **AUTO / profile extraction** (pre-infusion or main phase, asked 2026-12-06): it is only **paused**, the valve stays as it was and the phase is kept; after refilling the tank, a push of the start button makes it **go on where it stopped** (the pause counts neither in the duration nor in the curve, nor for `DURATION_MAX`), up to the target; a second push ends it as usual. Nobody comes back: after **5 min** (`NO_WATER_PAUSE_MAX_MS`) the extraction ends in the no-water error (the valve closes) and the standby can come. No CAL is offered after it and the scale does not correct the loss. **MANUAL, the cup warming and the [cleaning program](#the-cleaning-program)** stop (against its blind basket no flow is normal while the pressure is 5 bar or more: that time is not counted): a push of the start button clears the error (the only way) |
@@ -1909,6 +1911,8 @@ src/
       ExtractionController   the sequencer of an extraction, a flush, a warm up: states, starts and stops, the steps of a pass  (its `update()` is a row of steps: pause, no-flow safety, end of the phase, countdowns, target volume, maximum duration)
       ShotLearning           what is learned from the extractions outside the settings (stop delays, barloss, first drop), kept per profile and written when quiet
       MachineModes           the steaming mode, the cooldown of the boiler that follows it and the standby; whether the boiler may heat
+      SafetyRules.h          the rules of the safeties the control carries out (overpressure, utility, empty tank, silent dimmer), and in its header the list of
+                               ALL the safeties of the machine with their place (pure logic)
       NoFlowWatch.h          the no-flow safety: the pump runs, no water enters (pure logic)
       PhaseSetpoint.h        the setpoint of a regulated pump, with the transition of its phase, over the time or the water (pure logic)
       OnDemandWater.h        what the flush and the warm up count; a warm up that goes on from a flush (pure logic)

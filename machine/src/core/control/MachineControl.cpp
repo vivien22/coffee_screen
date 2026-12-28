@@ -7,6 +7,7 @@
 #include "../../common/config/Config.h"
 #include "../volume/LossCalibration.h"
 #include "JournalLines.h"
+#include "SafetyRules.h"
 #include "../../hw/platform/ConsoleOut.h"
 #include "../../hw/platform/FormatFixed.h"
 #include <math.h>
@@ -98,7 +99,7 @@ void MachineControl::updateDimmer(uint32_t now) {
 }
 
 void MachineControl::checkDimmerFault() {
-  if (dimmer_.silent() && extraction_.pumpLevel() > 0) {
+  if (SafetyRules::dimmerFault(dimmer_.silent(), extraction_.pumpLevel())) {
     modes_.stopCooldown();
     stopCalibration("the pump dimmer does not answer");
     extraction_.pumpFault();   // the dimmer hung: the pump stops, the extraction ends in error (END_DIMMER)
@@ -200,15 +201,12 @@ void MachineControl::updateExtraction(uint32_t now, bool consoleFree) {
   }
 }
 
-// The overpressure safety (PRESSURE_MAX_BAR, asked by the user 2026-12-06): checked on every pass, in every mode (also the steaming
+// The overpressure safety (SafetyRules::overpressure()): checked on every pass, in every mode (also the steaming
 // mode and the cooldown). The pump stops at once and for good (only a reboot clears it), the drop blinks as for the no-water error.
 // It goes to the journal: an AUTO extraction through its own line (its end reason), anything else (MANUAL, flush, warm up, cooldown,
 // the drops after a stop, nothing running) through a line made here, with the phase it stopped.
-// A reading over the top of the range while the pump runs counts too (asked by the user 2026-12-11): a pressure that jumped over
-// what the transducer reads within PRESSURE_MAX_WINDOWS windows would otherwise be only a "fault" and the pump would go on.
 void MachineControl::checkPressure(uint32_t now) {
-  const bool over = pressure_.overLimit() || (pressure_.saturated() && extraction_.pumpLevel() > 0);
-  if (!over || extraction_.pressureLocked()) {
+  if (!SafetyRules::overpressure(pressure_.overLimit(), pressure_.saturated(), extraction_.pumpLevel(), extraction_.pressureLocked())) {
     return;
   }
   const ExtractionState stopped = extraction_.isActive() ? extraction_.state() : EXTRACTION_IDLE;
@@ -229,18 +227,12 @@ void MachineControl::checkPressure(uint32_t now) {
   }
 }
 
-// With a utility chosen the blind basket may be in place, and nothing but the regulation then keeps the pressure under the overpressure lock:
-// - its programme does not run on a transducer that cannot be trusted (the pump of a regulated phase would go to full power, which a coffee
-//   accepts); startExtraction() does not start it either, and the screen says "No sensor";
-// - a flush, which nothing regulates, stops when the pressure shows that the basket is still there.
+// A utility without a pressure to trust ends in error, a flush against the blind basket just ends (SafetyRules::utilityFault())
 void MachineControl::checkUtilityPressure() {
-  if (!settings_.utility) {
-    return;
-  }
-  const bool blind = extraction_.state() == EXTRACTION_MANUAL && !pressure_.valid();
-  const bool closed = extraction_.isFlush() && pressure_.valid() && pressure_.bar() >= UTILITY_PRESSURE_BAR && pressure_.rate() >= UTILITY_FLUSH_RISE_BAR_S;
-  if (blind || closed) {
-    extraction_.stop(blind ? EXTRACTION_ERROR : EXTRACTION_FINISHED);
+  const UtilityFault fault =
+    SafetyRules::utilityFault(settings_.utility, extraction_.state(), pressure_.valid(), pressure_.bar(), pressure_.rate());
+  if (fault != UTILITY_OK) {
+    extraction_.stop(fault == UTILITY_BLIND ? EXTRACTION_ERROR : EXTRACTION_FINISHED);
   }
 }
 
@@ -488,11 +480,9 @@ void MachineControl::selectPushed(bool warm) {
   }
 }
 
-// The sensor of the tank reads 0 %: nothing that needs water starts (extraction, flush, warm up, steaming mode, cooldown; the owner,
-// 2026-12-23), the blinking drop says why. Without a sensor, or once it is lost, the level is -1: nothing is refused. Asked where things
-// start only: what already runs is never stopped by it.
+// Nothing that needs water starts (SafetyRules::tankIsEmpty()). Asked where things start only: what already runs is never stopped by it.
 bool MachineControl::tankEmpty() {
-  return waterLevel_.percent(settings_.tankFullMm, settings_.tankEmptyMm) == 0;
+  return SafetyRules::tankIsEmpty(waterLevel_.percent(settings_.tankFullMm, settings_.tankEmptyMm));
 }
 
 // A flush or a warm up can start (what was being set was validated by the interface, before the push)
@@ -562,8 +552,8 @@ void MachineControl::handleExtractionPush() {
 // Starts the extraction of the profile in force with the settings in force, after writing them (only if they changed): what was just set was validated by
 // the interface before the push. Used by the start / stop button.
 void MachineControl::startExtraction(uint32_t pressTime) {
-  if (settings_.utility && !pressure_.valid()) {
-    return;   // (checkUtilityPressure())
+  if (SafetyRules::utilityRefused(settings_.utility, pressure_.valid())) {
+    return;
   }
   saveSettingsNow();   // before the pump starts: it will not be written during the extraction
   const Settings &settings = settings_;
