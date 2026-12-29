@@ -7,6 +7,7 @@ enum esp_reset_reason_t { ESP_RST_UNKNOWN, ESP_RST_POWERON, ESP_RST_EXT, ESP_RST
                           ESP_RST_WDT, ESP_RST_DEEPSLEEP, ESP_RST_BROWNOUT, ESP_RST_SDIO };
 #include "src/hw/platform/xiao_s3/ResetCauseXiao.h"
 #include "src/hw/platform/xiao_s3/TraceWord.h"
+#include "src/hw/platform/CrashTrial.h"
 
 static void traceKept() {
   for (int trace = 0; trace < 256; trace++) {
@@ -28,6 +29,39 @@ static void garbageIsNoTrace() {
     taken += traceOf(random) != 0;
   }
   CHECK(taken <= 2);
+}
+
+// The trial build: what it takes out of the characters typed, and what is left to the console
+static CrashTrialLine::Word typed(CrashTrialLine &line, const char *text, std::string &left, uint32_t now = 1000) {
+  CrashTrialLine::Word last = CrashTrialLine::NOTHING, word;
+  bool lineStart = true;
+  for (; *text != '\0'; text++) {
+    if (!line.take(*text, lineStart, now, word)) {
+      left += *text;
+      lineStart = *text == '\n';
+    }
+    if (word != CrashTrialLine::NOTHING) {
+      last = word;
+    }
+  }
+  return last;
+}
+
+static void crashTrialWords() {
+  CrashTrialLine line;
+  std::string left;
+  CHECK(typed(line, "x crash\n", left) == CrashTrialLine::CRASH && left.empty());
+  CHECK(typed(line, "x block\r\n", left) == CrashTrialLine::BLOCK && left == "\n");
+  left.clear();
+  for (const char *wrong : {"x\n", "x cras\n", "x crash now\n", "x blockblockblock\n", "xcrash\n"}) {
+    CHECK(typed(line, wrong, left) == CrashTrialLine::UNKNOWN && left.empty());
+  }
+  // in the middle of another line it is none
+  CHECK(typed(line, "s x crash\ng flush\n", left) == CrashTrialLine::NOTHING && left == "s x crash\ng flush\n");
+  // begun and left there: forgotten, what comes later is for the console
+  left.clear();
+  CHECK(typed(line, "x cra", left, 1000) == CrashTrialLine::NOTHING);
+  CHECK(typed(line, "v\n", left, 6000) == CrashTrialLine::NOTHING && left == "v\n");
 }
 
 static void causes() {

@@ -5,6 +5,9 @@
 #include "../hw/platform/Perf.h"
 #include "../hw/platform/Platform.h"
 #include "../hw/platform/ConsoleOut.h"
+#ifdef CRASH_TRIAL
+#include "../hw/platform/CrashTrial.h"
+#endif
 #include "../Version.h"
 #include <stdio.h>
 #include <string.h>
@@ -239,11 +242,19 @@ int SerialConsole::nextCharacter() {
     typedAt_ = millis();   // (its own line is half read until its newline: not to be dropped either)
     return remote;
   }
+#ifdef CRASH_TRIAL
+  const int typed = crashTrialRead(!collecting_ && !noiseBefore_);
+  if (typed >= 0) {
+    typedAt_ = millis();
+  }
+  return typed;
+#else
   if (Serial.available() <= 0) {
     return -1;
   }
   typedAt_ = millis();
   return Serial.read();
+#endif
 }
 
 void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) {

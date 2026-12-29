@@ -4,7 +4,11 @@
 // in SerialConsole.cpp): the ESP32 bridge (bridge/) reads both. Letters, digits and " .:+_-" only, 47 characters at most.
 #pragma once
 
-#ifdef BOARD_XIAO_S3
+#ifdef CRASH_TRIAL
+// the trial build that can crash on purpose (hw/platform/CrashTrial.h): its version says it, wherever it is shown, and is never the one of xiao_s3
+#include "version_crash_generated.h"
+#define FIRMWARE_VERSION FIRMWARE_VERSION_PLAIN " CRASH-TEST"
+#elif defined(BOARD_XIAO_S3)
 #if __has_include("version_xiao_generated.h")
 #include "version_xiao_generated.h"
 #endif

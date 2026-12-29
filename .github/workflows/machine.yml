@@ -134,6 +134,7 @@ jobs:
           key: platformio-esp32-${{ runner.os }}-${{ hashFiles('machine/platformio.ini') }}
       - run: pip install platformio
       - run: pio run -e xiao_s3
+      - run: pio run -e xiao_s3_crash   # the trial build of the bench: tools/check.sh does not build it
   cppcheck:
     runs-on: ubuntu-latest
     steps:
