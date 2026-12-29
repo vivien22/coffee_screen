@@ -14,7 +14,8 @@
 
 class FlashMedium {
   public:
-    // Makes both ready. Once, before anything else: the first start of a board formats LittleFS, which takes seconds.
+    // Makes both ready. Once, before anything else: the first start of a board formats LittleFS (a few sectors, not the
+    // whole partition: some tenths of a second whatever its size).
     virtual void begin() = 0;
 
     // Both give the size of what is stored under this name, 0 for nothing. data is only whole when that size is not over `size`.

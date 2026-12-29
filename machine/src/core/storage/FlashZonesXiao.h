@@ -1,6 +1,9 @@
 /*
   FlashZonesXiao: how the addresses of FlashMap.h are cut into zones on the ESP32-S3, where each zone is kept, and under which name. The only place
-  that says it. FlashXiao.cpp stores each zone APART: writing one never touches another, so a curve cannot cost the settings.
+  that says it. FlashXiao.cpp stores each zone APART: writing one never touches another, so a line of the journal cannot cost the settings.
+
+  The settings, what was learned and the causes of the starts have the addresses of the Nano R4: their code is the same on both. The lines of the journal
+  have others, and the curves none: they are files of their own (JournalXiao.h). What the Nano R4 has there is NOWHERE here.
 
   To change the map: change FlashMap.h, then this table if a zone was added or moved to the other medium; the checks below refuse a hole, an
   overlap or a zone too long.
@@ -17,7 +20,8 @@ static const int FLASH_BYTES = 8 * FLASH_BLOCK_BYTES;   // as the data flash of 
 
 enum FlashPlace : uint8_t {
   IN_NVS,       // small and precious: a write only adds the new value, a page is erased when it is full
-  IN_LITTLEFS   // the journal
+  IN_LITTLEFS,  // the lines of the journal
+  NOWHERE       // not used on this board: it reads as blank and refuses a write
 };
 
 struct FlashZone {
@@ -27,25 +31,16 @@ struct FlashZone {
   const char *name;     // the key in NVS (15 letters at most), the file in LittleFS
 };
 
-// The curves, a file per block of 1 KB: what Journal::stepCurve() writes at once is in one block, so in one file
-constexpr int curvesFrom(int block) {
-  return block * FLASH_BLOCK_BYTES > CURVE_ADDRESS ? block * FLASH_BLOCK_BYTES : CURVE_ADDRESS;
-}
-constexpr int curvesTo(int block) {
-  return (block + 1) * FLASH_BLOCK_BYTES < CURVE_AREA_END ? (block + 1) * FLASH_BLOCK_BYTES : CURVE_AREA_END;
-}
+// The lines of the journal (JournalXiao.cpp): 50 of them, one more than between the addresses of the Nano R4
+static const int LINES_ADDRESS = CURVE_ADDRESS;
+static const int LINES_ZONE_SIZE = 1024;
 
 static constexpr FlashZone FLASH_ZONES[] = {
   {BOOT_LOG_ADDRESS,   CURVE_HEAD_ADDRESS,                    IN_NVS,      "boots"},
-  {CURVE_HEAD_ADDRESS, JOURNAL_AREA_END,                      IN_LITTLEFS, "/journal.bin"},    // the lines, and the address of the newest curve
+  {CURVE_HEAD_ADDRESS, JOURNAL_AREA_END,                      NOWHERE,     "(R4: lines)"},
   {LEARNED_ADDRESS,    LEARNED_ADDRESS + LEARNED_ZONE_SIZE,   IN_NVS,      "learned"},
-  {curvesFrom(1),      curvesTo(1),                           IN_LITTLEFS, "/curves_1.bin"},
-  {curvesFrom(2),      curvesTo(2),                           IN_LITTLEFS, "/curves_2.bin"},
-  {curvesFrom(3),      curvesTo(3),                           IN_LITTLEFS, "/curves_3.bin"},
-  {curvesFrom(4),      curvesTo(4),                           IN_LITTLEFS, "/curves_4.bin"},
-  {curvesFrom(5),      curvesTo(5),                           IN_LITTLEFS, "/curves_5.bin"},
-  {curvesFrom(6),      curvesTo(6),                           IN_LITTLEFS, "/curves_6.bin"},
-  {curvesFrom(7),      curvesTo(7),                           IN_LITTLEFS, "/curves_7.bin"},
+  {LINES_ADDRESS,      LINES_ADDRESS + LINES_ZONE_SIZE,       IN_LITTLEFS, "/journal.bin"},
+  {LINES_ADDRESS + LINES_ZONE_SIZE, SETTINGS_ADDRESS,         NOWHERE,     "(R4: curves)"},
   {SETTINGS_ADDRESS,   SETTINGS_ADDRESS + SETTINGS_ZONE_SIZE, IN_NVS,      "settings"},
 };
 static const uint8_t FLASH_ZONE_COUNT = sizeof(FLASH_ZONES) / sizeof(FLASH_ZONES[0]);
@@ -57,7 +52,7 @@ constexpr bool zonesFollow(int i, int from) {
                                : FLASH_ZONES[i].address == from && FLASH_ZONES[i].end > from && zonesFollow(i + 1, FLASH_ZONES[i].end);
 }
 constexpr bool zonesFit(int i) {
-  return i == FLASH_ZONE_COUNT || (FLASH_ZONES[i].end - FLASH_ZONES[i].address <= FLASH_ZONE_MAX_BYTES && zonesFit(i + 1));
+  return i == FLASH_ZONE_COUNT || ((FLASH_ZONES[i].place == NOWHERE || FLASH_ZONES[i].end - FLASH_ZONES[i].address <= FLASH_ZONE_MAX_BYTES) && zonesFit(i + 1));
 }
 static_assert(zonesFollow(0, 0), "the zones cover every address once, in their order");
 static_assert(zonesFit(0), "a zone is not longer than the buffer it is written from");

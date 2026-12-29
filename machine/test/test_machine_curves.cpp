@@ -1,0 +1,89 @@
+// The whole machine with the journal of the ESP32 (core/storage/JournalXiao.h over stubs/FakeFlash.h): the curve of a coffee is written once the pump is
+// stopped, never before; a coffee that starts before that starts at once; the coffee recalled is drawn as it was at its end, and the command j has it.
+#include "MachineRig.h"
+#include "FakeFlash.h"
+#include "src/core/storage/FlashXiao.cpp"   // (included: a new board empties its copy)
+
+struct Rig {
+  CoffeeMachine m;
+  int writesWithPump = 0, waitedWithPump = 0;   // the passes with the pump on that wrote in the flash, and those with a curve that waited
+
+  Rig() {
+    fake = FakeFlash();
+    loaded = false;
+    { SettingsStore st; st.load(); SAVE(st, preinfusion, 0); SAVE(st, preinfusionWait, 0); SAVE(st, volume, 40); }
+    curvePool() = CurvePool();
+    journalTellLines();
+    pins[PIN_START_BUTTON] = pins[PIN_SELECT_BUTTON] = pins[PIN_STEAM_SWITCH] = 1;
+    encSet(1, 1);
+    probeAt(93.0);
+    Serial.room = 1 << 20;
+    t += 1000;
+    m.begin();
+    wait(20000);
+  }
+  void pass() {
+    static int beat = 0;
+    const float bar = PUMPON ? 5.0f + 3.0f * sinf(t * 0.001f) : 0.0f;
+    const float ratio = PRESSURE_ZERO_RATIO + bar * PRESSURE_SPAN_RATIO / PRESSURE_FULL_SCALE_BAR;
+    stubPressureCount = ++beat % 2;
+    stubPressureWindows[0].count = PRESSURE_WINDOW_SAMPLES;
+    stubPressureWindows[0].sum = (uint32_t)(ratio * 16384.0f * PRESSURE_WINDOW_SAMPLES);
+    flowOf(m).rate = PUMPON ? 300 : 0;
+    if (PUMPON) flowOf(m).in += 0.04f;
+    t += 10;
+    const int before = fake.operations();
+    const bool pumped = PUMPON;
+    m.update();
+    if (pumped && PUMPON && fake.operations() != before) writesWithPump++;
+    waitedWithPump += PUMPON && journalOf(m).curvePending();
+  }
+  void wait(int ms) { for (int i = 0; i < ms / 10; i++) pass(); }
+  // From the button to the end of the last drops
+  void coffee() {
+    pressStart(m);
+    CHECK(PUMPON);   // at once, whatever waits to be written
+    const uint32_t from = t;
+    while ((PUMPON || m.snapshot().settlePending || extractionOf(m).isActive()) && t - from < 130000) pass();
+  }
+};
+static std::vector<uint8_t> tenthsOf(const PressureCurve &curve) { return curve.tenths ? std::vector<uint8_t>(curve.tenths, curve.tenths + curve.count) : std::vector<uint8_t>(); }
+
+int main() {
+  SPI.hook = answer;   // the probe
+  t = 1000;
+  Rig r;
+  r.coffee();
+  const std::vector<uint8_t> first = tenthsOf(r.m.snapshot().pressureCurve);
+  CHECK(first.size() > 30 && !fake.files.count("/curve_0.bin"));
+
+  // the next one, at once: the curve of the first is written after it, with its own
+  r.coffee();
+  const std::vector<uint8_t> second = tenthsOf(r.m.snapshot().pressureCurve);
+  CHECK(second != first && r.writesWithPump == 0 && r.waitedWithPump > 1000);
+  r.wait(12000);
+  CHECK(fake.files.count("/curve_0.bin") && fake.files.count("/curve_1.bin") && !fake.files.count("/curve.tmp") && !journalOf(r.m).curvePending());
+
+  // recalled by the encoder from the screen at rest: the same points as at its end
+  for (int s = 0; s < 60 && resultShown(r.m); s++) r.wait(1000);
+  CHECK(!resultShown(r.m));
+  const std::vector<uint8_t> *shown[] = {&second, &first};
+  for (int back = 0; back < 2; back++) {
+    for (int step = 0; step < 4; step++) {   // one detent, by the pins of the encoder
+      encSet(step == 2 || step == 3, step == 0 || step == 3);
+      r.wait(20);
+    }
+    r.wait(400);
+    const PastCoffee &past = r.m.snapshot().pastCoffee;
+    CHECK(past.open && past.ready && past.number == 1 - back && tenthsOf(past.curve) == *shown[back]);
+  }
+
+  Serial.out.clear();
+  Serial.in = "j\n";
+  r.wait(3000);
+  CHECK(Serial.out.find("CURVE #1 500 ms " + std::to_string(second.size()) + " |") != std::string::npos);
+  CHECK(Serial.out.find("CURVE #0 500 ms " + std::to_string(first.size()) + " |") != std::string::npos && Serial.out.find("\nEND\n") != std::string::npos);
+
+  printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
+  return fails != 0;
+}

@@ -8,6 +8,7 @@
 #include "src/common/config/Pins.h"   // the addresses of the I2C bus
 
 unsigned long stubNow = 0;   // what millis() returns
+bool stubNoPsram = false;
 int stubPins[32];            // the last level written to each pin; digitalRead() gives it back
 
 unsigned long stubMillisStep = 0;   // a test that wants a clock that moves during one pass of the machine (a real one does) sets it

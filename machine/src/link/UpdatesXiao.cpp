@@ -5,7 +5,7 @@
 #include <MD5Builder.h>
 #include <esp_ota_ops.h>
 #include <esp_system.h>
-#include "FilesXiao.h"
+#include "FileRoom.h"
 #include "LogXiao.h"
 #include "UploadChecks.h"
 
@@ -23,7 +23,7 @@ class FirmwareTarget : public UploadTarget {
         return "a new firmware waits for the restart";
       }
       partition_ = esp_ota_get_next_update_partition(nullptr);
-      // (sequential writes: each sector is erased when the image reaches it, not the 6 MB at once)
+      // (sequential writes: each sector is erased when the image reaches it, not the 3 MB at once)
       if (partition_ == nullptr || esp_ota_begin(partition_, OTA_WITH_SEQUENTIAL_WRITES, &handle_) != ESP_OK) {
         return "no place for a firmware";
       }
@@ -85,12 +85,10 @@ const char *uploadedVersion() {
 
 // ---------------------------------------------------------------- The phone app
 
-// One APK, as on the bridge: the old one goes before the new one is written (no room for two). The MD5 is written last and removed first: an APK without it
+// One APK, as on the bridge: the old one goes before the new one is written (two are never needed). The MD5 is written last and removed first: an APK without it
 // is never offered.
 const char *const APP_FILE = "/app.apk";
 static const char *const APP_MD5_FILE = "/app.md5";
-static const size_t APP_ROOM = 3 * 1024 * 1024;       // made free for an upload, its size not being known yet
-static const size_t FREE_KEPT = 128 * 1024;           // never taken by an app: the curves of the journal are in the same file system
 
 static char keptMd5[33] = "";
 static File appFile;
@@ -122,11 +120,10 @@ class AppTarget : public UploadTarget {
   public:
     const char *open(size_t &room) override {
       static const char *const FAILED = "the flash could not be written";
-      if (!forgetApp() || !makeRoom(APP_ROOM + FREE_KEPT) || !flashGate.open()) {
+      if (!forgetApp() || !flashGate.open()) {
         return FAILED;
       }
-      const size_t free = filesFree();
-      room = free > FREE_KEPT ? free - FREE_KEPT : 0;
+      room = appRoom(LittleFS.totalBytes(), LittleFS.usedBytes());   // (the room of the journal and of the profiles is not in it)
       appFile = LittleFS.open(APP_FILE, "w");
       digest_.begin();
       return appFile ? nullptr : FAILED;

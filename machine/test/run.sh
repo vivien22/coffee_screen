@@ -104,6 +104,8 @@ for t in test/test_*.cpp; do
   case "$n" in test_roll) EXTRA="$EXTRA -DROLL_VOLUME_MS=160UL";; esac
   # the tests that follow the cup volume number by number were written for a loss of 30 ml: the default of the machine is free to change
   case "$n" in test_volume|test_pre|test_manual|test_sim_flow) EXTRA="$EXTRA -DDEFAULT_LOSS_ML=30.0f";; esac
+  # the journal of the ESP32, a file per curve (src/core/storage/Journal.h); without the option it is the one of the Nano R4
+  case "$n" in test_xiao_flash|test_xiao_curves|test_xiao_profiles|test_machine_profiles|test_machine_curves|test_link_upload) EXTRA="$EXTRA -DJOURNAL_IN_FILES";; esac
   # the tests that draw thousands of screens are built with the optimiser: they run 4 to 20 s without it, and every other test
   # under 1 s, so that they alone decide how long the whole run lasts
   case "$n" in test_fade_random|test_fade_machine|test_compact|test_settings_ring|test_text|test_fade_feed|test_fade|test_screen_walk) EXTRA="$EXTRA -O2";; esac
@@ -125,6 +127,9 @@ for t in test/test_*.cpp; do
   SCREEN_SRC="$SCREEN_SRC $U/ui/ParameterEditor.cpp $U/ui/ParameterPanel.cpp $U/display/DigitRoll.cpp $U/display/BacklightFade.cpp"
   # sources linked with the test (the test provides the stubs of what it does not link)
   C="$d/src/core/control/ExtractionController.cpp $d/src/core/pump/FlowLimit.cpp $d/src/core/boiler/BoilerCooldown.cpp $d/src/core/volume/StopDelay.cpp $d/src/core/volume/FlowVolume.cpp $d/src/core/volume/Scale.cpp $d/src/core/volume/ScaleVolume.cpp $d/src/core/volume/CupCounter.cpp $d/src/common/model/ShotProfile.cpp $d/src/core/pump/PressureControl.cpp $d/src/core/pump/PressureCalibration.cpp $d/src/core/pump/PumpController.cpp $d/src/hw/platform/FormatFixed.cpp"
+  XIAO_JOURNAL="$d/src/core/storage/JournalXiao.cpp $d/src/core/storage/CurveFile.cpp $d/src/core/storage/CurvePool.cpp"
+  MACHINE_FLASH="$d/src/core/storage/Journal.cpp $d/src/core/storage/Flash.cpp"
+  case "$n" in test_machine_profiles|test_machine_curves) MACHINE_FLASH=$XIAO_JOURNAL;; esac   # (they include FlashXiao.cpp)
   case "$n" in
     test_remote_settings) C="$d/src/hw/platform/ConsoleOut.cpp $d/src/console/RemoteSettings.cpp $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp $d/src/common/model/ShotProfile.cpp";;
     test_puck_resistance) C="$C $d/src/user/ui/ParameterEditor.cpp $d/src/common/model/Settings.cpp";;
@@ -153,15 +158,15 @@ for t in test/test_*.cpp; do
     test_xiao_bus|test_xiao_expander) C="";;   # (headers only)
     test_link_console) C="$d/src/hw/platform/ConsoleOut.cpp";;
     test_link_*) C="";;   # (src/link, for the ESP32: headers only)
-    test_xiao_flash) C="$d/src/core/storage/Journal.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/StorageScheduler.cpp $d/src/core/storage/BootLog.cpp $d/src/common/model/Settings.cpp $d/src/common/model/ShotProfile.cpp $d/src/hw/platform/ConsoleOut.cpp $d/src/hw/platform/FormatFixed.cpp $d/src/hw/platform/Perf.cpp";;   # (it includes FlashXiao.cpp, which takes the place of Flash.cpp)
-    test_xiao_profiles) C="$d/src/core/storage/Journal.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/StorageScheduler.cpp $d/src/core/storage/BootLog.cpp $d/src/common/model/Settings.cpp $d/src/common/model/ShotProfile.cpp $d/src/hw/platform/ConsoleOut.cpp $d/src/hw/platform/FormatFixed.cpp $d/src/hw/platform/Perf.cpp $d/src/core/storage/JournalFormat.cpp $d/src/core/storage/ProfileFilesXiao.cpp $d/src/common/model/ProfileReader.cpp $d/src/common/model/JsonText.cpp";;
+    test_xiao_flash|test_xiao_curves) C="$XIAO_JOURNAL $d/src/core/control/FlowRecorder.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/StorageScheduler.cpp $d/src/core/storage/BootLog.cpp $d/src/common/model/Settings.cpp $d/src/common/model/ShotProfile.cpp $d/src/hw/platform/ConsoleOut.cpp $d/src/hw/platform/FormatFixed.cpp $d/src/hw/platform/Perf.cpp";;   # (it includes FlashXiao.cpp, which takes the place of Flash.cpp)
+    test_xiao_profiles) C="$XIAO_JOURNAL $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/StorageScheduler.cpp $d/src/core/storage/BootLog.cpp $d/src/common/model/Settings.cpp $d/src/common/model/ShotProfile.cpp $d/src/hw/platform/ConsoleOut.cpp $d/src/hw/platform/FormatFixed.cpp $d/src/hw/platform/Perf.cpp $d/src/core/storage/JournalFormat.cpp $d/src/core/storage/ProfileFilesXiao.cpp $d/src/common/model/ProfileReader.cpp $d/src/common/model/JsonText.cpp";;
     test_pump_dimmer) C="$d/src/hw/drivers/PumpDimmer.cpp";;
     test_heater) C="$d/src/core/boiler/HeaterController.cpp $d/src/core/boiler/BoilerControl.cpp";;
     test_boiler_control|test_boiler_control_delay) C="";;   # (they include the source: one model each)
     test_display|test_welcome|test_text|test_arc) C="$DISPLAY_SRC";;
     test_roll|test_fade|test_fade_random|test_fade_machine|test_backlight|test_steam_dot|test_compact|test_arc_progress|test_settings_ring) C="$DISPLAY_SRC $SCREEN_SRC $d/src/common/model/ShotProfile.cpp $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp";;
     test_fade_feed|test_screen_walk) C="$d/src/user/ui/UserInterface.cpp $d/src/user/ui/ScreenFeed.cpp $d/src/user/ui/UserInput.cpp $d/src/hw/drivers/CJMCU111.cpp $d/src/hw/platform/PinInterrupts.cpp $d/src/hw/drivers/PushButton.cpp $d/src/hw/drivers/SteamSwitch.cpp $DISPLAY_SRC $SCREEN_SRC $d/src/common/model/ShotProfile.cpp $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp";;
-    test_machine*) C="$C $d/src/hw/platform/MemoryUse.cpp $d/src/core/control/PastCoffees.cpp $d/src/core/control/FlowRecorder.cpp $d/src/core/control/LiveSamples.cpp $d/src/core/storage/Journal.cpp $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $SCREEN_SRC $d/src/app/CoffeeMachine.cpp $d/src/core/control/MachineControl.cpp $d/src/user/ui/UserInterface.cpp $d/src/user/ui/ScreenFeed.cpp $d/src/user/ui/UserInput.cpp $d/src/core/control/ShotLearning.cpp $d/src/core/control/MachineModes.cpp $d/src/core/storage/StorageScheduler.cpp $d/src/hw/drivers/PumpDimmer.cpp $d/src/hw/drivers/WaterLevel.cpp $d/src/hw/drivers/PressureSensor.cpp $d/src/hw/drivers/PressureFilter.cpp $d/src/core/control/ExtractionJournal.cpp $d/src/hw/drivers/PushButton.cpp $d/src/hw/drivers/SteamSwitch.cpp $d/src/core/boiler/HeaterController.cpp $d/src/core/boiler/BoilerControl.cpp $d/src/hw/drivers/TemperatureSensor.cpp $d/src/hw/drivers/CJMCU111.cpp $d/src/hw/platform/PinInterrupts.cpp $d/src/console/SerialConsole.cpp $d/src/console/ConsoleCommands.cpp $d/src/console/ConsoleEvents.cpp $d/src/hw/platform/Perf.cpp $d/src/core/storage/JournalFormat.cpp $d/src/core/storage/JournalText.cpp $d/src/console/RemoteSettings.cpp $d/src/core/storage/BootLog.cpp $d/src/hw/platform/ConsoleOut.cpp";;
+    test_machine*) C="$C $d/src/hw/platform/MemoryUse.cpp $d/src/core/control/PastCoffees.cpp $d/src/core/control/FlowRecorder.cpp $d/src/core/control/LiveSamples.cpp $MACHINE_FLASH $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $SCREEN_SRC $d/src/app/CoffeeMachine.cpp $d/src/core/control/MachineControl.cpp $d/src/user/ui/UserInterface.cpp $d/src/user/ui/ScreenFeed.cpp $d/src/user/ui/UserInput.cpp $d/src/core/control/ShotLearning.cpp $d/src/core/control/MachineModes.cpp $d/src/core/storage/StorageScheduler.cpp $d/src/hw/drivers/PumpDimmer.cpp $d/src/hw/drivers/WaterLevel.cpp $d/src/hw/drivers/PressureSensor.cpp $d/src/hw/drivers/PressureFilter.cpp $d/src/core/control/ExtractionJournal.cpp $d/src/hw/drivers/PushButton.cpp $d/src/hw/drivers/SteamSwitch.cpp $d/src/core/boiler/HeaterController.cpp $d/src/core/boiler/BoilerControl.cpp $d/src/hw/drivers/TemperatureSensor.cpp $d/src/hw/drivers/CJMCU111.cpp $d/src/hw/platform/PinInterrupts.cpp $d/src/console/SerialConsole.cpp $d/src/console/ConsoleCommands.cpp $d/src/console/ConsoleEvents.cpp $d/src/hw/platform/Perf.cpp $d/src/core/storage/JournalFormat.cpp $d/src/core/storage/JournalText.cpp $d/src/console/RemoteSettings.cpp $d/src/core/storage/BootLog.cpp $d/src/hw/platform/ConsoleOut.cpp";;
   esac
   # the profiles kept in files (the ESP32), with the whole machine
   case "$n" in test_machine_profiles) C="$C $d/src/core/storage/ProfileFilesXiao.cpp $d/src/common/model/ProfileReader.cpp $d/src/common/model/JsonText.cpp";; esac
@@ -223,6 +228,7 @@ errors() {
       set -- "$B/images"
     fi
     # the status of the test itself (not the one of "tail"): a failing test fails the script
+    [ "$n" = test_xiao_curves ] && mkdir -p "$B/curves" && set -- "$B/curves"   # (it writes real files there, for the page: below)
     out=$("$B/$n" "$@") || rc=$?   # (set -e: a failing test must not stop the job before its status is written)
     printf "%s: %s\n" "$n" "$(printf '%s\n' "$out" | tail -3)"
     # the profile reader of the ESP32 and the converter of the R4 take and refuse the same profiles
@@ -231,6 +237,14 @@ errors() {
         python3 test/profile_json_compare.py "$B/$n" "$B/profile_cases" 2>&1 || rc=1
       else
         echo "skip profile comparison: no python3, the reader of the ESP32 is not compared with profile_to_header.py"
+      fi
+    fi
+    # the journal page reads the files of the curves as the ESP32 writes them
+    if [ "$n" = test_xiao_curves ] && [ $rc -eq 0 ]; then
+      if command -v node >/dev/null 2>&1; then
+        node ../web/test_curve_file.js "$B/curves" 2>&1 || rc=1
+      else
+        echo "skip curve files: no node, the journal page is not tried on the files of the curves"
       fi
     fi
     # docs/flash_map.html is generated from that test: it must be the map of this firmware

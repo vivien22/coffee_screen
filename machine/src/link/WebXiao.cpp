@@ -12,8 +12,8 @@
 #include "../../../bridge/src/bridge/LoopWatch.h"
 #include "../Version.h"
 #include "../console/LateLine.h"
+#include "../core/storage/Journal.h"
 #include "CommandAnswer.h"
-#include "FilesXiao.h"
 #include "HandOver.h"
 #include "HeldServer.h"
 #include "LogXiao.h"
@@ -125,7 +125,7 @@ static bool stillWanted() {
 
 // ---------------------------------------------------------------- The console
 
-static const size_t ANSWER_BYTES = 96 * 1024;       // as on the bridge; in the PSRAM
+static const size_t ANSWER_BYTES = 320 * 1024;      // the journal with 50 curves of the longest coffee, 260 KB; in the PSRAM
 static const uint32_t ANSWER_TIMEOUT_MS = 10000;
 static const uint32_t TAKEN_TIMEOUT_MS = 6000;      // the loop reads the line in its next pass, but waits 5 s for one half typed on the USB port
 static const size_t CONSOLE_SHOWN_BYTES = 16 * 1024;   // what /console goes back to: that of the bridge
@@ -279,48 +279,20 @@ static void sendFile(File &file, const char *type) {
   }
 }
 
-// /fast: the curves kept, newest first: number of the coffee, time (seconds since 1970, or 0), size. /fast?n=6: the samples of that coffee
-static void handleFast() {
-  FastFile files[FAST_LISTED];
-  const int count = listFastFiles(files);
-  web.sendHeader("Cache-Control", "no-store");
-  if (!web.hasArg("n")) {
-    String text;
-    uint32_t below = UINT32_MAX;
-    for (int left = count; left > 0; left--) {
-      int next = -1;
-      for (int i = 0; i < count; i++) {
-        if (files[i].order < below && (next < 0 || files[i].order > files[next].order)) {
-          next = i;
-        }
-      }
-      if (next < 0) {
-        break;
-      }
-      below = files[next].order;
-      char line[48];
-      snprintf(line, sizeof(line), "%d %lu %lu\n", files[next].number, (unsigned long)files[next].time, (unsigned long)files[next].size);
-      text += line;
-    }
-    web.send(200, "text/plain", text);
-    return;
-  }
+static uint8_t *curveBytes = nullptr;   // in the PSRAM
+
+// /curve?n=6: the file of the curve of that coffee, as it is (storage/CurveFile.h). It is read whole and checked before anything is sent: the loop may
+// replace it meanwhile
+static void handleCurve() {
   const String number = web.arg("n");
-  for (int i = 0; i < count; i++) {
-    if (number != String(files[i].number)) {
-      continue;
-    }
-    char name[64];
-    fastFileName(name, sizeof(name), files[i]);
-    File file = LittleFS.open(name, "r");
-    if (!file) {
-      break;
-    }
-    sendFile(file, "text/plain");
-    file.close();
+  const long n = number.toInt();
+  const size_t size = curveBytes != nullptr && number.length() > 0 && n >= 0 && n <= 255 ? readCurveOfLine((uint8_t)n, curveBytes) : 0;
+  web.sendHeader("Cache-Control", "no-store");
+  if (size == 0) {
+    web.send(404, "text/plain", "No curve of that coffee.\n");
     return;
   }
-  web.send(404, "text/plain", "No fast curve of that coffee.\n");
+  web.send_P(200, "application/octet-stream", reinterpret_cast<PGM_P>(curveBytes), size);
 }
 
 // ---------------------------------------------------------------- The updates (UpdatesXiao)
@@ -508,7 +480,7 @@ static void handleStatus() {
   page += text;
   page += F("</p><p><button onclick=\"fetch('/tare',{method:'POST',headers:{'X-Coffee':'1'},redirect:'manual'}).then(function(){location.reload();})\">Tare</button></p>");
   snprintf(text, sizeof(text), "<p>Wi-Fi %d dBm<br>Free memory %lu B, PSRAM %lu KB<br>Free in the file system %lu KB</p>", (int)WiFi.RSSI(),
-           (unsigned long)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned long)(ESP.getFreePsram() / 1024), (unsigned long)(filesFree() / 1024));
+           (unsigned long)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned long)(ESP.getFreePsram() / 1024), (unsigned long)((LittleFS.totalBytes() - LittleFS.usedBytes()) / 1024));
   page += text;
   page += F("<p><a href=/journal>The journal as text</a> | <a href=/log>The event log</a> | <a href=/memory>The memory</a></p></section>"
             "<section><h2>Update of the machine</h2><form method=post action=/update enctype=multipart/form-data><input type=file name=firmware accept=.bin> "
@@ -584,7 +556,7 @@ static void webTask(void *) {
   web.on("/command", handleCommand);
   web.on("/send", handleSend);
   web.on("/console", handleConsole);
-  web.on("/fast", HTTP_GET, handleFast);
+  web.on("/curve", HTTP_GET, handleCurve);
   web.on("/state", handleState);
   web.on("/log", handleLog);
   web.on("/memory", handleMemory);
@@ -607,10 +579,6 @@ static void webTask(void *) {
       probeSilent = !probeSilent;
       logEvent(probeSilent ? "Probe: not read for 1 s, the heater is off" : "Probe: read again, the heater may go on");
     }
-    if (curveLost.exchange(false)) {
-      logEvent("Fast curve: a coffee is lost, the one before was not written yet");
-    }
-    filesUpdate();
     updatesUpdate();
     sampleMemory();
     if (web.idle()) {
@@ -634,6 +602,7 @@ static void watchTask(void *) {
 
 void webBegin() {
   answerText = static_cast<char *>(ps_malloc(ANSWER_BYTES));
+  curveBytes = static_cast<uint8_t *>(ps_malloc(CURVE_FILE_MAX));
   memorySamples = static_cast<MemorySample *>(ps_malloc(MEMORY_SAMPLES * sizeof(MemorySample)));
 
   // The watchdog of the machine watches the idle task of this core too, by default: a server that spins would restart the board in the middle of a coffee.

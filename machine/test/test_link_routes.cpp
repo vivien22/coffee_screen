@@ -21,7 +21,7 @@ int main() {
   const std::map<std::string, std::string> rules = {
       {"/send", ACTION},     {"/command", ACTION}, {"/tare", ACTION},        {"/profiles/remove", ACTION}, {"/profiles", BOTH},
       {"/update", UPLOAD},   {"/app", UPLOAD},     {"/update/cancel", PASSWORD},
-      {"/", READS},          {"/status", READS},   {"/journal", READS},      {"/console", READS},          {"/fast", READS},
+      {"/", READS},          {"/status", READS},   {"/journal", READS},      {"/console", READS},          {"/curve", READS},
       {"/state", READS},     {"/log", READS},      {"/memory", READS},       {"/app.apk", READS}};
   size_t routes = 0;
   for (size_t at = 0; (at = source.find("web.on(\"", at)) != std::string::npos; at++) {

@@ -73,7 +73,7 @@ Three regulations (`pump/`, `boiler/`, `volume/`) do not know each other, and ne
 | `learning_` | `control/ShotLearning` | stop delays, barloss, first drop: learned per profile, outside the settings |
 | `modes_` | `control/MachineModes` | steaming, cooldown (`boiler/BoilerCooldown`), standby, time of the last action; tells the heater whether it may heat |
 | `calibration_` | `pump/PressureCalibration` | the steps of the console line `c` |
-| `journal_` | `control/ExtractionJournal` | the line and the curve of the extraction (`FlowRecorder`, `storage/Journal`), its samples, told while it runs (`LiveSamples`) |
+| `journal_` | `control/ExtractionJournal` | the line and the curve of the extraction (`CurveRecorder`, `storage/Journal`: each board has its own, chosen in these two headers), its samples, told while it runs (`LiveSamples`) |
 | `store_`, `storage_` | `storage/SettingsStore`, `StorageScheduler` | where the settings are kept; the writes that can wait |
 | `settings_` | `model/Settings` | the settings IN FORCE |
 | `snapshot_` | `model/MachineSnapshot` | the one instance of the snapshot |
@@ -227,7 +227,7 @@ the sensors started under it (ending with the first snapshot), the first screen.
    - the writes that cannot wait are done at once by their owner, with nothing running: at a start, the settings
      (`saveSettingsNow()`) and what the last extraction left (`ExtractionJournal::prepare()`, `ShotLearning::prepare()`) are
      written BEFORE the pump starts; a journal entry that waits is written before a value it was made with changes
-     (`writeJournalEntry()`).
+     (`writeJournalEntry()`). On the ESP32 the curve is not among them: it waits in RAM (section 7, step 2);
    - the order of the block operations is part of the behaviour (the stub EEPROM counts `blockOps`).
 4. **The console budget is per pass** (`platform/ConsoleOut.h`): `CONSOLE_PASS_IDLE_MS` in all at rest, `CONSOLE_PASS_BUSY_MS` in all
    while the pump may run; once spent, the rest of what the pass prints is dropped. `consoleStart(idle)` before each answer says
@@ -439,7 +439,7 @@ returns at once (accepted / refused, saved / not saved, the zero of the transduc
     and heater outputs stay off during the whole restart. How often the bridge crashes by itself is not known yet: read
     the causes of its starts before `link/` joins the control (step 4 on the board).
 - **What the machine says by itself has its interface** (since 2026-12-27): `model/MachineEvents.h` (section 3). At the port another class than
-  `ConsoleEvents` calls the scale (`tareScale()`) and gives the samples, their end and the journal that changed to the web server; `core/` does not
+  `ConsoleEvents` calls the scale (`tareScale()`); `core/` does not
   change. It is called from the control task: it hands over and returns, and copies a `LiveSample`, whose pointers are only good during the call.
   Still plain console text, left where they are because only a person reads them: the lines of a calibration (`updateCalibration()`,
   `stopCalibration()`), `CAL OPV stored` (`StorageScheduler::run()`) and `HELD FLOW` (`tellHeldFlow()`). They follow the destination of `ConsoleOut`, which
@@ -546,8 +546,8 @@ decided on 2026-12-28 (end of this section).
   the levels of Echo (2.6 V calculated for 2.5 V needed) and of the flow inputs; the encoder during a write of the flash; the screen at 20 MHz (`TFT_SPI_HZ`, the first start), then at 40;
   R33 to R36, before they are soldered (`PressureWindows.h`).
 
-**Step 2, what is written** (2026-12-28, `storage/FlashXiao.cpp`). Nothing of it has run on a board. `Flash.h`, the addresses of `FlashMap.h` and all that
-uses them are those of the R4.
+**Step 2, what is written** (2026-12-28, `storage/FlashXiao.cpp`; the curves 2026-12-29, `storage/JournalXiao.cpp`). Nothing of it has run on a board. `Flash.h`, the
+addresses of the settings, of the learned values and of the starts, and all that uses them are those of the R4. The journal is not.
 
 - *A copy in RAM* of the 8 KB, loaded at the first use, answers every read. A write stores each zone that changes, whole, then changes the copy. A
   zone refused leaves the copy as it was and `written` false: its owner asks again, as on the R4.
@@ -556,11 +556,22 @@ uses them are those of the R4.
 | Zone | Where |
 |---|---|
 | the settings; the learned values; the causes of the starts | NVS, partition `machine`, one value each |
-| the lines of the journal, with the address of the newest curve | LittleFS, one file |
-| the curves | LittleFS, one file per block of 1 KB |
+| the 50 lines of the journal | LittleFS, `/journal.bin` |
+| the curves (no zone: files of their own) | LittleFS, `/curve_<slot>.bin`, one per line of the journal |
 
 - *A file* has a header (magic, size, CRC-32), because LittleFS does not check what a file holds. It is written under another name, read back, then
   renamed. Missing or damaged: that zone is blank, the others are kept.
+- *One curve per coffee, for every line* (decided by the owner 2026-12-29): `storage/CurveFile.h` has the format and its table. Each value has its own period, written in the file:
+  50 ms for the pressure and the pump, 100 ms for the volumes In and Out since the start, the weight and the setpoint, 500 ms for the temperature and the heater. 12.3 KB for 90 s,
+  17.8 KB at most: the whole coffee, up to 130 s. The file of a line has the number of its slot, so the newest takes the place of the oldest at once, and nothing is ever listed or cleaned.
+- *The screen draws the points of 500 ms of the R4:* `CurveRecorderXiao` keeps the `FlowRecorder` for the live graph and the result, and `CurveFileReader::toSamples()` makes the same points,
+  to the unit, from a file, for a past coffee and for the command `j`. So nothing above `Journal.h` differs, and `j` says the same thing on both boards.
+- *Written at rest, a block of the file system per pass* (six passes for the longest), then read back, then renamed. The curve being recorded and those that wait are in the PSRAM, three places
+  (`CurvePool.h`): a coffee that starts does not wait for the curve of the one before. A power cut loses the curves that wait, not their lines. A flash that refuses the same curve five times: it is
+  given up, and said on the console.
+- *The web server reads the file by itself* (`GET /curve?n=`): the loop tells it the number and the mark of each line in atomic words, and a file replaced during the reading has a wrong
+  checksum, so it is read again. The page draws the curve at 50 ms; `/fast` is of the bridge only.
+- *To remove the journal of the R4 later:* `JournalR4.h`, `Journal.cpp`, `CURVES_IN_SETTINGS_BLOCK`, its addresses in `FlashMap.h`, and the choice in `Journal.h` and `CurveRecorder.h`.
 - *The partition `machine`* (`partitions_xiao_s3.csv`) is not `nvs`, which the Arduino core erases at a start when it is full or of another version. It
   is erased in the same two cases, by our code, which says it on the console (nobody reads the console that early: to look at on the board).
 - *A medium that does not work* does not stop the machine: its zones are blank, and nothing is written there.
@@ -569,7 +580,7 @@ uses them are those of the R4.
 - *From the R4* come the settings and the learned values (`tools/mapping/flash_backup.py`), not the history: the journal and its curves start empty (decided by
   the owner 2026-12-29).
 - *Before the first flash of the board:* the table of the partitions goes by the USB. An update over the Wi-Fi does not change it.
-- *To measure on the board:* the longest write in NVS and in LittleFS (both cores stop), above all `saveSettingsNow()` and `flushCurve()` before the pump
+- *To measure on the board:* the longest write in NVS and in LittleFS (both cores stop), above all `saveSettingsNow()` and the line of the journal before the pump
   starts: 100 ms of stop read as a pressure fault, which ends "Clean" in error when it starts right after a change; that the pressure comes back
   after a write; the first start, which formats LittleFS with the screen still dark; 30 power cuts during writes.
 
@@ -594,7 +605,7 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
 `CoffeeMachine` has no link: its scale stays the one of the bridge.
 
 - *The seam* is `model/MachineLink.h`, which extends `MachineEvents`: the sketch gives a `LinkXiao` to `CoffeeMachine`. The main loop calls it and it
-  never waits: the tare asked, the samples and the journal that changed go out, the battery and the newest weight come in, and twice per pass it is told
+  never waits: the tare asked goes out, the battery and the newest weight come in, and twice per pass it is told
   what the machine is, with whether the flash may be written (`flashQuiet()`).
 - *Shared with the bridge, by its own files:* `env:xiao_s3` takes the libraries from `bridge/lib` (`lib_extra_dirs`), and `link/` includes the pure headers
   of `bridge/src/bridge/` by their path. Nothing of the bridge moves but the HTML of its console, now in `ConsolePage.h`: the same page, byte for byte. The
@@ -603,7 +614,7 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
   Wi-Fi and the files (1). The events of the Wi-Fi are moved to core 0 (`ARDUINO_EVENT_RUNNING_CORE`), and the watchdog no longer watches the idle task of
   core 0: a server that spins would have restarted the board in the middle of a coffee. The main loop and the I2C task are watched as before.
 - *The hand-over* (`HandOver.h`, the picture is in `LinkXiao.h`): a line for the console in one place, the text of the console in a ring, one word of state, the
-  samples in the two buffers of `FastCurve`, flags. The loop never waits for the other side, and no task of the link touches the machine.
+  number and the mark of each line of the journal, flags. The loop never waits for the other side, and no task of the link touches the machine.
 - *A console line of the network* is read by `SerialConsole` as one typed on the USB port (`model/ConsoleSource.h`): same answers, same refusals, so nothing starts with the
   machine off. It never goes into a line half typed on the USB port, which is dropped after 5 s. A line given up by the server (6 s) is
   taken back: a "g start" cannot act late.
@@ -637,6 +648,8 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
     before it keeps the old firmware.
   - *No way back by itself,* as on the bridge: the Arduino core takes a new firmware for good as soon as it begins (one that crashes before is left by the
     bootloader). One that starts but does not join the network is replaced by the USB port. No ArduinoOTA: one way in, with one set of rules.
+  - *The room of the machine comes first* (`FileRoom.h`): an app may take what is left once 50 curves of the longest coffee, 12 profiles at their longest, the journal and the copies
+    made before each replacement are counted (1.4 MB), even when they are not written yet. So no curve nor profile is refused because of an app. The old app is removed before the new one comes.
   - *The app:* what a dropped upload leaves is removed at rest, not when it is dropped (closing a file writes).
 - *The profiles* (`storage/ProfileFilesXiao`): 12 places, one file each in LittleFS (`/profile_<n>.json`): 0 to 8 are the slots, 9 to 11 the utilities. A place without a file has
   the profile of the firmware; a file that says "removed", with the ids it is about, leaves it empty. So a new board has the menu of the R4.

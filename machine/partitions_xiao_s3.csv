@@ -1,4 +1,5 @@
-# The flash of the XIAO ESP32-S3 Plus (16 MB), env xiao_s3: default_16MB.csv of the Arduino core, with 64 KB of LittleFS given to "machine".
+# The flash of the XIAO ESP32-S3 Plus (16 MB), env xiao_s3. The two places of the firmware are 3 MB (it is 1.4 MB), not the 6.25 MB of default_16MB.csv: the files
+#   have the rest, 9.8 MB, for the curves of 50 coffees and the phone app (2.8 MB). Set before the first flash of a board: a later change would lose the files.
 # machine: the settings, what the machine learned and the causes of its starts (src/core/storage/FlashZonesXiao.h), away from "nvs", which the
 #   Arduino core ERASES at a start when it is full or of another version (initArduino()), and which the Wi-Fi uses.
 # nvs stays the FIRST partition of its kind: the core erases the first one it finds.
@@ -6,8 +7,8 @@
 # Name,   Type, SubType,  Offset,   Size
 nvs,      data, nvs,      0x9000,   0x5000
 otadata,  data, ota,      0xe000,   0x2000
-app0,     app,  ota_0,    0x10000,  0x640000
-app1,     app,  ota_1,    0x650000, 0x640000
-machine,  data, nvs,      0xc90000, 0x10000
-spiffs,   data, spiffs,   0xca0000, 0x350000
+app0,     app,  ota_0,    0x10000,  0x300000
+app1,     app,  ota_1,    0x310000, 0x300000
+machine,  data, nvs,      0x610000, 0x10000
+spiffs,   data, spiffs,   0x620000, 0x9D0000
 coredump, data, coredump, 0xFF0000, 0x10000

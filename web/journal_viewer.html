@@ -344,6 +344,63 @@ function parseFast(text, n) {
     setpoint: scaled(column(5), 10), temp: temp && temp.map((v) => (v === null ? null : v / 10)), heat: whole(column(7)) };
 }
 
+// ==== CURVE FILE (read alone by web/test_curve_file.js)
+// ---- the curve of a coffee on the ESP32 (GET /curve?n=): a file that says how to read itself, machine/src/core/storage/CurveFile.h. Each series has its own
+// period: they are brought to the shortest one, in a straight line for what is measured, held for what is asked. The object is the one of parseCurves().
+// null: damaged, or of a version this page does not know. A series it does not know is left out.
+const CURVE_FILE_IDS = { pressure: 1, pump: 2, inn: 3, out: 4, weight: 5, setpoint: 6, temp: 7, heat: 8 };
+function crc32(bytes) {
+  let crc = -1;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? (crc >>> 1) ^ 0xEDB88320 : crc >>> 1;
+  }
+  return ~crc >>> 0;
+}
+function parseCurveFile(buffer) {
+  const bytes = new Uint8Array(buffer), view = new DataView(buffer), u16 = (at) => view.getUint16(at, true), u32 = (at) => view.getUint32(at, true);
+  if (bytes.length < 20 || String.fromCharCode(...bytes.slice(0, 4)) !== "CRV1" || u32(8) !== bytes.length || bytes[12] !== 1 || u32(4) !== crc32(bytes.subarray(8))) return null;
+  const series = {};
+  let at = 20 + 10 * bytes[14];
+  for (let i = 0; i < bytes[14]; i++) {
+    const entry = 20 + 10 * i, type = bytes[entry + 1], wide = (type & 15) === 2, divisor = u16(entry + 2), period = u16(entry + 4), count = u16(entry + 6), none = u16(entry + 8);
+    if (at + count * (wide ? 2 : 1) > bytes.length || !divisor || !period) return null;
+    const values = Array.from({ length: count }, (_, k) => {
+      const raw = wide ? u16(at + 2 * k) : bytes[at + k];
+      return raw === none ? null : (type & 16 && raw > 0x7FFF ? raw - 0x10000 : raw) / divisor;
+    });
+    series[bytes[entry]] = { period, values };
+    at += count * (wide ? 2 : 1);
+  }
+
+  const ms = Math.min(...Object.values(series).map((s) => s.period));
+  // At each place of the grid, up to the last value known; before the first one: `start`, else that first one
+  const column = (id, start = null, held = false) => {
+    const out = [];
+    let k0 = 0, v0 = start;
+    if (!series[id]) return null;
+    const { period, values } = series[id];
+    values.forEach((v, i) => {
+      if (v === null) return;
+      if (v0 === null) v0 = v;
+      const k = Math.floor(((i + 1) * period) / ms);
+      for (let j = k0 + 1; j <= k; j++) out.push(j === k ? v : held ? v0 : v0 + ((v - v0) * (j - k0)) / (k - k0));
+      k0 = k; v0 = v;
+    });
+    return out.length ? out : null;
+  };
+  const changes = (a) => a.map((v, i) => (v - (i ? a[i - 1] : 0)) * 10);   // from "since the start" to tenths "during each sample"
+  const ids = CURVE_FILE_IDS, count = Math.max(0, ...Object.values(series).map((s) => Math.floor((s.values.length * s.period) / ms)));
+  const volume = (id) => { const a = column(id, 0) || [0]; while (a.length < count) a.push(a[a.length - 1]); return changes(a); };
+  const weight = column(ids.weight, 0), temp = column(ids.temp);
+  if (temp) series[ids.temp].values.forEach((v, i) => { if (v === null) temp.fill(null, (i * series[ids.temp].period) / ms, ((i + 1) * series[ids.temp].period) / ms); });
+  if (series[ids.setpoint]) series[ids.setpoint].values = series[ids.setpoint].values.map((v) => v ?? 0);   // no setpoint: 0, as in the curve of the journal
+  if (!count) return null;
+  return { n: bytes[13], ms, inn: volume(ids.inn), out: volume(ids.out), pressure: column(ids.pressure), weight: weight && changes(weight), pump: column(ids.pump, null, true),
+    setpoint: column(ids.setpoint, null, true), temp, heat: column(ids.heat, null, true) };
+}
+// ==== END OF CURVE FILE
+
 // Is this fast curve of the same coffee as the curve of the journal (its number comes back after 256 coffees)? It lasts as long as the
 // extraction (the journal's `dur`), not longer than the curve of the journal (unless that one is full, 90 s), and the same water has gone
 // through In and Out at every moment they share, within 3 ml.
@@ -574,7 +631,7 @@ addEventListener("resize", () => {
   resizeTimer = setTimeout(drawChartsAgain, 200);
 });
 
-// The fast curves of the bridge for the journal shown: the numbers it lists, and those fetched
+// The finer curves for the journal shown, those of the bridge or of the ESP32: the numbers there are, and those fetched
 let fast = { numbers: new Set(), curves: {} };
 
 // Only the page of the bridge asks (the page of the app is a file: it has no such route). A bridge without it, or a failure: nothing changes.
@@ -586,6 +643,11 @@ async function fetchText(url) {
 }
 async function readFastList() {
   const mine = (fast = { numbers: new Set(), curves: {} });
+  if (wholeCurves) {
+    mine.numbers = new Set(Object.keys(allCurves).map(Number));
+    if (!$("chart-flow").hidden) showCurve();
+    return;
+  }
   const list = await fetchText("/fast");
   if (list === null || fast !== mine) return;
   for (const line of list.split("\n")) if (line) mine.numbers.add(parseInt(line, 10));
@@ -594,9 +656,16 @@ async function readFastList() {
 async function readFastCurve(n) {
   const mine = fast;
   mine.numbers.delete(n);   // asked once
-  const text = await fetchText("/fast?n=" + n);
-  if (text === null) return;
-  mine.curves[n] = parseFast(text, n);
+  if (wholeCurves) {
+    try {
+      const answer = await fetch("/curve?n=" + n, { cache: "no-store" });
+      if (answer.ok) mine.curves[n] = parseCurveFile(await answer.arrayBuffer());
+    } catch (e) { return; }
+  } else {
+    const text = await fetchText("/fast?n=" + n);
+    if (text === null) return;
+    mine.curves[n] = parseFast(text, n);
+  }
   if (fast === mine && +$("curve-pick").value === n) showCurve();
 }
 
@@ -624,7 +693,7 @@ function showCurve() {
     $("curve-note").textContent += ` From ${FROM_BAR} bar: ${f1(from.water)} ml (in - out)` +
       (from.grams === null ? "." : `, ${f1(from.water - from.grams)} ml above the ${f1(from.grams)} g weighed.`);
   }
-  if (c !== coarse) $("curve-note").insertAdjacentHTML("beforeend", ` <a href="/fast?n=${n}">Its samples as text</a>`);
+  if (c !== coarse) $("curve-note").insertAdjacentHTML("beforeend", wholeCurves ? ` <a href="/curve?n=${n}" download="curve_${n}.bin">Its file</a>` : ` <a href="/fast?n=${n}">Its samples as text</a>`);
 }
 
 function curveHover(ev) {
@@ -683,7 +752,7 @@ function show(entries) {
 }
 
 // Did the coffee go to its end: its target reached, or the last phase of its profile over (TIMER: the 45 s of "Adaptive")? The machine recalls
-// its past coffees by the same rule (wentToItsEnd() in machine/src/core/storage/Journal.h): to be changed on both sides.
+// its past coffees by the same rule (wentToItsEnd() in machine/src/core/storage/JournalLine.h): to be changed on both sides.
 const COMPLETE_ENDS = ["TARGET", "TIMER"];
 const wentToItsEnd = (e) => COMPLETE_ENDS.includes(e.reason);
 
@@ -727,6 +796,8 @@ function journalDate(when) { return when.getTime() ? `journal of ${when.toLocale
 // ---- the Android app: it reads the serial line itself and calls these
 const APP = window.AndroidSerial || null;
 const IN_PHONE_APP = APP !== null && location.protocol === "file:";   // the phone, not the page of the bridge, which has the same link (bridge_shim.js)
+// The machine that keeps the whole curve of every coffee (the ESP32, whose page says window.machineCurves): asked one by one, there is no list
+let wholeCurves = window.machineCurves === true && !IN_PHONE_APP;
 let connected = false;
 function journalBusy() { showError(""); setStatus("reading..."); $("read").disabled = true; }
 function journalReceived(text, time, copy) {
@@ -2064,6 +2135,9 @@ async function selfTest() {
   fast = { numbers: new Set(), curves: { 5: parseFast(lines(10000, 20), 5) } };
   showCurve(); show(e);
   if (!$("curve-note").textContent.includes("samples of 100 ms") || !$("curve-note").querySelector('a[href="/fast?n=5"]') || $("rows").innerHTML !== tableBefore) fails.push("fast curve shown " + $("curve-note").textContent);
+  const wholeBefore = wholeCurves;
+  wholeCurves = true; showCurve(); wholeCurves = wholeBefore;
+  if (!$("curve-note").querySelector('a[href="/curve?n=5"]')) fails.push("the link to the file of a curve");
   fast = { numbers: new Set(), curves: { 5: parseFast(lines(10000, 25), 5) } };
   showCurve();
   if (!$("curve-note").textContent.includes("samples of 500 ms") || $("curve-note").querySelector("a")) fails.push("fast curve of another coffee");
