@@ -217,15 +217,15 @@ step_cppcheck() {
   cd "$ROOT/machine" || exit 1
   # 3. cppcheck as the CI runs it, its exit status included (not installed = a failure too), but
   #    - without uninitMemberVarNoCtor, a check of recent versions that the one of the CI does not have;
-  #    - on every processor thread (the CI uses one): the same findings, 4 s -> 1 s
+  #    - on ONE thread, as the CI: with -j, cppcheck 2.22 for Windows corrupts its own memory now and then (0xC0000374, which the shell shows as status 127
+  #      and no output: about 1 run in 45 with 16 threads, half of them with 32). 2 s -> 12 s
   run_cppcheck() {
     cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=1 --suppress=missingInclude \
-      --suppress=unusedFunction --suppress=uninitMemberVarNoCtor -DPROGMEM= -I src src -q -j "$(nproc 2>/dev/null || echo 4)" \
+      --suppress=unusedFunction --suppress=uninitMemberVarNoCtor -DPROGMEM= -I src src -q \
       >"$LOG/cppcheck.log" 2>&1
   }
   run_cppcheck; code=$?
-  # On the PC of the machine it ends about 1 run in 100 with status 127 and no output at all: that case only is run once more
-  # (findings are in the log, and so is the message of the shell when cppcheck is not installed)
+  # An end without a word is no finding: that case only is run once more (findings are in the log, and so is the message of the shell when cppcheck is not installed)
   again=
   if [ $code != 0 ] && [ ! -s "$LOG/cppcheck.log" ] && command -v cppcheck >/dev/null 2>&1; then
     again=" (second try: the first one ended with $code and no output)"
