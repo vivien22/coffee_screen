@@ -56,6 +56,18 @@ nothing through) and the start button resumed it. Not a coffee of reference.
 | Held flow | **bug:** In - Out negative was ignored while the pump followed the pressure down, 63 to 51 % from 18 to 29 s. It counts as 0 since `dd6180f`, tried on the PC only |
 | Stop on the weight, closing of the arc | not tried: the time ended it |
 
+## A second one (2026-12-29, `3adaa42`)
+
+Adaptive, weighed, other beans: 50.0 g for 50 g asked, in 78 s, found too slow.
+
+| Trial | Result |
+|---|---|
+| Stop on the weight | ok: 50.0 g, stop delay learned 1.17 s |
+| Fast curve | ok: 834 samples of 100 ms, none missing |
+| Held flow | the regulation follows its setpoint, which was the floor of 0.5 ml/s: 9.0 bar at the end of the hold, 0.6 bar at the end. Floor raised to 1.0 ml/s since (`658a170`), not tried yet |
+| Negative In - Out counted as 0 | not tried: it never went negative |
+| OPV | still leaks after the attempt of the owner: 0.4 ml/s through Out at 0.5 to 1 bar, 1.8 at 9 bar |
+
 ## On the simulator
 
 The 33 scripted trials pass (`--trials`). Tried besides, by hand:
@@ -70,8 +82,8 @@ The 33 scripted trials pass (`--trials`). Tried besides, by hand:
 ## Left
 
 - The warm up to its end, and a flush stopped by hand, with water in the tank. The number of the flush: is its water right against a weighed glass, does it move well.
-- A weighed Adaptive coffee that ends on its weight: the arc that closes, the held flow (corrected 2026-12-29; after a dip the pressure may pass 9 bar for 3 to 4 s, 10.4 bar at
-  most on the simulator), the learned stop delays.
+- A weighed Adaptive coffee with the held flow of 1.0 ml/s at least: its duration, the pressure at its end (after a dip it may pass 9 bar for 3 to 4 s, 10.4 bar at most on the
+  simulator), and by eye the arc that closes.
 - If a coffee ends by its time: the tag TIME, the arc that stands still while the drops are counted (5 s with the scale, 2 s without), then the verdict.
 - Flat turned during a real coffee, and at 1 bar; Bloom, the Auto pre-infusion and the first drop on a real puck; steam.
 - With Clean chosen, the select button (short, double, long) and `g flush` start nothing. With another profile chosen nothing stops a flush against the blind basket: at 100 % the pump may reach the 12 bar of the overpressure safety, which only a restart clears.
