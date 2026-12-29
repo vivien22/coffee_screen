@@ -188,6 +188,7 @@ step_tests() {
 
 step_builds() {
   cd "$ROOT/machine" || exit 1
+  rm -f .pio/build/nano_r4/firmware.bin .pio/build/xiao_s3/firmware.bin   # (a build that fails leaves no image of before)
   while [ ! -f "$LOG/tests.copied" ] || [ ! -f "$LOG/cppcheck.copied" ]; do sleep 0.1; done
   # 2. firmware build, as the CI does it, with its RAM budget: the size, or the errors
   if PIO=$PIO sh tools/check_flash.sh >"$LOG/build.log" 2>&1; then
@@ -210,10 +211,13 @@ step_builds() {
 
   # 2c. the same machine for the ESP32-S3 (the port, in progress): only deploy esp32 flashes it
   "$PIO" run -e xiao_s3 >"$LOG/xiao_s3.log" 2>&1 && echo "ok   build xiao_s3" || fail "build xiao_s3" "$LOG/xiao_s3.log" "error|undefined" 10
-  # the crash on demand (env xiao_s3_crash, not built here: the CI does it, and "deploy ... crash") is in no firmware of the machine
-  for env in nano_r4 xiao_s3; do
-    ! grep -qa "CRASH-TEST\|x crash" .pio/build/$env/firmware.bin || { echo "FAIL $env holds the crash test (src/hw/platform/CrashTrial.h)"; status=1; }
+  # In a folder without previous builds the first ones write headers and libraries, and PlatformIO then erases all of .pio/build at the next build (the list
+  # of the files has changed), the image of the Nano R4 with it: built again, for what follows and for deploy. The second one can erase the other in its turn
+  for env in nano_r4 xiao_s3 nano_r4; do
+    [ -f .pio/build/$env/firmware.bin ] || "$PIO" run -e $env >"$LOG/$env.log" 2>&1 || fail "build $env (again)" "$LOG/$env.log" "error|undefined" 10
   done
+  # the crash on demand (env xiao_s3_crash, not built here: the CI does it, and "deploy ... crash") is in no firmware of the machine; a missing image fails
+  sh tools/check_images.sh .pio/build/nano_r4/firmware.bin .pio/build/xiao_s3/firmware.bin || status=1
 }
 
 step_cppcheck() {
