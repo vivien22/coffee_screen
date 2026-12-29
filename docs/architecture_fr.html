@@ -442,9 +442,9 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 <defs><marker id="ar-ui" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 1 10 5 0 9z"/></marker></defs></svg></div>
 <h3>6. La console</h3>
 <p>La ligne USB est la seule entrée distante. Poids et batterie passent par CoffeeMachine, qui les donne au contrôle. Ce que le contrôle annonce de lui-même (tare, échantillons, journal changé) passe par l’interface MachineEvents, dont ConsoleEvents fait des lignes.</p>
-<div class="scroll"><svg class="detail" style="width:1916px" viewBox="0 0 1916 1227" role="img" aria-label="6. La console">
+<div class="scroll"><svg class="detail" style="width:1915px" viewBox="0 0 1915 1227" role="img" aria-label="6. La console">
 <rect class="g con" x="499" y="189" width="589.5" height="336" rx="10"/><rect class="g hw" x="625" y="963" width="497" height="108" rx="10"/><polyline class="e" data-a="host" data-b="sc" points="1841,1169 1841,124 917,124 917.1,184 917.1,231" marker-end="url(#ar-console)"/>
-<polyline class="e" data-a="co" data-b="host" points="735.5,1053 736,1076 736,1151 1776,1151 1776,1169" marker-end="url(#ar-console)"/>
+<polyline class="e" data-a="co" data-b="host" points="735.5,1053 736,1076 736,1151 1777,1151 1777,1169" marker-end="url(#ar-console)"/>
 <polyline class="e" data-a="sc" data-b="app" points="993.8,279 993.8,289 1069.5,289 1070,530 1070,616 1161,616 1161,643" marker-end="url(#ar-console)"/>
 <polyline class="e" data-a="app" data-b="cc" points="1194,643 1194,616 1269,616 1269,168 1059,168 1058.5,184 1058.5,335 854.8,335 854.8,345" marker-end="url(#ar-console)"/>
 <polyline class="e" data-a="sc" data-b="cc" points="939,279 939,325 812.4,325 812.4,345" marker-end="url(#ar-console)"/>
@@ -480,7 +480,7 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 <g class="b hw" data-n="co" tabindex="0"><rect x="643" y="1005" width="185" height="48" rx="6"/><text class="bt" x="735.5" y="1026">ConsoleOut</text><text class="bs" x="735.5" y="1043">toutes les sorties texte</text></g>
 <g class="b hw" data-n="per" tabindex="0"><rect x="966" y="1005" width="138" height="48" rx="6"/><text class="bt" x="1035.0" y="1026">Perf</text><text class="bs" x="1035.0" y="1043">durées des tâches</text></g>
 <g class="b hw" data-n="mem" tabindex="0"><rect x="848" y="1005" width="98" height="48" rx="6"/><text class="bt" x="897.0" y="1026">MemoryUse</text><text class="bs" x="897.0" y="1043">pile et tas</text></g>
-<g class="b mat" data-n="host" tabindex="0"><rect x="1711" y="1169" width="195" height="48" rx="6"/><text class="bt" x="1808.5" y="1190">Pont, téléphone ou PC</text><text class="bs" x="1808.5" y="1207">un seul à la fois, en USB</text></g>
+<g class="b mat" data-n="host" tabindex="0"><rect x="1713" y="1169" width="192" height="48" rx="6"/><text class="bt" x="1809.0" y="1190">Pont ou PC</text><text class="bs" x="1809.0" y="1207">un seul à la fois, en USB</text></g>
 <g class="b app ref" data-n="app" tabindex="0"><rect x="1096" y="643" width="130" height="48" rx="6"/><text class="bt" x="1161.0" y="664">CoffeeMachine</text><text class="bs" x="1161.0" y="681">planche 1</text></g>
 <g class="b ui ref" data-n="ui" tabindex="0"><rect x="1087" y="784" width="130" height="48" rx="6"/><text class="bt" x="1152.0" y="805">UserInterface</text><text class="bs" x="1152.0" y="822">planche 5</text></g>
 <g class="b ctl ref" data-n="mc" tabindex="0"><rect x="405" y="784" width="138" height="48" rx="6"/><text class="bt" x="474.0" y="805">MachineControl</text><text class="bs" x="474.0" y="822">planche 1</text></g>
@@ -777,63 +777,56 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 <g data-a="pc" data-b="web"><text class="l" x="1896.0" y="104.5" text-anchor="middle">/update, /app</text></g>
 <defs><marker id="ar-bridge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 1 10 5 0 9z"/></marker></defs></svg></div>
 <h3>10. L’app Android et la page du journal</h3>
-<p>La même page sert à l’app, au navigateur par le pont, et au PC en USB. L’app lit la machine en USB ou par le pont, jamais les deux. Seul le pont tient la balance : en USB, la machine compte avec ses débitmètres.</p>
-<div class="scroll"><svg class="detail" style="width:1065px" viewBox="0 0 1065 851" role="img" aria-label="10. L’app Android et la page du journal">
-<rect class="g br" x="314" y="10" width="741" height="544" rx="10"/><polyline class="e" data-a="page" data-b="main" points="780,100 780,110 761.3,110 761.3,156" marker-end="url(#ar-clients)"/>
-<polyline class="e" data-a="main" data-b="page" points="720.7,156 720.7,100" marker-end="url(#ar-clients)"/>
-<polyline class="e" data-a="main" data-b="ml" points="786.8,204 786.8,214 975,214 975,280" marker-end="url(#ar-clients)"/>
-<polyline class="e" data-a="ml" data-b="main" points="937,280 937,224 771.5,224 771.5,204" marker-end="url(#ar-clients)"/>
-<polyline class="e" data-a="ml" data-b="r4" points="956,328 956,775 654,775 654,793" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
-<polyline class="e" data-a="main" data-b="bl" points="741,204 741,374 591,374 591,384" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
-<polyline class="e" data-a="bl" data-b="pont" points="547.3,432 547.3,442 436,442 436,586 190,586 190,661" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
-<polyline class="e" data-a="hw" data-b="bl" points="556,328 556,384" marker-end="url(#ar-clients)"/>
-<polyline class="e" data-a="main" data-b="hw" points="725.8,204 725.8,234 556,234 556,280" marker-end="url(#ar-clients)"/>
-<polyline class="e" data-a="main" data-b="au" points="756.3,204 756.3,234 858,234 858,478 649.8,478 649.8,488" marker-end="url(#ar-clients)"/>
-<polyline class="e" data-a="bl" data-b="au" points="599.8,432 599.8,442 617.2,442 617.2,488" marker-end="url(#ar-clients)"/>
-<polyline class="e" data-a="au" data-b="ins" points="633.5,536 634,559 634,575 837,575 837,661" marker-end="url(#ar-clients)"/>
-<polyline class="e" data-a="main" data-b="bp" points="695.3,204 695.3,214 384.5,214 384.5,280" marker-end="url(#ar-clients)"/>
-<polyline class="e" data-a="bp" data-b="pont" points="384.5,328 385,559 385,575 176,575 176,634 164,634 164,661" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
-<polyline class="e" data-a="main" data-b="sp" points="710.5,204 710.5,224 447,224 447,575 560,575 560,634 406,634 406,661" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
-<polyline class="e" data-a="bl" data-b="sp" points="573.5,432 574,559 574,645 460,645 460,661" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
-<polyline class="e" data-a="nav" data-b="pont" points="100,554 100,634 137,634 137,661" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
-<polyline class="e" data-a="pc" data-b="r4" points="629,709 629,793" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
-<polyline class="e" data-a="pont" data-b="r4" points="181,709 181,725 531,725 531,775 605,775 605,793" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
-<polyline class="e" data-a="pont" data-b="sca" points="146,709 146,793" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
-<g class="b br" data-n="page" tabindex="0"><rect x="661.3333333333334" y="52" width="178" height="48" rx="6"/><text class="bt" x="750.3" y="73">journal_viewer.html</text><text class="bs" x="750.3" y="90">dans l’app</text></g>
-<g class="b br" data-n="main" tabindex="0"><rect x="680" y="156" width="122" height="48" rx="6"/><text class="bt" x="741.0" y="177">MainActivity</text><text class="bs" x="741.0" y="194">AndroidSerial</text></g>
-<g class="b br" data-n="ml" tabindex="0"><rect x="899" y="280" width="114" height="48" rx="6"/><text class="bt" x="956.0" y="301">MachineLink</text><text class="bs" x="956.0" y="318">USB</text></g>
-<g class="b br" data-n="bl" tabindex="0"><rect x="521" y="384" width="105" height="48" rx="6"/><text class="bt" x="573.5" y="405">BridgeLink</text><text class="bs" x="573.5" y="422">HTTP</text></g>
-<g class="b br" data-n="hw" tabindex="0"><rect x="497" y="280" width="118" height="48" rx="6"/><text class="bt" x="556.0" y="301">HomeWifi</text><text class="bs" x="556.0" y="318">réseau du pont</text></g>
-<g class="b br" data-n="au" tabindex="0"><rect x="584.5" y="488" width="98" height="48" rx="6"/><text class="bt" x="633.5" y="509">AppUpdate</text><text class="bs" x="633.5" y="526">APK du pont</text></g>
-<g class="b br" data-n="bp" tabindex="0"><rect x="332" y="280" width="105" height="48" rx="6"/><text class="bt" x="384.5" y="301">BridgePage</text><text class="bs" x="384.5" y="318">page /status</text></g>
-<g class="b mat" data-n="sp" tabindex="0"><rect x="352" y="661" width="162" height="48" rx="6"/><text class="bt" x="433.0" y="682">SharedPreferences</text><text class="bs" x="433.0" y="699">journal, adresse</text></g>
-<g class="b mat" data-n="ins" tabindex="0"><rect x="744" y="661" width="186" height="32" rx="6"/><text class="bt" x="837.0" y="682">Installateur Android</text></g>
-<g class="b mat" data-n="r4" tabindex="0"><rect x="580" y="793" width="98" height="48" rx="6"/><text class="bt" x="629.0" y="814">Nano R4</text><text class="bs" x="629.0" y="831">console USB</text></g>
-<g class="b br ref" data-n="pont" tabindex="0"><rect x="111" y="661" width="105" height="48" rx="6"/><text class="bt" x="163.5" y="682">Pont ESP32</text><text class="bs" x="163.5" y="699">planche 9</text></g>
-<g class="b mat" data-n="sca" tabindex="0"><rect x="93" y="793" width="105" height="48" rx="6"/><text class="bt" x="145.5" y="814">Balance</text><text class="bs" x="145.5" y="831">Timemore Dot</text></g>
-<g class="b br" data-n="nav" tabindex="0"><rect x="10" y="506" width="179" height="48" rx="6"/><text class="bt" x="99.5" y="527">journal_viewer.html</text><text class="bs" x="99.5" y="544">navigateur, par le pont</text></g>
-<g class="b br" data-n="pc" tabindex="0"><rect x="540" y="661" width="178" height="48" rx="6"/><text class="bt" x="629.0" y="682">journal_viewer.html</text><text class="bs" x="629.0" y="699">PC, Web Serial</text></g>
-<text class="gt" x="328" y="34">app/</text>
-<g data-a="page" data-b="main"><text class="l" x="846.3" y="132.5" text-anchor="middle">read, set, heat, tare</text></g>
-<g data-a="main" data-b="page"><text class="l" x="625.7" y="132.5" text-anchor="middle">journal, réglages, poids</text></g>
-<g data-a="main" data-b="ml"><text class="l" x="1007.5" y="256.5" text-anchor="middle">j, h, s</text></g>
-<g data-a="ml" data-b="main"><text class="l" x="902.0" y="256.5" text-anchor="middle">réponses</text></g>
-<g data-a="ml" data-b="r4"><text class="l" x="1000.5" y="689.5" text-anchor="middle">USB direct</text></g>
-<g data-a="main" data-b="bl"><text class="l" x="687.0" y="308.5" text-anchor="middle">j, h, s, tare</text></g>
-<g data-a="bl" data-b="pont"><text class="l" x="309.5" y="614.5" text-anchor="middle">/command /state /tare /app.apk</text></g>
-<g data-a="hw" data-b="bl"><text class="l" x="506.0" y="360.5" text-anchor="middle">réseau Wi-Fi</text></g>
-<g data-a="main" data-b="hw"><text class="l" x="506.0" y="256.5" text-anchor="middle">démarre, lie</text></g>
-<g data-a="main" data-b="au"><text class="l" x="804.0" y="360.5" text-anchor="middle">mettre à jour</text></g>
-<g data-a="bl" data-b="au"><text class="l" x="600.7" y="464.5" text-anchor="middle">APK</text></g>
-<g data-a="au" data-b="ins"><text class="l" x="789.5" y="614.5" text-anchor="middle">APK vérifié</text></g>
-<g data-a="main" data-b="bp"><text class="l" x="360.5" y="256.5" text-anchor="middle">ouvre</text></g>
-<g data-a="bp" data-b="pont"><text class="l" x="143.5" y="614.5" text-anchor="middle">/status</text></g>
-<g data-a="main" data-b="sp"><text class="l" x="497.5" y="614.5" text-anchor="middle">dernier journal</text></g>
-<g data-a="bl" data-b="sp"><text class="l" x="607.5" y="614.5" text-anchor="middle">adresse</text></g>
-<g data-a="nav" data-b="pont"><text class="l" x="79.0" y="614.5" text-anchor="middle">HTTP</text></g>
-<g data-a="pc" data-b="r4"><text class="l" x="585.5" y="755.5" text-anchor="middle">USB direct</text></g>
-<g data-a="pont" data-b="r4"><text class="l" x="513.5" y="755.5" text-anchor="middle">USB</text></g>
-<g data-a="pont" data-b="sca"><text class="l" x="106.0" y="755.5" text-anchor="middle">Bluetooth</text></g>
+<p>La même page sert à l’app, au navigateur par le pont, et au PC en USB. L’app ne passe que par le Wi-Fi et le pont. Seul le pont tient la balance : lue en USB par un PC, sans pont, la machine compte avec ses débitmètres.</p>
+<div class="scroll"><svg class="detail" style="width:1318px" viewBox="0 0 1318 758" role="img" aria-label="10. L’app Android et la page du journal">
+<rect class="g br" x="215" y="10" width="939.4166666666666" height="460" rx="10"/><polyline class="e" data-a="page" data-b="main" points="480.3,196 480.3,186 436.3,186 436.3,100" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="main" data-b="page" points="421,100 421,196" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="main" data-b="bl" points="482,100 482,130 975.8,130 975.8,290 825.8,290 825.8,300" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="bl" data-b="pont" points="782,348 782,502 623,502 623,568" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="hw" data-b="bl" points="790.8,244 790.8,300" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="main" data-b="hw" points="466.8,100 466.8,140 790.8,140 790.8,196" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="main" data-b="au" points="512.5,100 512.5,110 1103.8,110 1103.8,404" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="bl" data-b="au" points="834.5,348 834.5,358 850.3,358 850.3,394 1071.1,394 1071.1,404" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="au" data-b="ins" points="1087.4,452 1087,475 1087,491 1215,491 1215,568" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="main" data-b="bp" points="451.5,100 451.5,150 659.3,150 659.3,196" marker-end="url(#ar-clients)"/>
+<polyline class="e" data-a="bp" data-b="pont" points="659.3,244 659,475 659,491 597,491 597,568" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="main" data-b="sp" points="497.3,100 497.3,120 986.8,120 987,475 987,568" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="bl" data-b="sp" points="808.3,348 808,475 808,491 933,491 933,568" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="nav" data-b="pont" points="100,470 100,550 570,550 570,568" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="pc" data-b="r4" points="429,616 429,682 470,682 470,700" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="pont" data-b="r4" points="579,616 579,632 502,632 502,700" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<polyline class="e" data-a="pont" data-b="sca" points="614,616 614,700" marker-end="url(#ar-clients)" marker-start="url(#ar-clients)"/>
+<g class="b br" data-n="page" tabindex="0"><rect x="361.66666666666663" y="196" width="178" height="48" rx="6"/><text class="bt" x="450.7" y="217">journal_viewer.html</text><text class="bs" x="450.7" y="234">dans l’app</text></g>
+<g class="b br" data-n="main" tabindex="0"><rect x="405.75" y="52" width="122" height="48" rx="6"/><text class="bt" x="466.8" y="73">MainActivity</text><text class="bs" x="466.8" y="90">AndroidSerial</text></g>
+<g class="b br" data-n="bl" tabindex="0"><rect x="755.75" y="300" width="105" height="48" rx="6"/><text class="bt" x="808.3" y="321">BridgeLink</text><text class="bs" x="808.3" y="338">HTTP</text></g>
+<g class="b br" data-n="hw" tabindex="0"><rect x="731.75" y="196" width="118" height="48" rx="6"/><text class="bt" x="790.8" y="217">HomeWifi</text><text class="bs" x="790.8" y="234">réseau du pont</text></g>
+<g class="b br" data-n="au" tabindex="0"><rect x="1038.4166666666665" y="404" width="98" height="48" rx="6"/><text class="bt" x="1087.4" y="425">AppUpdate</text><text class="bs" x="1087.4" y="442">APK du pont</text></g>
+<g class="b br" data-n="bp" tabindex="0"><rect x="606.75" y="196" width="105" height="48" rx="6"/><text class="bt" x="659.3" y="217">BridgePage</text><text class="bs" x="659.3" y="234">page /status</text></g>
+<g class="b mat" data-n="sp" tabindex="0"><rect x="879" y="568" width="162" height="48" rx="6"/><text class="bt" x="960.0" y="589">SharedPreferences</text><text class="bs" x="960.0" y="606">journal, adresse</text></g>
+<g class="b mat" data-n="ins" tabindex="0"><rect x="1122" y="568" width="186" height="32" rx="6"/><text class="bt" x="1215.0" y="589">Installateur Android</text></g>
+<g class="b mat" data-n="r4" tabindex="0"><rect x="437" y="700" width="98" height="48" rx="6"/><text class="bt" x="486.0" y="721">Nano R4</text><text class="bs" x="486.0" y="738">console USB</text></g>
+<g class="b br ref" data-n="pont" tabindex="0"><rect x="544" y="568" width="105" height="48" rx="6"/><text class="bt" x="596.5" y="589">Pont ESP32</text><text class="bs" x="596.5" y="606">planche 9</text></g>
+<g class="b mat" data-n="sca" tabindex="0"><rect x="561" y="700" width="105" height="48" rx="6"/><text class="bt" x="613.5" y="721">Balance</text><text class="bs" x="613.5" y="738">Timemore Dot</text></g>
+<g class="b br" data-n="nav" tabindex="0"><rect x="10" y="422" width="179" height="48" rx="6"/><text class="bt" x="99.5" y="443">journal_viewer.html</text><text class="bs" x="99.5" y="460">navigateur, par le pont</text></g>
+<g class="b br" data-n="pc" tabindex="0"><rect x="340" y="568" width="178" height="48" rx="6"/><text class="bt" x="429.0" y="589">journal_viewer.html</text><text class="bs" x="429.0" y="606">PC, Web Serial</text></g>
+<text class="gt" x="229" y="34">app/</text>
+<g data-a="page" data-b="main"><text class="l" x="521.3" y="172.5" text-anchor="middle">read, set, heat, tare</text></g>
+<g data-a="main" data-b="page"><text class="l" x="326.0" y="172.5" text-anchor="middle">journal, réglages, poids</text></g>
+<g data-a="main" data-b="bl"><text class="l" x="921.8" y="224.5" text-anchor="middle">j, h, s, tare</text></g>
+<g data-a="bl" data-b="pont"><text class="l" x="742.5" y="530.5" text-anchor="middle">/command /state /tare /app.apk</text></g>
+<g data-a="hw" data-b="bl"><text class="l" x="740.8" y="276.5" text-anchor="middle">réseau Wi-Fi</text></g>
+<g data-a="main" data-b="hw"><text class="l" x="740.8" y="172.5" text-anchor="middle">démarre, lie</text></g>
+<g data-a="main" data-b="au"><text class="l" x="1049.8" y="276.5" text-anchor="middle">mettre à jour</text></g>
+<g data-a="bl" data-b="au"><text class="l" x="833.8" y="380.5" text-anchor="middle">APK</text></g>
+<g data-a="au" data-b="ins"><text class="l" x="1167.5" y="530.5" text-anchor="middle">APK vérifié</text></g>
+<g data-a="main" data-b="bp"><text class="l" x="635.3" y="172.5" text-anchor="middle">ouvre</text></g>
+<g data-a="bp" data-b="pont"><text class="l" x="564.5" y="530.5" text-anchor="middle">/status</text></g>
+<g data-a="main" data-b="sp"><text class="l" x="1050.5" y="530.5" text-anchor="middle">dernier journal</text></g>
+<g data-a="bl" data-b="sp"><text class="l" x="900.5" y="530.5" text-anchor="middle">adresse</text></g>
+<g data-a="nav" data-b="pont"><text class="l" x="79.0" y="530.5" text-anchor="middle">HTTP</text></g>
+<g data-a="pc" data-b="r4"><text class="l" x="385.5" y="662.5" text-anchor="middle">USB direct</text></g>
+<g data-a="pont" data-b="r4"><text class="l" x="484.5" y="662.5" text-anchor="middle">USB</text></g>
+<g data-a="pont" data-b="sca"><text class="l" x="574.0" y="662.5" text-anchor="middle">Bluetooth</text></g>
 <defs><marker id="ar-clients" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 1 10 5 0 9z"/></marker></defs></svg></div>
 <!-- /DETAIL -->
 </div>
