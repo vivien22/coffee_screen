@@ -197,7 +197,7 @@ step_builds() {
     "$PIO" run -e $env >"$LOG/$env.log" 2>&1 && echo "ok   build $env" || fail "build $env" "$LOG/$env.log" "error" 10
   done
 
-  # 2c. the same machine for the ESP32-S3 (the port, in progress): nothing flashes it, it only has to go on building
+  # 2c. the same machine for the ESP32-S3 (the port, in progress): only deploy esp32 flashes it
   "$PIO" run -e xiao_s3 >"$LOG/xiao_s3.log" 2>&1 && echo "ok   build xiao_s3" || fail "build xiao_s3" "$LOG/xiao_s3.log" "error|undefined" 10
 }
 
