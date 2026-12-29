@@ -46,7 +46,8 @@ struct MachineSnapshot {
   bool weighed = false;             // the volume is the weight of the scale (the current or the last extraction)
   bool settlePending = false;       // the water that comes after the stop is still counted...
   uint16_t settleMs = 0;            // ...for this long, from the stop, if nothing cuts it short (the cup taken off the scale, a flush)
-  bool endedOnTarget = false;       // the last extraction stopped by itself on its target, a volume or a weight
+  bool endedOnTarget = false;       // the last extraction stopped by itself on its target, a volume or a weight...
+  bool endedOnTime = false;         // ...or it is a coffee that the duration of its last phase ended, before its target (coffeeEndedOnTime()): the tag TIME
   bool noWaterError = false;        // the drop blinks (no water, a pause, the overpressure)
   bool pressureLocked = false;      // the overpressure safety: nothing starts any more, only a reboot clears it
   bool utility = false;             // the profile that runs, or the last one that ran, is a utility ("Clean"): not a coffee, nothing to keep on the screen

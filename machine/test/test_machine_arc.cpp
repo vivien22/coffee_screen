@@ -217,8 +217,11 @@ struct LateCoffee : Coffee {
   }
 };
 
+static bool timeTag(CoffeeMachine&m){ return durationTagShown(screenOf(m))==PHASE_TAG_TIME; }
+
 static void timeOver(bool scale,bool hard){
-  LateCoffee c(scale,hard); calls.clear(); c.timeOver();
+  LateCoffee c(scale,hard); calls.clear(); CHECK(!timeTag(c.m)); c.timeOver();
+  CHECK(timeTag(c.m) && c.m.snapshot().endedOnTime);   // from the pass of the stop
   const int atStop=c.arc; const float cupAtStop=c.m.snapshot().volumeTenths/10.0f;
   CHECK(drawn("graph(")==1);
   // Over 90 s of coffee the curve of the Nano R4 is full: its graph is whole at the stop. Else it grows, in a width that does not change
@@ -229,26 +232,45 @@ static void timeOver(bool scale,bool hard){
   for(int i=0;i<1000;i++){
     c.pass(); if(!c.m.snapshot().settlePending) break;
     still=still && c.arc==atStop && arcOnScreen && !scaleOnScreen() && wordOnScreen==WORD_NONE;
-    still=still && c.m.snapshot().pressureCurve.total==stopped.total;
+    still=still && c.m.snapshot().pressureCurve.total==stopped.total && timeTag(c.m);
   }
   CHECK(still && !c.m.snapshot().settlePending && c.arc==0 && !arcOnScreen && resultShown(c.m));
   const PressureCurve whole=c.m.snapshot().pressureCurve;
   CHECK(whole.count==stopped.total && whole.total==whole.count);
   CHECK(!hard || whole.tenths[whole.count-1]<20);   // the pressure has fallen in it
   CHECK(fabsf(c.m.snapshot().volumeTenths/10.0f-cupAtStop-1.5f)<0.3f);
-  c.nothingLearned();
+  c.nothingLearned(); CHECK(timeTag(c.m));
   c.gone(); c.nothingLearned();
   CHECK(drawn("graph(")==1+whole.count-stopped.count);   // whole at the stop, then once per sample that came
 
   // Its line in the journal has the drops
   Journal kept; JournalEntry line; CHECK(kept.read(0,line) && line.reason==END_TIMER && line.cupTenths==c.m.snapshot().volumeTenths && line.cal==0);
+
+  // The tag stays as long as the result
+  for(int i=0;i<2000 && resultShown(c.m);i++){ CHECK(timeTag(c.m)); c.pass(); }
+  CHECK(!resultShown(c.m) && !timeTag(c.m));
 }
 
 // The same coffee stopped by the button at that moment teaches: what the check above says is the end by the time
 static void theButtonTeaches(bool scale){
   LateCoffee c(scale); c.passes(900); pressStart(c.m); c.pass(); CHECK(!c.running() && c.m.snapshot().settlePending); c.drops();
   while(c.m.snapshot().settlePending) c.pass();
-  c.pass(); CHECK(!sameLearned(c.learned,learningOf(c.m).learned()) && (scale || calOffered(c.m)));
+  c.pass(); CHECK(!sameLearned(c.learned,learningOf(c.m).learned()) && (scale || calOffered(c.m)) && !timeTag(c.m) && resultShown(c.m));
+}
+
+// What ends the result, or runs over it: a flush has the place (FLUSH, then the result and TIME come back), a warm up and the next coffee end it, the
+// probe fault hides the tag as it does the verdict and the graph
+static void theTagGoes(){
+  { LateCoffee c(true); c.timeOver(); c.passes(SCALE_SETTLE_MS+1000); CHECK(timeTag(c.m));
+    pushSelect(c.m,PUSH_SHORT); c.pass(); CHECK(extractionOf(c.m).isFlush() && durationTagShown(screenOf(c.m))==PHASE_TAG_FLUSH);
+    for(int i=0;i<1000 && c.running();i++) c.pass();
+    CHECK(resultShown(c.m) && timeTag(c.m));
+    rtdRegister=0; c.passes(3000); CHECK(!c.m.snapshot().temperatureValid && !timeTag(c.m)); }
+  { LateCoffee c(false); c.timeOver(); c.passes(STOP_SETTLE_MS+5000); CHECK(timeTag(c.m)); c.in=0; startWarm(c.m); c.pass();
+    CHECK(c.running() && durationTagShown(screenOf(c.m))==PHASE_TAG_WARM); c.passes(1000); pressStart(c.m); c.pass(); CHECK(!c.running() && !timeTag(c.m)); }
+  { LateCoffee c(false); c.timeOver(); c.passes(STOP_SETTLE_MS+1000); pressStart(c.m); c.pass(); CHECK(c.running() && !timeTag(c.m)); }
+  { LateCoffee c(false); c.timeOver(); c.passes(STOP_SETTLE_MS+1000); pins[PIN_STEAM_SWITCH]=0; c.passes(1000); CHECK(isSteaming(c.m));
+    pins[PIN_STEAM_SWITCH]=1; c.passes(1000); CHECK(!timeTag(c.m)); }
 }
 
 // What comes during the count, as after a stop on the target
@@ -326,7 +348,7 @@ int main(){
   scaleBackTooLate(); probeLostDuringTheCount(); errorDuringTheExtraction();
 #ifndef NO_PRESSURE_SENSOR
   for(const bool scale:{false,true}){ timeOver(scale,false); timeOver(scale,true); theButtonTeaches(scale); }
-  duringTheCountOfTheTime();
+  duringTheCountOfTheTime(); theTagGoes();
   overpressureDuringTheCount();
 #endif
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails); return fails != 0;

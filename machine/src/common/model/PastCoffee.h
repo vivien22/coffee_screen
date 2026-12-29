@@ -19,6 +19,7 @@ struct PastCoffee {
   uint8_t profile = 0;         // the slot of the profile it ran, perhaps one this firmware does not know
   const char *name = nullptr;  // the name its line kept (the ESP32: the slot went to another profile since); null: the one of the slot
   bool grams = false;          // it was weighed by the scale: g, not ml
+  bool endedOnTime = false;    // as the one of the snapshot: the tag TIME
   uint16_t volumeTenths = 0;   // in the cup, tenths of ml or of g, as its line of the journal has it
   uint16_t durationSeconds = 0;
   PressureCurve curve;         // its pressure, and the setpoint it followed

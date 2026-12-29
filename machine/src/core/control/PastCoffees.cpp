@@ -82,6 +82,7 @@ void PastCoffees::readSelected() {
   coffee_.profile = line.profile;
   coffee_.name = journalKeptName(line);
   coffee_.grams = line.weighed;
+  coffee_.endedOnTime = coffeeEndedOnTime(line.reason, line.phase);
   coffee_.volumeTenths = line.cupTenths;
   coffee_.durationSeconds = line.duration;
   const bool judged = (flags & CURVE_FLAG_PUMP) && (flags & CURVE_FLAG_SETPOINT);   // (as the page: a curve of before they were kept has no verdict)

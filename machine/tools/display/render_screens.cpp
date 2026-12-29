@@ -140,6 +140,45 @@ static Verdict verdict(Verdict::Speed speed, uint16_t rateHundredths, bool lowPr
   return v;
 }
 
+// The coffee #8 of 2026-12-29 ("Adaptive"), ended by the 80 s of its last phase: its curve is full at 90 s
+static PressureCurve lateCurve(bool weak) {
+  static const Point POINTS[] = {{0, 0}, {5, 0.5f}, {7, 2}, {9, 6.5f}, {10.5f, 9.3f}, {16, 9.0f}, {28, 4.6f}, {29, 2}, {34, 5.5f}, {40, 8.6f}, {45, 9.7f}, {52, 9.0f}, {68, 8.8f}, {78, 7}, {90, 4}};
+  static const Point WEAK[] = {{0, 0}, {5, 0.4f}, {10, 2.8f}, {16, 3.4f}, {40, 3.0f}, {90, 2.2f}};
+  static const Point ASKED[] = {{0, 0}, {10, 0}, {10.1f, 4}, {12.5f, 9}, {17, 9}, {17.1f, 0}, {90, 0}};
+  static uint8_t samples[CURVE_SAMPLES], setpoints[CURVE_SAMPLES];
+  PressureCurve curve = curveThrough(weak ? WEAK : POINTS, 90, samples);
+  curve.setpoints = curveThrough(ASKED, 90, setpoints).tenths;
+  return curve;
+}
+
+// Such a coffee has the tag TIME: over its result, or recalled (past)
+static void endedOnTime(const char *name, bool lowPressure, bool past) {
+  ScreenRig sc;
+  Settings s = settings();
+  for (uint8_t i = 0; i < profileCount(); i++) {
+    if (std::string(profileAt(i).shortName) == "Adaptive") s.profile = i;
+  }
+  sc.begin(s);
+  sc.finishWelcome();
+  sc.showLiveTemperature(0, 87.0);
+  sc.showHeaterState(true);
+  now_ += 2000;
+  sc.update(now_);
+
+  const Verdict v = verdict(Verdict::SLOW, 53, lowPressure);
+  sc.showVolumeInGrams(true);
+  if (past) {
+    sc.showPastCoffee(469, 97, true, 8, "Adaptive", v, true);
+  } else {
+    sc.showExtractionStarted();
+    sc.showExtractionProgress(469, 97, true);
+    sc.showVerdict(v, true);
+  }
+  sc.showPressureGraph(lateCurve(lowPressure));
+  redraw(sc);
+  save(name);
+}
+
 // A result with its scale, weighed
 static void result(const char *name, uint16_t tenths, uint16_t seconds, const Verdict &v, PressureCurve curve) {
   ScreenRig sc;
@@ -176,7 +215,11 @@ int main(int argc, char **argv) {
   result("result-fast", 481, 31, verdict(Verdict::FAST, 234, true), weakCurve());
   result("result-low-pressure", 481, 38, verdict(Verdict::NORMAL, 141, true), weakCurve());
   result("result-slow-low-pressure", 481, 62, verdict(Verdict::SLOW, 80, true), weakCurve());
-  // The same one 1 s after its stop: the last drops are counted, the tail grows with the dot at its tip and the arc closes
+  // A coffee that the duration of its last phase ended, before its target: the tag TIME
+  endedOnTime("result-time", false, false);
+  endedOnTime("result-time-low-pressure", true, false);
+  endedOnTime("past-coffee-time", false, true);
+  // The usual one 1 s after its stop: the last drops are counted, the tail grows with the dot at its tip and the arc closes
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(401, 31);
     sc.showWaterSent(85); sc.closeArc(0, STOP_SETTLE_MS); sc.closeArc(1000, STOP_SETTLE_MS);
     PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); curve.count -= 4; sc.showPressureGraph(curve);

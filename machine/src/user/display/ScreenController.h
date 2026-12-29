@@ -138,7 +138,10 @@ class ScreenController {
     bool live() const { return live_; }   // read by the tests only
     void showExtractionStarted(bool keepArc = false);   // keepArc: a warm up that goes on from a flush
     // What an extraction, a wait or a warm up has counted is in tenths, "36.5 ml" (or "36.4 g", see showVolumeInGrams()); its final value too
-    void showExtractionProgress(uint16_t volumeTenths, uint16_t durationSeconds);
+    // endedOnTime: the final values of a coffee that the duration of its last phase ended, with the tag "TIME" over the seconds
+    void showExtractionProgress(uint16_t volumeTenths, uint16_t durationSeconds, bool endedOnTime = false);
+    // The same tag alone, over the values of a result or of a past coffee: call it on every pass, it only acts when it changes
+    void showEndedOnTime(bool on);
 
     // The progress arc around the screen, of a coffee: one circle, filled by one of these on every pass (ScreenFeed says which). It goes on
     // from one to the other, never back (ProgressRing::fill()); it stays as it is after the last call and goes with clearArc(), showReady() or
@@ -191,11 +194,12 @@ class ScreenController {
     // the battery of the scale in its place (see showWeight(), showScaleBattery()). It changes with the number, in the same fade
     void showReady(bool grams, int16_t weightTenths, int8_t battery);
 
-    // A past coffee, as its result: its volume and its duration, no tag; grams: it was weighed. The rows that change fade; the graph is given
+    // A past coffee, as its result: its volume and its duration; grams: it was weighed; endedOnTime: with the tag "TIME". The rows that change fade; the graph is given
     // by showPressureGraph(), as the one of a result, and has two lines over it: the number of the coffee in the journal and the profile it
     // ran (nullptr: not known). What the scale says now (weight, battery) leaves the volume field: the caller
     // gives none of them while it is shown.
-    void showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams, uint8_t number, const char *profile, const Verdict &verdict = Verdict());
+    void showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams, uint8_t number, const char *profile, const Verdict &verdict = Verdict(),
+                        bool endedOnTime = false);
 
     // A flush starts: the ring starts empty. overResult: the volume of the extraction stays on the screen; else the field starts again at 0,
     // at once as for an extraction, and counts the water of the flush.
@@ -296,7 +300,7 @@ class ScreenController {
     // The tags of the duration field that blink while the water runs
     static bool blinkingTag(uint8_t tag) { return tag == PHASE_TAG_FLUSH || tag == PHASE_TAG_WARM; }
     static const int16_t TARGET = -1;   // for fadeToValues(): not a past coffee
-    void fadeToValues(int16_t pastTenths, int16_t duration, bool grams, int16_t weightTenths, int8_t battery, const Verdict &verdict);   // without tag
+    void fadeToValues(int16_t pastTenths, int16_t duration, bool grams, int16_t weightTenths, int8_t battery, const Verdict &verdict, PhaseTag durationTag);
     void showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag, bool inTenths = true);
 
     const DraftView *draft_ = nullptr;   // the settings being edited and the parameter selected: the interface's, read only
@@ -390,6 +394,7 @@ class ScreenController {
     Verdict verdict_;                   // of the coffee shown (see showVerdict())
     ScaleWord wordShown_ = WORD_NONE;   // the word on the screen
     void setVerdict(const Verdict &verdict);
+    ScaleWord wordNow() const;
     void drawWord(ScaleWord word);
 
     // The ring around the screen: the progress arc of what runs, the ring of the settings mode (see ProgressRing.h)

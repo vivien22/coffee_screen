@@ -138,6 +138,7 @@ class Row:
 PARTS = 7                 # of the profile of a blank data flash
 SLICES = 240              # ARC_SEGMENTS
 RING_RADIUS = 116         # the middle of its width (display/Layout.h)
+ICON_COLOR = 0xFD68       # COLOR_ICON
 RING_LIT = 58             # of 62, the color of the icons: the first step of a fade is at 48
 
 
@@ -451,6 +452,12 @@ def steam_in_a_coffee(sim, images):
     return "with the scale and without: the coffee goes to its target, its line and its curve are kept, then the mode starts and heats"
 
 
+# The orange of the tag TIME in its place, over the seconds of the duration (Layout.h: DURATION_TAG_X, its baseline 168)
+def time_tag(sim):
+    pixels = raw_pixels(sim.raw_frame())
+    return sum(pixels[y * SIZE + x] == ICON_COLOR for y in range(156, 168) for x in range(151, 192)) > 50   # (not the cream of a number)
+
+
 # The end by the time of the last phase: the last drops are counted as on the target (the arc stays where it is, the scale of the coffee comes after), and
 # nothing is learned
 def adaptive_to_its_end(sim, images):
@@ -477,6 +484,7 @@ def adaptive_to_its_end(sim, images):
         check(arc[2] and not arc[SLICES - 3], "no open arc after the stop")   # it starts at 12 o'clock, and is not closed
         late = sim.go(settle_ms - 600)
         check(late["settling"] and ring() == arc, "the arc moves or goes while the drops are counted")
+        check(time_tag(sim), "no TIME while the drops are counted")
         sim.do("start short")
         check(sim.go(1000)["state"] == FINISHED, "a push during the count starts something")
         check(not sim.go(1000)["settling"], "the count does not end")
@@ -485,6 +493,7 @@ def adaptive_to_its_end(sim, images):
         check(not any(after_it[:quarter]) and not any(after_it[-quarter:]) and any(after_it), "the ring has not the scale of the coffee alone")
 
         now = sim.go(3000)
+        check(time_tag(sim), "no TIME with the result")
         check(not any(line["pump"] for line in sim.trace() if line["ms"] > stop["ms"]), "the pump runs again")
         after = sim.settings(ADAPTIVE)
         line = journal(sim)[0][0]
@@ -493,8 +502,13 @@ def adaptive_to_its_end(sim, images):
         check(cup == round(now["volume"], 1) and (cup >= stop["volume"] or not scale), "the journal has %.1f, the screen %.1f, %.1f at the stop" % (cup, now["volume"], stop["volume"]))
         check(not now["calOffered"], "CAL is offered")
         check(before == after, "learned: %s" % {name: after[name] for name in after if after[name] != before[name]})
+        sim.go(30000)
+        check(not time_tag(sim), "TIME stays after the result")
+        sim.do("turn -1")
+        sim.go(1500)
+        check(sim.go(100)["past"] and time_tag(sim), "no TIME over the coffee recalled")
         out.append("%.1f then %.1f of 99 %s" % (stop["volume"], cup, "g" if scale else "ml"))
-    return "ended by its time (TIMER), its drops counted with the arc still: %s; nothing learned" % ", ".join(out)
+    return "ended by its time (TIMER), its drops counted with the arc still, TIME until the end of the result and over the recall: %s; nothing learned" % ", ".join(out)
 
 
 # The last phase of "Adaptive": the flow through the puck at the end of the hold at 9 bar, held while the water opens the puck; a grind too
@@ -838,6 +852,7 @@ def recall_of_the_complete_coffees(sim, images):
     sim.go(35000)
     past, timer = turned(-1)
     check(past and timer != last, "a coffee that ended by its time is not recalled")
+    check(time_tag(sim), "it has no TIME")
     past, before = turned(-1)
     check(past and before != timer, "nothing before #4")
     check(turned(1) == (True, timer), "back from #3: not #4")

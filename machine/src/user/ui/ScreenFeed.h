@@ -70,6 +70,7 @@ class ScreenFeed {
     static bool drawsLive(const MachineSnapshot &s);
     bool showsSetpoint(const MachineSnapshot &s);   // the pressure was turned a moment ago: call it once per pass
     Verdict verdictToShow(const MachineSnapshot &s) const;   // the scale on the ring
+    bool endedOnTime(const MachineSnapshot &s) const;        // the tag TIME
     void showPressureGraph(const MachineSnapshot &s);   // the graph of what runs, of the result or of a past coffee, in place of the temperature
 
     ScreenController &screen_;
