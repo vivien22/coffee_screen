@@ -375,7 +375,7 @@ Facts about the code as it stands, what the target board changes, then a propose
 flash waits for the screen); `ui_.validateDraft()` and `ui_.settingsReplaced()` (`ConsoleHost`); and the values `ConsoleRequests`
 returns at once (accepted / refused, saved / not saved, the zero of the transducer, status lines; the learned values are published, see section 3).
 
-**What the target board changes.** The board is a Seeed XIAO ESP32-S3 Plus (the one the bridge runs on) on the carrier described in
+**What the target board changes.** The board is a Seeed XIAO ESP32-S3 Plus, the very one the bridge runs on (there is no second one, 2026-12-29), on the carrier described in
 `hardware/board/docs/carrier_spec.md` of the repository esp32_coffee_screen ("the spec" below). **OPEN** = to be decided by the owner.
 
 - **A reboot is no longer implied by the ON/OFF switch.** Four states last until a reboot, which today is the machine switched off and
@@ -620,7 +620,7 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
   10 s (`RESTART_IDLE_MS`); it writes what waits, one block per pass, then restarts. Whatever starts meanwhile puts it off.
 - *The Wi-Fi* keeps the rules of the bridge. No scan during a coffee, the radio is the one of the scale: the core, which joins again by itself after a loss, is held back too
   (`setAutoReconnect()`). A network lost during a coffee comes back after it. Its name is `coffee-screen-esp32` (`LINK_HOST_NAME` in
-  `platformio.ini`) while the bridge is in service under `coffee-screen`.
+  `platformio.ini`), chosen while the bridge was to run beside it under `coffee-screen`; there is one board only, so it may take that name (to be decided).
 - *The scale* (`ScaleXiao`): a task on core 0 runs `TimemoreDot::update()`, which blocks for seconds while it connects, and sends the tare. The main loop
   takes the newest weight itself, a copy under a short lock: no queue, and no old weight can be waiting in one. Its time is the one it is taken at, as for a
   line `w` of the console. The battery first, the weights 1.5 s later at most (`ScaleFeed`): the rules of the bridge.
@@ -666,13 +666,14 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
 **An alternative for the order: the machine alone first, the present bridge kept.** PROPOSED BY THE REVIEW of 2026-12-27, **not decided** (part of
 **OPEN 6**). The steps above are unchanged; it says when step 4 begins, and what is in service until then.
 
+- *It needs a second XIAO,* to be bought: the one of the bridge becomes the machine (the owner, 2026-12-29).
 - *What:* port the machine alone (steps 1 to 3) and use it with the present bridge, on its own board, still connected by the USB. `link/` joins
   afterwards, once the control is proven on the new board.
 - *Why:* on one chip a crash of the network code restarts everything, the control included, while today the R4 goes on (see "A failure of
   the network must not cost a coffee" above). The control would be proven before the network shares its chip. The causes of the bridge's
   own starts are now kept (top of its `/log`): they tell how often that happens, and so what this order is worth.
 - *When it is decided* (the owner, 2026-12-28): after some weeks of `/log`, kept since that day. No `CRASH` line: everything on the ESP32, as in the steps
-  above. `CRASH` lines that come by themselves: the bridge is kept first, and their cause is looked for.
+  above. `CRASH` lines that come by themselves: the bridge is kept first, and their cause is looked for (its board is then not taken yet, or a second one is bought).
 - *Cost:* the bridge finds the R4 by its USB vendor / product and updates it by its DFU bootloader. An ESP32-S3 has another USB identity and another
   update method: both must be adapted in the bridge, work that is thrown away when `link/` replaces it.
 

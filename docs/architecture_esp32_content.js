@@ -7,7 +7,7 @@
 const TITLE = "Architecture logicielle : le portage sur ESP32";
 
 const INTRO = [
-  `<p>Aujourd'hui la machine a deux cartes : une <b>Nano R4</b> qui fait le café, et un <b>ESP32</b> qui sert de pont vers le réseau. Le portage met tout sur <b>un seul ESP32</b>.</p>`,
+  `<p>Aujourd'hui la machine a deux cartes : une <b>Nano R4</b> qui fait le café, et un <b>ESP32</b> qui sert de pont vers le réseau. Le portage met tout sur <b>un seul ESP32</b> : celui du pont, il n'y en a pas d'autre. Les deux ne tournent donc jamais côte à côte.</p>`,
   `<p><b>Rien du portage n'a encore tourné sur une carte de la machine.</b> Une bonne partie est écrite et testée au PC. Le reste n'est que dessiné.</p>`,
   `<ul><li>{run} : écrit, et ce code sert aujourd'hui sur la machine, dans la R4 ou dans le pont. Il n'a pas encore tourné sur la nouvelle carte.</li>
 <li>{pc} : écrit pour l'ESP32. Compilé, testé au PC quand c'est possible, <b>jamais mis sur une carte</b>.</li>
@@ -74,7 +74,7 @@ const INVENTORY = [
     ["pc", "Mise à jour par le réseau", "Les contrôles de l'image sont testés au PC"],
     ["pc", "Envoi et retrait de profils depuis la page"],
     ["new", "Retour automatique après une mise à jour ratée", "{D:rollback}"],
-    ["new", "Passage au nom coffee-screen", "{D:name}"],
+    ["new", "Passage au nom coffee-screen", "Dès le premier flash ? {D:name}"],
   ]],
 ];
 
@@ -347,8 +347,8 @@ const DIAGRAMS = {
   },
   // ----- 11 -----
   plan: {
-    kind: "blocks", title: "Du premier branchement au retrait du pont",
-    text: "Proposition d'ordre. Tant que la dernière étape n'est pas franchie, remettre la R4 et le pont suffit pour refaire du café.",
+    kind: "blocks", title: "Du retrait du pont aux derniers essais",
+    text: "Proposition d'ordre. Le pont part en premier, sa carte devient celle de la machine. À tout moment, remettre la R4 suffit pour refaire du café, sans balance ni Wi-Fi.",
     nodes: {
       code: ["pc", "ctl", "Étapes 1 à 4 écrites", "carte, flash, ON/OFF, réseau"],
       bench: ["new", "hw", "1. Établi, sans 230 V", "bornes, bus, relais sur LED"],
@@ -356,12 +356,12 @@ const DIAGRAMS = {
       water: ["new", "ctl", "3. Dans la machine", "eau froide, puis chauffe"],
       log: ["run", "br", "Journal du pont", "quelques semaines"],
       choice: ["new", "mat", "Des plantages ?", "décision D@onechip"],
+      take: ["pc", "br", "Le pont est retiré", "copié, puis effacé"],
       coffee: ["new", "ctl", "4. Premiers cafés", "R4 gardée prête"],
       split: ["new", "ui", "5. Deux tâches", "contrôle et affichage"],
       image: ["new", "ui", "6. Image en mémoire", "essai"],
-      end: ["new", "br", "7. Retrait du pont", "nom coffee-screen"],
     },
-    links: [["code", "bench", "", "new"], ["bench", "crash", "", "new"], ["crash", "water", "", "new"], ["water", "coffee", "", "new"], ["log", "choice", "", "new"], ["choice", "coffee", "réseau sur la même carte ?", "new"], ["coffee", "split", "", "new"], ["split", "image", "", "new"], ["coffee", "end", "quand tout est éprouvé", "new"]],
+    links: [["log", "choice", "", "new"], ["choice", "take", "aucun : on peut", "new"], ["code", "take", "", "new"], ["take", "bench", "", "new"], ["bench", "crash", "", "new"], ["crash", "water", "", "new"], ["water", "coffee", "", "new"], ["coffee", "split", "", "new"], ["split", "image", "", "new"]],
   },
 };
 
@@ -523,7 +523,7 @@ const SECTIONS = [
     ["p", "pc", "<b>Point faible connu.</b> Un café lancé juste après un changement écrit d'abord ce qui attend. Le départ de la pompe est retardé d'autant : {D:beforestart}."],
     ["p", "new", "Une option de l'ESP32 permet d'exécuter le programme depuis la PSRAM pendant une écriture. Elle demande de recompiler le socle Arduino : {D:psram}."],
     ["h", "pc", "Reprendre les valeurs de la R4"],
-    `<p><code>flash_backup.py save</code> lit la R4 par le pont. <code>restore</code> écrit dans l'ESP32, par le Wi-Fi ou par l'USB, et relit. Les réglages et les valeurs apprises suivent. Le profil choisi et le zéro de pression sont à refaire. L'historique, c'est-à-dire le journal et ses courbes, ne suit pas : c'est décidé (29 décembre). Il reste lisible en texte sur le PC, et l'ESP32 commence avec un journal vide.</p>`,
+    `<p><code>flash_backup.py save</code> lit la R4 par le pont, ou par le port USB de la R4 une fois le pont parti. <code>restore</code> écrit dans l'ESP32, par le Wi-Fi ou par l'USB, et relit. Les réglages et les valeurs apprises suivent. Le profil choisi et le zéro de pression sont à refaire. L'historique, c'est-à-dire le journal et ses courbes, ne suit pas : c'est décidé (29 décembre). Il reste lisible en texte sur le PC, et l'ESP32 commence avec un journal vide.</p>`,
     ["p", "pc", "<b>Sauvegarder l'ESP32.</b> <code>flash_backup.py save --esp32</code>, par le Wi-Fi ; par l'USB, les profils manquent. Une mise à jour normale garde d'elle-même réglages, profils et journal : ils sont dans des partitions à part. Une sauvegarde de temps en temps suffit, et une avant une mise à jour qui change le rangement des données. Elle sert si la carte meurt, si le système de fichiers devient illisible, ou à ce changement. <code>check.sh deploy esp32 usb</code> refuse d'écrire si le découpage de la mémoire change ; par le Wi-Fi, il n'est pas vérifié."],
   ]},
   {id: "vie", title: "La vie de la machine", items: [
@@ -557,7 +557,7 @@ const SECTIONS = [
     ["fig", "update"],
     ["p", "new", "Un programme qui démarre mais ne rejoint pas le Wi-Fi se remplace par le port USB. C'est accepté pour les premiers essais. Pour la suite : {D:rollback}."],
     ["h", "new", "Le nom sur le réseau"],
-    `<p>La carte s'appelle <code>coffee-screen-esp32</code> tant que le pont est en service. L'app cherche <code>coffee-screen</code> : elle ne trouvera donc pas la nouvelle carte seule d'ici là. {D:name}</p>`,
+    `<p>La carte s'appelle <code>coffee-screen-esp32</code>. Ce nom évitait deux cartes du même nom, mais la carte du pont devient celle de la machine : il n'y en a jamais qu'une. L'app cherche <code>coffee-screen</code> et ne trouve donc pas la machine. {D:name}</p>`,
   ]},
   {id: "securites", title: "Les sécurités", items: [
     ["table", ["Défaut", "Café en cours", "Café suivant", "Chauffe", "Écran", "Ce qui l'efface"], [
@@ -595,10 +595,10 @@ const SECTIONS = [
     `<ul><li>Durée réelle et régularité du créneau de 2,5 ms.</li><li>Durée la plus longue d'une écriture en flash, et ce que l'encodeur perd pendant.</li><li>Temps entre l'appui et la pompe : environ 35 ms au plus par le calcul, dont 30 d'anti-rebond. Un dessin en cours ou une écriture qui attend s'y ajoute.</li><li>Balance et Wi-Fi ensemble pendant un café.</li><li>Piles et mémoire libres après quelques jours.</li><li>Trente coupures de courant pendant des écritures.</li><li>Relais coupés pendant tout un redémarrage et après un plantage.</li><li>Écran à 40 MHz sur les vrais fils.</li><li>Dimmer après une coupure du secteur.</li></ul>`,
     ["h", "new", "L'ordre de mise en route"],
     ["fig", "plan"],
-    `<ol><li><b>Établi, sans 230 V.</b> Tensions, bus, bornes, écran. Les SSR commandent des LED. {D:order}</li><li><b>Plantage provoqué.</b> Les LED doivent s'éteindre.</li><li><b>Dans la machine.</b> Valeurs de la R4 reprises, <code>c zero</code>, eau froide, puis chauffe.</li><li><b>Premiers cafés.</b> Une seule boucle.</li><li><b>Deux tâches.</b></li><li><b>Image en mémoire</b>, un essai.</li><li><b>Retrait du pont.</b> Il ne dépend pas des étapes 5 et 6.</li></ol>`,
+    `<ol><li><b>Avant tout : prendre la carte du pont.</b> Journal du pont lu, R4 sauvegardée, mémoire du pont copiée sur le PC. Puis la puce est effacée. La balance, la page, l'app et la mise à jour de la R4 par le Wi-Fi s'arrêtent ce jour-là.</li><li><b>Établi, sans 230 V.</b> Tensions, bus, bornes, écran. Les SSR commandent des LED. {D:order}</li><li><b>Plantage provoqué</b>, par un programme d'essai à part (<code>xiao_s3_crash</code>). Les LED doivent s'éteindre.</li><li><b>Dans la machine.</b> Valeurs de la R4 reprises, <code>c zero</code>, eau froide, puis chauffe.</li><li><b>Premiers cafés.</b> Une seule boucle.</li><li><b>Deux tâches.</b></li><li><b>Image en mémoire</b>, un essai.</li></ol>`,
     `<p>La liste à cocher, étape par étape, avec les commandes et les valeurs attendues : <a href="mise_en_route_esp32_fr.html">mise_en_route_esp32_fr.html</a>.</p>`,
     ["h", "new", "Le retour à la R4"],
-    `<p>Remettre la R4 et le pont rend la machine d'avant. Les cafés faits sur l'ESP32 n'y seront pas. Combien de temps garder cette porte ouverte : {D:wayback}.</p>`,
+    `<p>Remettre la R4 rend une machine qui fait le café seule, sans balance ni Wi-Fi. Pour retrouver aussi le pont, sa copie se remet sur la carte (<code>esp32_deploy.py putback</code>), mais le XIAO reste soudé sur la porteuse et ce montage n'a jamais été essayé. Les cafés faits sur l'ESP32 n'y seront pas. Combien de temps garder cette porte ouverte : {D:wayback}.</p>`,
   ]},
   {id: "decisions", title: "Décisions à discuter", items: [
     `<p>Chaque point a une proposition, déjà dessinée dans la page. {pc} veut dire que la proposition est déjà écrite dans le code. La changer reste possible.</p>`,
@@ -621,7 +621,7 @@ const SECTIONS = [
       ["28 décembre", "Pression perdue : le café continue, aucun autre ne part."],
       ["28 décembre", "Sonde en défaut : le café va à sa fin, aucun autre ne part."],
       ["28 décembre", "Chauffe coupée après 1 s sans lecture de la sonde. Elle revient seule."],
-      ["28 décembre", "Attendre quelques semaines de journal du pont avant de choisir : aucun plantage venu tout seul, tout sur l'ESP32 ; sinon, le pont reste d'abord ({D:onechip})."],
+      ["28 décembre", "Attendre quelques semaines de journal du pont avant de choisir : aucun plantage venu tout seul, tout sur l'ESP32 ; sinon, le pont reste d'abord. Avec une seule carte, « reste d'abord » veut dire attendre, ou acheter un deuxième XIAO ({D:onechip})."],
       ["28 décembre", "NVS pour les réglages, LittleFS pour le reste. Partition <code>machine</code> à part."],
       ["28 décembre", "Causes des démarrages gardées après une coupure."],
       ["28 décembre", "Valeurs de la R4 reprises, sauf le zéro de pression."],
@@ -631,12 +631,14 @@ const SECTIONS = [
       ["28 décembre", "LittleFS formaté après 3 échecs. Journal et profils perdus, réglages gardés."],
       ["28 décembre", "Pas de redémarrage par le réseau quand la goutte « pas d'eau » clignote."],
       ["28 décembre", "Routes des profils sans mot de passe. Un profil retiré le reste. « Ascaso » se remplace, ne se retire pas."],
-      ["28 décembre", "Nom <code>coffee-screen-esp32</code> tant que le pont est en service."],
+      ["28 décembre", "Nom <code>coffee-screen-esp32</code> tant que le pont est en service. À revoir : {D:name}."],
       ["28 décembre", "Mise à jour qui rate le Wi-Fi : reprise par USB, pour les premiers essais."],
       ["28 décembre", "La balance n'est tenue que par la carte, jamais par l'app."],
       ["29 décembre", "Historique de la R4 (journal et courbes) non repris sur l'ESP32. Les réglages et les valeurs apprises le sont."],
       ["29 décembre", "Écran à 20 MHz au premier démarrage. 40 MHz essayé ensuite, quand l'image est propre."],
       ["29 décembre", "Pas de sauvegarde avant chaque mise à jour : elle garde tout d'elle-même. Une de temps en temps, et une avant un changement de rangement des données."],
+      ["29 décembre", "Le XIAO du pont devient l'ESP32 de la machine. Il n'y a pas de deuxième carte."],
+      ["29 décembre", "Plantage et blocage provoqués par un programme d'essai à part, jamais dans celui de la machine."],
     ]],
   ]},
 ];
@@ -645,13 +647,14 @@ const SECTIONS = [
 // n: its number on the page (D2...), given once: it is quoted elsewhere, so the one of a decision that is taken is not used again
 const DECISIONS = [
   {n: 2, id: "order", when: "power", state: "new", ask: "L'ordre de mise en route proposé convient-il ?", take: "Établi sans 230 V, plantage provoqué sur des LED, eau froide, chauffe, café.", why: "Le plus dangereux, un relais qui reste fermé, est vérifié avant que le 230 V soit branché.", other: "Monter directement dans la machine. Plus vite fait, mais la coupure des relais ne serait jamais prouvée à vide."},
-  {n: 3, id: "onechip", when: "coffee", state: "pc", ask: "Le réseau va-t-il sur la même carte dès le premier café ?", take: "La règle est déjà fixée (28 décembre) : oui si, après quelques semaines, le journal du pont ne montre aucun plantage venu tout seul. Il reste à lire ce journal.", why: "Le code est écrit ainsi. Un plantage du réseau couperait un café, il faut donc savoir s'il arrive.", other: "Garder le pont à côté au début. Un plantage du réseau épargne le café, mais il faut adapter la liaison USB et la mise à jour du pont : un travail jeté ensuite."},
+  {n: 25, id: "name", when: "power", state: "new", ask: "La carte prend-elle le nom coffee-screen dès le premier flash ?", take: "Oui. Rien n'est encore changé dans le code : une ligne de <code>platformio.ini</code>, et l'adresse par défaut des outils et de la fiche.", why: "Il n'y a qu'une carte : deux cartes du même nom ne peuvent plus se masquer. L'app retrouve la machine sans être modifiée. Les outils vérifient déjà à qui ils parlent, pas seulement le nom.", other: "Garder <code>coffee-screen-esp32</code>. Utile seulement si un deuxième XIAO redevient le pont."},
+  {n: 3, id: "onechip", when: "coffee", state: "pc", ask: "Le réseau va-t-il sur la même carte dès le premier café ?", take: "Oui, il n'y a qu'un XIAO. La règle du 28 décembre décide donc du moment où prendre la carte du pont : quand son journal, après quelques semaines, ne montre aucun plantage venu tout seul. Il faut le lire avant, il disparaît avec le pont.", why: "Le code est écrit ainsi. Un plantage du réseau couperait un café, il faut donc savoir s'il arrive.", other: "Acheter un deuxième XIAO et garder le pont à côté au début. Un plantage du réseau épargne le café, mais il faut adapter la liaison USB et la mise à jour du pont : un travail jeté ensuite."},
   {n: 4, id: "pairing", when: "coffee", state: "pc", ask: "Une balance neuve ne s'appaire-t-elle qu'au repos ?", take: "Oui. Une balance déjà connue revient à tout moment.", why: "L'appairage écrit ses clés en flash, ce qui arrête les deux cœurs.", other: "Appairer aussi pendant un café, et garder les clés en mémoire jusqu'à la fin. Du code en plus pour un cas qui arrive une fois."},
   {n: 5, id: "delays", when: "coffee", state: "pc", ask: "Les délais choisis pendant le codage conviennent-ils ?", take: "OFF pris après 100 ms. Écritures finies en 5 s avant de redémarrer. Redémarrage demandé par le réseau après 10 s sans geste, même machine éteinte. Changement de profil après 2 s de repos, refusé après 5 s. Serveur jugé figé après 60 s. Tare jetée après 0,5 s.", why: "Assez longs pour ignorer un parasite, assez courts pour ne pas se remarquer.", other: "Les ajuster à l'usage. Ce sont des constantes, sans autre coût qu'une mise à jour."},
   {n: 6, id: "netsmall", when: "coffee", state: "pc", ask: "Les petits choix du réseau conviennent-ils ?", take: "La tare est refusée aussi quand le serveur était occupé. Une ligne USB à moitié tapée bloque celle du réseau 5 s au plus. Une réponse dure 60 s au plus. Une mise à jour n'entre que par la page web ou <code>check.sh</code>, pas par l'outil réseau d'Arduino. Un programme n'est pris que s'il porte le nom de cette carte.", why: "Rien ne doit agir en retard. Et le pont a la même puce : son programme serait accepté par erreur.", other: "Lever l'un ou l'autre de ces refus. Peu de code, mais des surprises possibles."},
   {n: 7, id: "profsmall", when: "coffee", state: "pc", ask: "Les petits choix des profils conviennent-ils ?", take: "Un fichier abîmé garde sa place et ses réglages. « Clean » choisi compte comme machine occupée. CAL n'est plus proposé après un changement de profils. Un profil d'origine retiré ne revient qu'en renvoyant son JSON. « Manual » et « Time » gardent une seule phase. Une coupure pendant un remplacement peut laisser l'ancien profil avec ses réglages par défaut.", why: "Un profil ne doit jamais hériter des réglages d'un autre.", other: "Un bouton « profils d'origine » dans la page. Pratique, mais du code en plus."},
   {n: 8, id: "beforestart", when: "coffee", state: "pc", ask: "Que faire de ce qui attend d'être écrit quand un café part ?", take: "L'écrire avant la pompe, comme sur la R4, et mesurer le retard. Au-delà de 50 ms, garder la courbe en RAM et l'écrire après.", why: "La pompe doit partir tout de suite. Mais il faut d'abord savoir si le retard se sent.", other: "Tout garder en RAM dès maintenant. Départ net, mais une coupure pendant le café perd le réglage et la courbe d'avant."},
-  {n: 10, id: "wayback", when: "coffee", state: "new", ask: "Combien de temps garder la R4 et le pont prêts à remonter ?", take: "Jusqu'à une cinquantaine de cafés sans défaut sur l'ESP32. Ensuite seulement, retirer le code de la R4.", why: "Le même code sert les deux cartes : garder la R4 coûte peu.", other: "Retirer la R4 dès les premiers cafés. Code plus simple tout de suite, mais plus de retour rapide."},
+  {n: 10, id: "wayback", when: "coffee", state: "new", ask: "Combien de temps garder la R4 prête à remonter ?", take: "Jusqu'à une cinquantaine de cafés sans défaut sur l'ESP32. Ensuite seulement, retirer le code de la R4. Garder aussi la copie du pont sur le PC.", why: "Le même code sert les deux cartes : garder la R4 coûte peu. Mais le retour est partiel : la R4 seule fait le café sans balance ni Wi-Fi, car la carte du pont est prise.", other: "Retirer la R4 dès les premiers cafés. Code plus simple tout de suite, mais plus de retour rapide."},
   {n: 11, id: "tasks", when: "later", state: "new", ask: "Où placer les deux tâches ?", take: "Les deux sur le cœur 1. Contrôle en priorité 10 toutes les 5 ms, affichage en priorité 1.", why: "Le contrôle interrompt le dessin quand il veut. Le réseau reste seul sur le cœur 0.", other: "L'affichage sur le cœur 0, avec le réseau. Plus de calcul disponible, mais un dessin gêné par le Wi-Fi."},
   {n: 12, id: "contacts", when: "later", state: "new", ask: "Quels contacts le contrôle lit-il lui-même ?", take: "Marche, ON/OFF et vapeur. Sélection et encodeur restent à l'affichage.", why: "Les trois premiers commandent la machine. Le sens des deux autres dépend de l'écran affiché.", other: "Tout au contrôle. Une seule règle, mais il devrait connaître les écrans."},
   {n: 13, id: "consoletask", when: "later", state: "new", ask: "Dans quelle tâche vit la console ?", take: "Dans le contrôle, qui répond en mémoire. Une petite tâche du cœur 0 vide cette mémoire vers le port USB.", why: "La console lit les vraies valeurs du contrôle. Un PC qui ne lit plus ne le bloque plus.", other: "Une tâche console à part. Il faudrait lui copier réglages et valeurs apprises."},
@@ -666,7 +669,6 @@ const DECISIONS = [
   {n: 22, id: "image", when: "later", state: "new", ask: "Dessiner l'image entière en mémoire ?", take: "Oui, en essai, après les deux tâches. Le garder si l'image reste fluide.", why: "Une image complète s'envoie en 46 ms environ à 20 MHz, 23 ms à 40 MHz, par le calcul. Le suivi de ce qu'il faut effacer disparaît.", other: "Garder le dessin direct, qui marche déjà. Le code reste plus compliqué."},
   {n: 23, id: "psram", when: "later", state: "new", ask: "Exécuter le programme depuis la PSRAM pendant les écritures ?", take: "Non au départ. Y revenir si les mesures montrent un arrêt gênant au repos.", why: "La règle « pas d'écriture pendant un café » suffit. L'option n'est pas dans le socle Arduino fourni.", other: "L'activer. Les cœurs ne s'arrêteraient plus, mais il faut recompiler le socle et tout réessayer."},
   {n: 24, id: "rollback", when: "later", state: "new", ask: "Revenir seul à l'ancien programme quand le nouveau rate le Wi-Fi ?", take: "Oui, après les premiers essais. Le nouveau programme n'est confirmé qu'une fois le Wi-Fi joint. Sinon, retour après 10 min au repos.", why: "Une fois la carte dans la machine, le port USB est moins facile d'accès. Le chargeur de démarrage sait déjà le faire. À savoir : tant que le nouveau n'est pas confirmé, tout redémarrage, même par ON/OFF, ramène aussi l'ancien.", other: "Rester à la reprise par USB. Rien à écrire. Et une box en panne ne peut pas provoquer un retour inutile."},
-  {n: 25, id: "name", when: "later", state: "new", ask: "Quand la carte prend-elle le nom coffee-screen ?", take: "Le jour où le pont est débranché, par une mise à jour.", why: "Deux cartes du même nom se masquent. Et l'app retrouve alors la machine sans être modifiée.", other: "Apprendre les deux noms à l'app. Utile seulement pendant la transition."},
   {n: 26, id: "journal", when: "later", state: "new", ask: "Agrandir le journal ?", take: "Oui, une fois le portage stable. Pour l'instant, 49 cafés comme sur la R4.", why: "Garder le même format permet de comparer les deux cartes.", other: "L'agrandir dès maintenant. Pas de changement de format plus tard, mais un écart de plus à vérifier."},
   {n: 27, id: "profilelist", when: "later", state: "new", ask: "Comment changer un profil quand il y a deux tâches ?", take: "L'affichage garde sa propre copie de la liste : numéro, nom et ce que les réglages montrent. Le contrôle change le profil au repos, puis publie la nouvelle liste.", why: "Aujourd'hui les deux lisent la même liste. Avec deux tâches, l'affichage pourrait lire un nom pendant que le contrôle le remplace.", other: "Un verrou autour de la liste. Moins de mémoire, mais c'est une donnée partagée, contraire à la règle « tout est copié »."},
 ];

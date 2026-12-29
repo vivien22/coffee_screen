@@ -278,12 +278,12 @@ const DRAW = {blocks, time, sequence, memory};
   where = "la liste";
   const WHENS = [["power", "Avant la première mise sous tension"], ["coffee", "Avant le premier café"], ["later", "Plus tard"]];
   const plain = (text) => nb(text).replace(/\{D:([\w-]+)\}/g, (_, id) => number[id] ? `<a href="#D${number[id]}">D${number[id]}</a>` : fail(`decision ${id} unknown`)).replace(/\{(run|pc|new)\}/g, (_, s) => badge(s)).replace(/\{S:([\w-]+)\}/g, part);
-  let last = -1;
   const list = WHENS.map(([when, title]) => {
+    let last = -1;   // a decision whose moment changes keeps its number
     const some = DECISIONS.filter((d) => d.when === when);
     return `<h3>${title} (${some.length})</h3>` + some.map((d) => {
       const n = number[d.id];
-      if (!(n > last)) fail(`decision ${d.id}: the list must follow the order of the moments and of the numbers`);
+      if (!(n > last)) fail(`decision ${d.id}: the list must follow the order of the numbers in each moment`);
       last = n;
       if (!quoted[d.id]) fail(`decision ${d.id} is quoted nowhere`);
       return `<article class="decision p-${d.state}" id="D${n}"><h4><span class="n">D${n}</span> ${plain(d.ask)} ${badge(d.state)}</h4><dl><dt>Proposé</dt><dd>${plain(d.take)}</dd><dt>Pourquoi</dt><dd>${plain(d.why)}</dd><dt>Autre choix</dt><dd>${plain(d.other)}</dd><dt>Vu dans</dt><dd>${quoted[d.id].map(([a, w]) => `<a href="#${a}">${w}</a>`).join(" · ")}</dd></dl></article>`;

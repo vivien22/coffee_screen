@@ -20,6 +20,8 @@ repository esp32_bridge, archived), beside the machine in `machine/`. It is a Pl
 - Decided by the user 2026-12-24: a route that makes the machine or the scale act begins with `actionAllowed()` (POST and the header
   `X-Coffee: 1`, no password), never an `Access-Control-Allow` header. A new route is added to `test/test_action_request.cpp`.
   Every route goes through the `on()` of `PieceWebServer`, which refuses the names that are not the bridge's (`HostName.h`).
+- Its board becomes the ESP32 of the machine (decided by the user 2026-12-29, there is no second one): the bridge then no longer runs. `machine/tools/esp32_deploy.py save` copies it whole
+  first, `putback` puts it back.
 - The demo (`src/main.cpp`) prints on the serial line: keep it a thin layer on top of the library API.
 - Before telling that something works: build it (`pio run -e esp32s3`) and run `./test/run.sh`. It has not been run against a real
   Dot by the assistant: say so when it matters.
