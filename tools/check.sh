@@ -156,23 +156,25 @@ if [ "$mode" = deploy ]; then
 fi
 wants() { case " $parts " in *" $1 "*) return 0 ;; esac; return 1; }
 
-# ==== the checks. Each step is a function that reports in one or two lines; they run as five jobs at the same time (the steps that
+# ==== the checks. Each step is a function that reports in one or two lines; they run as six jobs at the same time (the steps that
 # would disturb each other are in the same job, one after the other) and the lines are shown at the end, in the order of the steps.
-# - the host tests copy machine/src when they start, cppcheck reads it, and the builds of the machine may rewrite its generated version
-#   header: the builds come after cppcheck, in the same job, so that nobody reads that header while it is written;
+# - the host tests and cppcheck copy machine/src when they start, and the builds of the machine may rewrite its generated version
+#   header: the builds wait for both copies, so that nobody reads that header while it is written;
 # - the builds of the machine share one PlatformIO project: one after the other.
 
 step_tests() {
   cd "$ROOT/machine" || exit 1
   # 1. host tests: the summary line of each failing test only
-  if sh test/run.sh >"$LOG/tests.log" 2>&1; then
+  COPIED=$LOG/tests.copied sh test/run.sh >"$LOG/tests.log" 2>&1; code=$?
+  : >"$LOG/tests.copied"   # (it may have stopped before)
+  if [ $code = 0 ]; then
     echo "ok   tests ($(grep -c "ALL OK\|all passed" "$LOG/tests.log") files)"
     grep "^skip " "$LOG/tests.log"   # what could not be checked on this PC
   else
     fail "tests" "$LOG/tests.log" "FAIL|BUILD FAILED|error" 30
     tree=$(pwd -P | cksum)   # the build folder of test/run.sh, named after this worktree
     for exe in $(grep -oE "^test_[a-z0-9_]+: .*FAIL" "$LOG/tests.log" | cut -d: -f1 | sort -u); do
-      "${TMPDIR:-/tmp}/coffee_screen_test_${tree%% *}/$exe" 2>&1 | grep "FAIL line" | head -10
+      "${TMPDIR:-/tmp}/coffee_screen_test_${tree%% *}/made/$exe" 2>&1 | grep "FAIL line" | head -10
     done
   fi
 
@@ -186,6 +188,7 @@ step_tests() {
 
 step_builds() {
   cd "$ROOT/machine" || exit 1
+  while [ ! -f "$LOG/tests.copied" ] || [ ! -f "$LOG/cppcheck.copied" ]; do sleep 0.1; done
   # 2. firmware build, as the CI does it, with its RAM budget: the size, or the errors
   if PIO=$PIO sh tools/check_flash.sh >"$LOG/build.log" 2>&1; then
     echo "ok   build $(tr -s ' \r\n' ' ' <"$LOG/build.log")"
@@ -214,7 +217,12 @@ step_builds() {
 }
 
 step_cppcheck() {
-  cd "$ROOT/machine" || exit 1
+  # a copy, with the headers of the bridge that src/link includes: what it reads does not change under it
+  rm -rf "$LOG/cppcheck" && mkdir -p "$LOG/cppcheck/machine" "$LOG/cppcheck/bridge/src/bridge" &&
+    cp -r "$ROOT/machine/src" "$LOG/cppcheck/machine/src" && cp "$ROOT"/bridge/src/bridge/*.h "$LOG/cppcheck/bridge/src/bridge/" &&
+    rm -f "$LOG/cppcheck/bridge/src/bridge/wifi_secrets.h" && cd "$LOG/cppcheck/machine"; code=$?
+  : >"$LOG/cppcheck.copied"
+  [ $code = 0 ] || { echo "FAIL cppcheck: machine/src was not copied"; status=1; return; }
   # 3. cppcheck as the CI runs it, its exit status included (not installed = a failure too), but
   #    - without uninitMemberVarNoCtor, a check of recent versions that the one of the CI does not have;
   #    - on ONE thread, as the CI: with -j, cppcheck 2.22 for Windows corrupts its own memory now and then (0xC0000374, which the shell shows as status 127
@@ -280,17 +288,20 @@ step_screens() {
   fi
 }
 
+rm -f "$LOG/tests.copied" "$LOG/cppcheck.copied"
 ( status=0; step_tests; exit $status ) >"$LOG/step1.out" 2>&1 &
 job1=$!
-( status=0; step_cppcheck >"$LOG/step3.out" 2>&1; step_builds >"$LOG/step2.out" 2>&1; exit $status ) &
+( status=0; step_builds; exit $status ) >"$LOG/step2.out" 2>&1 &
 job2=$!
+( status=0; step_cppcheck; exit $status ) >"$LOG/step3.out" 2>&1 &
+job6=$!
 ( status=0; step_page; exit $status ) >"$LOG/step4.out" 2>&1 &
 job3=$!
 ( status=0; step_bridge; exit $status ) >"$LOG/step5.out" 2>&1 &
 job4=$!
 ( status=0; step_screens; exit $status ) >"$LOG/step6.out" 2>&1 &
 job5=$!
-for job in $job1 $job2 $job3 $job4 $job5; do wait $job || status=1; done
+for job in $job1 $job2 $job3 $job4 $job5 $job6; do wait $job || status=1; done
 cat "$LOG/step1.out" "$LOG/step2.out" "$LOG/step3.out" "$LOG/step4.out" "$LOG/step6.out" "$LOG/step5.out"
 
 cd "$ROOT" || exit 1

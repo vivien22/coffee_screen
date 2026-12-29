@@ -16,7 +16,7 @@ unsigned long millis() { unsigned long now = stubNow; stubNow += stubMillisStep;
 unsigned long micros() { return stubNow * 1000UL; }   // the clock of the tests has a resolution of 1 ms
 
 // The "flash" of the stub: the strings of F() (see Arduino.h)
-static uint8_t stubFlash[4096];
+uint8_t stubFlash[4096];
 static size_t stubFlashUsed = 0;
 static const char *stubFlashSources[128];
 static const char *stubFlashCopies[128];
@@ -36,10 +36,6 @@ const char *stubFlashString(const char *literal) {
   return stubFlashCopies[stubFlashCount - 1];
 }
 
-uint8_t stubPgmReadByte(const void *address) {
-  const uint8_t *p = (const uint8_t *)address;
-  return (p >= stubFlash && p < stubFlash + sizeof(stubFlash)) ? (uint8_t)(*p ^ 0x80) : *p;
-}
 void (*stubDelayHook)(unsigned long) = nullptr;
 void delay(unsigned long ms) { if (stubDelayHook) stubDelayHook(ms); }
 void pinMode(uint8_t, uint8_t) {}

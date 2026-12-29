@@ -91,7 +91,12 @@ extern void (*stubDigitalHook)(uint8_t pin, uint8_t level);   // called at each 
 extern void (*stubAnalogHook)(uint8_t pin, int value);   // called by analogWrite(), if set (a test can look at the screen at that moment)
 extern void (*stubDelayHook)(unsigned long);   // called by delay(), if set (a test can look at the screen meanwhile)
 char* itoa(int,char*,int);
-uint8_t stubPgmReadByte(const void *address);
+// (inline: the tests of the screen read hundreds of millions of bytes of the fonts and of the icons)
+extern uint8_t stubFlash[4096];
+inline uint8_t stubPgmReadByte(const void *address) {
+  const uint8_t *p = (const uint8_t *)address;
+  return (p >= stubFlash && p < stubFlash + sizeof(stubFlash)) ? (uint8_t)(*p ^ 0x80) : *p;
+}
 #define pgm_read_byte(p) stubPgmReadByte(p)
 #define pgm_read_word(p) (*(p))
 // The interrupt of a pin: attachInterrupt() keeps its routine, and a test raises it with stubInterrupt(pin) after it has set the level

@@ -12,7 +12,7 @@ PAGE=docs/flash_map.html
 
 # Its status is not looked at: it fails when the page is out of date, which is what is repaired here
 ./test/run.sh test_flash_map >"$TMPDIR/log" 2>&1
-EXE=$(echo "$TMPDIR"/coffee_screen_test_*)/test_flash_map   # (its folder is named after the worktree; the only one here)
+EXE=$(echo "$TMPDIR"/coffee_screen_test_*)/made/test_flash_map   # (its folder is named after the worktree; the only one here)
 if ! "$EXE" --page tools/mapping/flash_map_template.html >"$TMPDIR/raw"; then
   echo "FAIL: the map is not valid, $PAGE is left as it was"
   head -20 "$TMPDIR/raw"

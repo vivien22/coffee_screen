@@ -41,17 +41,26 @@ static void settle(ScreenRig &sc) {
 typedef std::vector<uint16_t> Picture;
 static Picture snapshot() {
   Picture p(frameBuffer, frameBuffer + 240 * 240);
-  for (int y = 0; y < 240; y++)
-    for (int x = 0; x < 240; x++) {
-      const int dx = x - 120, dy = y - 120;
-      if (dx * dx + dy * dy > 110 * 110) p[y * 240 + x] = 0;
+  static int left[240], right[240];   // of each row, the pixels of the circle (found once: thousands of pictures are taken)
+  if (right[120] == 0)
+    for (int y = 0; y < 240; y++) {
+      left[y] = 240;
+      for (int x = 0; x < 240; x++) {
+        const int dx = x - 120, dy = y - 120;
+        if (dx * dx + dy * dy <= 110 * 110) { left[y] = min(left[y], x); right[y] = x + 1; }
+      }
     }
+  for (int y = 0; y < 240; y++) {
+    std::fill(p.begin() + y * 240, p.begin() + y * 240 + left[y], (uint16_t)0);
+    std::fill(p.begin() + y * 240 + max(left[y], right[y]), p.begin() + (y + 1) * 240, (uint16_t)0);
+  }
   return p;
 }
 
 static uint16_t pixel(int x, int y) { return frameBuffer[y * 240 + x]; }
 
 static int differences(const Picture &a, const Picture &b) {
+  if (a == b) return 0;
   int n = 0;
   for (size_t i = 0; i < a.size(); i++) n += a[i] != b[i];
   return n;
