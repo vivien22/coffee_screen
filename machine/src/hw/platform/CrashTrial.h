@@ -4,10 +4,11 @@
 
     x crash   the program stops at once (abort())
     x block   the main loop never comes back: the watchdog of the tasks ends it, WATCHDOG_MS rounded up, 6 s
+    x bus     one transaction of the I2C bus gets no interrupt: the loop wakes its task (xiao_s3/BusWatch.h), nothing stops. No crash: any time
 
-  Typed on the USB port only: a line of the network does not pass here. Refused unless the pump, the heater and the valve are ON: with one of them off
-  already, nothing would be proven for it. The two others that could block need no line: a stuck i2c task is under the same watchdog and ends in the same
-  panic, and the loop sees its silence before (the contacts are lost); the tasks of the network drive no output.
+  Typed on the USB port only: a line of the network does not pass here. The first two are refused unless the pump, the heater and the valve are ON: with one of
+  them off already, nothing would be proven for it. The two others that could block need no line: an i2c task stuck for good is under the same watchdog and ends
+  in the same panic, and the loop sees its silence before (the contacts are lost); the tasks of the network drive no output.
 
   This build says it: its version ends with CRASH-TEST (Version.h), and a line comes on the console every 10 s.
   The word read is pure logic: test/test_xiao_platform.cpp. The faults themselves can only be tried on a board.
@@ -19,7 +20,7 @@
 
 class CrashTrialLine {
   public:
-    enum Word { NOTHING, CRASH, BLOCK, UNKNOWN };
+    enum Word { NOTHING, CRASH, BLOCK, BUS, UNKNOWN };
 
     // A character of the USB port. true: it belongs to a line x, the console must not see it (its letters are commands: the c of "crash"). lineStart: the
     // console is between two lines. `word`: what the line asked, once it is whole
@@ -46,7 +47,7 @@ class CrashTrialLine {
       }
       open_ = false;
       text_[length_] = '\0';
-      word = strcmp(text_, " crash") == 0 ? CRASH : strcmp(text_, " block") == 0 ? BLOCK : UNKNOWN;
+      word = strcmp(text_, " crash") == 0 ? CRASH : strcmp(text_, " block") == 0 ? BLOCK : strcmp(text_, " bus") == 0 ? BUS : UNKNOWN;
       return true;
     }
 

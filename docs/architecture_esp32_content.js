@@ -428,7 +428,7 @@ const SECTIONS = [
     ["fig", "tasksnow"],
     ["table", ["Tâche", "Cœur", "Priorité", "Ce qui la réveille", "Pile", "Chien de garde", "Ce qu'elle peut attendre"], [
       ["pc", "<code>loopTask</code>, la boucle", "1", "1", "Rien : elle ne dort jamais", "16 Ko", "Oui, 6 s", "Le bus I2C : 20 ms. La console : 100 ms par passage si la pompe tourne, 1 s sinon. La flash : le temps du bloc"],
-      ["pc", "<code>i2c</code>", "1", "20", "Le top de 2,5 ms, ou une demande de la boucle. Sinon 10 ms", "4 Ko", "Oui, 6 s", "Une transaction : 3,3 ms si l'horloge du bus se fige. 1 s si le périphérique ne donne plus d'interruption"],
+      ["pc", "<code>i2c</code>", "1", "20", "Le top de 2,5 ms, ou une demande de la boucle. Sinon 10 ms", "4 Ko", "Oui, 6 s", "Une transaction : 3,3 ms si l'horloge du bus se fige. Environ 45 ms si le périphérique ne donne plus d'interruption"],
       ["pc", "<code>scale</code>, la balance", "0", "3", "Une tare, sinon 10 ms", "8 Ko", "Non", "Une connexion : quelques secondes"],
       ["pc", "<code>webwatch</code>", "0", "2", "1 s", "3 Ko", "Non", "Rien"],
       ["pc", "<code>web</code>, le serveur", "0", "1", "2 ms de pause par tour", "12 Ko", "Non : <code>webwatch</code>, 60 s", "Le navigateur : 60 s par réponse. Un envoi muet : sans limite, d'où <code>webwatch</code>"],
@@ -456,7 +456,7 @@ si une demande attend et que l'expandeur a moins de 10 ms de retard :
     sert la demande                                      // le dimmer, 0,3 ms
 sinon si l'expandeur est dû (borne INT basse, ou 10 ms écoulées) :
     lit les contacts                                     // 0,96 ms`],
-    `<p>Le pilote d'ESP-IDF fait dormir la tâche pendant l'échange : la boucle continue. Après la pression, le créneau n'a de place que pour un seul autre échange. Le retard de 10 ms qui change l'ordre empêche le dimmer d'affamer les boutons, et l'inverse.</p><p>Le bus est pris un peu moins de la moitié du temps. Un créneau manqué est compté comme une lecture ratée ; cinq fenêtres mauvaises de suite (100 ms) font un défaut de pression.</p>`,
+    `<p>Le pilote d'ESP-IDF fait dormir la tâche pendant l'échange : la boucle continue. Après la pression, le créneau n'a de place que pour un seul autre échange. Le retard de 10 ms qui change l'ordre empêche le dimmer d'affamer les boutons, et l'inverse.</p><p>Le bus est pris un peu moins de la moitié du temps. Un créneau manqué est compté comme une lecture ratée ; cinq fenêtres mauvaises de suite (100 ms) font un défaut de pression.</p><p>Si le périphérique I2C perd une interruption, le pilote laisse la tâche dormir 1 s, quel que soit le délai demandé. La boucle le voit et la réveille (<code>xTaskAbortDelay()</code>) : le pilote remet le périphérique à zéro, quelques lectures sont perdues, le café continue. Si le bus reste mort, le dimmer garde son niveau, et la pompe s'arrête au bout de 0,5 s sans boutons. Pendant cette demi-seconde le bouton marche n'arrête rien.</p>`,
     ["code", "pc", "La boucle donne un ordre au dimmer", `portENTER_CRITICAL : dépose la demande (8 octets au plus) et prend un numéro
 xTaskNotify(i2c, DEMANDE)                      // réveille la tâche tout de suite
 répète :
@@ -653,9 +653,10 @@ cache rendu, interruptions et tâches reprennent // avant le bloc suivant`],
       ["pc", "Chien de garde", "Pas nourri. Il a 6 s : sans effet"],
     ]],
     `<p>Lire un <b>fichier</b> coupe aussi le cache, mais très peu : environ 0,1 ms pour 4 Ko, par calcul. Le réseau peut donc lire une courbe pendant un café. Le programme et ses constantes passent par le cache et n'arrêtent rien.</p>`,
-    `<p>Deux mutex se prennent dans cet ordre, sans limite d'attente : celui de LittleFS ou celui de NVS, puis celui de la flash. LittleFS n'en a qu'un pour tout le système de fichiers. Si le réseau est au milieu d'une opération quand la boucle veut écrire la ligne du journal avant la pompe, elle attend la fin de cette opération. L'héritage de priorité joue ici, mais la durée n'est pas bornée par notre code. À mesurer.</p>`,
+    `<p>LittleFS n'a qu'un mutex pour tout le système de fichiers, et il s'attend sans limite. Un verrou à nous passe donc devant (<code>FileLock</code>). Le réseau attend son tour et le rend après chaque opération. <b>La boucle essaie, et n'attend jamais.</b> Si les fichiers sont pris au moment d'un départ, la pompe part quand même : la ligne du journal reste en RAM et s'écrit après le café, avant les courbes.</p>`,
+    `<p>L'ordre est toujours le même : notre verrou, le mutex de LittleFS, puis celui de la flash. Jamais dans une section critique. NVS a son propre mutex, que la boucle attend encore : le réseau n'y écrit qu'au repos, une valeur à la fois. À mesurer.</p>`,
     `<p>Un arrêt de la carte de 100 ms ressemblerait à un capteur de pression en panne. La règle est donc simple : <b>pas d'écriture pendant un café, un rinçage, un refroidissement ou un étalonnage</b>. Le réseau écrit par morceaux de 4 Ko au plus et relit le drapeau avant chacun. Un café lancé juste après cette lecture attend la fin de ce morceau, pas du suivant.</p>`,
-    ["p", "pc", "<b>Un café lancé tout de suite après un autre</b> n'attend pas la courbe du précédent : elle reste en PSRAM et s'écrit après. Une coupure de courant entre-temps perd cette courbe, pas la ligne du journal. Les réglages et la ligne en attente, courts, sont encore écrits avant la pompe."],
+    ["p", "pc", "<b>Un café lancé tout de suite après un autre</b> n'attend pas la courbe du précédent : elle reste en PSRAM et s'écrit après. Une coupure de courant entre-temps perd cette courbe, pas la ligne du journal. Les réglages et la ligne en attente, courts, sont encore écrits avant la pompe. Si le réseau tient les fichiers à cet instant, la ligne attend aussi la fin du café ; une coupure de courant pendant ce café la perd."],
     ["p", "new", "Une option de l'ESP32 permet d'exécuter le programme depuis la PSRAM pendant une écriture. Elle demande de recompiler le socle Arduino : {D:psram}."],
     ["h", "pc", "Reprendre les valeurs de la R4"],
     `<p><code>flash_backup.py save</code> lit la R4 par le pont, ou par le port USB de la R4 une fois le pont parti. <code>restore</code> écrit dans l'ESP32, par le Wi-Fi ou par l'USB, et relit. Les réglages et les valeurs apprises suivent. Le profil choisi et le zéro de pression sont à refaire. L'historique, c'est-à-dire le journal et ses courbes, ne suit pas : c'est décidé (29 décembre). Il reste lisible en texte sur le PC, et l'ESP32 commence avec un journal vide.</p>`,
@@ -701,7 +702,7 @@ esp_ota_end()                            // relit et vérifie l'empreinte ; le c
 esp_ota_set_boot_partition()             // vérifie encore, puis écrit otadata
 esp_restart()`],
     `<p><code>otadata</code> dit au chargeur de démarrage quelle place lancer. Au premier démarrage, le nouveau programme est « à confirmer ». Aujourd'hui le socle Arduino le confirme tout de suite, avant <code>setup()</code>. Un programme qui plante encore plus tôt est abandonné par le chargeur ; un programme qui plante après ne l'est plus.</p>`,
-    `<p>Au redémarrage, les routines de sortie passent de la dernière enregistrée à la première. La vérification du nouveau programme a donc lieu <b>avant</b> la coupure des relais : la chauffe garde son état pendant ce temps, 6 s au plus à cause du chien de garde. À mesurer.</p>`,
+    `<p>Au redémarrage, les relais sont coupés en tout premier. La vérification du nouveau programme, qui est longue, vient après.</p>`,
     ["p", "new", "Pour un vrai retour automatique, il faut dire au socle d'attendre (<code>verifyRollbackLater()</code>), puis confirmer soi-même une fois le Wi-Fi joint (<code>esp_ota_mark_app_valid_cancel_rollback()</code>). Cette confirmation écrit en flash : au repos seulement. Tant qu'elle n'est pas faite, ESP-IDF refuse aussi toute nouvelle mise à jour."],
     ["p", "new", "Un programme qui démarre mais ne rejoint pas le Wi-Fi se remplace par le port USB. C'est accepté pour les premiers essais. Pour la suite : {D:rollback}."],
     ["h", "new", "Le nom sur le réseau"],
@@ -744,7 +745,10 @@ __wrap_esp_panic_handler(info) :                // -Wl,--wrap=esp_panic_handler
     relaisCoupes()                              // avant la trace, qui prend du temps
     __real_esp_panic_handler(info)
 
-esp_register_shutdown_handler(relaisCoupes)     // esp_restart() n'est pas un plantage
+__wrap_esp_restart() :                          // -Wl,--wrap=esp_restart : ce n'est pas un plantage
+    relaisCoupes()
+    GPIO_ENABLE_W1TC = pompe | chauffe | vanne  // plus des sorties : une tâche qui tourne encore ne peut pas les rallumer
+    __real_esp_restart()                        // les routines de sortie, puis le redémarrage
 constructeur C++ : relaisCoupes()               // au redémarrage, avant setup()`],
     `<p>Il le faut parce qu'un plantage ne redémarre que les deux cœurs : les bornes gardent leur niveau pendant la trace, le chargeur et le début du programme. Tout plantage passe par là : chien de garde, <code>abort()</code>, accès mémoire interdit, pile débordée. L'essai <code>xiao_s3_crash</code> doit le prouver sur des LED.</p>`,
     ["p", "new", "Avec deux tâches on peut faire mieux : {D:hangcontrol}. Un piège à éviter : compter les passages de la tâche i2c, pas les tops de la minuterie, qui continuent pendant une écriture en flash."],

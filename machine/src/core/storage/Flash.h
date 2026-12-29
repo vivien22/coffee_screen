@@ -44,7 +44,7 @@ struct FlashRange {
 // differ: asking again is harmless); whoever answers "saved" after several writes (the console) wants every one of them written.
 struct FlashResult {
   uint8_t operations;   // the block operations done (0 when every byte was already as wanted); read by the tests only
-  bool written;         // every byte is as wanted; false: at least one block could not be written
+  bool written;         // every byte is as wanted; false: at least one block could not be written. (ESP32: or kept in RAM for a moment, FlashXiao.cpp)
 };
 
 // Writes the ranges

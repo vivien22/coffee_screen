@@ -530,7 +530,12 @@ decided on 2026-12-28 (end of this section).
   ratio of 0, which `PressureSensor` already takes as a fault after 5 windows.
 - *An expander that restarts alone reads as "start pushed, steam on"* (its pins come back as outputs at 0). Its configuration is read with the levels, and
   those levels are dropped if it is not the one written; a button must then be seen open before a push counts.
-- *A crash does not release the pins* on this chip: the three SSRs are put off at the start of the panic, at a restart and before `setup()`.
+- *A crash does not release the pins* on this chip: the three SSRs are put off at the start of the panic, at the start of a restart and before `setup()` (`xiao_s3/SsrPins.h`).
+  A restart also stops them being outputs until `setup()`: `esp_restart()` is wrapped at the link, so it is so whoever calls it, from any task, and nothing the loop still writes reaches an SSR.
+- *A transaction that never ends* (the peripheral gives no interrupt: a disturbance) holds the I2C task for 1 s in the driver of ESP-IDF 4.4.7, whatever time it is given. The loop sees it in
+  its passes and wakes the task (`BusWatch.h`, `xTaskAbortDelay()`), after 22 ms, 45 when it was itself waiting for the dimmer: the driver resets the peripheral, and a few readings are lost,
+  no safety acts. Without that, or if the bus stays dead: the level of the pump does not move; the pressure is a fault after 120 ms (the coffee goes on, at the last level the dimmer
+  got); the contacts are lost after 0.5 s, and the pump and the heater go off, by their own pins. The start button stops nothing during that half second.
 - *Traps of this board:* no `attachInterrupt()` (`GpioInterruptsXiao.h`), no `SPI.end()` nor `Wire`, no internal pull-up on the flow inputs.
 - *Not in step 1:* the storage and the use of the ON/OFF contact (steps 2 and 3, below).
 - **OPEN 8, decided by the owner 2026-12-28, coded:** the buttons are lost while the pump runs (`platformContactsLost()`, 500 ms without the expander):
@@ -620,7 +625,7 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
   | Task | Core | Priority | Woken by | Stack | Task watchdog | May block on |
   |---|---|---|---|---|---|---|
   | `loopTask` | 1 | 1 | never sleeps | 16 KB | 6 s | the I2C task 20 ms, the console 100 ms per pass (1 s at rest), the flash |
-  | `i2c` | 1 | 20 | the timer (2.5 ms), a request, else 10 ms | 4 KB | 6 s | one transaction: 3.3 ms with SCL stuck, 1 s if the peripheral gives no interrupt |
+  | `i2c` | 1 | 20 | the timer (2.5 ms), a request, else 10 ms | 4 KB | 6 s | one transaction: 3.3 ms with SCL stuck, some 45 ms if the peripheral gives no interrupt (1 s if the loop does not run) |
   | `scale` | 0 | 3 | a tare, else 10 ms | 8 KB | no | a connection, seconds |
   | `webwatch` | 0 | 2 | 1 s | 3 KB | no | nothing |
   | `web` | 0 | 1 | 2 ms after each turn | 12 KB | no, `webwatch` (60 s) | the browser, 60 s per answer; a silent upload without a limit |
@@ -651,7 +656,15 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
 - *The flash* (`FlashGate`): each write of the link is a piece of 4 KB at most, and looks at the gate just before; the radio starts at rest. A start that comes during
   a piece waits for its end, some tens of ms, then no other begins. During it (ESP-IDF 4.4, read in the libraries installed) the writer holds the mutex of the flash and has priority 24, a task of the
   same priority spins on the other core, both schedulers are suspended, the cache and the PSRAM are off: the I2C task (20) stops too. Reading a FILE does the same, for some 0.1 ms per 4 KB (calculated).
-  LittleFS has one mutex for the whole file system, NVS another, both waited for without a limit: a loop that writes a line before the pump waits for the operation of the link in progress. To measure. A pairing writes its keys in NVS: a scale whose key is not kept here is connected at rest only, and the keys are neither written nor deleted
+- *The files* (`xiao_s3/FileLock.h`): LittleFS has one mutex for the whole file system, waited for without a limit. So every operation on a file is under a lock of ours, that the loop only
+  TRIES (`FileTry`) and the web server waits for (`FileTurn`), one operation at a time. Order: ours, then the one of LittleFS, then the one of the flash; none in a critical section.
+  - *Long ones, at rest only (`FlashGate`):* the count of the blocks used (an app received, `/status`), the removal of the old app, the first block written after a start (a search of the
+    free ones). *Short ones, also under a coffee:* 1 KB of the app read, a curve (17.8 KB at most), a profile.
+  - *The loop finds them in use:* the line of the journal stays in RAM and counts as written for all the rest (its number, its curve, the weight added to it); its file is written at the next
+    occasion, before any curve (`flashLate()`, `FlashXiao.cpp`). A curve and a reading go on in a next pass. A start therefore never waits for a file, and a restart asked by the control
+    writes this first. A power cut or a crash before that loses the lines that are only in RAM.
+  - *NVS has a mutex of its own, still waited for:* the settings of a start wait for the write of the radio or of a pairing in progress. These are at rest only, one value at a time. To measure.
+- *The keys of the scale:* a pairing writes its keys in NVS: a scale whose key is not kept here is connected at rest only, and the keys are neither written nor deleted
   while the gate is closed (a scale that lost its own key, a start pushed during a pairing): it is paired again at rest. An already paired scale comes back in the middle of a coffee too, as with the bridge.
 - *The updates* (`UpdatesXiao`, `GuardedUpload.h`): `POST /update` takes the firmware of this board, `POST /app` the phone app, `/app.apk` gives it to the phone, with
   the Digest of the bridge. OPEN 5: refused (409) while the machine works, and an upload in progress is dropped for good at the first piece that comes after
@@ -659,7 +672,7 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
   - *The firmware* goes in the partition that does not run. It is used only if it is whole, verified by its hash, for this chip, and holds the text
     `COFFEE_BOARD=xiao_s3`: the firmware of the bridge is a valid image for the same board, and would leave a machine without its program. Then the
     restart is asked, as above: at rest only. The partition is chosen during that restart, the only moment when nothing can be delayed (the image is verified once more): a power cut
-    before it keeps the old firmware. The shutdown handlers run from the last registered to the first: this check comes BEFORE `ssrOff()`, and the SSR of the heater keeps its state meanwhile (to measure).
+    before it keeps the old firmware. The SSRs are off before this check, which is a shutdown handler: `esp_restart()` begins by them.
   - *No way back by itself,* as on the bridge: the Arduino core takes a new firmware for good as soon as it begins (one that crashes before is left by the
     bootloader). A way back would need `verifyRollbackLater()` to return true, then `esp_ota_mark_app_valid_cancel_rollback()` once the network is joined (it writes the flash: at rest); until then ESP-IDF
     refuses any other update. One that starts but does not join the network is replaced by the USB port. No ArduinoOTA: one way in, with one set of rules.

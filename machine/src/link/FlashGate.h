@@ -3,8 +3,8 @@
   main loop included. The main loop says it twice per pass (MachineLink::machineIs()); every task of the link looks here just before EACH small
   write (4 KB at most), not once for a whole file.
 
-  A start that comes during such a write waits for its end, that one only: the pump then starts some tens of ms late, as after the settings the
-  control writes at a start. No write begins once the pump runs.
+  A start that comes during such a write may wait for the erase or the write in progress in the chip, which stops both cores, some tens of ms, as after the settings the
+  control writes at a start. It does not wait for the rest of the operation on the file (hw/platform/xiao_s3/FileLock.h). No write begins once the pump runs.
 
   Closed until the first pass, so that nothing is written during the setup.
 */

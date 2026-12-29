@@ -547,6 +547,18 @@ static void theOrder() {
   int passes = 0;
   loopPass = [&] { if (++passes == 100 && files->changeWaits()) CHECK(files->applyChange()); };
   CHECK(carryProfileOrder(*files, gate, nowMs, restMs) == PROFILE_IN_PLACE && menu().find("Mine") != std::string::npos);
+  // the loop uses the files: each piece waits. A coffee started meanwhile: nothing is written once the turn comes
+  CHECK(files->check(text.c_str(), text.size(), refusal) && fileLock().tryTake());
+  fake.withoutTurn = 0;
+  fake.files.erase("/profile.tmp");
+  const int before = fake.operations();
+  passes = 0;
+  loopPass = [&] { if (++passes == 10) { gate.set(false); fileLock().give(); } };
+  CHECK(carryProfileOrder(*files, gate, nowMs, restMs) == PROFILE_MACHINE_IN_USE && fake.operations() == before && !fileLock().taken());
+  gate.set(true);
+  CHECK(files->check(text.c_str(), text.size(), refusal) && fileLock().tryTake());
+  loopPass = [&] { if (fileLock().taken()) fileLock().give(); else if (files->changeWaits()) CHECK(files->applyChange()); };
+  CHECK(carryProfileOrder(*files, gate, nowMs, restMs) == PROFILE_IN_PLACE && fake.withoutTurn == 0 && !fileLock().taken());
   // taken, and refused by the flash
   CHECK(files->check(text.c_str(), text.size(), refusal));
   loopPass = [&] { if (files->changeWaits()) { fake.refusal = RENAME_REFUSED; CHECK(!files->applyChange()); } };

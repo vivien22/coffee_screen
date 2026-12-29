@@ -139,6 +139,9 @@ bool Journal::keepFile(const CurveInRam &curve) const {
 }
 
 Journal::CurveStep Journal::stepCurve() {
+  if (flashLate()) {   // the line first: a curve without its line would only take the place of an older one
+    return flashWriteLate() == FLASH_REFUSED ? CURVE_REFUSED : CURVE_MORE;
+  }
   uint32_t turn;
   const CurveInRam *curve = curvePool().toWrite(turn);
   if (curve == nullptr) {
@@ -151,6 +154,10 @@ Journal::CurveStep Journal::stepCurve() {
     tries_ = 0;
   }
 
+  const FileTry files;
+  if (!files.mine()) {
+    return CURVE_MORE;   // (not a try: the flash refused nothing)
+  }
   PerfScope scope(PERF_FLASH);
   if (written_ < curve->size()) {
     const size_t size = min(curve->size() - written_, blockRoom(pieces_));

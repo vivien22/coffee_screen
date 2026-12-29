@@ -1632,6 +1632,24 @@ entries: add the new one and mark the old one superseded.
     at every tenth (read in its binary, 2026-12-29), so every 40 s: to look at on the board, by the lost windows of the pressure.
   - *The code* (asked: elegant): two transports with the same two functions, the I2C one shared with the R4, and a small selector above them.
   - *The pulse on Trig is 20 µs*, no longer 10: the RCWL-9610 datasheet V3.0 asks for more than 10.
+- **2026-12-29, for the ESP32: a restart begins by the SSRs** (`xiao_s3/SsrPins.h`, `__wrap_esp_restart()`). They went off in a shutdown handler, and `esp_restart()` runs those from the last registered
+  to the first: the check of a new firmware and the end of the Wi-Fi came before, with the heater as it was.
+  - *Wrapped at the link and not a call in `platformRestart()`,* its only caller once the machine runs (read in the image, 2026-12-29; the core has another, before `setup()`): a library that
+    restarts the board one day, from another task, passes there too.
+  - *The three pins stop being outputs,* the pull-downs of the board hold the SSRs. The level alone would not be enough for a restart asked by another task: the loop runs on until the two
+    CPUs are stopped, and would switch the heater on again. A crash keeps the level only: the other core is already stopped.
+- **2026-12-29, for the ESP32: the loop wakes the I2C task out of a transaction that does not end** (`xiao_s3/BusWatch.h`). The driver of ESP-IDF 4.4.7 waits 1 s at least for an interrupt that
+  does not come. The safeties were right (pump and heater off after 0.5 s without the buttons), but ONE lost interrupt then cost the coffee, and the start button for that half second.
+  - *`xTaskAbortDelay()` and not a driver of our own,* nor a newer ESP-IDF, which would change the whole core (Espressif corrected this wait in April 2024, a few weeks after that version): the
+    driver goes through its own timeout, reset of the peripheral included. If it did nothing, the machine would be as before.
+  - *A trial line, `x bus`,* in the build that crashes on demand: it masks the interrupts of one transaction. The rescue counts in the `bus recoveries` of the line `d`.
+- **2026-12-29, for the ESP32: the loop never waits for a file** (`xiao_s3/FileLock.h`). LittleFS has one mutex, waited for without a limit: a push of the start button during the removal of an app
+  or the count of the free space waited for its end. The writes of a start stay before the pump (decided by the owner); only a line that finds the files in use is written after the coffee.
+  - *The line stays in the copy in RAM of the journal,* which every reading uses already: its number, its curve and the weight follow as usual, and several lines late are one file. A list of
+    lines apart would have needed its own order, numbers and retries.
+  - *Tried once, no wait, not even some ms:* the case is rare, and a delay "just in case" would be on every one of them. The price: a power cut during that coffee loses the line of the one before.
+  - *A flash that REFUSES is another case,* left as it was: the line is asked again at rest, and lost if a coffee starts first.
+  - *`/status` counts the free space at rest only,* and gives the last count under a coffee: it is a walk through the whole file system.
 
 ## 14. Tried and dropped
 

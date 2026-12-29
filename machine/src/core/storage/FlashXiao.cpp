@@ -9,10 +9,15 @@
   old one: a power cut leaves the old one or the new one.
   A zone that is missing, damaged or of another size reads as blank (0xFF), the others are kept. One of the Nano R4 only (NOWHERE) is always blank.
 
+  The web server uses LittleFS too. When it does at the moment of a write (FileLock.h), the loop does not wait: the bytes go to the copy at once and the zone is
+  LATE, its file written by flashWriteLate() as soon as it can be. That is the one case where a restart would find less than what is read. Several writes that come
+  meanwhile are one file in the end, so nothing is written twice nor out of order. A write REFUSED by the medium is another thing: it changes nothing.
+
   One loop only calls this: nothing here is made for two tasks.
 */
 #include "Flash.h"
 #include "../../hw/platform/Perf.h"
+#include "../../hw/platform/xiao_s3/FileLock.h"
 #include "../../hw/platform/xiao_s3/FlashMedium.h"
 #include "Crc32.h"
 #include "FlashZonesXiao.h"
@@ -27,6 +32,9 @@ static bool loaded = false;
 // The last write of the zone was refused, after which the flash may hold the old bytes or the new ones: the next write of the zone
 // stores it even if it asks for the bytes of the copy
 static bool unsure[FLASH_ZONE_COUNT];
+
+// The copy of the zone is ahead of its file, because LittleFS was in use
+static bool late[FLASH_ZONE_COUNT];
 
 // ------------------------------------------------------------
 // A zone in LittleFS
@@ -57,7 +65,11 @@ static bool readZoneFile(const char *name, int size, ZoneFile &file) {
 }
 
 // zoneFile.bytes, in place of the file of the zone
-static bool writeZoneFile(const char *name, int size) {
+static FlashStore writeZoneFile(const char *name, int size) {
+  const FileTry files;
+  if (!files.mine()) {
+    return FLASH_BUSY;
+  }
   FlashMedium &medium = flashMedium();
   const size_t length = sizeof(FileHeader) + size;
   zoneFile.header = {FILE_MAGIC, (uint32_t)size, crc32(zoneFile.bytes, size)};
@@ -65,10 +77,10 @@ static bool writeZoneFile(const char *name, int size) {
   const bool whole = medium.writeFile(TEMP_FILE, &zoneFile, length) && readZoneFile(TEMP_FILE, size, readBack) &&
                      memcmp(&zoneFile, &readBack, length) == 0;
   if (whole && medium.renameFile(TEMP_FILE, name)) {
-    return true;
+    return FLASH_STORED;
   }
   medium.removeFile(TEMP_FILE);
-  return false;
+  return FLASH_REFUSED;
 }
 
 // ------------------------------------------------------------
@@ -97,7 +109,7 @@ static uint8_t *bytes() {
     flashMedium().removeFile(TEMP_FILE);   // left by a power cut during a write
     for (uint8_t i = 0; i < FLASH_ZONE_COUNT; i++) {
       loadZone(FLASH_ZONES[i]);
-      unsure[i] = false;
+      unsure[i] = late[i] = false;
     }
   }
   return copy;
@@ -126,10 +138,13 @@ static void buildZone(const FlashZone &zone, const FlashRange *ranges, uint8_t c
 }
 
 // zoneFile.bytes, in the flash
-static bool storeZone(const FlashZone &zone) {
+static FlashStore storeZone(const FlashZone &zone) {
   PerfScope scope(PERF_FLASH);
   const int size = sizeOf(zone);
-  return zone.place == IN_NVS ? flashMedium().writeValue(zone.name, zoneFile.bytes, size) : writeZoneFile(zone.name, size);
+  if (zone.place == IN_NVS) {
+    return flashMedium().writeValue(zone.name, zoneFile.bytes, size) ? FLASH_STORED : FLASH_REFUSED;
+  }
+  return writeZoneFile(zone.name, size);
 }
 
 // ------------------------------------------------------------
@@ -158,13 +173,45 @@ FlashResult flashWrite(const FlashRange *ranges, uint8_t count) {
     if (!unsure[i] && memcmp(zoneFile.bytes, stored + zone.address, sizeOf(zone)) == 0) {
       continue;
     }
-    unsure[i] = !storeZone(zone);
-    if (unsure[i]) {
+    const FlashStore store = storeZone(zone);
+    if (store == FLASH_REFUSED) {
+      unsure[i] = true;
       result.written = false;   // the zones after it are written all the same
       continue;
     }
     memcpy(stored + zone.address, zoneFile.bytes, sizeOf(zone));
-    result.operations++;
+    late[i] = store == FLASH_BUSY;
+    if (store == FLASH_STORED) {
+      unsure[i] = false;
+      result.operations++;
+    }
   }
   return result;
+}
+
+// ------------------------------------------------------------
+// FlashZonesXiao.h
+
+bool flashLate() {
+  for (const bool zone : late) {
+    if (zone) {
+      return true;
+    }
+  }
+  return false;
+}
+
+FlashStore flashWriteLate() {
+  for (uint8_t i = 0; i < FLASH_ZONE_COUNT; i++) {
+    if (!late[i]) {
+      continue;
+    }
+    memcpy(zoneFile.bytes, copy + FLASH_ZONES[i].address, sizeOf(FLASH_ZONES[i]));
+    const FlashStore store = storeZone(FLASH_ZONES[i]);
+    if (store == FLASH_STORED) {
+      late[i] = unsure[i] = false;
+    }
+    return store;
+  }
+  return FLASH_STORED;
 }

@@ -5,25 +5,16 @@
 #include "../Platform.h"
 #include "GpioInterruptsXiao.h"
 #include "ResetCauseXiao.h"
+#include "SsrPins.h"
 #include "TraceWord.h"
 #include "UsbConsoleXiao.h"
 #include <SPI.h>
 #include <driver/gpio.h>
 #include <esp_system.h>
 #include <esp_task_wdt.h>
-#include <soc/gpio_reg.h>
 
 // ---------- The three SSRs, off ----------
-// A crash, a watchdog of a task or of the interrupts and esp_restart() restart the two CPUs only: the pins keep their level through the core dump,
-// the bootloader and the start of the program. An SSR that was on would stay on all that time (review of 2026-12-28, F1). So they are put
-// off by hand, at the crash itself and again as early as the program can. (A brownout and the last watchdogs reset the pins too.)
-static const uint32_t SSR_MASK = (1UL << PIN_PUMP_RELAY) | (1UL << PIN_HEATER_RELAY) | (1UL << PIN_VALVE_RELAY);
-static_assert(PIN_PUMP_RELAY < 32 && PIN_HEATER_RELAY < 32 && PIN_VALVE_RELAY < 32, "GPIO_OUT_W1TC_REG holds the GPIOs 0 to 31");
-
-// One write of a register: it needs neither the flash nor the driver, and leaves the other pins alone
-static void IRAM_ATTR ssrOff() {
-  REG_WRITE(GPIO_OUT_W1TC_REG, SSR_MASK);
-}
+// By hand (SsrPins.h: why, and how), at a crash and at a restart, and again as early as the program can.
 
 // The first thing of a panic, before the core dump. The system has already stopped the other core. Linked in place of the original by
 // -Wl,--wrap=esp_panic_handler (platformio.ini).
@@ -31,6 +22,15 @@ extern "C" void __real_esp_panic_handler(void *info);
 extern "C" void IRAM_ATTR __wrap_esp_panic_handler(void *info) {
   ssrOff();
   __real_esp_panic_handler(info);
+}
+
+// The first thing of a restart by the program, whoever asks for it. esp_restart() runs the shutdown handlers before it stops the other tasks, the last one
+// registered first: the check of a new firmware (link/UpdatesXiao.cpp), then the end of the Wi-Fi. A handler of ours would come after them, the heater still on.
+// Linked in place of the original by -Wl,--wrap=esp_restart (platformio.ini), so also for a library that restarts the board by itself, from any task.
+extern "C" void __real_esp_restart();
+extern "C" void IRAM_ATTR __wrap_esp_restart() {
+  ssrOffForGood();
+  __real_esp_restart();
 }
 
 // Before setup(): with the constructors, before the system starts its tasks and reads its settings from the flash. It only matters if the pins
@@ -56,7 +56,6 @@ void platformWatchdogPrepare() {
   outputLow(PIN_PUMP_RELAY);
   outputLow(PIN_HEATER_RELAY);
   outputLow(PIN_VALVE_RELAY);
-  esp_register_shutdown_handler(ssrOff);   // esp_restart(), which is no panic
 
   // Neither the probe nor the screen may listen to what is sent to the other
   outputHigh(PIN_MAX31865_CS);
@@ -93,7 +92,7 @@ uint8_t platformResetCause() {
 }
 
 void platformRestart() {
-  esp_restart();   // (ssrOff() first: the shutdown handler)
+  esp_restart();   // (the SSRs go off first: __wrap_esp_restart())
 }
 
 // ---------- Trace for a restart by the watchdog ----------

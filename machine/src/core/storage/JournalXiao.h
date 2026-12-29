@@ -9,15 +9,29 @@
   A curve is written at rest, by stepCurve(): a piece of one block of the file system per pass under another name, then it is read back whole and takes its
   name at once. A power cut leaves the old file or the new one.
 
+  The web server may be using LittleFS when the loop needs it (platform/xiao_s3/FileLock.h). The loop never waits: a line added then is in RAM and counts as one of
+  the journal, its file is written later (FlashXiao.cpp), before any curve; a curve goes on in a next pass, and so does a reading (JournalReading).
+
   Shown to the task of the web server: curveOfLine(), and the files.
 */
 
 #pragma once
 #include <Arduino.h>
+#include "../../hw/platform/xiao_s3/FileLock.h"
 #include "CurvePool.h"
+#include "FlashZonesXiao.h"
 #include "JournalLine.h"
 
 static const uint8_t JOURNAL_COUNT = 50;
+
+// Around readCurve() and readCoffee(), by whoever calls them in the main loop: not ready(), nothing can be read in this pass, which does not mean that nothing is there
+class JournalReading {
+  public:
+    bool ready() const { return files_.mine(); }
+
+  private:
+    const FileTry files_;
+};
 
 class Journal {
   public:
@@ -33,14 +47,18 @@ class Journal {
     // The curve of the newest line, which has this sequence, waits to be written; its place is the CurvePool's again once it is. nullptr: none was recorded.
     // (count: for the Nano R4, whose recorder does not know its end)
     void beginCurve(uint8_t sequence, CurveInRam *curve, uint16_t count, uint8_t flags);
-    // The next piece of the curve that waits since the longest, ONE write per call. Refused: the file is begun again by the next call, CURVE_TRIES times in
+    // The lines that are only in RAM, if any, then the next piece of the curve that waits since the longest, ONE write per call. In use by the web server: CURVE_MORE. Refused: the file is begun again by the next call, CURVE_TRIES times in
     // all, then that curve is given up (it is said on the console) so that a flash that cannot take it is not worn for nothing
     enum CurveStep : uint8_t { CURVE_WRITTEN = 0, CURVE_MORE, CURVE_REFUSED };
     CurveStep stepCurve();
     static const uint8_t CURVE_TRIES = 5;
-    // Before a coffee starts: nothing, it is recorded in another place of the CurvePool and what waits is written after it
-    void flushCurve() {}
+    // Before a coffee starts: the lines that are only in RAM, tried once. Not the curves: the coffee is recorded in another place of the CurvePool. What waits is
+    // written after it
+    void flushCurve() { flashWriteLate(); }
     bool curvePending() const {
+      if (flashLate()) {
+        return true;
+      }
       uint32_t turn;
       return curvePool().toWrite(turn) != nullptr;
     }

@@ -8,6 +8,7 @@
 #include <string.h>
 #include <string>
 #include <vector>
+#include "src/hw/platform/xiao_s3/FileLock.h"
 #include "src/hw/platform/xiao_s3/FlashMedium.h"
 #include "src/hw/platform/xiao_s3/WallClock.h"
 
@@ -39,12 +40,15 @@ class FakeFlash : public FlashMedium {
 
     std::function<void()> duringRead;        // what the other core does in the middle of the next reading of a file, once
 
+    int withoutTurn = 0;                     // the operations on a file by someone who had not taken the FileLock
+
     size_t room = (size_t)-1;                // bytes left for the files: one that does not fit is cut, and the medium says so
 
     void begin() override { valuesReady_ = valuesMount; filesReady_ = filesMount; }
 
     size_t readValue(const char *name, void *data, size_t size) override { return valuesReady_ ? read(values, name, data, size) : 0; }
     size_t readFile(const char *name, void *data, size_t size) override {
+      onFile();
       const size_t stored = filesReady_ && !unreadable.count(name) ? read(files, name, data, size) : 0;
       if (stored > 0 && duringRead) {
         const std::function<void()> meanwhile = duringRead;
@@ -54,7 +58,7 @@ class FakeFlash : public FlashMedium {
       }
       return stored;
     }
-    bool fileExists(const char *name) override { return filesReady_ && files.count(name); }
+    bool fileExists(const char *name) override { onFile(); return filesReady_ && files.count(name); }
     const char *filesProblem() const override { return problem.c_str(); }
 
     bool writeValue(const char *name, const void *data, size_t size) override {
@@ -77,6 +81,7 @@ class FakeFlash : public FlashMedium {
     }
 
     bool writeFile(const char *name, const void *data, size_t size) override {
+      onFile();
       if (!filesReady_ || take(WRITE_REFUSED)) {
         return false;
       }
@@ -101,6 +106,7 @@ class FakeFlash : public FlashMedium {
     }
 
     bool appendFile(const char *name, const void *data, size_t size) override {
+      onFile();
       if (!filesReady_ || take(WRITE_REFUSED)) {
         return false;
       }
@@ -120,6 +126,7 @@ class FakeFlash : public FlashMedium {
     }
 
     bool renameFile(const char *from, const char *to) override {
+      onFile();
       if (!filesReady_ || !files.count(from) || take(RENAME_REFUSED)) {
         return false;
       }
@@ -132,6 +139,7 @@ class FakeFlash : public FlashMedium {
     }
 
     void removeFile(const char *name) override {
+      onFile();
       if (filesReady_ && files.count(name)) {
         operation();
         files.erase(name);
@@ -140,6 +148,8 @@ class FakeFlash : public FlashMedium {
     }
 
   private:
+    void onFile() { withoutTurn += !fileLock().taken(); }
+
     static size_t read(const std::map<std::string, Bytes> &from, const char *name, void *data, size_t size) {
       const auto found = from.find(name);
       if (found == from.end()) {

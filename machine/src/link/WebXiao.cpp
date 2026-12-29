@@ -267,14 +267,22 @@ static void handleConsole() {
 
 // ---------------------------------------------------------------- The files
 
-static void sendFile(File &file, const char *type) {
-  web.setContentLength(file.size());
+static void restForFiles() { delay(1); }
+
+// The turn is given back between the pieces, before the network is waited for
+static size_t readPiece(File &file, uint8_t *piece, size_t size) {
+  const FileTurn turn(restForFiles);
+  return file.read(piece, size);
+}
+
+static void sendFile(File &file, size_t size, const char *type) {
+  web.setContentLength(size);
   web.send(200, type, "");
   WiFiClient client = web.client();
   uint8_t piece[1024];
   size_t length;
   const uint32_t from = millis();
-  while (millis() - from < SEND_MAX_MS && (length = file.read(piece, sizeof(piece))) > 0 && client.write(piece, length) == length) {
+  while (millis() - from < SEND_MAX_MS && (length = readPiece(file, piece, sizeof(piece))) > 0 && client.write(piece, length) == length) {
     webWatch.alive(millis());
   }
 }
@@ -286,7 +294,11 @@ static uint8_t *curveBytes = nullptr;   // in the PSRAM
 static void handleCurve() {
   const String number = web.arg("n");
   const long n = number.toInt();
-  const size_t size = curveBytes != nullptr && number.length() > 0 && n >= 0 && n <= 255 ? readCurveOfLine((uint8_t)n, curveBytes) : 0;
+  size_t size = 0;
+  if (curveBytes != nullptr && number.length() > 0 && n >= 0 && n <= 255) {
+    const FileTurn turn(restForFiles);
+    size = readCurveOfLine((uint8_t)n, curveBytes);
+  }
   web.sendHeader("Cache-Control", "no-store");
   if (size == 0) {
     web.send(404, "text/plain", "No curve of that coffee.\n");
@@ -395,12 +407,19 @@ static void handleApp() {
 }
 
 static void handleAppDownload() {
-  File file = appMd5()[0] ? LittleFS.open(APP_FILE, "r") : File();
+  File file;
+  size_t size = 0;
+  if (appMd5()[0]) {
+    const FileTurn turn(restForFiles);
+    file = LittleFS.open(APP_FILE, "r");
+    size = file ? file.size() : 0;
+  }
   if (!file) {
     web.send(404, "text/plain", "No app kept by the machine.\n");
     return;
   }
-  sendFile(file, "application/vnd.android.package-archive");
+  sendFile(file, size, "application/vnd.android.package-archive");
+  const FileTurn turn(restForFiles);
   file.close();
 }
 
@@ -464,6 +483,18 @@ static void handleState() {
   web.send(200, "application/json", json);
 }
 
+// Free in the file system, as last counted: it takes a walk through all of it, which is for a machine at rest
+static const char *freeInFiles() {
+  static char text[24] = "not counted yet";
+  if (flashGate.open()) {
+    const FileTurn turn(restForFiles);
+    if (flashGate.open()) {
+      snprintf(text, sizeof(text), "%lu KB", (unsigned long)((LittleFS.totalBytes() - LittleFS.usedBytes()) / 1024));
+    }
+  }
+  return text;
+}
+
 static void handleStatus() {
   const ScaleState scale = scaleState();
   char text[160];
@@ -479,8 +510,8 @@ static void handleStatus() {
   }
   page += text;
   page += F("</p><p><button onclick=\"fetch('/tare',{method:'POST',headers:{'X-Coffee':'1'},redirect:'manual'}).then(function(){location.reload();})\">Tare</button></p>");
-  snprintf(text, sizeof(text), "<p>Wi-Fi %d dBm<br>Free memory %lu B, PSRAM %lu KB<br>Free in the file system %lu KB</p>", (int)WiFi.RSSI(),
-           (unsigned long)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned long)(ESP.getFreePsram() / 1024), (unsigned long)((LittleFS.totalBytes() - LittleFS.usedBytes()) / 1024));
+  snprintf(text, sizeof(text), "<p>Wi-Fi %d dBm<br>Free memory %lu B, PSRAM %lu KB<br>Free in the file system: %s</p>", (int)WiFi.RSSI(),
+           (unsigned long)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned long)(ESP.getFreePsram() / 1024), freeInFiles());
   page += text;
   page += F("<p><a href=/journal>The journal as text</a> | <a href=/log>The event log</a> | <a href=/memory>The memory</a></p></section>"
             "<section><h2>Update of the machine</h2><form method=post action=/update enctype=multipart/form-data><input type=file name=firmware accept=.bin> "

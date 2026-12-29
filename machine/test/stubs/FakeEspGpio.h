@@ -31,9 +31,15 @@ inline void gpio_isr_handler_add(gpio_num_t pin, void (*routine)(void *), void *
 inline void gpio_intr_enable(gpio_num_t pin) { GPIO.pin[pin].int_ena = 1; }
 inline void gpio_intr_disable(gpio_num_t pin) { GPIO.pin[pin].int_ena = 0; }
 
-enum { GPIO_IN_REG, GPIO_STATUS_W1TC_REG };
+enum { GPIO_IN_REG, GPIO_STATUS_W1TC_REG, GPIO_OUT_W1TC_REG, GPIO_ENABLE_W1TC_REG };
 #define REG_READ(reg) (fakeLevel ? 0xFFFFFFFFUL : 0UL)
-#define REG_WRITE(reg, value) ((void)(value))
+static uint32_t fakeOut = 0;       // the level asked of each pin...
+static uint32_t fakeEnable = 0;    // ...which only reaches the pin where it is an output
+inline void fakeRegisterWrite(int reg, uint32_t value) {
+  if (reg == GPIO_OUT_W1TC_REG) fakeOut &= ~value;
+  if (reg == GPIO_ENABLE_W1TC_REG) fakeEnable &= ~value;
+}
+#define REG_WRITE(reg, value) fakeRegisterWrite(reg, value)
 
 // The input moves
 inline void fakeEdge(int pin, bool high) {

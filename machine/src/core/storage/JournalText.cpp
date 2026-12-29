@@ -145,6 +145,11 @@ bool JournalText::next(char *piece, size_t size) {
           uint16_t count = 0;
           uint8_t flags = 0;
           platformTrace(TRACE_JOURNAL_READ);
+          const JournalReading reading;
+          if (!reading.ready()) {
+            piece[0] = '\0';   // the same one is asked again by the next piece
+            return true;
+          }
           if (readAsAsked(age_, entry) && journal_->readCurve(entry.sequence, samples_, count, &flags)) {
             curve_.begin(entry.sequence, count, samples_, flags);
             curveActive_ = true;

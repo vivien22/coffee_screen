@@ -5,6 +5,7 @@
 #include <MD5Builder.h>
 #include <esp_ota_ops.h>
 #include <esp_system.h>
+#include "../hw/platform/xiao_s3/FileLock.h"
 #include "FileRoom.h"
 #include "LogXiao.h"
 #include "UploadChecks.h"
@@ -90,6 +91,9 @@ const char *uploadedVersion() {
 const char *const APP_FILE = "/app.apk";
 static const char *const APP_MD5_FILE = "/app.md5";
 
+// Each operation on a file has its own turn (FileLock.h), then looks at the gate: a coffee may have started during the wait
+static void restForFiles() { delay(1); }
+
 static char keptMd5[33] = "";
 static File appFile;
 static bool appLeftover = false;   // files to remove, as soon as the gate allows it
@@ -99,16 +103,18 @@ static bool forgetApp() {
   keptMd5[0] = '\0';
   appLeftover = true;
   if (appFile) {
+    const FileTurn turn(restForFiles);
     if (!flashGate.open()) {
       return false;
     }
     appFile.close();   // (it writes its last bytes: not done when the upload is dropped)
   }
   for (const char *name : {APP_MD5_FILE, APP_FILE}) {
+    const FileTurn turn(restForFiles);
+    if (!flashGate.open()) {
+      return false;
+    }
     if (LittleFS.exists(name)) {
-      if (!flashGate.open()) {
-        return false;
-      }
       LittleFS.remove(name);
     }
   }
@@ -120,10 +126,20 @@ class AppTarget : public UploadTarget {
   public:
     const char *open(size_t &room) override {
       static const char *const FAILED = "the flash could not be written";
-      if (!forgetApp() || !flashGate.open()) {
+      if (!forgetApp()) {
         return FAILED;
       }
-      room = appRoom(LittleFS.totalBytes(), LittleFS.usedBytes());   // (the room of the journal and of the profiles is not in it)
+      {
+        const FileTurn turn(restForFiles);
+        if (!flashGate.open()) {
+          return FAILED;
+        }
+        room = appRoom(LittleFS.totalBytes(), LittleFS.usedBytes());   // (the room of the journal and of the profiles is not in it)
+      }
+      const FileTurn turn(restForFiles);
+      if (!flashGate.open()) {
+        return FAILED;
+      }
       appFile = LittleFS.open(APP_FILE, "w");
       digest_.begin();
       return appFile ? nullptr : FAILED;
@@ -131,10 +147,15 @@ class AppTarget : public UploadTarget {
 
     bool write(const uint8_t *data, size_t length) override {
       digest_.add(const_cast<uint8_t *>(data), length);
-      return appFile.write(data, length) == length;
+      const FileTurn turn(restForFiles);
+      return flashGate.open() && appFile.write(data, length) == length;
     }
 
     const char *close(size_t length) override {
+      const FileTurn turn(restForFiles);
+      if (!flashGate.open()) {
+        return "the flash could not be written";   // (forgetApp() closes it)
+      }
       appFile.close();
       // The last bytes are only written by close(), which tells no error: the size kept does
       File kept = LittleFS.open(APP_FILE, "r");
@@ -146,6 +167,10 @@ class AppTarget : public UploadTarget {
     const char *keep() override {
       digest_.calculate();
       const String md5 = digest_.toString();
+      const FileTurn turn(restForFiles);
+      if (!flashGate.open()) {
+        return "the flash could not be written";
+      }
       File file = LittleFS.open(APP_MD5_FILE, "w");
       const bool written = file && file.print(md5) == md5.length();
       file.close();
@@ -175,6 +200,7 @@ const char *appMd5() {
 
 void updatesBegin() {
   esp_register_shutdown_handler(beforeRestart);
+  const FileTurn turn(restForFiles);
   File file = LittleFS.exists(APP_MD5_FILE) ? LittleFS.open(APP_MD5_FILE, "r") : File();
   const String md5 = file ? file.readStringUntil('\n') : String();
   file.close();
