@@ -116,6 +116,7 @@ void CurveInRam::makeFile(uint8_t sequence, uint32_t mark, uint8_t flags) {
   bytes_[14] = held;
   bytes_[15] = 0;
   put32(bytes_ + 16, mark);
+  put32(bytes_ + 20, startedAt_);
   put32(bytes_ + 4, crc32(bytes_ + CHECKED_FROM, size_ - CHECKED_FROM));
 }
 

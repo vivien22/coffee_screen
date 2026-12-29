@@ -60,6 +60,13 @@ int main() {
   // The header is one that the web server keeps, and no other site is ever allowed
   CHECK(has("headers[] = {\"Content-Type\", ACTION_HEADER, \"Host\"}") && has("collectHeaders(headers, 3)"));
   CHECK(!has("Access-Control") && !has("enableCORS") && !has("enableCrossOrigin"));
+
+  // The date of the curves: asked by the task of the network, which does not wait for the answer
+  std::ifstream wifi("src/link/WifiXiao.cpp");
+  std::stringstream wifiText;
+  wifiText << wifi.rdbuf();
+  const size_t begin = wifiText.str().find("void wifiBegin() {"), asked = wifiText.str().find("  configTime(0, 0, ");
+  CHECK(begin != std::string::npos && asked != std::string::npos && asked > begin && wifiText.str().find("getLocalTime") == std::string::npos);
   printf(fails ? "%d FAILED\n" : "ALL OK\n", fails);
   return fails != 0;
 }

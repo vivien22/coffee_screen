@@ -11,7 +11,8 @@
     14  number of series      1
     15  0                     1
     16  mark of its line      4    curveMark(): a file left in the place of an older coffee does not pass for the curve of a newer one
-    20  one entry per series  10   id 1 | type 1 (low half: bytes per value, 0x10: signed) | divisor 2 | period 2 (ms) | count 2 | none 2
+    20  start of the coffee   4    seconds since 1970, UTC; 0 = not known (no network since the power came)
+    24  one entry per series  10   id 1 | type 1 (low half: bytes per value, 0x10: signed) | divisor 2 | period 2 (ms) | count 2 | none 2
         then the values of each series, one series after the other, in the order of the table
 
   The value number i of a series is the one at (i + 1) x period ms after the push (the pauses of the extraction not counted); value / divisor gives the unit
@@ -42,7 +43,7 @@ static const uint32_t CURVE_TICK_MS = 50;                 // the shortest period
 static const uint16_t CURVE_TICKS = CURVE_FILE_MS / CURVE_TICK_MS;
 
 static const uint8_t CURVE_FILE_VERSION = 1;
-static const size_t CURVE_FILE_HEADER = 20;
+static const size_t CURVE_FILE_HEADER = 24;
 static const size_t CURVE_FILE_ENTRY = 10;
 
 enum CurveFileSeries : uint8_t {   // the ids of the file: never given again to something else
@@ -97,7 +98,10 @@ struct CurveMoment {
 // A curve in RAM: recorded value by value, then turned into its file where it is
 class CurveInRam {
   public:
-    void begin() { ticks_ = 0; }
+    void begin(uint32_t startedAt) {                             // startedAt: the date, 0 = not known (WallClock.h)
+      ticks_ = 0;
+      startedAt_ = startedAt;
+    }
     void add(const CurveMoment &now);                            // the next tick
     bool full() const { return ticks_ >= CURVE_TICKS; }
     uint16_t ticks() const { return ticks_; }
@@ -110,6 +114,7 @@ class CurveInRam {
 
   private:
     uint16_t ticks_ = 0;
+    uint32_t startedAt_ = 0;
     size_t size_ = 0;
     uint8_t bytes_[CURVE_FILE_MAX];
 };

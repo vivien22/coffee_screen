@@ -347,6 +347,7 @@ function parseFast(text, n) {
 // ==== CURVE FILE (read alone by web/test_curve_file.js)
 // ---- the curve of a coffee on the ESP32 (GET /curve?n=): a file that says how to read itself, machine/src/core/storage/CurveFile.h. Each series has its own
 // period: they are brought to the shortest one, in a straight line for what is measured, held for what is asked. The object is the one of parseCurves().
+// start: the date of the coffee (seconds since 1970, 0 = not known).
 // null: damaged, or of a version this page does not know. A series it does not know is left out.
 const CURVE_FILE_IDS = { pressure: 1, pump: 2, inn: 3, out: 4, weight: 5, setpoint: 6, temp: 7, heat: 8 };
 function crc32(bytes) {
@@ -359,11 +360,11 @@ function crc32(bytes) {
 }
 function parseCurveFile(buffer) {
   const bytes = new Uint8Array(buffer), view = new DataView(buffer), u16 = (at) => view.getUint16(at, true), u32 = (at) => view.getUint32(at, true);
-  if (bytes.length < 20 || String.fromCharCode(...bytes.slice(0, 4)) !== "CRV1" || u32(8) !== bytes.length || bytes[12] !== 1 || u32(4) !== crc32(bytes.subarray(8))) return null;
+  if (bytes.length < 24 || String.fromCharCode(...bytes.slice(0, 4)) !== "CRV1" || u32(8) !== bytes.length || bytes[12] !== 1 || u32(4) !== crc32(bytes.subarray(8))) return null;
   const series = {};
-  let at = 20 + 10 * bytes[14];
+  let at = 24 + 10 * bytes[14];
   for (let i = 0; i < bytes[14]; i++) {
-    const entry = 20 + 10 * i, type = bytes[entry + 1], wide = (type & 15) === 2, divisor = u16(entry + 2), period = u16(entry + 4), count = u16(entry + 6), none = u16(entry + 8);
+    const entry = 24 + 10 * i, type = bytes[entry + 1], wide = (type & 15) === 2, divisor = u16(entry + 2), period = u16(entry + 4), count = u16(entry + 6), none = u16(entry + 8);
     if (at + count * (wide ? 2 : 1) > bytes.length || !divisor || !period) return null;
     const values = Array.from({ length: count }, (_, k) => {
       const raw = wide ? u16(at + 2 * k) : bytes[at + k];
@@ -396,7 +397,7 @@ function parseCurveFile(buffer) {
   if (temp) series[ids.temp].values.forEach((v, i) => { if (v === null) temp.fill(null, (i * series[ids.temp].period) / ms, ((i + 1) * series[ids.temp].period) / ms); });
   if (series[ids.setpoint]) series[ids.setpoint].values = series[ids.setpoint].values.map((v) => v ?? 0);   // no setpoint: 0, as in the curve of the journal
   if (!count) return null;
-  return { n: bytes[13], ms, inn: volume(ids.inn), out: volume(ids.out), pressure: column(ids.pressure), weight: weight && changes(weight), pump: column(ids.pump, null, true),
+  return { n: bytes[13], ms, start: u32(20), inn: volume(ids.inn), out: volume(ids.out), pressure: column(ids.pressure), weight: weight && changes(weight), pump: column(ids.pump, null, true),
     setpoint: column(ids.setpoint, null, true), temp, heat: column(ids.heat, null, true) };
 }
 // ==== END OF CURVE FILE
@@ -632,7 +633,7 @@ addEventListener("resize", () => {
 });
 
 // The finer curves for the journal shown, those of the bridge or of the ESP32: the numbers there are, and those fetched
-let fast = { numbers: new Set(), curves: {} };
+let fast = { numbers: new Set(), curves: {}, times: {} };   // times: the dates the bridge gives in its list
 
 // Only the page of the bridge asks (the page of the app is a file: it has no such route). A bridge without it, or a failure: nothing changes.
 async function fetchText(url) {
@@ -642,7 +643,7 @@ async function fetchText(url) {
   } catch (e) { return null; }
 }
 async function readFastList() {
-  const mine = (fast = { numbers: new Set(), curves: {} });
+  const mine = (fast = { numbers: new Set(), curves: {}, times: {} });
   if (wholeCurves) {
     mine.numbers = new Set(Object.keys(allCurves).map(Number));
     if (!$("chart-flow").hidden) showCurve();
@@ -650,7 +651,12 @@ async function readFastList() {
   }
   const list = await fetchText("/fast");
   if (list === null || fast !== mine) return;
-  for (const line of list.split("\n")) if (line) mine.numbers.add(parseInt(line, 10));
+  for (const line of list.split("\n")) {
+    if (!line) continue;
+    const [n, time] = line.split(" ").map(Number);
+    if (!mine.numbers.has(n)) mine.times[n] = time;   // the newest first
+    mine.numbers.add(n);
+  }
   if (!$("chart-flow").hidden) showCurve();
 }
 async function readFastCurve(n) {
@@ -664,7 +670,8 @@ async function readFastCurve(n) {
   } else {
     const text = await fetchText("/fast?n=" + n);
     if (text === null) return;
-    mine.curves[n] = parseFast(text, n);
+    const curve = parseFast(text, n);
+    mine.curves[n] = curve && { ...curve, start: mine.times[n] };
   }
   if (fast === mine && +$("curve-pick").value === n) showCurve();
 }
@@ -693,6 +700,8 @@ function showCurve() {
     $("curve-note").textContent += ` From ${FROM_BAR} bar: ${f1(from.water)} ml (in - out)` +
       (from.grams === null ? "." : `, ${f1(from.water - from.grams)} ml above the ${f1(from.grams)} g weighed.`);
   }
+  // Its date, only known with the finer curve: that of the browser's time zone
+  if (c.start) $("curve-note").textContent += ` ${new Date(c.start * 1000).toLocaleString()}.`;
   if (c !== coarse) $("curve-note").insertAdjacentHTML("beforeend", wholeCurves ? ` <a href="/curve?n=${n}" download="curve_${n}.bin">Its file</a>` : ` <a href="/fast?n=${n}">Its samples as text</a>`);
 }
 
@@ -2135,6 +2144,9 @@ async function selfTest() {
   fast = { numbers: new Set(), curves: { 5: parseFast(lines(10000, 20), 5) } };
   showCurve(); show(e);
   if (!$("curve-note").textContent.includes("samples of 100 ms") || !$("curve-note").querySelector('a[href="/fast?n=5"]') || $("rows").innerHTML !== tableBefore) fails.push("fast curve shown " + $("curve-note").textContent);
+  if ($("curve-note").textContent.includes("2026")) fails.push("a date nobody gave");
+  fast.curves[5].start = Date.UTC(2026, 5, 15, 12) / 1000; showCurve();
+  if (!$("curve-note").textContent.includes(new Date(Date.UTC(2026, 5, 15, 12)).toLocaleString())) fails.push("the date of a curve " + $("curve-note").textContent);
   const wholeBefore = wholeCurves;
   wholeCurves = true; showCurve(); wholeCurves = wholeBefore;
   if (!$("curve-note").querySelector('a[href="/curve?n=5"]')) fails.push("the link to the file of a curve");

@@ -128,6 +128,7 @@ static void theScreenSeesTheSame(const char *folder) {
     const uint8_t flags = FLAGS[i % 5];
     const uint32_t start = 0xFFFFF000UL + i;   // (the clock wraps around)
     Machine machine;
+    stubDate = i > 0 ? 1798531200UL + i : 0;   // (web/test_curve_file.js expects these)
     recorder.begin(start);
     onTheR4.begin(start);
     bool alike = true;
@@ -189,6 +190,7 @@ static void theScreenSeesTheSame(const char *folder) {
       }
     }
   }
+  stubDate = 0;
 }
 
 // ------------------------------------------------------------
@@ -206,7 +208,7 @@ static Bytes signedFile(Bytes file) {
   return file;
 }
 static Bytes makeFile(uint8_t version, const std::vector<Series> &series) {
-  Bytes file = {'C', 'R', 'V', '1', 0, 0, 0, 0, 0, 0, 0, 0, version, 7, (uint8_t)series.size(), 0, 1, 2, 3, 4};
+  Bytes file = {'C', 'R', 'V', '1', 0, 0, 0, 0, 0, 0, 0, 0, version, 7, (uint8_t)series.size(), 0, 1, 2, 3, 4, 0, 0, 0, 0};
   for (const Series &s : series) {
     put(file, s.id, 1); put(file, s.type, 1); put(file, s.divisor, 2); put(file, s.period, 2); put(file, s.values.size(), 2); put(file, s.none, 2);
   }
@@ -234,12 +236,15 @@ static void otherPeriods() {
   for (int i = 0; i < 16; i++) CHECK(samples[i] == expected[i]);
 
   // the layout, byte by byte, of a file of the machine
+  stubDate = dateOrNone(0x6B344180);
   recorder.begin(0);
+  stubDate = dateOrNone(12);   // (the clock before the network gives the date: 12 s after 1970)
+  CHECK(stubDate == 0);
   const float bar = 1.234f, zero = 0.0f;
   for (uint32_t at = 50; at <= 200; at += 50) recorder.update(at, 1.0f, 2.0f, &zero, &bar, 42);
   recorder.samples()->makeFile(9, 0xA1B2C3D4, CURVE_FLAG_PRESSURE);
   const CurveInRam &made = *recorder.samples();
-  const Bytes by = {9, 3, 0, 0xD4, 0xC3, 0xB2, 0xA1, FILE_PRESSURE, 0x02, 100, 0, 50, 0, 4, 0, 0xFF, 0xFF, FILE_IN, 0x02, 40, 0, 100, 0, 2, 0, 0xFF, 0xFF,
+  const Bytes by = {9, 3, 0, 0xD4, 0xC3, 0xB2, 0xA1, 0x80, 0x41, 0x34, 0x6B, FILE_PRESSURE, 0x02, 100, 0, 50, 0, 4, 0, 0xFF, 0xFF, FILE_IN, 0x02, 40, 0, 100, 0, 2, 0, 0xFF, 0xFF,
                     FILE_OUT, 0x02, 40, 0, 100, 0, 2, 0, 0xFF, 0xFF, 123, 0, 123, 0, 123, 0, 123, 0, 40, 0, 40, 0, 80, 0, 80, 0};
   CHECK(made.size() == 13 + by.size() && memcmp(made.bytes() + 13, by.data(), by.size()) == 0 && made.bytes()[12] == 1);
 }

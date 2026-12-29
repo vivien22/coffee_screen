@@ -7,7 +7,7 @@ CurvePool &curvePool() {
   return pool;
 }
 
-CurveInRam *CurvePool::toRecord() {
+CurveInRam *CurvePool::toRecord(uint32_t startedAt) {
   Place *best = nullptr;
   for (Place &place : places_) {
     if (place.curve == nullptr) {
@@ -21,7 +21,7 @@ CurveInRam *CurvePool::toRecord() {
     return nullptr;
   }
   best->turn = 0;
-  best->curve->begin();
+  best->curve->begin(startedAt);
   return best->curve;
 }
 

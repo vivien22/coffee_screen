@@ -1,6 +1,6 @@
 // FakeFlash: the flash of the ESP32-S3 (platform/xiao_s3/FlashMedium.h) for the tests. It holds the values and the files, refuses a write, and loses its power in
 // the middle of any of its operations. What the real NVS and LittleFS do is assumed here, not proven: the board has to.
-// A program includes it once: it DEFINES flashMedium().
+// A program includes it once: it DEFINES flashMedium(), and the date (wallClock()).
 #pragma once
 #include <functional>
 #include <map>
@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 #include "src/hw/platform/xiao_s3/FlashMedium.h"
+#include "src/hw/platform/xiao_s3/WallClock.h"
 
 typedef std::vector<uint8_t> Bytes;
 struct PowerCut {};
@@ -167,3 +168,6 @@ class FakeFlash : public FlashMedium {
 };
 static FakeFlash fake;
 FlashMedium &flashMedium() { return fake; }
+
+static uint32_t stubDate = 0;   // no network
+uint32_t wallClock() { return stubDate; }

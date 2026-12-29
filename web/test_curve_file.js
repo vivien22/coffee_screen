@@ -20,6 +20,7 @@ for (const line of fs.readFileSync(path.join(folder, "list.txt"), "utf8").trim()
   const c = (curves[n] ??= parse(file(n)) || {});
   if (!c.ms) { check(!values.length || values.length * period < 100, `#${n} is not read`); continue; }
   check(c.n === n && c.ms === 50, `#${n}: number or period`);
+  check(c.start === (n ? 1798531200 + n : 0), `#${n}: the date ${c.start}`);
   let sum = 0;
   const list = c[name] && (TENTHS.includes(name) ? c[name].map((v) => (sum += v) / 10) : c[name]);
   values.forEach((v, i) => {

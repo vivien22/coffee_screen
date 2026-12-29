@@ -43,11 +43,18 @@ struct Rig {
   void coffee() {
     pressStart(m);
     CHECK(PUMPON);   // at once, whatever waits to be written
+    if (stubDate) stubDate += 40;   // (its date is the one of the push)
     const uint32_t from = t;
     while ((PUMPON || m.snapshot().settlePending || extractionOf(m).isActive()) && t - from < 130000) pass();
   }
 };
 static std::vector<uint8_t> tenthsOf(const PressureCurve &curve) { return curve.tenths ? std::vector<uint8_t>(curve.tenths, curve.tenths + curve.count) : std::vector<uint8_t>(); }
+
+static uint32_t dateOf(const char *file) {
+  uint32_t date = 1;
+  if (fake.files[file].size() > 24) memcpy(&date, &fake.files[file][20], 4);
+  return date;
+}
 
 int main() {
   SPI.hook = answer;   // the probe
@@ -57,12 +64,15 @@ int main() {
   const std::vector<uint8_t> first = tenthsOf(r.m.snapshot().pressureCurve);
   CHECK(first.size() > 30 && !fake.files.count("/curve_0.bin"));
 
+  stubDate = 1798531200UL;   // the network comes: this coffee has a date, the first one has none
   // the next one, at once: the curve of the first is written after it, with its own
   r.coffee();
   const std::vector<uint8_t> second = tenthsOf(r.m.snapshot().pressureCurve);
   CHECK(second != first && r.writesWithPump == 0 && r.waitedWithPump > 1000);
   r.wait(12000);
   CHECK(fake.files.count("/curve_0.bin") && fake.files.count("/curve_1.bin") && !fake.files.count("/curve.tmp") && !journalOf(r.m).curvePending());
+
+  CHECK(dateOf("/curve_0.bin") == 0 && dateOf("/curve_1.bin") == 1798531200UL);
 
   // recalled by the encoder from the screen at rest: the same points as at its end
   for (int s = 0; s < 60 && resultShown(r.m); s++) r.wait(1000);

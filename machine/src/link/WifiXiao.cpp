@@ -317,6 +317,9 @@ void wifiBegin() {
   WiFi.mode(WIFI_STA);
   // joined by wifiUpdate(): the known network heard best; the core then reconnects by itself after a short loss
 
+  // UTC, to date the curves (WallClock.h). It only starts the questions: the answers come by themselves, now or once there is a network
+  configTime(0, 0, "pool.ntp.org", "time.google.com");
+
   if (!MDNS.begin(LINK_HOST_NAME) || !MDNS.addService("http", "tcp", 80)) {
     logEvent("Wi-Fi: the name " LINK_HOST_NAME ".local is not announced");
   }

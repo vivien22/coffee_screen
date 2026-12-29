@@ -14,8 +14,8 @@ class CurvePool {
   public:
     static const uint8_t PLACES = 3;
 
-    // The place of a curve that starts: the same one as long as nothing was made to wait. nullptr: no memory, there are no curves
-    CurveInRam *toRecord();
+    // The place of a curve that starts, at this date (0 = not known): the same one as long as nothing was made to wait. nullptr: no memory, there are no curves
+    CurveInRam *toRecord(uint32_t startedAt);
 
     // The curve taken by toRecord() is over, its file is made: it waits
     void waits(const CurveInRam *curve);

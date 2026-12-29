@@ -566,6 +566,9 @@ addresses of the settings, of the learned values and of the starts, and all that
   17.8 KB at most: the whole coffee, up to 130 s. The file of a line has the number of its slot, so the newest takes the place of the oldest at once, and nothing is ever listed or cleaned.
 - *The screen draws the points of 500 ms of the R4:* `CurveRecorderXiao` keeps the `FlowRecorder` for the live graph and the result, and `CurveFileReader::toSamples()` makes the same points,
   to the unit, from a file, for a past coffee and for the command `j`. So nothing above `Journal.h` differs, and `j` says the same thing on both boards.
+- *The date of the coffee* is in its file: seconds since 1970, UTC, taken when it starts (`xiao_s3/WallClock.h`), 0 when it is not known. The task of the network asks the internet for it, as the
+  bridge does (`configTime()` in `wifiBegin()`); the loop only reads the counter of the chip. Without network the coffee has no date, nothing else changes. The page shows it under the curve, in the
+  time zone of the browser.
 - *Written at rest, a block of the file system per pass* (six passes for the longest), then read back, then renamed. The curve being recorded and those that wait are in the PSRAM, three places
   (`CurvePool.h`): a coffee that starts does not wait for the curve of the one before. A power cut loses the curves that wait, not their lines. A flash that refuses the same curve five times: it is
   given up, and said on the console.

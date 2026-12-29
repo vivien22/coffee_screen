@@ -513,7 +513,7 @@ const SECTIONS = [
       ["pc", "Clés de la balance, Wi-Fi", "nvs", "Quand ils changent, au repos"],
     ]],
     ["h", "pc", "La courbe d'un café"],
-    `<p>Une seule courbe par café, en entier, dans son fichier. Chaque mesure y a sa propre période, écrite dans le fichier : on peut donc en changer plus tard, les anciens fichiers restent lisibles.</p>`,
+    `<p>Une seule courbe par café, en entier, dans son fichier. Chaque mesure y a sa propre période, écrite dans le fichier : on peut donc en changer plus tard, les anciens fichiers restent lisibles. Il contient aussi la date du départ, prise sur internet par la tâche réseau. Sans réseau, le café n'a pas de date, rien d'autre ne change.</p>`,
     ["table", ["Mesure", "Période", "Pas"], [
       ["pc", "Pression", "50 ms", "0,01 bar"],
       ["pc", "Commande de la pompe", "50 ms", "1 %"],
@@ -646,7 +646,7 @@ const SECTIONS = [
       ["28 décembre", "Mise à jour qui rate le Wi-Fi : reprise par USB, pour les premiers essais."],
       ["28 décembre", "La balance n'est tenue que par la carte, jamais par l'app."],
       ["29 décembre", "Historique de la R4 (journal et courbes) non repris sur l'ESP32. Les réglages et les valeurs apprises le sont."],
-      ["29 décembre", "Une seule courbe par café, sans courbe rapide à part. 50 cafés, 50 courbes, un fichier chacune."],
+      ["29 décembre", "Une seule courbe par café, sans courbe rapide à part. 50 cafés, 50 courbes, un fichier chacune, avec la date du café."],
       ["29 décembre", "Au départ d'un café, la courbe d'avant attend en PSRAM et s'écrit après. Une coupure la perd, elle seule."],
       ["29 décembre", "Écran à 20 MHz au premier démarrage. 40 MHz essayé ensuite, quand l'image est propre."],
       ["29 décembre", "Pas de sauvegarde avant chaque mise à jour : elle garde tout d'elle-même. Une de temps en temps, et une avant un changement de rangement des données."],

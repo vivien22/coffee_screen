@@ -84,7 +84,7 @@ static Journal::Added addLine(const Journal &journal) {
 // A curve of 1 s, whose pressure is made from the number of the coffee
 static float barOf(uint8_t sequence) { return 1.0f + (sequence % 80) * 0.1f; }
 static void beginCurve(Journal &journal, uint8_t sequence) {
-  CurveInRam *curve = curvePool().toRecord();
+  CurveInRam *curve = curvePool().toRecord(0);
   const float bar = barOf(sequence);
   for (int tick = 0; tick < 20; tick++) {
     curve->add({tick * 0.1f, 0.0f, nullptr, &bar, 100, nullptr, nullptr, 0});

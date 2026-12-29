@@ -4,6 +4,7 @@
 */
 
 #pragma once
+#include "../../hw/platform/xiao_s3/WallClock.h"
 #include "../storage/CurvePool.h"
 #include "FlowRecorder.h"
 
@@ -12,7 +13,7 @@ class CurveRecorder {
     // (each function as in FlowRecorder.h)
     void begin(uint32_t now) {
       points_.begin(now);
-      curve_ = curvePool().toRecord();
+      curve_ = curvePool().toRecord(wallClock());
       nextAt_ = now + CURVE_TICK_MS;
       recording_ = true;
     }
