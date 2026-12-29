@@ -61,7 +61,7 @@ const PANELS = [
 { id: "storage", title: "Le journal et la mémoire flash",
   text: "StorageScheduler fait au plus une écriture par passe, au calme. Les écritures qui ne peuvent pas attendre partent directement de MachineControl ou de ShotLearning.",
   nodes: { mc: ["ctl+ref", "MachineControl"], lea: ["ctl+ref", "ShotLearning"], app: ["app+ref", "CoffeeMachine"],
-    jou: ["ctl", "ExtractionJournal", "ligne et courbe"], rec: ["ctl", "FlowRecorder", "courbe en mémoire vive"], liv: ["ctl", "LiveSamples", "un échantillon / 100 ms"],
+    jou: ["ctl", "ExtractionJournal", "ligne, courbe, verdict"], rec: ["ctl", "FlowRecorder", "courbe en mémoire vive"], liv: ["ctl", "LiveSamples", "un échantillon / 100 ms"],
     jl: ["ctl", "JournalLines", "compose la ligne"], pas: ["ctl", "PastCoffees", "cafés revus à l’écran"],
     sch: ["sto", "StorageScheduler", "ordre des écritures"], set: ["sto", "SettingsStore", "réglages, appris, OPV"], jst: ["sto", "Journal", "lignes et courbes"],
     boo: ["sto", "BootLog", "causes des démarrages"], txt: ["sto", "JournalText", "texte du journal"], fmt: ["sto", "JournalFormat", "format d’une ligne"],
@@ -80,7 +80,7 @@ const PANELS = [
   nodes: { app: ["app+ref", "CoffeeMachine"], mc: ["ctl+ref", "MachineControl"],
     ui: ["ui", "UserInterface", "sens de chaque geste"], inp: ["ui", "UserInput", "gestes, mode réglage"], ed: ["ui", "ParameterEditor", "brouillon des réglages"],
     pan: ["ui", "ParameterPanel", "sélection, modes"], fee: ["ui", "ScreenFeed", "snapshot vers l’écran"],
-    scr: ["ui", "ScreenController", "état de l’écran"], pro: ["ui", "ProfileScreen", "choix du profil"], gra: ["ui", "PressureGraph", "courbe de pression"], rin: ["ui", "ProgressRing", "arc, jauge"],
+    scr: ["ui", "ScreenController", "état de l’écran"], pro: ["ui", "ProfileScreen", "choix du profil"], gra: ["ui", "PressureGraph", "courbe de pression"], rin: ["ui", "ProgressRing", "arc, jauge, échelle"],
     ani: ["ui", "DigitRoll, Blinker", "chiffres, clignotements"], bac: ["ui", "BacklightFade", "fondus"], dis: ["ui", "Display", "DisplayText, DisplayArc,", "DisplayGraph, DisplayIcons"], drv: ["ui", "Screen", "sorties SPI rapides"],
     enc: ["hw+ref", "CJMCU111"], but: ["hw+ref", "PushButton ×2"], ste: ["hw+ref", "SteamSwitch"], lcd: ["mat", "Écran rond", "GC9A01"] },
   groups: [["ui", "user/ui", ["ui", "inp", "ed", "pan", "fee"]], ["ui", "user/display", ["scr", "pro", "gra", "rin", "ani", "bac", "dis", "drv"]]],
@@ -230,7 +230,7 @@ async function draw(panel) {
 
 (async () => {
   const file = path.join(__dirname, "architecture_fr.html");
-  const page = fs.readFileSync(file, "utf8");
+  const page = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");   // (a checkout on Windows)
   const start = "<!-- DETAIL: built by architecture_build.js -->\n", end = "<!-- /DETAIL -->";
   const from = page.indexOf(start), to = page.indexOf(end);
   if (from < 0 || to < 0) throw new Error("the DETAIL marks are not in the page");
