@@ -42,7 +42,7 @@ rule of the converter goes into `ProfileReader.cpp` too: this comparison fails u
 `test_xiao_*.cpp` test what is of the ESP32-S3 only, without its hardware. `test_xiao_flash.cpp` is the storage: the journal and the settings over a false
 NVS and LittleFS (`stubs/FakeFlash.h`) that refuse a write or lose the power at any of their operations. `test_xiao_curves.cpp` is the curves, a file each: the same passes given to
 the recorder of the R4 and to the one of the ESP32 must give the same points; then it hands real files to `web/test_curve_file.js`, the reader of the journal page (needs `node`). `test_machine_curves.cpp` is the
-whole machine with them. `test_xiao_profiles.cpp` is the profiles kept in files over
+whole machine with them, also when the web server is using the files (`FileLock.h`). `test_xiao_profiles.cpp` is the profiles kept in files over
 the same flash: damaged files, a change cut at every operation, the slots and the names of the journal, the way from the web server. `test_machine_profiles.cpp` is when the
 machine takes a change (never under a coffee, a setting or a result), and what the screen and the settings show after it.
 

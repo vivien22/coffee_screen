@@ -43,6 +43,11 @@ static const uint16_t CURVE_NONE = 0xFFFF;                     // no previous re
 static_assert(JOURNAL_ADDRESS + 1 + JOURNAL_COUNT * (int)sizeof(JournalEntry) <= JOURNAL_AREA_END, "the entries must stay in the first block of the data flash");
 static_assert(CURVE_AREA_END <= 8192 && CURVE_ADDRESS + CURVE_HEADER_SIZE + CURVE_BYTES <= CURVE_AREA_END, "the curves must fit");
 
+// Around readCurve() and readCoffee(): for the ESP32, where the web server may be using the files (JournalXiao.h). Nobody else reads the data flash here
+struct JournalReading {
+  bool ready() const { return true; }
+};
+
 class Journal {
   public:
     // Writes an entry (the sequence is given here): the next slot of the ring. Not written: the ring has not moved, the same entry asked

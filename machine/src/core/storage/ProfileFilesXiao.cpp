@@ -477,6 +477,10 @@ bool ProfileFiles::applyChange() {
 }
 
 const char *ProfileFiles::apply() {
+  const FileTry files;   // (the web server is waiting for this change: it uses no file meanwhile)
+  if (!files.mine()) {
+    return "the file system is in use, the profiles are as they were";
+  }
   const uint8_t index = next_.place;
   const Owner before = owners_.of[index];
   Owner after = {};

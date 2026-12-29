@@ -56,6 +56,83 @@ static uint32_t dateOf(const char *file) {
   return date;
 }
 
+extern int stubRestarts;
+
+static bool lineInFile(uint8_t sequence) {
+  JournalEntry line;
+  const Bytes &file = fake.files["/journal.bin"];
+  const Bytes zone(file.begin() + (file.size() > sizeof(FileHeader) ? sizeof(FileHeader) : 0), file.end());
+  for (size_t at = 1; at + sizeof(line) <= zone.size(); at += sizeof(line)) {
+    memcpy(&line, &zone[at], sizeof(line));
+    if (line.reason > END_NONE && line.reason <= END_BUTTONS && line.sequence == sequence) return true;
+  }
+  return false;
+}
+static int lines() {
+  JournalEntry line;
+  int count = 0;
+  while (count < JOURNAL_COUNT && Journal().read((uint8_t)count, line)) count++;
+  return count;
+}
+
+// The web server uses LittleFS (hw/platform/xiao_s3/FileLock.h) through three coffees that follow each other: every push starts the pump in its pass, the loop does
+// not touch the files, and the three lines and curves are written after them, once
+static void coffeesWhileTheFilesAreInUse() {
+  Rig r;
+  CHECK(fileLock().tryTake());
+  fake.withoutTurn = 0;
+  for (int i = 0; i < 3; i++) {
+    r.coffee();
+    if (i == 1) r.wait(3000);   // (one of them has a moment of rest, not enough of a turn)
+  }
+  r.wait(5000);
+  CHECK(fake.files.empty() && lines() == 3 && journalOf(r.m).curvePending() && r.writesWithPump == 0);
+  // a restart asked by the network waits for what the journal still has to write
+  stubRestarts = 0;
+  controlOf(r.m).askRestart();
+  fileLock().give();
+  for (int i = 0; i < 6000 && stubRestarts == 0; i++) r.pass();
+  CHECK(stubRestarts == 1 && !journalOf(r.m).curvePending() && fake.withoutTurn == 0 && !fileLock().taken());
+  loaded = false;   // the board has restarted
+  curvePool() = CurvePool();
+  journalTellLines();
+  static uint8_t samples[CURVE_BYTES];
+  uint16_t count;
+  CHECK(lines() == 3 && !flashLate());
+  for (uint8_t i = 0; i < 3; i++) CHECK(lineInFile(i) && Journal().readCurve(i, samples, count) && count > 30);
+}
+
+// In use for an instant, at any moment: the line that waits is written before the pump when it can be, and a reading that finds the files in use is done later
+static void filesInUseNowAndThen() {
+  Rig r;
+  r.coffee();
+  CHECK(!lineInFile(0));
+  fileLock().tryTake();
+  r.coffee();                // the line of the first one could not be written before this pump
+  CHECK(lines() == 1 && !lineInFile(0));
+  fileLock().give();
+  r.coffee();                // (normal again: both lines go before the pump)
+  CHECK(lineInFile(0) && lineInFile(1) && lines() == 2);
+  r.wait(12000);
+  CHECK(lineInFile(2) && !journalOf(r.m).curvePending());
+
+  // the journal asked by the page, and a coffee recalled, while the files are in use: neither has lost anything
+  for (int s = 0; s < 60 && resultShown(r.m); s++) r.wait(1000);
+  fileLock().tryTake();
+  Serial.out.clear();
+  Serial.in = "j\n";
+  for (int step = 0; step < 4; step++) {
+    encSet(step == 2 || step == 3, step == 0 || step == 3);
+    r.wait(20);
+  }
+  r.wait(2000);
+  CHECK(r.m.snapshot().pastCoffee.open && !r.m.snapshot().pastCoffee.ready && Serial.out.find("END") == std::string::npos);
+  fileLock().give();
+  r.wait(3000);
+  CHECK(r.m.snapshot().pastCoffee.ready && r.m.snapshot().pastCoffee.number == 2);
+  for (const char *curve : {"CURVE #0 ", "CURVE #1 ", "CURVE #2 "}) CHECK(Serial.out.find(curve) != std::string::npos);
+}
+
 int main() {
   SPI.hook = answer;   // the probe
   t = 1000;
@@ -94,6 +171,8 @@ int main() {
   CHECK(Serial.out.find("CURVE #1 500 ms " + std::to_string(second.size()) + " |") != std::string::npos);
   CHECK(Serial.out.find("CURVE #0 500 ms " + std::to_string(first.size()) + " |") != std::string::npos && Serial.out.find("\nEND\n") != std::string::npos);
 
+  coffeesWhileTheFilesAreInUse();
+  filesInUseNowAndThen();
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
   return fails != 0;
 }

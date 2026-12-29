@@ -1629,6 +1629,13 @@ entries: add the new one and mark the old one superseded.
   - *`xTaskAbortDelay()` and not a driver of our own,* nor a newer ESP-IDF, which would change the whole core (Espressif corrected this wait in April 2024, a few weeks after that version): the
     driver goes through its own timeout, reset of the peripheral included. If it did nothing, the machine would be as before.
   - *A trial line, `x bus`,* in the build that crashes on demand: it masks the interrupts of one transaction. The rescue counts in the `bus recoveries` of the line `d`.
+- **2026-12-29, for the ESP32: the loop never waits for a file** (`xiao_s3/FileLock.h`). LittleFS has one mutex, waited for without a limit: a push of the start button during the removal of an app
+  or the count of the free space waited for its end. The writes of a start stay before the pump (decided by the owner); only a line that finds the files in use is written after the coffee.
+  - *The line stays in the copy in RAM of the journal,* which every reading uses already: its number, its curve and the weight follow as usual, and several lines late are one file. A list of
+    lines apart would have needed its own order, numbers and retries.
+  - *Tried once, no wait, not even some ms:* the case is rare, and a delay "just in case" would be on every one of them. The price: a power cut during that coffee loses the line of the one before.
+  - *A flash that REFUSES is another case,* left as it was: the line is asked again at rest, and lost if a coffee starts first.
+  - *`/status` counts the free space at rest only,* and gives the last count under a coffee: it is a walk through the whole file system.
 
 ## 14. Tried and dropped
 

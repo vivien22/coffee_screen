@@ -97,6 +97,8 @@ dated notes, no history here.
   extractions and allows that one only: a new writer in the block of the settings fails there. A new value takes a free place of
   its zone.
 - On the ESP32 (`FlashXiao.cpp`) the addresses of the settings, of the learned values and of the starts are the same, cut into zones stored apart: a change of the map goes in `FlashZonesXiao.h` too.
+- On the ESP32 every operation on a FILE (LittleFS, `flashMedium()`'s files) is under the `FileLock` (`xiao_s3/FileLock.h`): the main loop tries (`FileTry`) and does
+  something else when it is taken, the web server waits (`FileTurn`), one operation at a time, and looks at the `FlashGate` AFTER it has its turn.
 - The journal has two implementations behind the same functions, chosen in `storage/Journal.h` and `control/CurveRecorder.h` only (`JOURNAL_IN_FILES`): the ring of the R4, a file per curve on the
   ESP32. Nothing above them knows which. A new value of the curve of the ESP32, a period or a unit: the table `CURVE_KINDS` of `CurveFile.h`, and its reader in the journal page.
 - No EEPROM versioning or migration in the firmware. When the layout of a zone changes, change its marker (`SETTINGS_MAGIC`,

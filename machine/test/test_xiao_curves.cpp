@@ -515,6 +515,45 @@ static void filesOfAnotherJournal() {
   CHECK(again.add(line).sequence == 1 && again.read(0, line) && line.reason == END_BUTTONS);
 }
 
+// The web server takes and gives back LittleFS at any moment between two calls: whatever the order, no curve comes before its line, and in the end the journal
+// has every line once, in its order, with its own curve
+static void theFilesAreShared() {
+  for (int round = 0; round < 200; round++) {
+    newBoard();
+    Journal journal;
+    const auto network = [] {
+      if (fileLock().taken()) { if (!dice(3)) fileLock().give(); }
+      else if (dice(2)) fileLock().tryTake();
+    };
+    const int coffees = 1 + dice(6);
+    std::vector<uint32_t> lengths;
+    for (int i = 0; i < coffees; i++) {
+      lengths.push_back(1000 + 500 * dice(80));
+      network();
+      CHECK(coffee(journal, lengths.back()) == i && journal.curvePending());
+      if (i % 3 == 2) { fileLock().give(); CHECK(writeAll(journal)); }   // (the CurvePool has three places)
+      for (int step = dice(12); step > 0; step--) {
+        network();
+        const bool theirs = fileLock().taken(), late = flashLate();
+        const int before = fake.operations();
+        CHECK(journal.stepCurve() != Journal::CURVE_REFUSED);
+        CHECK(fileLock().taken() == theirs && (!theirs || fake.operations() == before));   // not given back for them, nor used in their turn
+        if (late && theirs) CHECK(flashLate());
+        if (flashLate()) journal.flushCurve();   // as a coffee that starts
+      }
+      if (flashLate()) CHECK(!fake.files.count("/curve_" + std::to_string(i) + ".bin"));
+    }
+    fileLock().give();
+    CHECK(writeAll(journal) && !flashLate());
+    restart();
+    JournalEntry line;
+    for (int i = 0; i < coffees; i++) {
+      CHECK(Journal().read((uint8_t)(coffees - 1 - i), line) && line.sequence == i && line.duration == lengths[i] / 1000 && readable((uint8_t)i));
+    }
+    CHECK(!Journal().read((uint8_t)coffees, line) && !fake.files.count("/curve.tmp"));
+  }
+}
+
 int main(int argc, char **argv) {
   setvbuf(stdout, nullptr, _IONBF, 0);
   theScreenSeesTheSame(argc > 1 ? argv[1] : nullptr);
@@ -528,6 +567,7 @@ int main(int argc, char **argv) {
   refused();
   replacedWhileRead();
   filesOfAnotherJournal();
+  theFilesAreShared();
   printf("  a curve: %u bytes at most, %u s\n", (unsigned)CURVE_FILE_MAX, (unsigned)(CURVE_FILE_MS / 1000));
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
   return fails != 0;

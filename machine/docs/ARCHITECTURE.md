@@ -656,7 +656,15 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
 - *The flash* (`FlashGate`): each write of the link is a piece of 4 KB at most, and looks at the gate just before; the radio starts at rest. A start that comes during
   a piece waits for its end, some tens of ms, then no other begins. During it (ESP-IDF 4.4, read in the libraries installed) the writer holds the mutex of the flash and has priority 24, a task of the
   same priority spins on the other core, both schedulers are suspended, the cache and the PSRAM are off: the I2C task (20) stops too. Reading a FILE does the same, for some 0.1 ms per 4 KB (calculated).
-  LittleFS has one mutex for the whole file system, NVS another, both waited for without a limit: a loop that writes a line before the pump waits for the operation of the link in progress. To measure. A pairing writes its keys in NVS: a scale whose key is not kept here is connected at rest only, and the keys are neither written nor deleted
+- *The files* (`xiao_s3/FileLock.h`): LittleFS has one mutex for the whole file system, waited for without a limit. So every operation on a file is under a lock of ours, that the loop only
+  TRIES (`FileTry`) and the web server waits for (`FileTurn`), one operation at a time. Order: ours, then the one of LittleFS, then the one of the flash; none in a critical section.
+  - *Long ones, at rest only (`FlashGate`):* the count of the blocks used (an app received, `/status`), the removal of the old app, the first block written after a start (a search of the
+    free ones). *Short ones, also under a coffee:* 1 KB of the app read, a curve (17.8 KB at most), a profile.
+  - *The loop finds them in use:* the line of the journal stays in RAM and counts as written for all the rest (its number, its curve, the weight added to it); its file is written at the next
+    occasion, before any curve (`flashLate()`, `FlashXiao.cpp`). A curve and a reading go on in a next pass. A start therefore never waits for a file, and a restart asked by the control
+    writes this first. A power cut or a crash before that loses the lines that are only in RAM.
+  - *NVS has a mutex of its own, still waited for:* the settings of a start wait for the write of the radio or of a pairing in progress. These are at rest only, one value at a time. To measure.
+- *The keys of the scale:* a pairing writes its keys in NVS: a scale whose key is not kept here is connected at rest only, and the keys are neither written nor deleted
   while the gate is closed (a scale that lost its own key, a start pushed during a pairing): it is paired again at rest. An already paired scale comes back in the middle of a coffee too, as with the bridge.
 - *The updates* (`UpdatesXiao`, `GuardedUpload.h`): `POST /update` takes the firmware of this board, `POST /app` the phone app, `/app.apk` gives it to the phone, with
   the Digest of the bridge. OPEN 5: refused (409) while the machine works, and an upload in progress is dropped for good at the first piece that comes after

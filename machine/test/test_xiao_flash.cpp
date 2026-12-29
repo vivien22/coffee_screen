@@ -542,6 +542,51 @@ static void curvesKeepAway() {
   CHECK(fake.files.size() == JOURNAL_COUNT + 1u);   // a file per line, and the lines
 }
 
+// The web server uses LittleFS when the loop writes a line (FileLock.h): the line is in RAM at once, its file comes later, once
+static void lateLines() {
+  usedBoard();
+  const FlashZone &lines = FLASH_ZONES[zoneAt(LINES_ADDRESS)];
+  const Bytes before = zoneBytes(lines);
+  fake.written.clear();
+  CHECK(fileLock().tryTake() && !flashLate());
+  JournalEntry line;
+  for (int i = 0; i < 3; i++) {
+    CHECK(addLine(Journal()).written && flashLate() && Journal().read(0, line) && line.sequence == 10 + i);
+  }
+  Journal().setLastCal(33);
+  CHECK(flashWriteLate() == FLASH_BUSY && flashLate() && fake.written.empty() && saveFlush(9));   // NVS is another place
+  CHECK(fake.written == std::vector<std::string>{"settings"});
+  const Bytes wanted = zoneBytes(lines);
+  fileLock().give();
+
+  // the medium refuses: still late, nothing lost
+  for (Refusal refusal : {WRITE_REFUSED, FILE_CUT_SHORT, RENAME_REFUSED}) {
+    fake.refusal = refusal;
+    CHECK(flashWriteLate() == FLASH_REFUSED && flashLate() && zoneBytes(lines) == wanted);
+  }
+  fake.written.clear();
+  CHECK(flashWriteLate() == FLASH_STORED && !flashLate() && fake.written == std::vector<std::string>{"/journal.bin"});   // three lines and a weight, one file
+  CHECK(flashWriteLate() == FLASH_STORED && fake.written.size() == 1 && !fileLock().taken());
+  restart();
+  CHECK(zoneBytes(lines) == wanted && Journal().read(0, line) && line.sequence == 12 && line.cal == 33);
+
+  // the next line takes the late ones with it; one that is refused leaves them late, and asked again it keeps its number
+  fileLock().tryTake();
+  addLine(Journal());
+  fileLock().give();
+  fake.refusal = WRITE_REFUSED;
+  CHECK(!addLine(Journal()).written && flashLate());
+  const Journal::Added again = addLine(Journal());
+  CHECK(again.written && again.sequence == 14 && !flashLate());
+
+  // a power cut before the file: the journal is as before those lines, whole
+  fileLock().tryTake();
+  addLine(Journal());
+  fileLock().give();
+  restart();
+  CHECK(!flashLate() && Journal().read(0, line) && line.sequence == 14 && zoneBytes(lines) != before);
+}
+
 int main() {
   setvbuf(stdout, nullptr, _IONBF, 0);
   zonesOfTheTable();
@@ -552,6 +597,7 @@ int main() {
   refusedThenAgain();
   refusedOverTwoZones();
   ownersAskAgain();
+  lateLines();
   damagedZones();
   mediumDown();
   curvesKeepAway();

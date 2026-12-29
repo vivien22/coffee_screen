@@ -2129,7 +2129,7 @@ src/
     MachineWord.h          what is told of the machine without the console (pure logic)
     ScaleFeed.h            the battery before the weights, a tare sent at once or never (pure logic)
     HeldServer.h           how long a request may have waited behind another (pure logic)
-    FlashGate.h            may a task write in the flash now
+    FlashGate.h            may a task write in the flash now (whose turn it is to use the files: hw/platform/xiao_s3/FileLock.h)
   hw/                      the parts of the board
     drivers/
       CJMCU111               rotary encoder + push button (short, double, long push)

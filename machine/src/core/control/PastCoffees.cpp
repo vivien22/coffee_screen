@@ -46,6 +46,10 @@ bool PastCoffees::step(uint32_t now, int16_t resultSequence) {
   if ((uint32_t)(now - turnedAt_) < PAST_COFFEE_SETTLE_MS) {
     return false;   // the user is still turning
   }
+  const JournalReading reading;
+  if (!reading.ready()) {
+    return false;   // in the next pass: a coffee that cannot be read now is not one that is gone
+  }
   readSelected();
   return true;
 }

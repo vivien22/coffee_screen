@@ -82,6 +82,10 @@ void SerialConsole::fillJournalOut() {
       piecePending_ = true;
     }
     const size_t length = strlen(piece_);
+    if (length == 0 && !JournalReading().ready()) {
+      piecePending_ = false;
+      return;   // (the ESP32: the web server uses the files. In the next pass, rather than asking until the time is over)
+    }
     if (journalOutLength_ + length > sizeof(journalOut_) - 1) {
       return;
     }

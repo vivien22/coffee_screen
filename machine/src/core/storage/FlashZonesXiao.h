@@ -46,6 +46,15 @@ static constexpr FlashZone FLASH_ZONES[] = {
 static const uint8_t FLASH_ZONE_COUNT = sizeof(FLASH_ZONES) / sizeof(FLASH_ZONES[0]);
 static const int FLASH_ZONE_MAX_BYTES = FLASH_BLOCK_BYTES;
 
+// A zone of LittleFS written while the web server was using it: flashWrite() has answered "written", its bytes are read as such, and its file waits (FlashXiao.cpp)
+enum FlashStore : uint8_t {
+  FLASH_STORED,
+  FLASH_BUSY,      // LittleFS is in use: to be asked again in a moment
+  FLASH_REFUSED    // the medium says no
+};
+bool flashLate();              // a file waits
+FlashStore flashWriteLate();   // writes it, one per call; at rest, or just before the pump starts
+
 // From the zone `i` on, each one starts where the one before it ends (`from`), up to the end of the flash: no hole, no overlap
 constexpr bool zonesFollow(int i, int from) {
   return i == FLASH_ZONE_COUNT ? from == FLASH_BYTES

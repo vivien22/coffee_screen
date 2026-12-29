@@ -11,6 +11,9 @@
 
 static const char *const JSON = "application/json";
 
+static uint32_t nowMs() { return millis(); }
+static void restMs() { delay(5); }
+
 void profilesTellLog() {
   if (flashMedium().filesProblem()[0] != '\0') {
     logEvent("Flash: %s", flashMedium().filesProblem());
@@ -38,7 +41,11 @@ static void answerText(WebServer &web, const String &id) {
   const ProfileFiles::Place &place = profileFiles().place(index);
   if (place.origin == ProfileFiles::FROM_FILE || place.why[0] != '\0') {
     text = text != nullptr ? text : static_cast<char *>(ps_malloc(PROFILE_TEXT_MAX));
-    const size_t length = text != nullptr ? profileFiles().readText(index, text) : 0;
+    size_t length = 0;
+    if (text != nullptr) {
+      const FileTurn turn(restMs);
+      length = profileFiles().readText(index, text);
+    }
     if (length > 0) {
       web.send_P(200, JSON, text, length);
       return;
@@ -80,9 +87,6 @@ static void sendRefusal(WebServer &web, const ProfileRefusal &why) {
   logEvent("Profile refused: %s: %s", why.field, why.why);
   web.send(400, JSON, line);
 }
-
-static uint32_t nowMs() { return millis(); }
-static void restMs() { delay(5); }
 
 static void carryAndAnswer(WebServer &web, const char *id, const char *done) {
   switch (carryProfileOrder(profileFiles(), flashGate, nowMs, restMs)) {
