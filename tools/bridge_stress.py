@@ -2,18 +2,26 @@
 
     python tools/bridge_stress.py --until 06:30 --out <folder>      (or --minutes 5)
 
-GET requests only: nothing here runs the pump, heats, tares, updates or sends a line to the R4, except the reading of the journal
-(`j`), JOURNAL_EVERY_S apart at most. The bridge writes its copy of the journal in the flash only when it changed.
+GET requests only, but for the two options below: nothing here runs the pump, heats, updates or sends a line to the R4, except the
+reading of the journal (`j`), JOURNAL_EVERY_S apart at most. The bridge writes its copy of the journal in the flash only when it changed.
 
 The load runs by blocks of LOAD_S, then stops for CALM_S: the free memory of the calm periods, compared with each other, shows a leak.
 It also stops while the scale is connected or an update runs (somebody uses the machine), and PAUSE_AFTER_USE_S after.
 
 --fake-scale COM<n>: a false Timemore Dot (tools/fake_dot, on a spare ESP32-S3) comes and goes meanwhile, all the time, the calm periods
-included. Its weights go to the R4 as those of the real scale: better with the machine off. It disappears 90 s after the end of this
+included, and is tared by POST /tare. Its weights go to the R4 as those of the real scale: better with the machine off. It disappears 90 s after the end of this
 script. It needs pyserial (the Python of PlatformIO has it). The real scale is still seen, and still pauses the load.
 
+--wake: the R4 is left alone until its standby (its setting `standby`), then woken, again and again, half of the times with the weights
+of the false scale, half without it, and once in three long enough for its screen to be off. This one sends lines to the R4: `h`, `s`, `p` (they read), and
+`g push`, the short push of the encoder: in standby it only wakes, at rest it only asks for a tare. Nothing is pushed unless the R4 says
+that its boiler is switched off (`s boiler 0`), as the waking would heat it. In r4.txt: what the R4 answered.
+
 In the folder: samples.csv (one line a minute), events.txt, restart_<n>_log.txt (the /log after each restart), report.txt (written at
-the end: its presence means that the run is over). A file named `stop` in the folder ends the run.
+the end: its presence means that the run is over).
+requests.csv has one line a request (start, action, ms to connect, to the first byte, in all, error) and pings.csv one line a ping: the
+network stack answers a ping while the web server is busy, so a slow request is the Wi-Fi if the pings are lost at that time, the
+queue of the server if its connection was slow or refused, a server held by another client if only its first byte was. A file named `stop` in the folder ends the run.
 """
 import argparse
 import collections
@@ -24,6 +32,7 @@ import os
 import random
 import re
 import socket
+import subprocess
 import threading
 import time
 
@@ -37,7 +46,12 @@ TIMEOUT_S = 30
 MAX_CRASHES = 5              # enough to study: the run ends
 PLANNED = "software restart"
 
+SLOW_S = 5.0                 # a request that is looked at in the report
+
 lock = threading.Lock()
+timing = threading.local()                    # of the request of this thread: start, connected, first (byte)
+records = []                                  # (start, end, name, ms to connect, ms to the first byte, error), all of them
+pings = []                                    # (time, ms or None)
 counts = collections.Counter()
 latencies = collections.defaultdict(list)     # since the last sample
 worst = collections.defaultdict(float)
@@ -61,14 +75,22 @@ class Bridge:
     def get(self, path, host=None, timeout=TIMEOUT_S):
         connection = http.client.HTTPConnection(self.address(), 80, timeout=timeout)
         try:
+            connection.connect()
+            timing.connected = timing.connected or time.time()
             connection.request("GET", path, headers={"Host": host or self.name, "Connection": "close"})
             answer = connection.getresponse()
+            timing.first = timing.first or time.time()
             return answer.status, answer.read().decode("utf-8", "replace")
         finally:
             connection.close()
 
-    def open_raw(self, path):
+    def connect(self):
         client = socket.create_connection((self.address(), 80), timeout=TIMEOUT_S)
+        timing.connected = timing.connected or time.time()
+        return client
+
+    def open_raw(self, path):
+        client = self.connect()
         client.sendall(f"GET {path} HTTP/1.1\r\nHost: {self.name}\r\nConnection: close\r\n\r\n".encode())
         return client
 
@@ -89,12 +111,12 @@ def reads_slowly(bridge):
 
 
 def says_nothing(bridge):
-    with socket.create_connection((bridge.address(), 80), timeout=TIMEOUT_S):
+    with bridge.connect():
         time.sleep(3)
 
 
 def half_request(bridge):
-    with socket.create_connection((bridge.address(), 80), timeout=TIMEOUT_S) as client:
+    with bridge.connect() as client:
         client.sendall(b"GET /state HTTP/1.1\r\nHo")
         time.sleep(1)
 
@@ -128,6 +150,26 @@ def one_curve(bridge):
         page("/fast?n=" + random.choice(numbers))(bridge)
 
 
+false_scale = None           # the FakeScale of --fake-scale
+
+
+def web_tare(bridge):
+    """POST /tare, for the false scale only. 503: its link has just ended, or is not ready."""
+    if not (false_scale and false_scale.linked):
+        page("/state")(bridge)
+        return
+    connection = http.client.HTTPConnection(bridge.address(), 80, timeout=TIMEOUT_S)
+    try:
+        connection.request("POST", "/tare", headers={"Host": bridge.name, "X-Coffee": "1", "Connection": "close", "Content-Length": "0"})
+        status = connection.getresponse().status
+    finally:
+        connection.close()
+    with lock:
+        false_scale.counts[f"web tare answered {status}"] += 1
+    if status not in (303, 503):
+        raise RuntimeError(f"status {status}")
+
+
 ACTIONS = [   # weight, name, action
     (30, "state", page("/state")),
     (25, "console", page("/console?since=0")),
@@ -137,6 +179,7 @@ ACTIONS = [   # weight, name, action
     (5, "memory", page("/memory")),
     (6, "fast", one_curve),
     (3, "apk", page("/app.apk")),
+    (3, "tare", web_tare),
     (2, "leaves_early", leaves_early),
     (2, "reads_slowly", reads_slowly),
     (2, "says_nothing", says_nothing),
@@ -162,14 +205,19 @@ def worker(bridge):
             continue
         name, action = choose()
         start = time.monotonic()
+        began = time.time()
+        timing.connected = timing.first = None
         try:
             action(bridge)
             error = None
         except Exception as e:   # any failure is a result here, never the end of the run
             error = f"{name}: {type(e).__name__} {str(e)[:60]}"
         took = time.monotonic() - start
+        connect_ms = round((timing.connected - began) * 1000) if timing.connected else None
+        first_ms = round((timing.first - began) * 1000) if timing.first else None
         with lock:
             counts[name] += 1
+            records.append((began, began + took, name, connect_ms, first_ms, error))
             if error:
                 errors[error] += 1
             else:
@@ -177,6 +225,44 @@ def worker(bridge):
                 worst[name] = max(worst[name], took)
         if error:
             over.wait(1)
+
+
+# ---- the network alone
+
+def ping(bridge):
+    while not over.is_set():
+        sent = time.time()
+        try:
+            out = subprocess.run(["ping", "-n", "1", "-w", "2000", bridge.address()], capture_output=True, timeout=10,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.decode("ascii", "replace")
+            found = re.search(r"[=<](\d+) ?ms.*TTL=", out)      # in any language of Windows
+        except Exception:
+            found = None
+        with lock:
+            pings.append((sent, int(found[1]) if found else None))
+        over.wait(1)
+
+
+def explain_slow():
+    """The report lines about the requests that failed or lasted more than SLOW_S."""
+    lost = [t for t, ms in pings if ms is None]
+    causes, during = collections.Counter(), collections.Counter()
+    began = collections.defaultdict(list)
+    for record in records:
+        began[record[2]].append(record[0])
+    slow = [r for r in records if r[5] or r[1] - r[0] >= SLOW_S]
+    for start, end, name, connect_ms, first_ms, error in slow:
+        near = [t for t in lost if start - 2 <= t <= end]
+        kind = "no connection" if connect_ms is None else "slow connection" if connect_ms >= SLOW_S * 1000 / 2 else "slow answer"
+        causes[kind + (", 2 pings lost or more" if len(near) > 1 else ", pings answered")] += 1
+        # Who may have held the server: a request cut in its headers holds it about 10 s (the core waits for the rest, 2026-12-30)
+        until = start + first_ms / 1000 if first_ms else end
+        held = [k for k in ("half_request", "says_nothing", "reads_slowly", "leaves_early", "journal") if any(start - 11 <= t <= until for t in began[k])]
+        during[held[0] if held else "NONE OF THEM"] += 1
+    good = sorted(ms for _, ms in pings if ms is not None)
+    return [f"Pings: {len(pings)}, lost {len(lost)}, median {percentile(good, 0.5)} ms, p99 {percentile(good, 0.99)} ms",
+            f"Slow (over {SLOW_S:.0f} s) or failed requests: {len(slow)}", *[f"  {n} x {k}" for k, n in causes.most_common()],
+            "  a request that holds the server ran just before or meanwhile: " + ", ".join(f"{k} {n}" for k, n in during.most_common(8))]
 
 
 # ---- the false scale
@@ -191,6 +277,7 @@ class FakeScale(threading.Thread):
         self.linked_until = 0.0       # the bridge notices the end of a link some seconds after
         self.heard = 0.0
         self.counts = collections.Counter()
+        self.wanted = True            # False: the false scale goes, 90 s after the last `k`
 
     def run(self):
         import serial
@@ -203,7 +290,7 @@ class FakeScale(threading.Thread):
                 with line:
                     asked = 0.0
                     while not over.is_set():
-                        if time.monotonic() - asked >= 20:
+                        if self.wanted and time.monotonic() - asked >= 20:
                             line.write(b"k")
                             asked = time.monotonic()
                         self.take(line.readline().decode("ascii", "replace").strip())
@@ -218,7 +305,7 @@ class FakeScale(threading.Thread):
         self.linked = linked
 
     def take(self, text):
-        if not text or "after 0 s, 0 samples" in text:   # its own disconnection, seen as a new link for an instant
+        if not text or " after 0 s, " in text:   # its own disconnection, seen as a new link for an instant
             return
         self.heard = time.monotonic()
         word = text.split()[0]
@@ -234,6 +321,78 @@ class FakeScale(threading.Thread):
 
     def explains_link(self):
         return self.linked or time.monotonic() - self.linked_until < 60
+
+
+# ---- the standby of the R4
+
+class Sleeper(threading.Thread):
+    PUSHES = ("standby: woken", "tare asked")     # what a push says in standby, then awake
+    # minutes without an action, with the weights or not, in turn; the added ones are after the standby began
+    CYCLES = [(5, True), (5, False), ("off", True), (5, False), (5, True), ("off", False)]
+
+    def __init__(self, bridge, fake, file, event):
+        super().__init__(daemon=True)
+        self.bridge, self.fake, self.file, self.event = bridge, fake, file, event
+        self.results = []
+
+    def ask(self, line):
+        """One console line, its answer; tried again while the bridge or the R4 is busy, never after a gesture may have been done."""
+        for attempt in range(3):
+            connection = http.client.HTTPConnection(self.bridge.address(), 80, timeout=60)
+            try:
+                connection.request("POST", "/command?c=" + line.replace(" ", "%20"),
+                                   headers={"Host": self.bridge.name, "X-Coffee": "1", "Connection": "close", "Content-Length": "0"})
+                answer = connection.getresponse()
+                text = answer.read().decode("utf-8", "replace").strip()
+                if answer.status == 200:
+                    break
+                text = f"[{answer.status}] {text}"
+            except Exception as e:
+                text = f"[{type(e).__name__}] {str(e)[:60]}"
+            finally:
+                connection.close()
+            if line.startswith("g"):
+                break
+            over.wait(5)
+        with open(self.file, "a", encoding="utf-8") as f:
+            f.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S}  > {line}\n{text}\n")
+        return text
+
+    def boiler_off(self):
+        return re.search(r"^HEAT \S+ 0\s*$", self.ask("h"), re.M) is not None
+
+    def push(self):
+        if not self.boiler_off():
+            self.event("R4: the boiler is not said to be off: no push")
+            return None
+        return self.ask("g push")
+
+    def run(self):
+        found = dict(re.findall(r"^SET (standby|screenoff) (\d+)", self.ask("s"), re.M))
+        if len(found) != 2 or int(found["standby"]) == 0:
+            self.event(f"R4: no standby to try ({found})")
+            return
+        standby, screen = int(found["standby"]), int(found["screenoff"])
+        self.push()
+        cycle = 0
+        while not over.is_set():
+            more, weights = self.CYCLES[cycle % len(self.CYCLES)]
+            cycle += 1
+            minutes = standby + (screen + 5 if more == "off" else more)
+            weights = weights and self.fake is not None
+            if self.fake:
+                self.fake.wanted = weights
+            if over.wait(minutes * 60):
+                return
+            health = self.ask("p")
+            asleep = self.push()
+            over.wait(10)
+            awake = self.push()
+            good = asleep is not None and awake is not None and self.PUSHES[0] in asleep and self.PUSHES[0] not in awake and awake.startswith(("OK", "ERR"))
+            what = f"R4 standby {cycle}: {minutes} min, {'with' if weights else 'without'} weights: " + (
+                "woken, as it should" if good else f"NOT AS EXPECTED: {asleep!r} then {awake!r}")
+            self.results.append(what)
+            self.event(what + " | " + " / ".join(health.splitlines()))
 
 
 # ---- what is watched
@@ -259,11 +418,13 @@ def percentile(values, share):
 
 
 def main():
+    global false_scale
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--host", default="coffee-screen.local")
     parser.add_argument("--out", required=True)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--fake-scale", metavar="COM<n>")
+    parser.add_argument("--wake", action="store_true", help="the R4 goes to its standby and is woken (boiler switched off only)")
     end_option = parser.add_mutually_exclusive_group(required=True)
     end_option.add_argument("--minutes", type=float)
     end_option.add_argument("--until", help="HH:MM, the next one")
@@ -289,6 +450,7 @@ def main():
         print(line, flush=True)
 
     bridge = Bridge(args.host)
+    timing.connected = timing.first = None
     state, uptime, free, lowest, largest = read_health(bridge)   # the bridge must answer at the start
     known = starts(bridge.get("/log")[1])
     first_state = state
@@ -300,12 +462,32 @@ def main():
 
     for _ in range(args.workers):
         threading.Thread(target=worker, args=(bridge,), daemon=True).start()
+    threading.Thread(target=ping, args=(bridge,), daemon=True).start()
+    written = [0, 0]
+
+    def write_details():
+        with lock:
+            new, new_pings = records[written[0]:], pings[written[1]:]
+            written[0], written[1] = len(records), len(pings)
+        clock = lambda t: f"{datetime.datetime.fromtimestamp(t):%d %H:%M:%S.%f}"[:-3]
+        empty = lambda v: "" if v is None else v
+        with open(path("requests.csv"), "a", encoding="utf-8") as f:
+            for start, stop, name, connect_ms, first_ms, error in new:
+                f.write(f"{clock(start)},{name},{empty(connect_ms)},{empty(first_ms)},{(stop - start) * 1000:.0f},{empty(error)}\n")
+        with open(path("pings.csv"), "a", encoding="utf-8") as f:
+            for t, ms in new_pings:
+                f.write(f"{clock(t)},{'lost' if ms is None else ms}\n")
 
     fake = FakeScale(args.fake_scale, path("fake_scale.txt")) if args.fake_scale else None
+    false_scale = fake
     if fake:
         import serial   # noqa: F401  (missing: said now, not in a thread)
         fake.start()
         event("false scale on " + args.fake_scale)
+
+    sleeper = Sleeper(bridge, fake, path("r4.txt"), event) if args.wake else None
+    if sleeper:
+        sleeper.start()
 
     began = time.monotonic()
     last_seen = time.monotonic()      # last health read that worked
@@ -332,6 +514,8 @@ def main():
         (load.set if phase == "load" else load.clear)()
 
         over.wait(min(SAMPLE_S, 15 if silent_since else SAMPLE_S))
+        write_details()
+        timing.connected = timing.first = None
         try:
             state, uptime, free, lowest, largest = read_health(bridge)
         except Exception as e:
@@ -390,6 +574,7 @@ def main():
     load.clear()
     over.set()
     time.sleep(3)
+    write_details()
     if fake:
         event(f"false scale: {dict(fake.counts)}, weights sent to the R4 {state['weightsSent'] - first_state['weightsSent']}, "
               f"failed {state['weightsFailed'] - first_state['weightsFailed']} (since the start, or the last restart of the bridge)")
@@ -407,6 +592,8 @@ def main():
             *[f"  {t:%H:%M}  free {f} B, largest {b} B" for t, f, b in calm],
             f"Requests: {sum(counts.values())}, errors: {sum(errors.values())}",
             *[f"  {name}: {n}, worst {worst[name]:.1f} s" for name, n in counts.most_common()],
+            *explain_slow(),
+            *(["R4:", *["  " + result for result in sleeper.results]] if sleeper else []),
             *(["False scale:", *[f"  {n} x {what}" for what, n in fake.counts.most_common()]] if fake else []),
             "Errors:", *[f"  {n} x {e}" for e, n in errors.most_common(20)],
         ]
