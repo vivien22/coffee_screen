@@ -1227,6 +1227,13 @@ entries: add the new one and mark the old one superseded.
   to be undone at the ESP32 port (plain `fillScreen()` again): decided by the user 2026-12-27. Measured on the machine, with the drop drawn once and
   no more twice: 67 ms and 128 ms. Tried and dropped the same day: `Screen::pushColor()` refilling its buffer by 32-bit words, 3 ms of
   a whole screen only (its time is the SPI's).
+- **2026-12-29, chosen by the owner (proposal 5 of the drawings shown): the verdict of a coffee on the ring**, with its result and in the past coffees. Three parts on the lower half, slow, normal, fast,
+  the one of the coffee lit, a cream dot at its flow, one word in the orange of the icons: "Slow", "Normal", "Fast", and "Low pressure" for the "no resistance" of the journal page unless the coffee is fast.
+  - One rule on two sides (`VerdictRule.h`, `verdict()` of the page), in whole tenths on both so that a coffee just on a limit falls on the same side. The curve is judged again at each
+    recall, nothing more is stored. "Manual" and "Time" have none: they leave no line in the journal.
+  - It waits for the end of the count and for the full circle to go: the weight is final then and the ring is free. The parts come and go at once, one per pass (3 to 5 ms each), the lit one last
+    so that two are never lit together; the word fades. Refused: a fade of the ring, which would hold the passes for 0.8 s at each click.
+  - "Low pressure" on one line: it fits at the bottom and between the drop and the clock, at 2 px at least from everything (`test_scale_ring`). Two spaces between its words, the one of this font is too thin.
 
 ## 12. Hardware and measurements
 

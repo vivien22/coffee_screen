@@ -44,6 +44,8 @@ The 33 scripted trials pass (`--trials`). Tried besides, by hand:
   without the basket ("No basket" expected after 10 s: the pressure of the open grouphead must stay under the 5 bar of `UTILITY_PRESSURE_BAR`); then with the tank empty.
 - The select button held 3 s in the settings mode (defaults of the profile): the look of the ring that fills, and whether an ordinary push is sometimes long enough
   (400 ms after its debounce) to show it, which starts no edit. The values can be put back from the console.
+- The scale of a coffee on the ring (2026-12-29, on the PC only): the brightness of the two parts that are not lit and the word, read from the usual distance; its arrival after the full circle; quick clicks in the
+  past coffees; a start over it. And whether the word says what the cup says, on slow, normal and fast coffees.
 - By hand and by eye: the encoder itself (the line `g` does not go through it), the edge of the screen when it changes.
 
 A script that sends these lines must read each answer: in standby the first gesture only wakes, so the next line is judged on a machine at rest. That day a
