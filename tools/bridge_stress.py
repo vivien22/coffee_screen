@@ -8,6 +8,10 @@ GET requests only: nothing here runs the pump, heats, tares, updates or sends a 
 The load runs by blocks of LOAD_S, then stops for CALM_S: the free memory of the calm periods, compared with each other, shows a leak.
 It also stops while the scale is connected or an update runs (somebody uses the machine), and PAUSE_AFTER_USE_S after.
 
+--fake-scale COM<n>: a false Timemore Dot (tools/fake_dot, on a spare ESP32-S3) comes and goes meanwhile, all the time, the calm periods
+included. Its weights go to the R4 as those of the real scale: better with the machine off. It disappears 90 s after the end of this
+script. It needs pyserial (the Python of PlatformIO has it). The real scale is still seen, and still pauses the load.
+
 In the folder: samples.csv (one line a minute), events.txt, restart_<n>_log.txt (the /log after each restart), report.txt (written at
 the end: its presence means that the run is over). A file named `stop` in the folder ends the run.
 """
@@ -175,6 +179,63 @@ def worker(bridge):
             over.wait(1)
 
 
+# ---- the false scale
+
+class FakeScale(threading.Thread):
+    """Keeps the false scale there (`k` every 20 s) and reads what it says."""
+
+    def __init__(self, port, file):
+        super().__init__(daemon=True)
+        self.port, self.file = port, file
+        self.linked = False
+        self.linked_until = 0.0       # the bridge notices the end of a link some seconds after
+        self.heard = 0.0
+        self.counts = collections.Counter()
+
+    def run(self):
+        import serial
+        while not over.is_set():
+            try:
+                line = serial.Serial()
+                line.port, line.baudrate, line.timeout, line.write_timeout = self.port, 115200, 1, 2
+                line.dtr = line.rts = False
+                line.open()
+                with line:
+                    asked = 0.0
+                    while not over.is_set():
+                        if time.monotonic() - asked >= 20:
+                            line.write(b"k")
+                            asked = time.monotonic()
+                        self.take(line.readline().decode("ascii", "replace").strip())
+            except Exception as e:    # the port goes at each restart of the false scale
+                self.take(f"PORT {type(e).__name__}")
+                self.set_linked(False)
+                over.wait(2)
+
+    def set_linked(self, linked):
+        if self.linked and not linked:
+            self.linked_until = time.monotonic()
+        self.linked = linked
+
+    def take(self, text):
+        if not text or "after 0 s, 0 samples" in text:   # its own disconnection, seen as a new link for an instant
+            return
+        self.heard = time.monotonic()
+        word = text.split()[0]
+        if word == "STATUS":
+            self.set_linked(" linked" in text)
+            return
+        if word in ("LINKED", "ENDED"):
+            self.set_linked(word == "LINKED")
+        what = "ended: " + text.split(": ", 1)[1] if word == "ENDED" and ": " in text else word
+        self.counts[what] += 1
+        with open(self.file, "a", encoding="utf-8") as f:
+            f.write(f"{datetime.datetime.now():%H:%M:%S}  {text}\n")
+
+    def explains_link(self):
+        return self.linked or time.monotonic() - self.linked_until < 60
+
+
 # ---- what is watched
 
 def read_health(bridge):
@@ -202,6 +263,7 @@ def main():
     parser.add_argument("--host", default="coffee-screen.local")
     parser.add_argument("--out", required=True)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--fake-scale", metavar="COM<n>")
     end_option = parser.add_mutually_exclusive_group(required=True)
     end_option.add_argument("--minutes", type=float)
     end_option.add_argument("--until", help="HH:MM, the next one")
@@ -238,6 +300,12 @@ def main():
 
     for _ in range(args.workers):
         threading.Thread(target=worker, args=(bridge,), daemon=True).start()
+
+    fake = FakeScale(args.fake_scale, path("fake_scale.txt")) if args.fake_scale else None
+    if fake:
+        import serial   # noqa: F401  (missing: said now, not in a thread)
+        fake.start()
+        event("false scale on " + args.fake_scale)
 
     began = time.monotonic()
     last_seen = time.monotonic()      # last health read that worked
@@ -297,7 +365,8 @@ def main():
             except Exception as e:
                 event(f"restart seen, /log not read yet ({type(e).__name__})")
 
-        if state["scale"] in ("connecting", "connected") or state["updating"]:
+        real_scale = state["scale"] in ("connecting", "connected") and not (fake and fake.explains_link())
+        if real_scale or state["updating"]:
             if not paused:
                 event(f"in use (scale {state['scale']}, updating {state['updating']}): the load is paused")
             pause_until = time.monotonic() + PAUSE_AFTER_USE_S
@@ -321,6 +390,9 @@ def main():
     load.clear()
     over.set()
     time.sleep(3)
+    if fake:
+        event(f"false scale: {dict(fake.counts)}, weights sent to the R4 {state['weightsSent'] - first_state['weightsSent']}, "
+              f"failed {state['weightsFailed'] - first_state['weightsFailed']} (since the start, or the last restart of the bridge)")
     with lock:
         lines = [
             f"End: {reason}, after {(time.monotonic() - began) / 3600:.2f} h",
@@ -335,6 +407,7 @@ def main():
             *[f"  {t:%H:%M}  free {f} B, largest {b} B" for t, f, b in calm],
             f"Requests: {sum(counts.values())}, errors: {sum(errors.values())}",
             *[f"  {name}: {n}, worst {worst[name]:.1f} s" for name, n in counts.most_common()],
+            *(["False scale:", *[f"  {n} x {what}" for what, n in fake.counts.most_common()]] if fake else []),
             "Errors:", *[f"  {n} x {e}" for e, n in errors.most_common(20)],
         ]
     with open(path("report.tmp"), "w", encoding="utf-8") as f:
