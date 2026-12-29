@@ -15,7 +15,7 @@
 //
 // Build, from machine/ (tools/check.sh does not):   pio run -e color_picker
 // Send it through the bridge, the machine on and at rest:
-//   curl --anyauth -u admin:<OTA password> -F firmware=@.pio/build/color_picker/firmware.bin http://coffee-screen.local/update
+//   curl --digest -u admin:<OTA password> -F firmware=@.pio/build/color_picker/firmware.bin http://coffee-screen.local/update
 //   (/state says "r4Version":"color_picker" at the end)
 // The way back, from the root of the repository:    sh tools/check.sh deploy r4
 #include <Arduino.h>

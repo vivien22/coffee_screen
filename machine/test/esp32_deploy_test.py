@@ -41,6 +41,7 @@ class Board:
         self.waiting = None
         self.silent = 0                # /state without an answer, as many times
         self.received, self.nonces, self.asked = [], set(), 0
+        self.wasted = 0                # bytes of the bodies refused by a 401
 
     def state(self):
         if self.silent:
@@ -106,6 +107,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         if not board.proven(self.headers.get("Authorization"), "POST", self.path):
             board.asked += 1
+            board.wasted += len(body)
             nonce = "%032x" % board.asked
             board.nonces = {nonce}
             self.say(401, "", [("WWW-Authenticate", 'Digest realm="coffee", qop="auth", nonce="%s", opaque="00"' % nonce)])
@@ -158,7 +160,7 @@ def test_wifi(folder):
 
     board, code, text = update()
     assert code == 0 and "updated (%s -> %s)" % (OLD, NEW) in text and board.version == NEW, text
-    assert board.received[-1] == image_of(NEW)
+    assert board.received == [image_of(NEW)] and board.asked == 1 and board.wasted == 0, "the image travels once"
     assert commands and not any(PASSWORD in word for command in commands for word in command), "the password is in the arguments"
 
     # the same version: nothing is sent, unless forced

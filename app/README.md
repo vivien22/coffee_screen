@@ -30,6 +30,9 @@ What the journal holds and how to read it: [The journal of the last extractions]
 Build it with Android Studio (*Open*, the `app` folder at the root of the repository) or from this folder with `./gradlew assembleDebug` (`JAVA_HOME` = the
 `jbr` folder of Android Studio, `local.properties` with `sdk.dir=...`), then install `app/build/outputs/apk/debug/app-debug.apk` on
 the phone. A debug APK is signed with the key of the computer that built it: one built elsewhere needs the app uninstalled first.
+The debug build is the one that is shipped, shrunk by R8 (about 140 KB instead of 2.8 MB): what is never called is removed, the names and the
+line numbers stay, so the trace of a crash reads as it is. R8 does not see what is reached by its name only (a method called by the page, a
+class a library finds by reflection): such code needs a rule in `app/proguard-rules.pro`, or it is missing on the phone while the build succeeds.
 Later versions can come over the Wi-Fi: `sh tools/check.sh deploy app` (at the root) sends the APK to the bridge, and the app offers to
 install it when it is not the one it runs ([bridge README](../bridge/README.md)). During the download, the background of the
 line that says so fills with the share received.

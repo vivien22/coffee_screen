@@ -981,7 +981,7 @@ the bridge, the machine switched on and at rest, from the folder `machine/`:
 
 1. `python tools/mapping/flash_backup.py save <folder>`: the settings, the learned values and the journal as text, in case of need.
 2. `pio run -e flash_image`, then
-   `curl --anyauth -u admin:<OTA password> -F firmware=@.pio/build/flash_image/firmware.bin http://coffee-screen.local/update`. When `/state` says that the R4
+   `curl --digest -u admin:<OTA password> -F firmware=@.pio/build/flash_image/firmware.bin http://coffee-screen.local/update`. When `/state` says that the R4
    runs `flash_image`, the screen shows nothing useful and the buttons do nothing: that is expected.
 3. `python tools/mapping/flash_image.py save old.bin`: the 8192 bytes, each block checked by its CRC. **Keep that file.**
 4. `python tools/mapping/journal_migrate.py old.bin new.bin`: says which entries it kept; refuses what is not the old layout.

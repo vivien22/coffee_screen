@@ -339,7 +339,7 @@ elif [ -z "$force" ] && [ "$running" = "$version" ] && ! dirty "$version"; then
   echo "ok   R4 already runs $version (not flashed)"
 else
   OTA=$(sed -n 's/.*OTA_PASSWORD *"\(.*\)".*/\1/p' bridge/src/bridge/wifi_secrets.h)
-  reply=$(curl -s -m 120 --anyauth -u "admin:$OTA" -F firmware=@machine/.pio/build/nano_r4/firmware.bin "http://$BRIDGE/update")
+  reply=$(curl -s -m 120 --digest -u "admin:$OTA" -F firmware=@machine/.pio/build/nano_r4/firmware.bin "http://$BRIDGE/update")
   case "$reply" in
     STARTED*)
       # The bridge makes up to 3 tries of less than a minute each. "updating" is false once it has ended, but also before the first
@@ -441,10 +441,12 @@ else
     echo "ok   bridge already keeps this app"
   else
     OTA=$(sed -n 's/.*OTA_PASSWORD *"\(.*\)".*/\1/p' bridge/src/bridge/wifi_secrets.h)
-    reply=$(curl -s -m 300 --anyauth -u "admin:$OTA" -F "apk=@$apk" "http://$BRIDGE/app")
+    # --digest: asked first with an empty body, the file travels once (--anyauth sends it twice). The HTTP status is the last line
+    reply=$(curl -s -m 300 --digest -u "admin:$OTA" -F "apk=@$apk" -w '\n%{http_code}' "http://$BRIDGE/app")
     case "$reply" in
-      "OK $md5") echo "ok   app sent to the bridge (the phone app offers the update)${force:+ (forced)}" ;;
-      *) echo "FAIL app to the bridge: $(echo "$reply" | head -1)"; status=1 ;;
+      "OK $md5"*200) echo "ok   app sent to the bridge (the phone app offers the update)${force:+ (forced)}" ;;
+      *401) echo "FAIL app to the bridge: the password of wifi_secrets.h is refused"; status=1 ;;
+      *) echo "FAIL app to the bridge: $(echo "$reply" | grep . | head -1) (000: no answer)"; status=1 ;;
     esac
   fi
   if "$ADB" devices | grep -q "device$"; then

@@ -14,6 +14,21 @@ android {
         versionName = "1.0"
     }
 
+    // The variant that is shipped is debug (same key as always: it installs over the app on the phone), shrunk by R8 so that it
+    // travels fast through the bridge. What only a name reaches (the page, a library by reflection) is kept in proguard-rules.pro
+    buildTypes {
+        debug {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
+    packaging {
+        dex.useLegacyPackaging = true   // the code is compressed in the APK
+        resources.excludes += listOf("kotlin/**", "META-INF/androidx/**")   // nothing reads them: no Kotlin runs here
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
