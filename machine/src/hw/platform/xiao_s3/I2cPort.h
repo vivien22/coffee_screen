@@ -7,7 +7,7 @@
   THE TIME LIMIT of the core 2.0.17 (ESP-IDF 4.4.7; read in the disassembly of its libdriver.a, 2026-12-28, and in the sources) is not the one given to
   Wire.setTimeOut(): i2c_master_cmd_begin() waits 1000 ms at least for an interrupt of the peripheral, whatever it is asked (Espressif corrected it in April
   2024, after this version). What ends a transaction earlier is the time limit
-  of the PERIPHERAL (SCL that does not move), which the core sets to its maximum: it is set here to 3.3 ms. The driver resets the peripheral
+  of the PERIPHERAL (SCL that does not move), which the core sets to its maximum: it is set here to 3.3 ms, and turned on again before each transaction (the reset below turns it off). The driver resets the peripheral
   by itself after a timeout. A module that does not acknowledge ends the transaction at once.
   LEFT: a peripheral that gives no interrupt at all would hold the task for 1 s. The loop does not wait for it (REQUEST_WAIT_MS, WindowSilence, lost()),
   and ends that sleep (i2cPortStuck(), BusWatch.h).
