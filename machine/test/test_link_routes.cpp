@@ -67,6 +67,12 @@ int main() {
   wifiText << wifi.rdbuf();
   const size_t begin = wifiText.str().find("void wifiBegin() {"), asked = wifiText.str().find("  configTime(0, 0, ");
   CHECK(begin != std::string::npos && asked != std::string::npos && asked > begin && wifiText.str().find("getLocalTime") == std::string::npos);
+  // Nor for the end of a file, which a Stream takes for a sender that is slow (1 s), while it keeps the turn of the files (FileLock.h)
+  std::ifstream updates("src/link/UpdatesXiao.cpp");
+  std::stringstream updatesText;
+  updatesText << updates.rdbuf();
+  CHECK(updatesText.str().find("void updatesBegin() {") != std::string::npos);
+  for (const char *waits : {".readString()", ".readStringUntil(", ".find(", ".parseInt("}) CHECK(!has(waits) && updatesText.str().find(waits) == std::string::npos);
   printf(fails ? "%d FAILED\n" : "ALL OK\n", fails);
   return fails != 0;
 }

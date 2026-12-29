@@ -7,6 +7,7 @@
 #include <esp32-hal-i2c.h>
 #include <esp_rom_gpio.h>
 #include <soc/gpio_sig_map.h>
+#include <soc/i2c_struct.h>
 #include "../../../common/config/Config.h"
 #include "BusWatch.h"
 
@@ -91,6 +92,14 @@ void i2cPortOpen() {
   }
 }
 
+// Before each transaction: the time limit on SCL is on. After any timeout, and after a sleep ended by the loop, the driver resets the peripheral and gives it
+// back the value of the limit but not the bit that turns it on (i2c_hw_fsm_reset(), ESP-IDF 4.4.7), which is 0 after a reset: without this line, the first timeout would be
+// the last. (i2c_set_timeout() does not write it either; the driver makes the peripheral take it at each start.)
+static void begins() {
+  I2C0.to.time_out_en = 1;
+  watch.begins();
+}
+
 // False if a line stays at 0 (a module that holds it, or no 3.3 V on the pull-ups): nothing is sent then
 static bool busIsFree() {
   if (!opened) {
@@ -117,7 +126,7 @@ bool i2cPortWrite(uint8_t address, const uint8_t *data, uint8_t length) {
   if (!busIsFree()) {
     return false;
   }
-  watch.begins();
+  begins();
   const bool ok = i2cWrite(PORT, address, data, length, DRIVER_TIMEOUT_MS) == ESP_OK;
   watch.ends();
   return ok;
@@ -128,7 +137,7 @@ bool i2cPortRead(uint8_t address, uint8_t *data, uint8_t length) {
     return false;
   }
   size_t count = 0;
-  watch.begins();
+  begins();
   const bool ok = i2cRead(PORT, address, data, length, DRIVER_TIMEOUT_MS, &count) == ESP_OK;
   watch.ends();
   return ok && count == length;
@@ -139,7 +148,7 @@ bool i2cPortReadRegister(uint8_t address, uint8_t reg, uint8_t *data, uint8_t le
     return false;
   }
   size_t count = 0;
-  watch.begins();
+  begins();
   const bool ok = i2cWriteReadNonStop(PORT, address, &reg, 1, data, length, DRIVER_TIMEOUT_MS, &count) == ESP_OK;
   watch.ends();
   return ok && count == length;

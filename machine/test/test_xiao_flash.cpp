@@ -554,7 +554,7 @@ static void lateLines() {
     CHECK(addLine(Journal()).written && flashLate() && Journal().read(0, line) && line.sequence == 10 + i);
   }
   Journal().setLastCal(33);
-  CHECK(flashWriteLate() == FLASH_BUSY && flashLate() && fake.written.empty() && saveFlush(9));   // NVS is another place
+  CHECK(flashWriteLate() == FLASH_BUSY && flashLate() && fake.written.empty() && Journal().curvePending() && saveFlush(9));   // NVS is another place
   CHECK(fake.written == std::vector<std::string>{"settings"});
   const Bytes wanted = zoneBytes(lines);
   fileLock().give();
@@ -569,6 +569,16 @@ static void lateLines() {
   CHECK(flashWriteLate() == FLASH_STORED && fake.written.size() == 1 && !fileLock().taken());
   restart();
   CHECK(zoneBytes(lines) == wanted && Journal().read(0, line) && line.sequence == 12 && line.cal == 33);
+
+  // the weight alone, after everything was written: it waits too, although no line nor curve does. A coffee that starts writes it before the pump
+  CHECK(!Journal().curvePending() && fileLock().tryTake());
+  Journal().setLastCal(34);
+  CHECK(flashLate() && Journal().curvePending());
+  fileLock().give();
+  Journal().flushCurve();
+  CHECK(!flashLate() && !Journal().curvePending());
+  restart();
+  CHECK(Journal().read(0, line) && line.cal == 34);
 
   // the next line takes the late ones with it; one that is refused leaves them late, and asked again it keeps its number
   fileLock().tryTake();

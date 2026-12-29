@@ -82,6 +82,7 @@ static void causes() {
 
 // Every pin is an output at 1: the SSRs go off, the others stay as they are
 static void ssrsOff() {
+  CHECK(SSR_MASK == ((1UL << PIN_PUMP_RELAY) | (1UL << PIN_HEATER_RELAY) | (1UL << PIN_VALVE_RELAY)));
   fakeOut = fakeEnable = 0xFFFFFFFFUL;
   ssrOff();
   CHECK((fakeOut & fakeEnable) == ~SSR_MASK && fakeEnable == 0xFFFFFFFFUL);   // (a crash: they are still held at 0)
