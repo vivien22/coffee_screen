@@ -42,6 +42,20 @@ screen, settings mode. Median (lowest to highest), in ms; no pump pass in any of
 The look of the scale on the glass was seen by nobody. The script of the gestures left another profile chosen: the profile screen closes 2.5 s after the last turn, so
 two turns sent apart may be two choices. It was put back; a script that turns the encoder compares `s` before and after.
 
+## A real coffee (2026-12-29, `140e63b`)
+
+Adaptive, weighed, 50 g asked, ground much too fine: ended by the duration of its last phase after 97 s, with 46.9 g. The pump paused by itself for no water at 29 s (the puck let
+nothing through) and the start button resumed it. Not a coffee of reference.
+
+| Trial | Result |
+|---|---|
+| Fast curve | ok: 905 samples of 100 ms, none missing up to 90.4 s; the verdict of the page is there |
+| Live curve | drawn up to its 90 s, longest pass 36 ms; how it looks on the glass was not noted |
+| Dimmer and its bus (`d`) | ok: 19788 operations, none lost, no recovery, no reset, no silence |
+| Tare at the start | the weight is 0 from the start in the data |
+| Held flow | **bug:** In - Out negative was ignored while the pump followed the pressure down, 63 to 51 % from 18 to 29 s. It counts as 0 since `dd6180f`, tried on the PC only |
+| Stop on the weight, closing of the arc | not tried: the time ended it |
+
 ## On the simulator
 
 The 33 scripted trials pass (`--trials`). Tried besides, by hand:
@@ -56,7 +70,9 @@ The 33 scripted trials pass (`--trials`). Tried besides, by hand:
 ## Left
 
 - The warm up to its end, and a flush stopped by hand, with water in the tank. The number of the flush: is its water right against a weighed glass, does it move well.
-- A weighed Adaptive coffee, boiler hot: arc, live curve and drawing times, held flow, learned stop delays.
+- A weighed Adaptive coffee that ends on its weight: the arc that closes, the held flow (corrected 2026-12-29; after a dip the pressure may pass 9 bar for 3 to 4 s, 10.4 bar at
+  most on the simulator), the learned stop delays.
+- If a coffee ends by its time: the tag TIME, the arc that stands still while the drops are counted (5 s with the scale, 2 s without), then the verdict.
 - Flat turned during a real coffee, and at 1 bar; Bloom, the Auto pre-infusion and the first drop on a real puck; steam.
 - With Clean chosen, the select button (short, double, long) and `g flush` start nothing. With another profile chosen nothing stops a flush against the blind basket: at 100 % the pump may reach the 12 bar of the overpressure safety, which only a restart clears.
 - The cleaning program, with the blind basket: the time to reach 9 bar, the pressure held and the water that goes through the OPV, the release by the valve; then
