@@ -2,8 +2,8 @@
 
     python tools/bridge_stress.py --until 06:30 --out <folder>      (or --minutes 5)
 
-GET requests only, but for the two options below: nothing here runs the pump, heats, updates or sends a line to the R4, except the
-reading of the journal (`j`), JOURNAL_EVERY_S apart at most. The bridge writes its copy of the journal in the flash only when it changed.
+Nothing here runs the pump, heats, updates nor changes a setting. The R4 is only asked for what it reads (R4_LINES), and for the journal
+(`j`), JOURNAL_EVERY_S apart at most. The bridge writes its copy of the journal in the flash only when it changed.
 
 The load runs by blocks of LOAD_S, then stops for CALM_S: the free memory of the calm periods, compared with each other, shows a leak.
 It also stops while the scale is connected or an update runs (somebody uses the machine), and PAUSE_AFTER_USE_S after.
@@ -170,6 +170,67 @@ def web_tare(bridge):
         raise RuntimeError(f"status {status}")
 
 
+R4_LINES = ["h", "b", "l", "v", "s"]     # they read only
+
+
+def post(bridge, path):
+    connection = http.client.HTTPConnection(bridge.address(), 80, timeout=TIMEOUT_S)
+    try:
+        connection.request("POST", path, headers={"Host": bridge.name, "X-Coffee": "1", "Connection": "close", "Content-Length": "0"})
+        answer = connection.getresponse()
+        return answer.status, answer.read().decode("utf-8", "replace")
+    finally:
+        connection.close()
+
+
+def r4_line(bridge):
+    line = random.choice(R4_LINES)
+    status, text = post(bridge, "/command?c=" + line)
+    if status != 200 or not text.strip():
+        raise RuntimeError(f"{line}: status {status}")
+
+
+def bad_line(bridge):
+    status, _ = post(bridge, "/command?c=" + "x" * 60)     # too long: refused by the bridge, never sent
+    if status != 400:
+        raise RuntimeError(f"status {status}")
+
+
+def raw_answer(client):
+    data = client.recv(64)
+    if not data.startswith(b"HTTP/1.1 200"):
+        raise RuntimeError(f"answer {data[:30]!r}")
+    while client.recv(4096):
+        pass
+
+
+def in_two_pieces(bridge):
+    """A slow but honest client: it must be answered."""
+    with bridge.connect() as client:
+        client.sendall(b"GET /state HTTP/1.1\r\nHo")
+        time.sleep(1)
+        client.sendall(f"st: {bridge.name}\r\nConnection: close\r\n\r\n".encode())
+        raw_answer(client)
+
+
+def big_headers(bridge):
+    with bridge.connect() as client:
+        client.sendall(f"GET /state HTTP/1.1\r\nHost: {bridge.name}\r\nCookie: {'x' * 3000}\r\nConnection: close\r\n\r\n".encode())
+        raw_answer(client)
+
+
+def half_body(bridge):
+    with bridge.connect() as client:
+        client.sendall(f"POST /state HTTP/1.1\r\nHost: {bridge.name}\r\nContent-Length: 50\r\n\r\nshort".encode())
+        time.sleep(1)
+
+
+def silent_long(bridge):
+    """As the connections a browser opens in advance."""
+    with bridge.connect():
+        time.sleep(8)
+
+
 ACTIONS = [   # weight, name, action
     (30, "state", page("/state")),
     (25, "console", page("/console?since=0")),
@@ -184,6 +245,12 @@ ACTIONS = [   # weight, name, action
     (2, "reads_slowly", reads_slowly),
     (2, "says_nothing", says_nothing),
     (2, "half_request", half_request),
+    (6, "r4_line", r4_line),
+    (1, "bad_line", bad_line),
+    (2, "in_two_pieces", in_two_pieces),
+    (1, "big_headers", big_headers),
+    (1, "half_body", half_body),
+    (1, "silent_long", silent_long),
     (1, "wrong_host", wrong_host),
     (1, "unknown_path", unknown_path),
 ]
@@ -257,7 +324,7 @@ def explain_slow():
         causes[kind + (", 2 pings lost or more" if len(near) > 1 else ", pings answered")] += 1
         # Who may have held the server: a request cut in its headers holds it about 10 s (the core waits for the rest, 2026-12-30)
         until = start + first_ms / 1000 if first_ms else end
-        held = [k for k in ("half_request", "says_nothing", "reads_slowly", "leaves_early", "journal") if any(start - 11 <= t <= until for t in began[k])]
+        held = [k for k in ("half_request", "half_body", "silent_long", "says_nothing", "in_two_pieces", "reads_slowly", "leaves_early", "journal", "r4_line") if any(start - 11 <= t <= until for t in began[k])]
         during[held[0] if held else "NONE OF THEM"] += 1
     good = sorted(ms for _, ms in pings if ms is not None)
     return [f"Pings: {len(pings)}, lost {len(lost)}, median {percentile(good, 0.5)} ms, p99 {percentile(good, 0.99)} ms",
@@ -277,6 +344,7 @@ class FakeScale(threading.Thread):
         self.linked_until = 0.0       # the bridge notices the end of a link some seconds after
         self.heard = 0.0
         self.counts = collections.Counter()
+        self.samples = 0              # sent by the scale in the links that ended
         self.wanted = True            # False: the false scale goes, 90 s after the last `k`
 
     def run(self):
@@ -314,6 +382,11 @@ class FakeScale(threading.Thread):
             return
         if word in ("LINKED", "ENDED"):
             self.set_linked(word == "LINKED")
+        ended = re.match(r"ENDED \d+ after \d+ s, (\d+) samples", text)
+        if ended:
+            self.samples += int(ended[1])
+        elif word not in ("LINKED", "KEPT", "GONE", "NOT", "PORT"):
+            return      # what the chip says when it starts
         what = "ended: " + text.split(": ", 1)[1] if word == "ENDED" and ": " in text else word
         self.counts[what] += 1
         with open(self.file, "a", encoding="utf-8") as f:
@@ -575,8 +648,12 @@ def main():
     over.set()
     time.sleep(3)
     write_details()
+    try:
+        state, last_uptime, free, lowest, largest = read_health(bridge)
+    except Exception as e:
+        event(f"no health read at the end ({type(e).__name__})")
     if fake:
-        event(f"false scale: {dict(fake.counts)}, weights sent to the R4 {state['weightsSent'] - first_state['weightsSent']}, "
+        event(f"false scale: {dict(fake.counts)}, samples of the links that ended {fake.samples}, weights sent to the R4 {state['weightsSent'] - first_state['weightsSent']}, "
               f"failed {state['weightsFailed'] - first_state['weightsFailed']} (since the start, or the last restart of the bridge)")
     with lock:
         lines = [
