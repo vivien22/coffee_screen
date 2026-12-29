@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * The machine over the Wi-Fi: the ESP32 bridge (bridge/ of this repository) plugged into the R4 in place of the phone, at
+ * The machine over the Wi-Fi: the ESP32 bridge (bridge/ of this repository) plugged into the R4, at
  * http://coffee-screen.local. It holds the scale itself and sends its weights to the R4; the app reads the journal and the settings
  * through it (POST /command?c=...), polls its state (/state) and asks it for a tare (POST /tare). Its methods block: never on the UI thread.
  *
@@ -136,7 +136,7 @@ final class BridgeLink {
     }
 
     /**
-     * A console command (j, s, s @N, s name value): the text of the R4, the same as over the USB. A cut answer is returned too.
+     * A console command (j, s, s @N, s name value): the text of the R4. A cut answer is returned too.
      * copyTime[0] is set when the bridge answers j with the journal it kept (the machine off): the time of that read in ms, 0 if
      * unknown. It is left as it is for an answer of the R4.
      */

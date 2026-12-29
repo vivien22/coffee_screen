@@ -26,7 +26,7 @@ import java.util.Collections;
  * browser of the phone: the browser follows the default network of Android, so with a weak Wi-Fi the mobile data, where the bridge does
  * not exist. This process is bound to the Wi-Fi (HomeWifi), its WebViews with it.
  *
- * A WebView of its own, because what comes from the network must not reach the serial line of the journal page: the object
+ * A WebView of its own, because what comes from the network must not reach the link of the journal page to the machine: the object
  * AndroidSerial exists only in the WebView it was given to, and this one is given none. It loads nothing but the bridge.
  *
  * The files (the R4 update) are not for the phone: no file chooser and no password are offered here.

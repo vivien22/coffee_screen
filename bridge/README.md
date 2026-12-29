@@ -247,7 +247,7 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
   address of the bridge would be taken by the browser for the site itself, and the header above would not stop it. The names a
   router makes (`coffee-screen.home`...) are refused: use one of those above. Without the header `Host` (no browser does that) the request
   is accepted. The rule is in `src/bridge/HostName.h` (`test/test_host_name.cpp`).
-- **For the phone app** (`app/` of this repository, used when the R4 is not plugged into the phone; it calls the bridge on the Wi-Fi of the
+- **For the phone app** (`app/` of this repository; it calls the bridge on the Wi-Fi of the
   phone even when the mobile data is the default network of Android):
   - `POST /command?c=<cmd>`: a console command of the app (`j`, `s`, `s @N`, `s [@N ]name value`, and `p`: the performance line of the R4, `PERF loop max ... ms | screen max ... ms | ...`; it starts the maxima again), answered with the text of the R4
     (200; 206 if cut; 400 for what is not one printable line of 1 to 39 characters; 503 without the R4; 504 without an answer).
@@ -322,7 +322,7 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
     100 ms and writes 0x05FA0004 (SYSRESETREQ) to the AIRCR register. No state is read on the way.
   - Not proven without the board: that the R4 comes back on the USB of this bridge after it. That is step 1 of the trial below.
 - **The phone app over the Wi-Fi:** `POST /app` (user `admin`, the OTA password) keeps one APK in the flash (LittleFS,
-  `/app.apk`, 3 MB at most with the other files, about 140 KB since 2026-12-29; the fast curves give way to it), `GET /app.apk` gives it back and `/state` tells its MD5 (`appMd5`, empty without
+  `/app.apk`, 3 MB at most with the other files, about 100 KB since 2026-12-29; the fast curves give way to it), `GET /app.apk` gives it back and `/state` tells its MD5 (`appMd5`, empty without
   one). `tools/check.sh deploy app` sends it; the app offers to install it when it is not the one it runs. The web server answers
   nothing else during the two transfers. The first time, Android asks to allow the app to install apps (on Samsung the "Auto
   Blocker" may also have to be off), and it only takes an APK signed with the same key (the same PC).

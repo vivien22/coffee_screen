@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The phone is the USB host. The network: only the coffee bridge (BridgeLink), on the local Wi-Fi, in plain HTTP. -->
-    <uses-feature android:name="android.hardware.usb.host" />
+    <!-- The network: only the coffee bridge (BridgeLink), on the local Wi-Fi, in plain HTTP -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The bridge is reached on the Wi-Fi even when the mobile data is the default network (HomeWifi, requestNetwork()) -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -21,8 +20,7 @@
         android:label="Ascaso connect"
         android:theme="@style/AppTheme">
 
-        <!-- configChanges: turning the phone keeps the page and the connection. Plugging the board in opens the app, which connects
-             to it (USB_DEVICE_ATTACHED; Android asks the first time, "always" then also grants the access to the device). -->
+        <!-- configChanges: turning the phone keeps the page and the connection -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard"
@@ -33,13 +31,6 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-
-            <intent-filter>
-                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
-                android:resource="@xml/usb_devices" />
         </activity>
     </application>
 </manifest>
