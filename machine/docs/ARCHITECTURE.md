@@ -412,8 +412,8 @@ returns at once (accepted / refused, saved / not saved, the zero of the transduc
   the line GA, which the counter cannot tell from a turn): it is the one whose edges a write of the flash could lose. The Echo pulse, if it is timed by an
   interrupt and not by the RMT receiver, would only give a wrong distance.
 - **One SPI bus, settled by the board:** the probe (MAX31865) and the screen share GPIO 11 to 13, and no pin is left for a second bus.
-  `drawArc()` holds its transaction for the whole ring (about 30 ms): with two tasks the control would wait for the drawing. Shorter
-  transactions, before the interface has its own task.
+  `drawArc()` opens one transaction for the whole ring (about 30 ms on the R4): with two tasks the control would wait for the drawing. So the bus has a lock that the control never waits for, and
+  the drawings are cut in bands (written 2026-12-29: "The control and the display, two tasks" below).
 
 **Rules the port adds:**
 
@@ -518,7 +518,7 @@ decided on 2026-12-28 (end of this section).
 4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5). **The scale, the Wi-Fi, the web server and the updates: written 2026-12-28, tested on the PC only, never
    run on a board:** "Step 4, what is written" below.
    The profiles read from their JSON files, with the checks of the converter in the firmware, and the tab Profiles that writes them: written too, same state.
-5. The interface in its own task, last, once the transactions of the shared SPI bus are short: "The control and the display, two tasks" below.
+5. The interface in its own task, last (the transactions of the shared SPI bus are short since 2026-12-29): "The control and the display, two tasks" below.
 
 **Step 1, what is written** (2026-12-28, env `xiao_s3`, `src/hw/platform/xiao_s3/`; the wiring is in `config/PinsXiao.h`). The R4 does not build any of it.
 
@@ -733,18 +733,21 @@ Everything runs in one loop first (steps 1 to 4), so that a fault of the port is
    WITHOUT waiting: taken, the probe is read in a next pass. Nothing bounds that wait by itself: the control cuts into the display in the middle of a band, so nearly every
    try finds the lock taken while an animation lasts, and the heater goes off after 1 s. Hence the flag below.
 
-*The mechanisms of that split.* PROPOSED, nothing is written (D11 to D20 of `docs/architecture_esp32_fr.html`, with the pseudo-code):
+*The mechanisms of that split.* PROPOSED, only the lock of the SPI bus is written (D11 to D19 of `docs/architecture_esp32_fr.html`, with the pseudo-code):
 
 - *Control:* core 1, priority 10, `vTaskDelayUntil()` 5 ms, 12 KB of stack, watched by the task watchdog. It may block on the dimmer (20 ms at most, about 3 normally) and on the flash at rest,
   never on the SPI bus nor on the display. *Display:* core 1, priority 1, the present `loopTask`.
 - *The snapshot:* 176 bytes, and two curves of 180 points on 2 bytes: some 900 bytes, a few microseconds by calculation, short enough for a critical section (`portMUX`).
   *The queue:* `xQueueSend()` with a timeout of 0, 16 places; the draft goes by value (`Settings`: 236 bytes), so about 4 KB.
-- *The SPI lock is a FreeRTOS mutex of ours.* The display takes it per band with `portMAX_DELAY`; the control with a timeout of 0, and tries again in its next period. A binary semaphore has no
+- *The SPI lock is a FreeRTOS mutex of ours* (**written 2026-12-29**, `platform/SpiBus.h`, tested on the PC only, in use in the one loop already, where every try succeeds). The display takes it per band with `portMAX_DELAY`; the control with a timeout of 0, and tries again in its next period. A binary semaphore has no
   owner; a critical section of 2 ms would delay the tick of the I2C task and the edges of the encoder. With a timeout of 0 the priority inheritance never acts: it is only a net under a later mistake.
 - *Every access goes through it first*, the diagnosis of the probe included: `SPIClass::beginTransaction()` of the core (2.0.17, read) takes a mutex of its own, then `spiTransaction()` a second
   one, both with `portMAX_DELAY`, and there is no "try". Neither is recursive: a transaction inside a transaction blocks its own task. The transfers are polled, 64 bytes at a time: no DMA.
-- *The flag "probe waiting":* set by a try that failed; the display looks at it between two bands and leaves the bus free until the probe is read, for one period of the control at most.
-  One tick (1 ms) is NOT enough: the control only comes back 5 ms after its try.
+- *The flag "probe waiting":* set by a try that failed; the display looks at it between two bands and leaves the bus free until the probe is read, for one period of the control at most
+  (6 ticks: `xiao_s3/SpiBusTurns.h`). One tick (1 ms) is NOT enough: the control only comes back 5 ms after its try. Nobody waits: the bus is kept, nothing is given back.
+  Bound, by calculation: one failed try, so 261 ms between two readings; two more tries for each pass that waited for the dimmer before the probe.
+- *The bands are cut in one place*, `Screen::openWindow()`: a window too high is sent as several ones, and the bus is only given up between two windows. The files that draw know nothing of
+  it. On the R4 the bus has no lock and no band: every function kept its size.
 - *A display that hangs with the bus:* the control goes on, the heater goes off after 1 s without a reading.
 - *A control that hangs:* the I2C task would switch the SSRs off after 1 s. It must count its own passes, not the ticks of `SlotClock`, which go on during a write of the flash.
 
