@@ -8,6 +8,7 @@ on:
       - "web/journal_viewer.html"
       - "web/test_profile_editor.js"
       - "web/test_verdict.js"
+      - "web/test_curve_file.js"
       # what the machine on the ESP32 (src/link) shares with the bridge
       - "bridge/lib/**"
       - "bridge/src/bridge/*.h"
@@ -20,6 +21,7 @@ on:
       - "web/journal_viewer.html"
       - "web/test_profile_editor.js"
       - "web/test_verdict.js"
+      - "web/test_curve_file.js"
       # what the machine on the ESP32 (src/link) shares with the bridge
       - "bridge/lib/**"
       - "bridge/src/bridge/*.h"
@@ -45,6 +47,8 @@ jobs:
       - run: ./test/run.sh
         env:
           CCACHE_MAXSIZE: 100M
+      # the programs run.sh takes from its last run are still those of the sources
+      - run: ./test/reuse_test.sh
       # how many objects came from the cache
       - run: ccache --show-stats
   simulator:

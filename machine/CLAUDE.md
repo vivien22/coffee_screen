@@ -134,6 +134,8 @@ dated notes, no history here.
 
 - `./test/run.sh` runs all the tests (bash and g++; Git Bash on Windows); `./test/run.sh test_machine test_heater` only those named.
   Prefer `sh tools/check.sh` at the root: tests, layers, builds, cppcheck, one line per step.
+- `run.sh` takes the programs of its last run that nothing changed (`test/reuse.awk`); after a change of either file, `./test/reuse_test.sh` (1 min here, also in the CI): a program
+  taken wrongly is a false "ALL OK". One run at a time per worktree: a second one is refused.
 - A new test includes `test/stubs/TestSupport.h`; `run.sh` links the shared stubs (`ArduinoStubs.cpp`). Do not copy their
   definitions into a test.
 - No test redefines `private` / `protected` (`run.sh` refuses it). A helper reaches the firmware from outside (the stubs,

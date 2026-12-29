@@ -15,6 +15,19 @@ done
 # a build folder per worktree (two of them may share $TMPDIR), the same from run to run; tools/check.sh makes the same name
 TREE=$(pwd -P | cksum); TREE=${TREE%% *}
 B=${TMPDIR:-/tmp}/coffee_screen_test_$TREE
+# one run at a time in that folder: two would build from each other's copies, and the next run would take a program made of both for a good one.
+# The file holds the process of the run; one left by a run that was killed is taken over
+RUN=$$; LOCK=$B.run
+mkdir -p "${TMPDIR:-/tmp}"
+if ! (set -C; echo $RUN >"$LOCK") 2>/dev/null; then
+  other=""; read -r other <"$LOCK" || true
+  if [ -n "$other" ] && kill -0 "$other" 2>/dev/null && [ -z "$(find "$LOCK" -mmin +60 2>/dev/null)" ]; then
+    echo "FAIL: another run of the tests of this folder is going on (process $other): wait for its end, or remove $LOCK"
+    exit 1
+  fi
+  echo $RUN >"$LOCK"
+fi
+trap 'wait; rm -f "$LOCK"' EXIT   # (wait: nothing is left behind if this script stops before its end)
 # only made/ (the objects and the programs) and last/ (what they were made from) stay from the last run
 export PYTHONDONTWRITEBYTECODE=1   # (no folder of compiled Python among the sources)
 REUSE=${REUSE:-yes}; command -v sha256sum >/dev/null 2>&1 || REUSE=no
@@ -33,7 +46,6 @@ elif [ $PYTHON = yes ]; then
   for tool in $tools; do
     { rc=0; python3 "test/${tool}_test.py" || rc=$?; echo $rc >"$B/$tool.rc"; } >"$B/$tool.out" 2>&1 </dev/null &
   done
-  trap wait EXIT   # (none is left behind if this script stops before its end)
 else echo "skip flash_backup, esp32_deploy: no python3"
 fi
 cp -r src "$B/mock/src" & mock=$!
@@ -63,9 +75,10 @@ if command -v ccache >/dev/null 2>&1; then
   CXX="ccache g++"
   export CCACHE_SLOPPINESS=${CCACHE_SLOPPINESS:-include_file_mtime,include_file_ctime}
 fi
-# src/Version.h includes version_generated.h only if it is there (__has_include), and ccache does not see that a header has appeared: it
-# would give back the object built without it. So its presence is one of the options (the header itself is compared as any other)
-if [ -f src/version_generated.h ]; then CXX="$CXX -DHOST_HAS_VERSION_GENERATED_H"; fi
+# ccache compares the headers a source has read, and does not see that another one has appeared: before one of them in the search, or one that
+# __has_include looks for (version_generated.h). So the list of the headers is one of the options
+headers=$(cd "$B" && find mock real src test tools bridge -type f \( -name '*.h' -o -name '*.hpp' -o -name '*.inc' \) | LC_ALL=C sort | cksum)
+CXX="$CXX -DHOST_HEADERS=${headers%% *}"
 [ -z "$COPIED" ] || : >"$COPIED"   # (tools/check.sh: from here a build may write that header)
 # No test and no tool opens the classes by redefining the keywords private or protected: a test reaches the firmware through what is
 # seen from outside, a public accessor, or the named test access of a class (test/README.md)
@@ -196,7 +209,7 @@ done
 exec 3>&-
 # a name that no test of the loop has (a path to another file of test/) must not pass for a success
 if [ -z "$names$skipped" ]; then echo "FAIL: no test was run (names of tests, without folder: test_encoder)"; exit 1; fi
-export B CXX PYTHON
+export B CXX PYTHON RUN LOCK
 # What is built again, and what is taken from the last run because nothing it was made from has changed (test/reuse.awk says how it
 # is known): the jobs of the two steps, a line each. Without a state of the last run, everything
 cd "$B"
@@ -218,6 +231,7 @@ awk -v mode=plan -v first="test_profile_json test_journal_migration test_machine
 complete=yes
 if [ -s objects.todo ]; then
   tr '\t\n' '\0\0' <objects.todo | xargs -0 -x -n 4 -P "$JOBS" sh -c 'n=${4##*/}
+      read -r run <"$LOCK" && [ "$run" = "$RUN" ] || exit 255   # (its run was killed and another one has the folder: the queue stops)
       $CXX -std=c++11 -w $2 -I"$1" -Itest/stubs -MD -MF "d/$n.d" -c "$3" -o "$4" 2>"log/$n.log" || rm -f "$4"' object || { status=1; complete=no; }
 fi
 cd "$SOURCES"
@@ -226,6 +240,7 @@ cd "$SOURCES"
 # the end. The job is a script of its own, for xargs to start
 cat >"$B/one.sh" <<'EOS'
 set -e
+read -r run <"$LOCK" && [ "$run" = "$RUN" ] || exit 255   # (as for the objects)
 n=$1; d=$2; EXTRA=$3; O=$4; ready=$5
 # the first errors of a build, with the paths of the sources instead of those of their copies
 errors() {

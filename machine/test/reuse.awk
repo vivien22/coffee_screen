@@ -5,7 +5,7 @@
 #   - the contents (sha256) of every file its compilation read, those of the compiler included (the list is the compiler's, -MD);
 #   - its options and its sources; the compiler; run.sh and this file;
 #   - the file itself in made/ (size, date), and for a program every object it is made of;
-#   - no header has appeared anywhere (it could be found before another one, or answer a __has_include), nor a source of the same name.
+#   - no header has appeared nor gone anywhere (it could be found before another one, or answer a __has_include), nor a source of the same name appeared.
 # A run that is interrupted leaves no state: the next one builds everything (ccache makes it short).
 # It is kept in last/: state (fields split by tabs: I toolchain | N file of the tree | M file of made/, size and date |
 # O object or E program, name, recipe, dependencies as numbers of lines of deps), deps (the files read), hashes (of these files).
@@ -14,6 +14,8 @@ function base(path) { sub(/.*\//, "", path); return path }
 
 # the file of made/ that is this program or object: a program has .exe on Windows
 function file_of(name) { name = base(name); return (name in made) ? name : (name ".exe" in made) ? name ".exe" : "" }
+
+function no_header(path) { return path ~ /\.(md|py|js|sh|awk|csv|txt|html|svg|png|gif|json|pyc)$/ }
 
 function same_file(name,   f) { f = file_of(name); return f != "" && made[f] == made_before[f] }
 
@@ -68,7 +70,7 @@ which ~ /^hashes/ {   # (sha256sum: "hash  path", "hash *path")
   next
 }
 which == "made" { made[$1] = $2; next }
-which == "tree" { if ($1 == "I") toolchain = $2; else { tree[++files] = $2 }; next }
+which == "tree" { if ($1 == "I") toolchain = $2; else { tree[++files] = $2; in_tree[$2] = 1 }; next }
 which == "tests" { tests[++count] = $0; next }
 which == "objects" { built[++builds] = "O\t" $4 "\t" $1 "|" $2 "|" $3; next }
 which == "programs" { if ($5 == "build") built[++builds] = "E\tmade/" $1 "\t" $2 "|" $3 "|" $4; next }
@@ -79,8 +81,9 @@ function plan(   i, n, p, all_good, f, t, s, objects, todo, ready, done, linked,
   all_good = toolchain != "" && toolchain == toolchain_before
   for (i = 1; i <= files; i++) if (!(tree[i] in tree_before)) {
     if (tree[i] ~ /\.cpp$/) appeared[base(tree[i])] = 1
-    else if (tree[i] !~ /\.(md|py|js|sh|awk|csv|txt|html|svg|png|gif|json|pyc)$/) all_good = 0
+    else if (!no_header(tree[i])) all_good = 0
   }
+  for (p in tree_before) if (!(p in in_tree) && p !~ /\.cpp$/ && !no_header(p)) all_good = 0
   if (all_good) for (i = 1; i <= paths; i++) {
     p = path_of[i]
     if ((p in hash) && hash[p] == hash_before[p] && !(base(p) in appeared)) good[i] = 1

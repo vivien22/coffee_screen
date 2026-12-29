@@ -19,7 +19,8 @@ stubs.
 
 Every test is run each time, but a program is built again only if something it was made from has changed: `reuse.awk` compares the contents of all
 the files its compilation read, its options, the compiler and `run.sh` with those of the last run, and says what it takes from it.
-`REUSE=no ./test/run.sh` builds everything.
+`REUSE=no ./test/run.sh` builds everything. `reuse_test.sh` tries to deceive it, in a copy of `machine/` (1 min on Windows, also in the CI): to run after a change of `run.sh` or
+`reuse.awk`. One run at a time for a worktree: a second one would mix its files with those of the first, and is refused.
 
 `test_machine_r4.cpp` holds the scenarios that check a mechanism of the Nano R4 (one loop, its times, the blocks of its data flash):
 they go with the R4 at the ESP32 port. What the machine must do on any board is in `test_machine.cpp`. `test_machine_delayed.cpp`
