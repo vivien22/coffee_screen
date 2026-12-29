@@ -17,6 +17,10 @@ stubs.
 
 `./test/run.sh test_machine test_heater` runs only the tests named.
 
+Every test is run each time, but a program is built again only if something it was made from has changed: `reuse.awk` compares the contents of all
+the files its compilation read, its options, the compiler and `run.sh` with those of the last run, and says what it takes from it.
+`REUSE=no ./test/run.sh` builds everything.
+
 `test_machine_r4.cpp` holds the scenarios that check a mechanism of the Nano R4 (one loop, its times, the blocks of its data flash):
 they go with the R4 at the ESP32 port. What the machine must do on any board is in `test_machine.cpp`. `test_machine_delayed.cpp`
 puts the control and the interface some passes apart, as two tasks will be: the usual sequences end the same, the hurried gestures that

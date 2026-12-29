@@ -66,6 +66,7 @@ fi
 # src/Version.h includes version_generated.h only if it is there (__has_include), and ccache does not see that a header has appeared: it
 # would give back the object built without it. So its presence is one of the options (the header itself is compared as any other)
 if [ -f src/version_generated.h ]; then CXX="$CXX -DHOST_HAS_VERSION_GENERATED_H"; fi
+[ -z "$COPIED" ] || : >"$COPIED"   # (tools/check.sh: from here a build may write that header)
 # No test and no tool opens the classes by redefining the keywords private or protected: a test reaches the firmware through what is
 # seen from outside, a public accessor, or the named test access of a class (test/README.md)
 if grep -rnE '#[[:space:]]*define[[:space:]]+(private|protected)' src test tools; then
