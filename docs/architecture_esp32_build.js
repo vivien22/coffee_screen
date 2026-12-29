@@ -205,7 +205,7 @@ const DRAW = {blocks, time, sequence, memory};
   const content = require("./architecture_esp32_content.js");
   const {TITLE, SECTIONS, DIAGRAMS, DECISIONS, INVENTORY} = content;
   const number = {};
-  DECISIONS.forEach((d, i) => { if (number[d.id]) fail(`decision ${d.id} twice`); number[d.id] = i + 1; });
+  DECISIONS.forEach((d) => { if (number[d.id]) fail(`decision ${d.id} twice`); number[d.id] = d.n; });
   const quoted = {}, drawn = new Set(), counts = {run: 0, pc: 0, new: 0};
 
   const badge = (state) => TAG[state] ? `<span class="tag t-${state}">${TAG[state]}</span>` : "";
@@ -283,7 +283,7 @@ const DRAW = {blocks, time, sequence, memory};
     const some = DECISIONS.filter((d) => d.when === when);
     return `<h3>${title} (${some.length})</h3>` + some.map((d) => {
       const n = number[d.id];
-      if (n !== last + 1 && last !== -1) fail(`decision ${d.id}: the list must follow the order of the moments`);
+      if (!(n > last)) fail(`decision ${d.id}: the list must follow the order of the moments and of the numbers`);
       last = n;
       if (!quoted[d.id]) fail(`decision ${d.id} is quoted nowhere`);
       return `<article class="decision p-${d.state}" id="D${n}"><h4><span class="n">D${n}</span> ${plain(d.ask)} ${badge(d.state)}</h4><dl><dt>Proposé</dt><dd>${plain(d.take)}</dd><dt>Pourquoi</dt><dd>${plain(d.why)}</dd><dt>Autre choix</dt><dd>${plain(d.other)}</dd><dt>Vu dans</dt><dd>${quoted[d.id].map(([a, w]) => `<a href="#${a}">${w}</a>`).join(" · ")}</dd></dl></article>`;

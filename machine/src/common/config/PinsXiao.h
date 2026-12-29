@@ -28,6 +28,16 @@
 #define PIN_TFT_RST       43
 #define PIN_FLOW_IN       44
 
+// ---------- The clock of the screen on the SPI bus ----------
+// 20 MHz for the first start (decided by the owner 2026-12-29): the ribbon of the screen is 20 cm long, and carrier_spec.md advises 20 to 27 MHz to begin
+// with. A dirty image would send the search for a fault elsewhere. The library would take 40 MHz by itself.
+// The chip divides 80 MHz by a whole number and takes the clock at or under the one asked: 20, 26.67 (asked as 27) and 40 MHz are the steps to try, nothing
+// between them. To raise it: this value, or a trial without touching it, by the environment variable PLATFORMIO_BUILD_FLAGS=-DTFT_SPI_HZ=40000000UL.
+// The probe on the same bus is not concerned: each of its transactions has its own clock (MAX31865_SPI_HZ, 1 MHz) and mode (1).
+#ifndef TFT_SPI_HZ
+#define TFT_SPI_HZ        20000000UL
+#endif
+
 // ---------- Contacts on the AW9523 expander: bit numbers (P0_0 = 0), read by platform/Contacts.h only. Closed = low ----------
 #define PIN_START_BUTTON  0
 #define PIN_SELECT_BUTTON 1

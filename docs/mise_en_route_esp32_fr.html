@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<!--
+  The bring-up sheet of the ESP32 port: a checklist for the owner, beside the machine (phone, computer or paper). Edited by hand, self-contained.
+  COMMANDS below holds every command typed on the computer, and the folder they run in: the ONLY place to change when a tool changes.
+  STAGES holds the checks. The id of a check is the key of what the reader has noted: never give the id of a removed check to another one.
+  The expected values come from the firmware (machine/src) and from the test plan of the boards: a check without a reference says "à noter".
+-->
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mise en route de l'ESP32</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15110f);--ink:light-dark(#1b1512,#f3ece6);--mut:light-dark(#5e534c,#b9aca2);--line:light-dark(#d3cac3,#4a403a);--hot:light-dark(#b04600,#ff9a3c);--code:light-dark(#f4efea,#241d19);--stop:light-dark(#b3001b,#ff7a80);--stopbg:light-dark(#fdeaec,#3a1518);--ok:light-dark(#1c6b3a,#7fd6a0)}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:104px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:auto;padding:20px 16px 60px}
+h1{font-size:30px;line-height:1.12;margin:0 0 12px}h2{font-size:23px;line-height:1.2;margin:52px 0 8px}h3{font-size:18px;margin:26px 0 6px}
+p{margin:0 0 12px}ul{padding-left:20px;margin:0 0 12px}li{margin-bottom:5px}a{color:var(--hot)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font:.9em/1.45 Consolas,"Roboto Mono",monospace;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+#bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+#bar>div{max-width:860px;margin:auto;padding:8px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#nav{display:flex;gap:6px;flex:1 1 320px}#nav a{flex:1;text-align:center;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 0;font-weight:700;min-width:30px}
+#nav a.done{border-color:var(--ok);color:var(--ok)}#nav a.bad{border-color:var(--stop);color:var(--stop)}#total{color:var(--mut);font-size:14px;white-space:nowrap}
+button{font:inherit;font-weight:600;color:var(--ink);background:var(--code);border:1px solid var(--line);border-radius:6px;padding:9px 14px;min-height:42px;cursor:pointer}
+.check{border-top:1px solid var(--line);padding:14px 0}.head{display:grid;grid-template-columns:30px 1fr;gap:10px}
+.head input{width:26px;height:26px;margin:0;accent-color:var(--ok)}.head label{font-weight:600;cursor:pointer}.id{color:var(--mut);font-weight:400;margin-right:4px}
+.body{margin:6px 0 0 40px}.body p{margin:0 0 7px}.body b{font-weight:600}.if{color:var(--mut)}
+.cmd{display:flex;gap:6px;align-items:stretch;margin:0 0 7px}.cmd code{flex:1;padding:8px 10px;white-space:pre-wrap}.cmd button{padding:4px 10px;font-size:14px;font-weight:400}
+.where{font-size:13px;color:var(--mut);margin:0 0 2px!important}
+.notes{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end}.notes label{font-size:14px;color:var(--mut);flex:1 1 150px}.notes label.wide{flex-basis:100%}
+input[type=text]{display:block;width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--mut);border-radius:5px;padding:8px;min-height:42px}
+.notes label.pb{flex:0 0 auto;display:flex;gap:7px;align-items:center;min-height:42px;cursor:pointer}.pb input{width:20px;height:20px;margin:0;accent-color:var(--stop)}
+.stop{border:2px solid var(--stop);background:var(--stopbg);border-radius:8px;padding:12px 16px;margin:18px 0}.stop strong{color:var(--stop);font-size:19px;letter-spacing:.04em}.stop p:last-child,.stop ul:last-child{margin-bottom:0}
+.setup{background:var(--code);border-radius:8px;padding:12px 16px;margin:12px 0}.setup p:last-child{margin:0}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}#say{min-height:24px;color:var(--ok);font-weight:600}#lost{display:none}
+textarea{width:100%;height:220px;font:13px/1.4 Consolas,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--mut);border-radius:5px;padding:8px;display:none}
+@media(max-width:560px){.body{margin-left:0}h1{font-size:26px}#nav{flex:1 1 100%;gap:5px}#nav a{min-width:0}}
+@media print{:root{color-scheme:light}#bar,.tools,.cmd button,#say,textarea,.screen{display:none!important}body{font-size:10.5pt;line-height:1.35}main{max-width:none;padding:0}@page{margin:14mm}
+ .check,.stop,.setup{break-inside:avoid}h2,h3{break-after:avoid}h2{margin-top:26px}.check{padding:7px 0}input[type=text]{border:0;border-bottom:1px solid #555;border-radius:0;min-height:24px;padding:2px 0}
+ .body p,.cmd{margin-bottom:3px}.cmd code{padding:3px 6px}.stop,.setup,code{print-color-adjust:exact;-webkit-print-color-adjust:exact}.head input,.pb input{appearance:none;border:1.5px solid #333;border-radius:3px;background:#fff}.head input{width:20px;height:20px}.pb input{width:15px;height:15px}
+ .head input:checked,.pb input:checked{background:#333;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style></head><body>
+<div id="bar"><div><nav id="nav" aria-label="Étapes"></nav><span id="total"></span></div></div>
+<main>
+<h1>Mise en route de l'ESP32</h1>
+<p>Rien du nouveau firmware n'a encore tourné sur une carte. Cette fiche l'amène de la première mise sous tension au premier café. Finissez chaque étape avant de commencer la suivante : le 230 V n'arrive qu'à l'étape 7.</p>
+<ul>
+<li>Cochez ce qui est bon, notez la valeur lue. Cochez « problème » si ce n'est pas ce qui est attendu, et arrêtez-vous là.</li>
+<li>« À noter » veut dire qu'il n'existe pas encore de valeur de référence : la vôtre en sera une.</li>
+<li>Les lignes « Console » se tapent dans le moniteur série (étape 1), puis dans la page <code>/status</code> de la machine (étape 5). Une lettre seule répond tout de suite, sans Entrée. Les autres lignes se terminent par Entrée.</li>
+<li class="screen">Vos notes restent dans ce navigateur, sur cet appareil. Un téléphone et un ordinateur ne les partagent pas : gardez le même du début à la fin.</li>
+</ul>
+<div class="stop" id="lost"><p><strong>Vos notes ne seront pas gardées</strong></p><p>Ce navigateur refuse de les enregistrer pour cette page. Copiez-les avant de la fermer, ou ouvrez la fiche autrement.</p></div>
+<div id="stages"></div>
+<h2 id="resultats" class="screen">Rendre les résultats</h2>
+<p class="screen">Le texte contient les cases cochées, les problèmes et les valeurs. Collez-le dans la conversation avec l'assistant.</p>
+<div class="tools"><button id="copy">Copier les résultats</button><button id="save">Enregistrer en fichier</button><button id="print">Imprimer</button><button id="clear">Effacer toutes les notes</button></div>
+<p id="say" role="status"></p><textarea id="text" readonly aria-label="Résultats"></textarea>
+</main>
+<noscript><p>Cette fiche a besoin de JavaScript.</p></noscript>
+<script>
+'use strict';
+// ---- Every command of the computer (Windows PowerShell). Change them HERE only.
+const DIR = 'C:\\Dev\\coffee-screen\\worktrees\\esp32-port\\machine';   // once the branch is in master: C:\Dev\coffee-screen\src\machine
+const BACKUP = 'C:\\Dev\\coffee-screen\\src\\logs\\r4_backup_avant_esp32';
+const PIO = '& "$env:USERPROFILE\\.platformio\\penv\\Scripts\\pio.exe"';
+const PYTHON = '& "$env:USERPROFILE\\.platformio\\penv\\Scripts\\python.exe"';
+const HOST = 'http://coffee-screen-esp32.local';
+const COMMANDS = {
+  folder:     `cd ${DIR}`,
+  save:       `${PYTHON} tools\\mapping\\flash_backup.py save ${BACKUP}`,
+  ports:      `${PYTHON} -m serial.tools.list_ports`,
+  flash:      `${PIO} run -e xiao_s3 -t upload`,
+  monitor:    `${PIO} device monitor -e xiao_s3 --echo`,
+  build:      `${PIO} run -e xiao_s3`,
+  wifiUpdate: `curl.exe --anyauth -u admin -F "firmware=@.pio/build/xiao_s3/firmware.bin" ${HOST}/update`,
+  restore:    `${PYTHON} tools\\mapping\\flash_backup.py restore ${BACKUP} --port COM5`,
+  fast:       `$env:PLATFORMIO_BUILD_FLAGS="-DTFT_SPI_HZ=40000000UL"`,
+  slow:       `Remove-Item Env:PLATFORMIO_BUILD_FLAGS`,
+};
+const BOARDS = 'C:\\Dev\\gitHub\\esp32_coffee_screen\\hardware\\board';
+
+// ---- The stages. A check: [id, what to do, {pc: commands of COMMANDS, con: lines of the console, ok: what is expected, no: if not, note: fields}]
+// {stop: ...}, {setup: ...} and {h: ...} are boxes and titles between the checks.
+const STAGES = [
+{ n: 0, title: 'Avant de commencer', list: [
+  {setup: `<p><b>L'étape d'avant est le test des cartes au multimètre</b>, avec leur programme de test. Il n'est pas répété ici. Dans <code>${BOARDS}\\docs</code> :</p><ul><li><code>bare_board_test_plan.fr.html</code>, les cartes nues ;</li><li><code>test_plan.fr.html</code>, les cartes montées. Prenez la version de la branche <code>firmware-review</code>.</li></ul>`},
+  ['0.1', 'Les phases 0 à 5 du plan des cartes sont finies, points de contrôle 4 et 5 compris.', {ok: 'le test de sécurité 5.14 passe trois fois de suite.', no: 'ne continuez pas : cette fiche suppose que le câblage est bon.'}],
+  ['0.2', 'La diode D1 est testée (lignes 4.9 à 4.11 du plan des cartes).', {ok: 'USB et 5 V peuvent être branchés ensemble.', no: 'jamais les deux à la fois.'}],
+  ['0.3', 'R33 à R36 ont été mesurées avant soudure, et leurs valeurs données à l\'assistant.', {ok: 'environ 10 kΩ pour R33 et R35, 12 kΩ pour R34 et R36. Elles vont dans <code>PressureWindows.h</code>.', no: 'sans elles, l\'erreur peut atteindre 0,16 bar à 9 bar avec des résistances à 1 %.', note: ['R33 (Ω)', 'R34 (Ω)', 'R35 (Ω)', 'R36 (Ω)']}],
+  ['0.4', 'Le variateur a été passé en I2C.', {ok: 'le scan du programme de test montre <code>0x50</code>.', no: 'il est livré en UART. La trame <code>02 5B</code> le bascule une fois pour toutes : spécification de la porteuse, partie J9.'}],
+  ['0.5', 'Sauvegarder les réglages du R4. Machine sur ON, au repos.', {pc: ['folder', 'save'], ok: '<code>… values saved in …</code>', no: 'un dossier qui existe déjà est refusé : changez le nom, ici et à l\'étape 6. Si la passerelle ne répond pas, vérifiez que la machine est allumée.', note: ['Valeurs sauvées']}],
+  ['0.6', 'Noter le profil choisi sur la machine : la sauvegarde ne le porte pas.', {note: ['Profil']}],
+  ['0.7', 'Avoir sous la main', {ok: 'câble USB de données ; alimentation 5 V de labo limitée à 500 mA ; multimètre ; résistance de 120 Ω, 1 % si possible ; potentiomètre de 1 à 10 kΩ ; trois LED avec chacune 470 Ω ; fils à pinces ; téléphone qui filme au ralenti.'}],
+]},
+{ n: 1, title: 'La carte seule, sur USB', list: [
+  {setup: '<p><b>Montage :</b> le XIAO sur la porteuse, le câble USB, rien d\'autre. Nappe débranchée. Écran et carte de la sonde retirés : l\'USB n\'alimente que le XIAO, et le firmware enverrait du courant dans des modules éteints.</p>'},
+  ['1.1', 'Le fichier du Wi-Fi existe et contient votre réseau.', {ok: '<code>bridge\\src\\bridge\\wifi_secrets.h</code>, dans le même dossier de travail que la machine. Ne le copiez nulle part ailleurs.', no: 'la compilation échoue, ou l\'étape 5 ne trouvera pas le réseau.'}],
+  ['1.2', 'Trouver le port. Une fois sans la carte, une fois avec.', {pc: ['ports'], ok: 'un port <code>COM</code> de plus avec la carte.', no: 'câble de charge seule, le plus souvent : essayez-en un autre.', note: ['Port COM']}],
+  ['1.3', 'Premier flash. Il doit passer par l\'USB : il écrit aussi le découpage de la mémoire.', {pc: ['folder', 'flash'], ok: '<code>SUCCESS</code>', no: '« unknown environment » : mauvais dossier. Pas de connexion : tenez BOOT, appuyez sur RESET, relâchez BOOT, relancez. Fermez aussi tout moniteur série ouvert.'}],
+  ['1.4', 'Ouvrir le moniteur série. <code>Ctrl + C</code> le ferme.', {pc: ['monitor'], ok: 'rien ne s\'affiche tout seul, ou <code>FLASH LittleFS formatted, the journal starts empty</code> au premier démarrage.', no: 'une ligne <code>ERR flash</code> ou <code>ERR watchdog</code> : notez-la et arrêtez-vous.', note: ['Lignes lues']}],
+  ['1.5', 'Lire la version. Si rien ne répond, tapez une deuxième fois : la première lettre peut se perdre.', {con: ['v'], ok: '<code>VERSION</code> avec un code et une date, puis <code>UPTIME 0 d 0 h …</code> qui avance d\'une fois à l\'autre.', no: 'un temps qui repart toujours de zéro : la carte redémarre en boucle, voyez 1.7.', note: ['Version']}],
+  ['1.6', 'Lire la mémoire, sur la ligne <code>STACK</code>.', {con: ['p'], ok: 'pas de mot <code>LOW</code>. La pile réservée est de 16384.', no: '<code>LOW</code> : moins de 2000 octets libres. Arrêtez-vous et rendez les résultats.', note: ['Pile utilisée', 'Libre entre les deux (between)']}],
+  ['1.7', 'Lire la cause du démarrage, sur la ligne <code>BOOT</code> du même <code>p</code>, plus de 30 secondes après le démarrage.', {con: ['p'], ok: '<code>power-on</code> après avoir rebranché l\'USB ou appuyé sur RESET ; <code>other</code> juste après un flash.', no: '<code>low voltage</code> : câble ou port USB trop faible. <code>crash</code> ou <code>watchdog</code> : notez toute la ligne et arrêtez-vous.', note: ['Cause']}],
+  ['1.8', 'Vérifier que les absents sont vus comme absents.', {con: ['d', 'b', 'l'], ok: '<code>SILENT</code> pour le variateur ; <code>faults … now yes</code> pour la pression ; <code>WATER sensor 0</code>.', no: 'une valeur plausible sans capteur : quelque chose est resté branché.'}],
+  ['1.9', 'Interdire la chauffe dès maintenant : une carte neuve l\'autorise.', {con: ['s boiler 0'], ok: '<code>OK boiler 0</code>', no: '<code>ERR busy</code> : la machine n\'est pas au repos.'}],
+  ['1.10', 'Débrancher l\'USB, rebrancher, relire le réglage.', {con: ['s'], ok: 'la ligne <code>SET boiler</code> commence toujours par 0 : la mémoire des réglages marche.', no: 'il est revenu à 1 : arrêtez-vous, les réglages ne sont pas gardés.'}],
+]},
+{ n: 2, title: 'Écran, encodeur, boutons, bus I2C', list: [
+  {setup: '<p><b>Montage, tout débranché :</b> remettez l\'écran, la carte de la sonde et la nappe. Une résistance de 120 Ω remplace la sonde sur sa carte. Un fil ferme <b>TB5</b> : la machine est sur ON. Branchez l\'encodeur (J3), les boutons (TB6, TB7), la vapeur (TB8) et le variateur côté I2C (J9). <b>Rien sur TB2, TB3 et TB4.</b> Puis 5 V sur TB1, et l\'USB si 0.2 est coché.</p>'},
+  ['2.1', 'Mesurer les deux tensions : TP1 et TP2, par rapport à TP3.', {ok: 'TP1 : 4,875 à 5,125 V. TP2 : 3,235 à 3,365 V.', no: 'coupez, et revenez à la phase 4 du plan des cartes.', note: ['TP1 (V)', 'TP2 (V)']}],
+  ['2.2', 'Regarder l\'écran s\'allumer.', {ok: 'l\'image d\'accueil puis l\'écran principal, bonnes couleurs, ni neige ni trait. L\'écran est à 20 MHz.', no: 'noir : TB5 est-il fermé ? Neige ou couleurs fausses : reprenez les mires du programme de test pour séparer câblage et firmware.', note: ['Remarque']}],
+  ['2.3', 'Faire défiler les profils un moment et chercher un défaut d\'image.', {ok: 'aucune trace, aucun pixel oublié pendant une minute.', no: 'notez où, et filmez.'}],
+  ['2.4', 'Scanner le bus I2C. Le firmware de la machine n\'a pas de scan : c\'est la page du programme de test qui le fait (phase 5 du plan des cartes).', {ok: '<code>0x48</code> pression, <code>0x50</code> variateur, <code>0x58</code> boutons.', no: 'un seul manque : son module. Les trois manquent : nappe, ou R15 et R16.', note: ['Adresses vues']}],
+  ['2.5', 'Vérifier le variateur dans le vrai firmware, plus de 3 secondes après le démarrage.', {con: ['d'], ok: 'pas de <code>SILENT</code>. <code>0 Hz</code>, <code>ready 0</code> et une remise à zéro toutes les 10 secondes sont normaux sans 230 V.', no: '<code>SILENT</code> : câble de J9, ou module resté en UART.', note: ['Opérations perdues (lost)']}],
+  ['2.6', 'Tourner l\'encodeur de 10 crans, lentement, puis vite. Appuyer.', {con: ['e'], ok: 'un cran avance d\'un pas, sans saut ni retour. À droite au repos, l\'écran des profils s\'ouvre. <code>pushes</code> compte vos appuis.', no: 'sens inversé : deux fils de J3 échangés. Crans perdus : notez combien.', note: ['Crans perdus sur 10']}],
+  ['2.7', 'Ouvrir TB5 : machine sur OFF.', {ok: 'l\'écran devient noir.', no: 'rien ne change : le contact de TB5, puis le module des boutons.'}],
+  ['2.8', 'Refermer TB5 : machine sur ON.', {con: ['p'], ok: 'la carte redémarre en quelques secondes. <code>BOOT</code> dit <code>software</code>, après 30 secondes.', no: 'elle reste noire plus de 10 secondes : notez, puis RESET.'}],
+  ['2.9', 'Fermer le contact vapeur (TB8), puis l\'ouvrir.', {ok: 'fermé : l\'écran de la vapeur, une grande température. Ouvert : retour à l\'écran normal. Un court passage par le refroidissement est normal.', no: 'rien : vérifiez que TB8 et TB7 ne sont pas échangés.'}],
+  ['2.10', 'Appuyer sur « select » (TB7), puis sur le même bouton pour arrêter.', {ok: 'l\'écran montre un flush, qui s\'arrête. Il n\'y a ni pompe ni vanne : rien d\'autre ne bouge.', no: 'le bouton départ réagit à sa place : TB6 et TB7 échangés.'}],
+  ['2.11', 'Appuyer sur « départ » (TB6), puis encore pour arrêter.', {ok: 'une extraction commence dès l\'appui. Si vous attendez plus de 5 secondes, elle se met en pause et une goutte clignote : aucune eau ne coule. <code>g stop</code> la termine.', no: 'refus : tapez <code>g start</code>, la réponse en donne la raison. <code>probe fault</code> : la résistance de 120 Ω est mal tenue, puis RESET.'}],
+]},
+{ n: 3, title: 'Les capteurs', list: [
+  {setup: '<p><b>Montage :</b> comme à l\'étape 2. Coupez le 5 V et l\'USB avant chaque changement de fil.</p>'},
+  {h: 'Température'},
+  ['3.1', 'Lire la température avec la résistance de 120 Ω.', {con: ['h'], ok: 'environ 45 °C : 120 Ω vaut 50,1 °C, et la machine retire 5 °C. Une résistance à 1 % donne ± 3 °C.', no: 'très loin : les cavaliers « 2 fils » de la carte de la sonde.', note: ['Résistance mesurée (Ω)', 'Lu (°C)']}],
+  ['3.2', 'Lire l\'état de la sonde, sur la ligne <code>PROBE</code>.', {con: ['p'], ok: '<code>PROBE ok</code>, <code>0 faults</code>, <code>longest gap</code> sous 1000 ms.', no: '<code>ERR</code> reste jusqu\'au redémarrage, même pour un seul mauvais contact : resserrez, puis RESET.', note: ['Longest gap (ms)']}],
+  ['3.3', 'Remettre la vraie sonde, si elle est libre, et comparer à un thermomètre.', {con: ['h'], ok: 'la température de la pièce moins 5 °C.', no: 'un écart de plus de 3 °C : notez les deux valeurs, l\'assistant corrigera.', note: ['Lu (°C)', 'Thermomètre (°C)']}],
+  {h: 'Pression'},
+  ['3.4', 'Brancher le potentiomètre sur J6 : une extrémité au +5 V, l\'autre au GND, le curseur sur SIG. Le régler à 1,5 V sur SIG.', {con: ['b'], ok: 'environ 3,0 bar pour un rail de 5,0 V.', no: 'comparez avec le calcul : (SIG ÷ TP1 − 0,1) ÷ 0,8 × 12.', note: ['SIG (V)', 'TP1 (V)', 'Lu (bar)']}],
+  ['3.5', 'Lire deux fois <code>b</code>, à 10 secondes d\'écart.', {con: ['b'], ok: '<code>windows</code> avance d\'environ 500, <code>lost</code> ne bouge pas, <code>now no</code>.', no: 'des fenêtres perdues : le bus I2C est perturbé. Notez combien.', note: ['Windows, écart', 'Lost']}],
+  ['3.6', 'Mettre le vrai capteur, à l\'air libre. S\'il est resté dans la machine, passez : le zéro se fera à l\'étape 7.', {con: ['b'], ok: 'environ 0 bar, et 0,5 V sur SIG.', no: 'plus de 0,6 V ou moins de 0,4 V : mauvais capteur ou mauvais câblage.', note: ['Lu (bar)', 'SIG (V)']}],
+  {h: 'Débit et eau'},
+  ['3.7', 'Lancer un flush et, pendant qu\'il dure, toucher plusieurs fois SIG avec GND sur J7 (débit In).', {con: ['g flush'], ok: 'le volume affiché monte. Un contact à la main rebondit : le nombre exact ne veut rien dire.', no: 'zéro : J7, puis la phase 4 du plan des cartes.', note: ['Volume affiché (ml)']}],
+  ['3.8', 'Vérifier le débit Out (J8) sur la page du programme de test : la console de la machine ne montre pas ses impulsions.', {ok: 'le compteur Out avance, et In ne bouge pas.', no: 'R9 doit être une 1 kΩ, pas les 4,7 kΩ du schéma.'}],
+  ['3.9', 'Capteur d\'eau, s\'il est monté (JP1 en 2-3, R64 absente). Le brancher avant la mise sous tension, un objet plat à 10 cm.', {con: ['l'], ok: '<code>sensor 1</code> et une distance proche de 100 mm après une dizaine de secondes. Plein : 50 mm, vide : 250 mm.', no: '<code>sensor 0</code> : il n\'est cherché qu\'au démarrage. Appuyez sur RESET.', note: ['Réglet (mm)', 'Lu (mm)']}],
+]},
+{ n: 4, title: 'Les sorties, avec des LED', list: [
+  {setup: '<p><b>Montage :</b> une LED avec 470 Ω sur chaque sortie, à la place des relais. Le côté + vers la broche 1. <b>TB2 pompe, TB3 chaudière, TB4 vanne.</b> Gardez la résistance de 120 Ω, le variateur en I2C, et le potentiomètre de J6 réglé à 1,5 V.</p>'},
+  {h: 'Chaque sortie'},
+  ['4.1', 'Au repos, chauffe interdite.', {con: ['s boiler 0'], ok: 'les trois LED sont éteintes.', no: 'une LED allumée : arrêtez-vous.'}],
+  ['4.2', 'La vanne seule.', {con: ['o 1', 'o 0'], ok: '<code>VALVE open</code> : la LED de TB4 seule. <code>VALVE closed</code> : éteinte.', no: 'une autre LED : sorties échangées. <code>refused (busy)</code> : la machine n\'est pas au repos.'}],
+  ['4.3', 'La pompe. Le firmware ne l\'allume jamais sans la vanne : le programme de test, lui, l\'a montrée seule.', {con: ['g flush'], ok: 'TB2 et TB4 s\'allument ensemble, jamais TB3. Fin après 5 secondes environ.', no: 'extinction après 3 secondes : le variateur ne répond pas, voyez 2.5.'}],
+  ['4.4', 'La chaudière. 45 °C simulés sont loin sous la consigne.', {con: ['s boiler 1'], ok: 'TB3 s\'allume, en continu ou presque. TB2 et TB4 restent éteintes.', no: 'rien : la sonde est-elle <code>ok</code>, TB5 fermé, les boutons lus ?'}],
+  {h: 'Ce qui doit tout couper'},
+  ['4.5', 'TB3 allumée : ouvrir TB5 (OFF).', {ok: 'TB3 s\'éteint aussitôt.', no: 'arrêtez-vous.'}],
+  ['4.6', 'TB3 allumée : débrancher un fil de la résistance de 120 Ω.', {ok: '<code>ERR</code> à l\'écran et TB3 éteinte en 1 seconde environ. Elle reste éteinte si vous rebranchez, jusqu\'au redémarrage.', no: 'arrêtez-vous : c\'est la sécurité de la chauffe.'}],
+  ['4.7', 'TB3 allumée et flush en cours : relier SDA et GND sur J10, deux broches voisines. Les boutons ne sont plus lus.', {ok: '<code>No button</code> à l\'écran, les trois LED éteintes en une seconde environ.', no: 'arrêtez-vous.'}],
+  ['4.8', 'Retirer ce fil.', {ok: '<code>No button</code> disparaît seul. Le flush ne repart pas.', no: 'RESET, et notez-le.'}],
+  ['4.9', 'Pendant un flush, monter le potentiomètre pour avoir 4,6 V sur SIG (limite : 12 bar, environ 4,5 V).', {con: ['g start'], ok: 'TB2 s\'éteint. Ensuite <code>ERR pressure lock: restart the machine</code>, jusqu\'au redémarrage.', no: 'la pompe continue au-dessus de 4,6 V : arrêtez-vous. Trop lent à tourner : le flush était fini, recommencez.', note: ['SIG à la coupure (V)']}],
+  ['4.10', 'TB3 allumée : appuyer sur RESET, en filmant les LED au ralenti.', {ok: 'TB3 s\'éteint aussitôt. Aucun éclat sur TB2 ni TB4 pendant le démarrage.', no: 'un éclat : notez sa durée et sur quelle sortie, et arrêtez-vous.', note: ['Éclat vu ?']}],
+  ['4.11', 'TB3 allumée : flasher par l\'USB. Fermez d\'abord le moniteur.', {pc: ['folder', 'flash'], ok: 'les trois LED éteintes pendant tout le flash. TB3 se rallume quand le firmware est reparti.', no: 'arrêtez-vous.'}],
+  {h: 'Plantage et chien de garde'},
+  ['4.12', 'TB3 allumée : provoquer un plantage. <b>L\'outil n\'existe pas encore :</b> demandez à l\'assistant un programme de test avec cette commande.', {ok: 'les LED s\'éteignent au plantage, puis la carte redémarre.', no: 'une LED reste allumée : arrêtez-vous.', note: ['Résultat']}],
+  ['4.13', 'TB3 allumée : bloquer la boucle. Même remarque : outil à demander.', {ok: 'les LED s\'éteignent en 6 secondes environ, puis la carte redémarre.', no: 'plus de 8 secondes : arrêtez-vous.', note: ['Durée (s)']}],
+  ['4.14', 'Remettre la chauffe sur interdit.', {con: ['s boiler 0'], ok: 'TB3 éteinte.'}],
+  {stop: '<p>Aucun relais ni 230 V tant qu\'une ligne de 4.5 à 4.13 n\'est pas bonne. Un relais collé ou une sortie qui reste active chauffe la chaudière sans limite.</p>'},
+]},
+{ n: 5, title: 'Le réseau, puis tout ensemble', list: [
+  {setup: '<p><b>Montage :</b> comme à l\'étape 4, LED comprises. Débranchez l\'alimentation de l\'ancienne passerelle pendant 5.4 et 5.7 : la balance n\'accepte qu\'une connexion.</p>'},
+  {h: 'Le réseau'},
+  ['5.1', 'Ouvrir la page de la machine : <code>' + HOST + '</code>', {ok: 'la page du journal s\'ouvre. Le nom diffère de celui de l\'ancienne passerelle, les deux peuvent vivre ensemble.', no: 'cherchez l\'adresse dans votre box. Rien là non plus : le fichier du Wi-Fi (1.1), puis l\'antenne du XIAO.', note: ['Adresse IP']}],
+  ['5.2', 'Lire <code>' + HOST + '/log</code>', {ok: 'une ligne <code>Boot</code> avec la version, puis <code>Wi-Fi: got … dBm</code>.', no: '<code>disconnected</code> qui revient : notez la raison écrite.', note: ['Signal (dBm)']}],
+  ['5.3', 'Envoyer <code>v</code> dans la console de <code>' + HOST + '/status</code>', {ok: 'la même réponse que par l\'USB. À partir d\'ici, le câble n\'est plus nécessaire.', no: 'rien : cherchez une ligne <code>Memory: no PSRAM</code> dans <code>/log</code>.'}],
+  ['5.4', 'Allumer la balance, poser un objet connu, essayer la tare de <code>/status</code>.', {ok: '<code>connected</code>, le bon poids, et 0 après la tare.', no: 'une autre connexion la tient : passerelle ou téléphone.', note: ['Objet (g)', 'Lu (g)']}],
+  ['5.5', 'Mettre à jour par le Wi-Fi. Machine au repos, sans <code>ERR</code> ni <code>No sensor</code>. La commande demande le mot de passe : ne l\'écrivez pas dedans.', {pc: ['folder', 'build', 'wifiUpdate'], ok: '<code>STARTED: …</code>, puis un redémarrage après 10 secondes sans toucher la machine.', no: '<code>409</code> : la machine est occupée. Pas de redémarrage : un défaut de sonde ou de pression l\'attend, réparez-le.'}],
+  ['5.6', 'Relire les réglages après la mise à jour.', {con: ['s', 'v'], ok: '<code>SET boiler 0</code>, comme avant.', no: 'arrêtez-vous.'}],
+  {h: 'Tout ensemble, 30 minutes'},
+  ['5.7', 'Balance connectée, page ouverte, faire une dizaine de flushs, tourner l\'encodeur, changer des réglages. Puis relever les temps.', {con: ['p'], ok: 'à noter. Les maximums repartent de zéro à chaque <code>p</code> : tapez-le une fois avant, une fois après.', note: ['PERF loop (ms)', 'screen (ms)', 'flash max (ms)', 'Ligne TASKS']}],
+  ['5.8', 'Relever les relevés de pression perdus. Le firmware ne compte pas les tops en retard du bus : cette ligne est ce qui s\'en approche le plus.', {con: ['b', 'd'], ok: '<code>lost</code> stable, aucune nouvelle panne.', no: 'notez ce que vous faisiez quand le compte a bougé.', note: ['Lost, pression', 'Lost, variateur']}],
+  ['5.9', 'Relever la mémoire sur <code>' + HOST + '/memory</code>', {ok: 'à noter. La mémoire libre ne doit pas descendre à chaque relevé (un toutes les 5 minutes). PSRAM : plus de 7000 KB.', no: 'une baisse régulière est une fuite : copiez toute la page.', note: ['Plus bas (B)', 'Pile web', 'Pile scale']}],
+  ['5.10', 'Relever la pile, comme en 1.6.', {con: ['p'], ok: 'toujours pas de <code>LOW</code>.', note: ['Pile utilisée']}],
+  ['5.11', 'Mesurer le délai du bouton à la pompe : filmer au ralenti le doigt sur « départ » et la LED de TB2.', {ok: 'à noter. Le calcul donne environ 35 ms, dont 30 d\'anti-rebond. À 240 images par seconde, une image vaut 4 ms.', no: 'plus de 100 ms se sent au doigt : notez-le.', note: ['Images', 'Délai (ms)']}],
+  ['5.12', 'Couper le Wi-Fi de la box une minute, puis le remettre.', {ok: 'la machine continue de répondre à la main. Le réseau revient seul.', no: 'copiez <code>/log</code>.'}],
+  ['5.13', 'Laisser la carte allumée une nuit, puis lire le temps écoulé.', {con: ['v', 'p'], ok: '<code>UPTIME</code> couvre toute la nuit.', no: 'elle a redémarré : la cause est sur la ligne <code>BOOT</code>.', note: ['Uptime', 'Cause']}],
+]},
+{ n: 6, title: 'Les réglages du R4', list: [
+  {setup: '<p><b>Montage :</b> l\'USB branché, au repos, sans défaut affiché. Fermez le moniteur série : un seul programme à la fois peut tenir le port.</p>'},
+  ['6.1', 'Restaurer. Remplacez <code>COM5</code> par votre port.', {pc: ['folder', 'restore'], ok: 'la dernière ligne finit par <code>0 refused, 0 different after the restore</code>.', no: 'des valeurs du réservoir refusées : normal sans capteur d\'eau. Autre chose : copiez les lignes <code>DIFFERENT</code>.', note: ['Dernière ligne']}],
+  ['6.2', 'Interdire de nouveau la chauffe : la restauration a pu l\'autoriser.', {con: ['s boiler 0'], ok: '<code>OK boiler 0</code>'}],
+  ['6.3', 'Choisir le profil noté en 0.6 avec l\'encodeur.', {ok: 'il est toujours là après un RESET.'}],
+  ['6.4', 'Prendre le zéro de pression, vrai capteur à l\'air libre. S\'il est dans la machine, faites-le en 7.6.', {con: ['c zero', 'b'], ok: '<code>CAL ZERO … % of 5 V</code>, proche de 10 %. Puis <code>b</code> lit 0 bar.', no: '<code>ERR zero refused</code> : il reste de la pression, ou le potentiomètre est encore là.', note: ['Zéro (%)']}],
+]},
+{ n: 7, title: 'Dans la machine', list: [
+  {stop: '<p>Le 230 V peut tuer. Avant d\'ouvrir la machine et à chaque changement de fil :</p><ul><li><b>fiche hors de la prise murale</b>, sous vos yeux. L\'interrupteur ON/OFF ne suffit pas : l\'électronique reste alimentée ;</li><li>attendez 5 minutes ;</li><li>prise protégée par un différentiel de 30 mA, machine refermée avant de rebrancher ;</li><li>aucun câble USB quand la machine est sur secteur : passez par le Wi-Fi.</li></ul>'},
+  ['7.1', 'Le <b>fusible thermique d\'origine</b> est en série avec la résistance de la chaudière. Suivez le fil des yeux, puis à l\'ohmmètre, machine débranchée.', {ok: 'il est là, et il conduit.', no: 'aucune chauffe tant qu\'il manque : un relais tombe en panne fermé, et aucun programme ne peut l\'ouvrir.'}],
+  ['7.2', 'Débranché : isolement et câblage, lignes 6.1 à 6.7 du plan des cartes.', {ok: 'toutes bonnes.', no: 'ne branchez pas la fiche.'}],
+  ['7.3', 'L\'alimentation 5 V seule, ligne 6.8 du plan des cartes.', {ok: '4,875 à 5,125 V, le + sur la broche 1.', no: 'ne la reliez pas à la carte.', note: ['5 V (V)']}],
+  ['7.4', 'Débranché : prendre des photos, ranger le R4 et la passerelle ensemble avec leurs fils étiquetés, puis câbler la carte, ligne 6.9 du plan des cartes.', {ok: '<b>TB2, TB3, TB4 et J9 restent débranchés.</b> À partir d\'ici, cette fiche remplace les lignes 6.10 à 6.16 du plan, écrites pour le programme de test.'}],
+  {h: 'Sans charge'},
+  ['7.5', 'Refermer, brancher, mettre sur ON. Lire par le Wi-Fi.', {con: ['h', 'b', 's'], ok: 'température de la pièce moins 5 °C, 0 bar environ, <code>SET boiler 0</code>. Boutons, vapeur et ON/OFF suivent la main. Rien ne ronronne ni ne chauffe.', no: 'débranchez.'}],
+  ['7.6', 'Machine froide, porte-filtre retiré : prendre le zéro de pression, s\'il n\'est pas fait.', {con: ['c zero'], ok: 'comme en 6.4.', no: '<code>ERR zero refused</code> : il reste de la pression dans le circuit. <code>o 1</code>, puis <code>o 0</code>, la laisse sortir.', note: ['Zéro (%)']}],
+  {h: 'Eau froide, chauffe interdite'},
+  ['7.7', 'Débrancher, relier la vanne (TB4), refermer, rebrancher.', {con: ['o 1', 'o 0'], ok: 'un clic à l\'ouverture, un à la fermeture.', no: 'aucun clic : polarité du relais, + sur la broche 1.'}],
+  ['7.8', 'Débrancher, relier la pompe (TB2) et le variateur (J9). Eau dans le réservoir. Rebrancher, sur ON.', {con: ['d'], ok: '<code>ready 1</code>, environ <code>50 Hz</code>. Le variateur peut lire 0 Hz avant que le firmware le remette à zéro : attendez 10 secondes.', no: 'toujours 0 Hz : le secteur n\'arrive pas au variateur. Débranchez avant de chercher.', note: ['Fréquence (Hz)']}],
+  ['7.9', 'Une main près de la prise. Flusher sans porte-filtre, jusqu\'à ce que l\'eau sorte du groupe.', {con: ['g flush'], ok: 'la pompe tourne, l\'eau coule, silence à la fin. La chaudière est alors pleine.', no: 'arrêt et goutte qui clignote : moins de 2 ml en 5 secondes. Le bouton départ efface l\'erreur, puis recommencez : le circuit est vide au début. La pompe ne s\'arrête pas : tirez la fiche.', note: ['Flushs nécessaires', 'Volume affiché (ml)']}],
+  ['7.10', 'Peser l\'eau d\'un flush et comparer au volume affiché.', {ok: 'à noter. Proches, une fois le circuit plein.', no: 'du simple au double : capteur In mal câblé ou impulsions parasites.', note: ['Pesé (g)', 'Affiché (ml)']}],
+  ['7.11', 'Débrancher, ouvrir, chercher de l\'eau près des cartes.', {ok: 'tout est sec.', no: 'séchez et trouvez la fuite d\'abord.'}],
+  {stop: '<p><b>Avant la première chauffe</b>, tout doit être vrai : 7.1 est coché, l\'eau est sortie du groupe (7.9), la température lue est celle de la pièce moins 5 °C, et 4.5 à 4.13 sont bons. Restez devant la machine, une main près de la prise, jusqu\'à la fin de l\'étape.</p>'},
+  {h: 'Chauffe surveillée'},
+  ['7.12', 'Débrancher, relier la chaudière (TB3), refermer, rebrancher, chauffe toujours interdite. Attendre 5 minutes.', {con: ['h'], ok: 'la température ne monte pas.', no: 'elle monte : le relais est collé ou câblé à l\'envers. <b>Tirez la fiche.</b>', note: ['Début (°C)', 'Après 5 min (°C)']}],
+  ['7.13', 'Régler le minimum, 85 °C, puis autoriser. Après 10 secondes, interdire de nouveau.', {con: ['s temp 85', 's boiler 1', 's boiler 0'], ok: 'la température monte un peu, puis s\'arrête d\'elle-même.', no: 'elle monte encore plus d\'une minute après l\'arrêt : <b>tirez la fiche</b>.', note: ['Avant (°C)', 'Une minute après (°C)']}],
+  ['7.14', 'Autoriser et laisser monter jusqu\'à 85 °C, en regardant tout du long.', {con: ['s boiler 1', 'h'], ok: 'elle ralentit et se pose vers 85. À noter : le temps, et le dépassement.', no: '95 °C affichés et ça monte encore : le firmware a déjà coupé à cette température, donc le relais est collé. <b>Tirez la fiche.</b>', note: ['Temps de montée (min)', 'Maximum (°C)']}],
+  ['7.15', 'Chaude : couper par l\'interrupteur, attendre 2 minutes, rallumer.', {con: ['h', 'p'], ok: 'écran noir, la température baisse. Au retour, <code>BOOT</code> dit <code>software</code>.', no: 'elle monte encore après ces 2 minutes : tirez la fiche.'}],
+  ['7.16', 'Remettre votre température et laisser stabiliser 15 minutes.', {con: ['s temp 93', 'h'], ok: 'à moins de 1 °C de la consigne, c\'est une cible : comparez au R4.', note: ['Écart (°C)']}],
+  {h: 'Vapeur et café'},
+  ['7.17', 'Fermer l\'interrupteur vapeur, attendre, ouvrir la buse vers un pichet.', {ok: 'la température rejoint la consigne vapeur, 135 °C si vous ne l\'avez pas changée. Un dépassement est connu sur le R4.', no: '10 °C au-dessus de la consigne et ça monte encore : tirez la fiche.', note: ['Maximum (°C)', 'Temps (min)']}],
+  ['7.18', 'Ouvrir l\'interrupteur vapeur. <b>De l\'eau très chaude sort du groupe</b> : mettez un récipient, gardez les mains loin.', {ok: 'la pompe pousse par à-coups, puis l\'écran normal revient.', no: 'le bouton départ arrête le refroidissement.'}],
+  ['7.19', 'Un filtre aveugle, avant le café, en regardant la pression.', {con: ['b'], ok: 'la machine ne dépasse pas 12 bar : elle se bloquerait. La soupape du R4 s\'ouvrait vers 10,5 bar.', no: 'arrêtez avec le bouton départ, puis notez <code>peak</code>.', note: ['Peak (bar)']}],
+  ['7.20', 'Le premier café, avec un profil connu et la balance.', {ok: 'il part à l\'appui et s\'arrête au poids voulu. Il apparaît dans le journal avec sa courbe.', no: 'copiez le journal, il dit pourquoi il s\'est arrêté.', note: ['Voulu (g)', 'Pesé (g)', 'Durée (s)', 'Goût']}],
+  ['7.21', 'Relever les mesures avec les vraies charges.', {con: ['p', 'b', 'd'], ok: 'proches de celles de l\'étape 5.', no: '<code>lost</code> qui monte seulement pompe en marche : parasites sur le bus, éloignez la nappe du secteur.', note: ['PERF loop (ms)', 'Lost, pression', 'Lost, variateur']}],
+  {setup: '<p><b>Revenir au R4, à tout moment :</b> fiche hors de la prise, 5 minutes, puis remettez le R4, la passerelle et leurs fils d\'après vos photos de 7.4. Ils n\'ont pas été modifiés et gardent leurs réglages. Les cafés faits sur l\'ESP32 n\'y seront pas. Gardez-les prêts pendant les 50 premiers cafés environ.</p>'},
+]},
+{ n: 8, title: 'L\'écran à 40 MHz', list: [
+  {setup: '<p>Un essai, sans urgence. À 20 MHz, redessiner tout l\'écran prend 46 ms ; à 40 MHz, 23 ms (calculé). Faites-le sur la table avec l\'USB. Dans la machine, envoyez l\'image par le Wi-Fi comme en 5.5.</p>'},
+  ['8.1', 'Flasher à 40 MHz, dans une nouvelle fenêtre PowerShell.', {pc: ['folder', 'fast', 'flash'], ok: '<code>SUCCESS</code>. La version affichée est la même qu\'à 20 MHz : notez laquelle est dans la carte.'}],
+  ['8.2', 'Refaire 2.2 et 2.3, puis laisser tourner 10 minutes.', {con: ['p'], ok: 'aucun défaut, et un temps <code>screen</code> plus court qu\'en 5.7.', no: 'neige, traits, couleurs fausses : restez à 20 MHz, le câblage ne suit pas.', note: ['screen (ms)', 'Défauts vus']}],
+  ['8.3', 'Refaire l\'essai dans la machine, pompe en marche et chaude.', {ok: 'toujours aucun défaut : demandez à l\'assistant d\'en faire la valeur normale.', no: 'revenez à 20 MHz.'}],
+  ['8.4', 'Revenir à 20 MHz, ou au moins retirer la variable : elle reste dans la fenêtre.', {pc: ['slow', 'flash'], ok: '<code>SUCCESS</code>, écran comme en 2.2.'}],
+]},
+];
+
+// ---- The page
+const KEY = 'mise-en-route-esp32';
+let store = {};
+try { store = JSON.parse(localStorage.getItem(KEY)) || {}; localStorage.setItem(KEY, JSON.stringify(store)); }
+catch (e) { document.getElementById('lost').style.display = 'block'; }
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { document.getElementById('lost').style.display = 'block'; } };
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+const plain = html => el('div', '', html).textContent;
+const esc = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const say = text => { document.getElementById('say').textContent = text; };
+const checksOf = stage => stage.list.filter(Array.isArray);
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* refused on a page served without https: the old way */ }
+  const area = el('textarea'); area.value = text; area.style.cssText = 'display:block;position:fixed;top:0;opacity:0';
+  document.body.append(area); area.select();
+  let done = false; try { done = document.execCommand('copy'); } catch (e) { /* done stays false */ }
+  area.remove(); return done;
+}
+
+function commandLine(text) {
+  const row = el('div', 'cmd', `<code>${esc(text)}</code>`), button = el('button', '', 'Copier');
+  button.type = 'button'; button.setAttribute('aria-label', 'Copier ' + text);
+  button.onclick = async () => { button.textContent = await copyText(text) ? 'Copié' : 'Échec'; setTimeout(() => { button.textContent = 'Copier'; }, 1500); };
+  row.append(button); return row;
+}
+
+function box(id, key) {
+  const input = el('input'); input.type = 'checkbox'; input.checked = !!(store[id] && store[id][key]);
+  input.onchange = () => { (store[id] = store[id] || {})[key] = input.checked; keep(); count(); };
+  return input;
+}
+
+function checkOf([id, what, d]) {
+  const row = el('div', 'check'), head = el('div', 'head'), body = el('div', 'body');
+  row.id = 'c' + id;
+  const tick = box(id, 'ok'); tick.id = 'ok' + id;
+  const label = el('label', '', `<span class="id">${id}</span> ${what}`); label.htmlFor = tick.id;
+  head.append(tick, label);
+  if (d.pc) { body.append(el('p', 'where', 'PowerShell')); d.pc.forEach(name => body.append(commandLine(COMMANDS[name]))); }
+  if (d.con) { body.append(el('p', 'where', 'Console')); d.con.forEach(line => body.append(commandLine(line))); }
+  if (d.ok) body.append(el('p', '', `<b>Attendu :</b> ${d.ok}`));
+  if (d.no) body.append(el('p', 'if', `<b>Sinon :</b> ${d.no}`));
+  const notes = el('div', 'notes');
+  (d.note || ['Remarque']).forEach((name, i) => {
+    const field = el('label', d.note && d.note.length > 1 ? '' : 'one', esc(name)), input = el('input');
+    input.type = 'text'; input.value = store[id] && store[id].v && store[id].v[i] || '';
+    input.oninput = () => { const s = store[id] = store[id] || {}; (s.v = s.v || [])[i] = input.value; keep(); };
+    field.append(input); notes.append(field);
+  });
+  const problem = el('label', 'pb'); problem.append(box(id, 'bad'), 'problème'); notes.append(problem);
+  body.append(notes); row.append(head, body); return row;
+}
+
+function draw() {
+  const root = document.getElementById('stages'), nav = document.getElementById('nav');
+  root.replaceChildren(); nav.replaceChildren();
+  for (const stage of STAGES) {
+    const link = el('a', '', String(stage.n)); link.href = '#e' + stage.n; link.title = stage.title; nav.append(link);
+    const title = el('h2', '', `${stage.n}. ${stage.title}`); title.id = 'e' + stage.n; root.append(title);
+    for (const item of stage.list) {
+      root.append(Array.isArray(item) ? checkOf(item) : item.stop ? el('div', 'stop', '<p><strong>STOP</strong></p>' + item.stop) :
+                  item.setup ? el('div', 'setup', item.setup) : el('h3', '', item.h));
+    }
+  }
+  count();
+}
+
+function count() {
+  let done = 0, all = 0;
+  STAGES.forEach((stage, i) => {
+    const checks = checksOf(stage), ok = checks.filter(c => store[c[0]] && store[c[0]].ok).length;
+    const link = document.getElementById('nav').children[i];
+    link.className = checks.some(c => store[c[0]] && store[c[0]].bad) ? 'bad' : ok === checks.length ? 'done' : '';
+    link.setAttribute('aria-label', `Étape ${stage.n}, ${stage.title} : ${ok} sur ${checks.length}`);
+    done += ok; all += checks.length;
+  });
+  document.getElementById('total').textContent = `${done} sur ${all}`;
+}
+
+function results() {
+  const lines = ['Mise en route de l\'ESP32, ' + new Date().toLocaleString('fr-FR')];
+  for (const stage of STAGES) {
+    lines.push('', `${stage.n}. ${stage.title}`);
+    for (const [id, what, d] of checksOf(stage)) {
+      const s = store[id] || {}, names = d.note || ['Remarque'];
+      const values = names.map((name, i) => s.v && s.v[i] ? `${name} = ${s.v[i]}` : '').filter(Boolean).join(' ; ');
+      const text = plain(what), short = text.length > 70 ? text.slice(0, 67) + '...' : text;
+      lines.push(`[${s.bad ? '!' : s.ok ? 'x' : ' '}] ${id} ${short}${values ? ' -> ' + values : ''}`);
+    }
+  }
+  return lines.join('\n') + '\n';
+}
+
+document.getElementById('copy').onclick = async () => {
+  const text = results(), area = document.getElementById('text');
+  if (await copyText(text)) { say('Copié.'); return; }
+  area.style.display = 'block'; area.value = text; area.select(); say('La copie est refusée : sélectionnez le texte ci-dessous.');
+};
+document.getElementById('save').onclick = () => {
+  const link = el('a'); link.href = URL.createObjectURL(new Blob([results()], {type: 'text/plain;charset=utf-8'}));
+  link.download = 'mise_en_route_esp32.txt'; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 5000); say('Fichier enregistré dans les téléchargements.');
+};
+document.getElementById('print').onclick = () => window.print();
+document.getElementById('clear').onclick = () => {
+  if (!confirm('Effacer toutes les cases et toutes les valeurs notées ? C\'est définitif.')) return;
+  store = {}; keep(); draw(); say('Notes effacées.');
+};
+draw();
+</script></body></html>

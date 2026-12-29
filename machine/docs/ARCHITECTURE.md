@@ -543,7 +543,7 @@ decided on 2026-12-28 (end of this section).
 - *Known, to do:* `analogWrite()` sets its timer again at each call, the fades of the
   backlight are to be looked at.
 - *To measure on the board:* that the ticks do go on during a write of the flash; the length of a slot and the jitter of the timer; the ripple with the pump on; how long an SSR stays on after `abort()`;
-  the levels of Echo (2.6 V calculated for 2.5 V needed) and of the flow inputs; the encoder during a write of the flash; the screen at 40 MHz;
+  the levels of Echo (2.6 V calculated for 2.5 V needed) and of the flow inputs; the encoder during a write of the flash; the screen at 20 MHz (`TFT_SPI_HZ`, the first start), then at 40;
   R33 to R36, before they are soldered (`PressureWindows.h`).
 
 **Step 2, what is written** (2026-12-28, `storage/FlashXiao.cpp`). Nothing of it has run on a board. `Flash.h`, the addresses of `FlashMap.h` and all that
@@ -682,7 +682,7 @@ is dirty, what to erase and in which order, a drawing spread over several passes
 new image in it, then send only the bands that changed. No flicker to avoid any more, and much of that tracking goes.
 
 - *Order:* port the screen as it is first, to have a reference to compare with; then this trial, with step 5.
-- *To measure:* the time to send an image (about 23 ms at 40 MHz by calculation, for a full one) and the time to draw in PSRAM, slower than the
+- *To measure:* the time to send an image (by calculation, for a full one: about 46 ms at the 20 MHz of the first start, 23 ms at 40 MHz) and the time to draw in PSRAM, slower than the
   internal RAM.
 - *The probe on the same SPI bus:* it is read every 250 ms (`SENSOR_PERIOD_MS`), 3 bytes at 1 MHz (about 0.03 ms). A reading some ms late does not
   matter to the boiler; what matters is that the task that reads it also takes the pressure (windows of 20 ms), sets the pump (every 50 ms) and
@@ -700,7 +700,7 @@ Everything runs in one loop first (steps 1 to 4), so that a fault of the port is
 1. *Nothing is shared, all is copied.* The control publishes a copy of its state, the samples of its curves included; the display never reads a
    variable of the control.
 2. *The requests go through one queue*, in their order; the control decides, as today.
-3. *One lock, for the SPI bus.* The display takes it for one band (about 10 lines, 1 ms by calculation) and gives it back. The control tries to take it
+3. *One lock, for the SPI bus.* The display takes it for one band (about 10 lines: by calculation 2 ms at 20 MHz, 1 ms at 40) and gives it back. The control tries to take it
    WITHOUT waiting: taken, the probe is read in a next pass. At worst it waits for the end of an image (some 25 to 50 ms, to measure), for a
    reading every 250 ms and a heater that goes off after 1 s.
 
