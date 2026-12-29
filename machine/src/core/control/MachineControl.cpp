@@ -465,6 +465,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.settlePending = extraction_.settlePending();
   s.settleMs = (uint16_t)extraction_.settleMs();
   s.endedOnTarget = extraction_.endReason() == END_TARGET;
+  s.endedOnTime = coffeeEndedOnTime(extraction_.endReason(), extraction_.endPhase());
   s.noWaterError = extraction_.hasNoWaterError();
   s.pressureLocked = extraction_.pressureLocked();
   s.volumeTenths = extraction_.volumeTenths();

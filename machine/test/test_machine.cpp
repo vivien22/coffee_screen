@@ -1982,7 +1982,7 @@ static bool snapshotMatches(CoffeeMachine&m,bool modes=true){
     && s.heaterOn==HEATERON && s.pressurePresent==pressureOf(m).present() && s.pressureValid==pressureOf(m).valid() && near(s.bar,pressureOf(m).bar())
     && s.state==x.state() && s.active==x.isActive() && s.weighed==x.weighed() && s.settlePending==x.settlePending()
     && s.noWaterError==x.hasNoWaterError() && s.tankEmpty==(s.waterPercent==0)
-    && s.settleMs==x.settleMs() && s.endedOnTarget==(x.endReason()==END_TARGET) && s.volumeTenths==x.volumeTenths() && s.durationSeconds==x.durationSeconds()
+    && s.settleMs==x.settleMs() && s.endedOnTarget==(x.endReason()==END_TARGET) && s.endedOnTime==(x.endReason()==END_TIMER && x.endPhase()!=EXTRACTION_MANUAL) && s.volumeTenths==x.volumeTenths() && s.durationSeconds==x.durationSeconds()
     && s.phaseSecondsLeft==x.phaseSecondsLeft() && s.preinfusionTenths==x.preinfusionTenths() && near(s.netVolumeMl,x.netVolumeMl())
     && near(s.lossMl,x.loss())
     && near(s.phaseProgress,progress) && s.scaleReady==c.scaleReady(now) && s.scaleShown==c.scaleShown(now) && near(s.scaleGrams,c.scaleGrams())
@@ -3050,13 +3050,13 @@ static void onlyCompleteRecalled(){
   { CoffeeMachine m; t+=1000; m.begin(); pause(m,3000);
     static uint8_t before[sizeof(EEPROM.mem)]; memcpy(before,EEPROM.mem,sizeof(before)); const int ops=EEPROM.blockOps;
     turned(m,-1); CHECK(recalled(m,5,"past(#5 Ascaso)"));
-    turned(m,-1); CHECK(recalled(m,4,"past(#4 Ascaso)"));
-    turned(m,-1); CHECK(recalled(m,2,"past(#2 Ascaso)"));
+    turned(m,-1); CHECK(recalled(m,4,"past(#4 Ascaso)") && durationTagShown(screenOf(m))==PHASE_TAG_TIME);   // ended by the time: its tag
+    turned(m,-1); CHECK(recalled(m,2,"past(#2 Ascaso)") && durationTagShown(screenOf(m))==PHASE_TAG_NONE);
     turned(m,-1); CHECK(recalled(m,0,"past(#0 Ascaso)"));
     turned(m,-1); CHECK(m.snapshot().pastCoffee.open && m.snapshot().pastCoffee.number==0 && graphsDrawn()==0);   // the oldest one stays
     turned(m,1);  CHECK(recalled(m,2,"past(#2 Ascaso)"));
-    turned(m,1);  CHECK(recalled(m,4,"past(#4 Ascaso)"));
-    turned(m,1);  CHECK(recalled(m,5,"past(#5 Ascaso)"));
+    turned(m,1);  CHECK(recalled(m,4,"past(#4 Ascaso)") && durationTagShown(screenOf(m))==PHASE_TAG_TIME);
+    turned(m,1);  CHECK(recalled(m,5,"past(#5 Ascaso)") && durationTagShown(screenOf(m))==PHASE_TAG_NONE);
     turned(m,1);  CHECK(atRest(m) && rowDrawn() && graphsDrawn()==0);
     CHECK(EEPROM.blockOps==ops && memcmp(before,EEPROM.mem,sizeof(before))==0);   // looked at, never written
     pause(m,1000);

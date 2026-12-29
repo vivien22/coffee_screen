@@ -63,6 +63,7 @@ enum PhaseTag : uint8_t {
   , PHASE_TAG_STEPS_PUMP         // ...with "PUMP": the pump pushes
   , PHASE_TAG_STEPS_WAIT         // ...with "WAIT": the pause after a step
   , PHASE_TAG_STEPS_PAUSE        // ...with "PAUSE": the programme stopped by the start button
+  , PHASE_TAG_TIME               // "TIME": the coffee of the result was ended by the duration of its last phase (duration field)
 };
 
 // Initialize the screen and fill it with the background color.

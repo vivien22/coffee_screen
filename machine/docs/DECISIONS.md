@@ -501,6 +501,20 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-24, decided by the user: an extraction that ends on the DURATION of its last phase teaches nothing.** When the last phase of a
   profile ("Adaptive") reaches its duration before the target, the drops after the stop are not counted, the stop delay is not learned
   (nor the loss corrected: the code already did both). This is wanted, not a defect: an extraction that stops on the time probably had a problem.
+  (The drops: superseded on 2026-12-29, next entry. Still nothing is learned.)
+- **2026-12-29, asked by the owner after coffee #8** ("Adaptive", 46.9 g of 50, ended by the 80 s of its last phase): **the curve and the arc stay still for a
+  moment, as long as in the normal case, before the scale slow / normal / fast comes.** Done by the cause: a coffee that ends on the duration of its last phase has its last
+  drops counted as one that reaches its target (`STOP_SETTLE_MS`, `SCALE_SETTLE_MS` weighed). The result, the line of the journal and the curve get them; the arc stays where it
+  is and does not close, the target was not reached.
+  - *Nothing more is learned:* no stop delay, no loss, no first drop, no CAL (`ExtractionController::endOnDuration()`; `test_machine_arc` compares with the same coffee stopped by
+    the button, which teaches).
+  - *What follows from it, as after any coffee:* for these 2 or 5 s a push starts nothing, the steaming mode waits, a flush cuts the count.
+  - *Not changed:* "Manual", "Time", a utility, and an end within the pre-infusion, which counts no drops on the target either. The curve of the screen and of the R4 stops at 90 s: "Adaptive" ends by its time
+    after 88 s at least, so the fall of its pressure is mostly missing there (the file of a curve of the ESP32 has it).
+- **2026-12-29, chosen by the owner among six pictures: the tag TIME over the seconds says that a coffee was ended by the duration of its last phase**, on its result and on a recalled
+  one (`PHASE_TAG_TIME`, `coffeeEndedOnTime()`). The word is TIME, not TIMEOUT.
+  - *Not taken:* the arc left open over the scale, "Time out" beside the verdict, the missing grams ("-3 g"), an hourglass in place of the clock, the clock filled in orange.
+  - *Choices of the assistant:* a flush over the result has the place, then TIME comes back; "ERR" hides it, as the scale and the graph; it wins over the word "Fast", at the same place.
 - **2026-12-07, asked by the user.** The learning gains are phone settings: `flowgain` (0.3) and `scalegain` (0.5, was a fixed 0.3).
   The learned stop delays themselves too (`flowstop`, `scalestop`: first read only, then editable), and `barloss`.
 - **2026-12-21.** The warm up by a long or double push is armed as soon as nothing ran BEFORE the push, without asking the machine

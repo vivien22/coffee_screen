@@ -1,7 +1,7 @@
 // The progress arc of a whole coffee, through the machine (decided by the user 2026-12-27): one circle, with or without the scale, filled by the
 // water, then by the weight from the first drops on; still during the wait; it never goes back nor jumps, and is not cleared between
 // two phases. After a stop on the target it closes with the time of the last drops, stays full for ARC_CLOSED_MS and goes; after a stop by the
-// button it stays where it is for that time. It goes at once when that time is cut short or when the result leaves the screen.
+// button, or on the duration of its last phase, it stays where it is for that time. It goes at once when that time is cut short or when the result leaves the screen.
 // (ProgressRing::fill() alone, to the pixel: test_arc_progress; in any order of gestures: test_screen_walk)
 //
 // test_machine_arc_bare.cpp is the same file built for a machine without the pressure transducer.
@@ -17,14 +17,15 @@ struct Coffee {
   float cup=0;              // on the scale
   float in=0, runWater=0;   // the water of the pump, all of it and since the main phase started
   float speed=1;            // of that water: 1 = 4 ml/s, 3 g/s in the cup
+  bool hard=false;          // a puck that resists at once: the phases that wait for a pressure are short
   int mostStep=6;           // segments in a pass (the water is counted again every VOLUME_PERIOD_MS: 3 segments)
   int arc=0, back=0, jumps=0, waitMoves=0, erased=0;
   unsigned long waitSince=0;
   ExtractionState state=EXTRACTION_IDLE;
 
-  explicit Coffee(bool withScale,uint8_t slot=0) : scale(withScale) {
+  explicit Coffee(bool withScale,uint8_t slot=0,int target=40) : scale(withScale) {
     memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
-    SettingsStore st; st.load(); SAVE(st,volume,40); SAVE(st,preinfusion,10); SAVE(st,preinfusionWait,4); SAVE(st,profile,profileIndexOfSlot(slot));
+    SettingsStore st; st.load(); SAVE(st,volume,target); SAVE(st,preinfusion,10); SAVE(st,preinfusionWait,4); SAVE(st,profile,profileIndexOfSlot(slot));
     probeAt(93); Serial.in.clear(); Serial.out.clear(); calls.clear(); graphsOverArc=0;
     pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; encSet(1,1);
     t+=10000; t-=t%100; m.begin();
@@ -42,7 +43,7 @@ struct Coffee {
       if(now==EXTRACTION_RUNNING){ runWater+=0.08f*speed; if(runWater>8) cup+=0.06f*speed; }
     } else flowOf(m).rate=0;
     if(scale && t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",cup); Serial.in+=s; }
-    const float bar=PUMPON ? min(in*0.2f,9.0f) : 1.0f;
+    const float bar=!PUMPON ? 1.0f : hard ? 9.0f : min(in*0.2f,9.0f);
     const int erasedBefore=arcsErased;
 #ifdef NO_PRESSURE_SENSOR
     step(m,PASS_MS); (void)bar;
@@ -183,6 +184,117 @@ static void nextCoffee(){
   c.toTheStop(); c.closes();
 }
 
+#ifndef NO_PRESSURE_SENSOR   // (without the transducer no profile has a last phase with a duration)
+
+// ----- The end on the duration of the last phase ("Adaptive": 80 s), its target not reached (decided by the owner 2026-12-29)
+
+// What the machine has learned: the values the console lists, and the loss of the settings
+static bool sameLearned(const LearnedValues&a,const LearnedValues&b){
+  bool same=a.scaleStop==b.scaleStop;
+  for(uint8_t i=0;i<PROFILE_SLOTS;i++) same=same && a.of(i).flowStop==b.of(i).flowStop && a.of(i).barLoss==b.of(i).barLoss && a.of(i).dropDelay==b.of(i).dropDelay && a.of(i).dropVolume==b.of(i).dropVolume;
+  return same;
+}
+
+// A coffee too slow for its 95 g / ml, up to one second before the end of its time; it runs faster then, enough to teach a stop delay with either source
+struct LateCoffee : Coffee {
+  LearnedValues learned; float loss;
+  explicit LateCoffee(bool withScale,bool hardPuck=false) : Coffee(withScale,1,95) {
+    speed=0.2f; hard=hardPuck; start();
+    for(int i=0;i<6000 && running() && extractionOf(m).phaseIndex()<4;i++) pass();
+    CHECK(running() && extractionOf(m).phaseIndex()==4);
+    passes(79000); CHECK(running()); speed=1; mostStep=12;
+    learned=learningOf(m).learned(); loss=inForce(m).loss;
+  }
+  void timeOver(){
+    until(EXTRACTION_FINISHED);
+    CHECK(extractionOf(m).endReason()==END_TIMER && !m.snapshot().endedOnTarget && m.snapshot().settlePending && m.snapshot().settleMs==(scale?SCALE_SETTLE_MS:STOP_SETTLE_MS));
+    CHECK(arc>0 && arc<ARC_SEGMENTS && back==0 && jumps==0);
+  }
+  // The last drops fall during the count: in the cup, and through the sensors
+  void drops(){ cup+=1.5f; in+=1.5f; flowOf(m).in=in; }
+  void nothingLearned(){
+    CHECK(sameLearned(learned,learningOf(m).learned()) && inForce(m).loss==loss && !learningOf(m).writePending() && !calOffered(m) && !extractionOf(m).calibratable());
+  }
+};
+
+static bool timeTag(CoffeeMachine&m){ return durationTagShown(screenOf(m))==PHASE_TAG_TIME; }
+
+static void timeOver(bool scale,bool hard){
+  LateCoffee c(scale,hard); calls.clear(); CHECK(!timeTag(c.m)); c.timeOver();
+  CHECK(timeTag(c.m) && c.m.snapshot().endedOnTime);   // from the pass of the stop
+  const int atStop=c.arc; const float cupAtStop=c.m.snapshot().volumeTenths/10.0f;
+  CHECK(drawn("graph(")==1);
+  // Over 90 s of coffee the curve of the Nano R4 is full: its graph is whole at the stop. Else it grows, in a width that does not change
+  const PressureCurve stopped=c.m.snapshot().pressureCurve;
+  CHECK(hard ? stopped.count<CURVE_SAMPLES && stopped.total==min((int)(stopped.count+c.m.snapshot().settleMs/CURVE_SAMPLE_MS),(int)CURVE_SAMPLES) : stopped.count==CURVE_SAMPLES && stopped.total==CURVE_SAMPLES);
+  c.drops();
+  bool still=true;
+  for(int i=0;i<1000;i++){
+    c.pass(); if(!c.m.snapshot().settlePending) break;
+    still=still && c.arc==atStop && arcOnScreen && !scaleOnScreen() && wordOnScreen==WORD_NONE;
+    still=still && c.m.snapshot().pressureCurve.total==stopped.total && timeTag(c.m);
+  }
+  CHECK(still && !c.m.snapshot().settlePending && c.arc==0 && !arcOnScreen && resultShown(c.m));
+  const PressureCurve whole=c.m.snapshot().pressureCurve;
+  CHECK(whole.count==stopped.total && whole.total==whole.count);
+  CHECK(!hard || whole.tenths[whole.count-1]<20);   // the pressure has fallen in it
+  CHECK(fabsf(c.m.snapshot().volumeTenths/10.0f-cupAtStop-1.5f)<0.3f);
+  c.nothingLearned(); CHECK(timeTag(c.m));
+  c.gone(); c.nothingLearned();
+  CHECK(drawn("graph(")==1+whole.count-stopped.count);   // whole at the stop, then once per sample that came
+
+  // Its line in the journal has the drops
+  Journal kept; JournalEntry line; CHECK(kept.read(0,line) && line.reason==END_TIMER && line.cupTenths==c.m.snapshot().volumeTenths && line.cal==0);
+
+  // The tag stays as long as the result
+  for(int i=0;i<2000 && resultShown(c.m);i++){ CHECK(timeTag(c.m)); c.pass(); }
+  CHECK(!resultShown(c.m) && !timeTag(c.m));
+}
+
+// The same coffee stopped by the button at that moment teaches: what the check above says is the end by the time
+static void theButtonTeaches(bool scale){
+  LateCoffee c(scale); c.passes(900); pressStart(c.m); c.pass(); CHECK(!c.running() && c.m.snapshot().settlePending); c.drops();
+  while(c.m.snapshot().settlePending) c.pass();
+  c.pass(); CHECK(!sameLearned(c.learned,learningOf(c.m).learned()) && (scale || calOffered(c.m)) && !timeTag(c.m) && resultShown(c.m));
+}
+
+// What ends the result, or runs over it: a flush has the place (FLUSH, then the result and TIME come back), a warm up and the next coffee end it, the
+// probe fault hides the tag as it does the verdict and the graph
+static void theTagGoes(){
+  { LateCoffee c(true); c.timeOver(); c.passes(SCALE_SETTLE_MS+1000); CHECK(timeTag(c.m));
+    pushSelect(c.m,PUSH_SHORT); c.pass(); CHECK(extractionOf(c.m).isFlush() && durationTagShown(screenOf(c.m))==PHASE_TAG_FLUSH);
+    for(int i=0;i<1000 && c.running();i++) c.pass();
+    CHECK(resultShown(c.m) && timeTag(c.m));
+    rtdRegister=0; c.passes(3000); CHECK(!c.m.snapshot().temperatureValid && !timeTag(c.m)); }
+  { LateCoffee c(false); c.timeOver(); c.passes(STOP_SETTLE_MS+5000); CHECK(timeTag(c.m)); c.in=0; startWarm(c.m); c.pass();
+    CHECK(c.running() && durationTagShown(screenOf(c.m))==PHASE_TAG_WARM); c.passes(1000); pressStart(c.m); c.pass(); CHECK(!c.running() && !timeTag(c.m)); }
+  { LateCoffee c(false); c.timeOver(); c.passes(STOP_SETTLE_MS+1000); pressStart(c.m); c.pass(); CHECK(c.running() && !timeTag(c.m)); }
+  { LateCoffee c(false); c.timeOver(); c.passes(STOP_SETTLE_MS+1000); pins[PIN_STEAM_SWITCH]=0; c.passes(1000); CHECK(isSteaming(c.m));
+    pins[PIN_STEAM_SWITCH]=1; c.passes(1000); CHECK(!timeTag(c.m)); }
+}
+
+// What comes during the count, as after a stop on the target
+static void duringTheCountOfTheTime(){
+  // A push starts nothing, nor a warm up; the steaming mode waits
+  { LateCoffee c(true); c.timeOver(); const int atStop=c.arc; c.passes(1000);
+    pressStart(c.m); c.pass(); CHECK(!c.running() && c.arc==atStop); startWarm(c.m); c.pass(); CHECK(!c.running() && c.m.snapshot().settlePending);
+    pins[PIN_STEAM_SWITCH]=0; c.passes(1000); CHECK(!isSteaming(c.m) && c.m.snapshot().settlePending);
+    while(c.m.snapshot().settlePending) c.pass(); c.passes(1000); CHECK(isSteaming(c.m)); c.nothingLearned(); }
+  // A flush ends the count: the coffee keeps its volume at the stop and its line
+  for(const bool scale:{false,true}){ LateCoffee c(scale); c.timeOver(); c.passes(500); const uint16_t atStop=c.m.snapshot().volumeTenths;
+    pushSelect(c.m,PUSH_SHORT); c.pass(); CHECK(extractionOf(c.m).isFlush() && !extractionOf(c.m).settlePending());
+    for(int i=0;i<1000 && c.running();i++) c.pass();
+    CHECK(c.arc==0 && resultShown(c.m) && c.m.snapshot().volumeTenths==atStop); c.passes(2000); c.nothingLearned();
+    Journal kept; JournalEntry line; CHECK(kept.read(0,line) && line.reason==END_TIMER && line.cupTenths==atStop); }
+  // The cup taken away ends it at once, the scale that goes quiet too: the last good weight stays
+  for(const bool quiet:{false,true}){ LateCoffee c(true); c.timeOver(); c.passes(500); const float before=c.m.snapshot().volumeTenths/10.0f;
+    if(quiet) c.scale=false; else c.cup=-150;
+    int passes=0; while(c.m.snapshot().settlePending && passes<300){ c.pass(); passes++; }
+    CHECK(passes*PASS_MS<=(int)SCALE_TIMEOUT_MS+500 && c.arc==0 && !arcOnScreen && resultShown(c.m) && fabsf(c.m.snapshot().volumeTenths/10.0f-before)<0.5f);
+    c.gone(); c.nothingLearned(); }
+}
+#endif
+
 // ----- What goes wrong
 
 // The scale stops sending in the pre-infusion or in the extraction. For a moment: the weight comes back; for good: the water ends the coffee
@@ -235,6 +347,8 @@ int main(){
   for(const ExtractionState when:{EXTRACTION_PREINFUSION,EXTRACTION_RUNNING}) for(const bool forGood:{false,true}) scaleLost(when,forGood);
   scaleBackTooLate(); probeLostDuringTheCount(); errorDuringTheExtraction();
 #ifndef NO_PRESSURE_SENSOR
+  for(const bool scale:{false,true}){ timeOver(scale,false); timeOver(scale,true); theButtonTeaches(scale); }
+  duringTheCountOfTheTime(); theTagGoes();
   overpressureDuringTheCount();
 #endif
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails); return fails != 0;

@@ -155,6 +155,7 @@ static const char *tagCodes(PhaseTag tag) {
   switch (tag) {
     case PHASE_TAG_LIMIT:              return "85<56";
     case PHASE_TAG_WARM:               return "341<";
+    case PHASE_TAG_TIME:               return "65<2";
     case PHASE_TAG_STEPS_PUMP:         return "09<0";
     case PHASE_TAG_STEPS_PAUSE:        return "049:2";
     case PHASE_TAG_PREINFUSION:
@@ -601,7 +602,8 @@ void drawDuration(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, u
   const int16_t drop = (size == TEXT_SIZE_LARGE) ? DURATION_LARGE_DROP : 0;
 
   // The tag already drawn is kept when only the number changes: the zone of the number stops where the
-  // tag starts.
+  // tag starts. But a third digit is a block that covers the left of the tag (TIME alone has such a number, which does not change under it).
+  redrawTag = redrawTag || value > 99;
   const bool keepTag = (tag != PHASE_TAG_NONE) && !redrawTag;
   int16_t zoneWidth = DURATION_ZONE_WIDTH;
   if (keepTag) {

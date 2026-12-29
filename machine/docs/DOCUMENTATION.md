@@ -168,7 +168,7 @@ The screen moves a little when something changes, and never blinks:
   pass of the loop, the row of the parameter reached **fades in** (`FADE_IN_MS` = 550 ms from `FADE_IN_START_PERCENT` = 40 % of the brightness,
   ease-out; this order asked by the user 2026-12-24). Two parameters of the same row: the new look replaces the old one, and fades in. A turn
   during the fade in: once it has settled, the row that was coming goes to its small size, and the sequence starts again for the one reached.
-- **Phase tags and return to ready** (extraction): a tag that appears or disappears (PRE, WAIT, FLUSH, and PUMP of the [cleaning program](#the-cleaning-program)) fades the row it belongs to: out in
+- **Phase tags and return to ready** (extraction): a tag that appears or disappears (PRE, WAIT, FLUSH, TIME, and PUMP of the [cleaning program](#the-cleaning-program)) fades the row it belongs to: out in
   `FADE_OUT_MS`, then in in `FADE_IN_MS` = 550 ms, from `FADE_IN_START_PERCENT` = 40 % of the brightness to 100 % (ease-out;
   no zoom, old and new never drawn together; started only when the look of the row changes). So does the return to ready after the result (`showReady()`: "27 s" -> "0 s", the volume of the extraction ->
   the target), whose rows fade when their tag or their number changes. The blinking of the FLUSH tag during the flush is unchanged (it
@@ -262,6 +262,18 @@ less than 10 g, or had no pressure transducer; nor have "Manual", "Time", the cl
 The dot stays whole inside its part: at 1.0 g/s it sits beside the limit, not on it. The ends of the scale are 0.1 and 2.8 g/s (`SCALE_RATE_MIN`, `SCALE_RATE_MAX`), so that the two limits fall on the
 thirds; a flow beyond them has the dot at the end. The words have three places (`SCALE_*` in `Layout.h`): between the drop and the clock on the left, at the bottom, on the right of the time;
 "Low pressure" fits on one line at the first two, [on the left](images/result-slow-low-pressure.png) too.
+
+#### The tag TIME
+
+<img src="images/result-time.png" width="200"> <img src="images/result-time-low-pressure.png" width="200"> <img src="images/past-coffee-time.png" width="200">
+
+A coffee that the duration of its last phase ended before its target (`TIMER` in the journal: the 80 s of "Adaptive") has the tag **TIME** over its seconds, in the orange and at the
+place of WAIT and FLUSH (chosen by the owner 2026-12-29). Never "Manual", "Time" nor the cleaning, whose duration is their usual end, nor a coffee ended by its target or by the button.
+
+- **It comes** at the stop of the pump, with the fade of any tag, stays while the last drops are counted, and goes with the result, whatever ends it. "ERR" takes it away, as the scale and the graph.
+- **A flush over the result** has the place: FLUSH blinks there, then the result comes back with TIME. A warm up ends the result, so TIME too.
+- **A past coffee** that ended so has it as well.
+- Beside "Fast", which has the same place, TIME wins: the word is left out, the ring still shows fast. No profile of the firmware can give both.
 
 #### The ring of the settings mode
 
@@ -1078,9 +1090,11 @@ stateDiagram-v2
 | FLUSHING | on | open | the flush time is over, or a push |
 | MANUAL | on | open | a push |
 
-The last phase of a profile may have a duration ("Adaptive"). When it is reached before the target the extraction ends there: the drops
-after the stop are not counted and nothing is learned from it (neither the stop delay nor the loss), on purpose: an extraction
-that stops on the time probably had a problem.
+The last phase of a profile may have a duration ("Adaptive"). When it is reached before the target the extraction ends there (`TIMER` in the journal). Its last
+drops are counted as after a stop on the target, 2 s, 5 s with the scale (asked by the owner 2026-12-29): the result, the line of the journal and the curve get them, the arc
+stays where it is meanwhile, then [the scale of the coffee](#the-scale-of-a-coffee) comes. Nothing is learned from it (neither the stop delay nor the loss) and CAL is not offered, on
+purpose: an extraction that stops on the time probably had a problem. The curve on the screen, and the one the Nano R4 keeps, stop at 90 s: of a longer coffee they do not have
+the fall of the pressure. The screen says how it ended by [the tag TIME](#the-tag-time). "Manual", "Time" and "Clean" have no drops counted, nor has an end within the pre-infusion.
 
 A phase whose setting is 0 is skipped. The valve is opened **before** the pump starts and closed **after**
 it stops: the pump never pushes against a closed valve.
@@ -1163,10 +1177,10 @@ down): measured on 100 ml, **2 to 3 ml more** came after the target. So the mach
 - the volume is checked on **every pass** of the loop, with the pulses counted so far (not every 250 ms);
 - the pump stops when `volume now + delay × flow ≥ target`: the **delay** (seconds of flow, 0.4 s at first) is the time the
   water still takes to stop, and the flow is that of In − Out at that moment (so 2 ml early at 5 ml/s);
-- **the delay is learned.** After each extraction that ends in the main phase, the machine keeps measuring for 2 s
+- **the delay is learned.** After each extraction that ends in the main phase, on its target or by the button, the machine keeps measuring for 2 s
   (`STOP_SETTLE_MS`) and compares the water that really came after the stop with what it expected; the delay moves 30 % of the
   way toward the one that would have been right. It is saved in the EEPROM, so the next extractions (and the next days)
-  start from it. Nothing is learned from a weak flow (under 2 ml/s), from the pre-infusion, from a coffee whose pressure never held 1 bar
+  start from it. Nothing is learned from a weak flow (under 2 ml/s), from the pre-infusion, from an end on the duration of the last phase, from a coffee whose pressure never held 1 bar
   (see "Water from 1 bar"), or when a flush starts inside the
   2 s;
 - once the 2 s have passed the final volume is brought up to date: the number on the screen is the volume that really

@@ -65,8 +65,8 @@ class FlowVolume : public Volume {
 
     float anticipationMl() override { return stopDelay_.anticipationMl(waterRateMlPerSec()); }
     // Nothing is learned from a weak flow (STOP_LEARN_MIN_ML_PER_S): it is too noisy; nor from an estimate
-    void beginSettle(uint32_t now, float waterAtStop, float rateAtStop) override {
-      stopDelay_.beginSettle(now, waterAtStop, rateAtStop, rateAtStop >= STOP_LEARN_MIN_ML_PER_S && !estimated_);
+    void beginSettle(uint32_t now, float waterAtStop, float rateAtStop, bool teaches) override {
+      stopDelay_.beginSettle(now, waterAtStop, rateAtStop, teaches && rateAtStop >= STOP_LEARN_MIN_ML_PER_S && !estimated_);
     }
     void cancelSettle() override { stopDelay_.cancel(); }
     bool settlePending() const override { return stopDelay_.pending(); }

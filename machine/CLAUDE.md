@@ -194,8 +194,8 @@ Gestures
 - Steam switch: only a move counts; closed during an extraction, the mode starts once it is over.
 
 Extraction
-- The pump stops BEFORE the target and the stop delay is learned after every extraction that ends in the main phase: do not remove
-  the learning. No exception for a flow limit: one delay per
+- The pump stops BEFORE the target and the stop delay is learned after every extraction that ends in the main phase, on its target or by the button: do not remove
+  the learning. One that ends on the duration of its last phase (`TIMER`) has its last drops counted the same way, and teaches nothing. No exception for a flow limit: one delay per
   profile, that follows the settings in use (decided by the user 2026-12-23).
 - The last phase of "Adaptive" (`"flow": -1`) holds the flow through the puck (In - Out) at the end of the hold at 9 bar, 0.5 ml/s at least and
   without an upper limit; if the 9 bar were not held (more than 0.5 bar under), 2.2 ml/s of the pump. 80 s at most.
@@ -229,7 +229,8 @@ Screen
   ends. Never a volume nor what the scale says. A past coffee over it has the layout of a coffee: the two layouts replace
   each other in the dark, never row by row. The steaming screen and its cooldown are those of every profile, with the temperature.
   A probe fault is not said there, on purpose (decided by the user 2026-12-28); "ERR" comes with anything else that is shown.
-- The numbers never change colour; the tags (PRE, WAIT, FLUSH, CAL...) use the icon orange. A tag keeps its place and is not redrawn
+- A coffee that the duration of its last phase ended has the tag TIME over its seconds, from the stop to the end of its result and when it is recalled (`endedOnTime` of the snapshot and of `PastCoffee`); not "Manual", "Time" nor a utility.
+- The numbers never change colour; the tags (PRE, WAIT, FLUSH, TIME, CAL...) use the icon orange. A tag keeps its place and is not redrawn
   when only the number changes. One exception (asked by the user 2026-12-24): while the water of the pre-infusion runs, the right edge of PRE
   is the one of the "l" of "ml"; it moves with the "ml", and is still not redrawn when only the digits change. The units move as little as possible while a value is set. A number of the settings mode changes size around its middle.
 - The seconds roll, the volume does NOT. A change of parameter or mode fades out then in, uniform, no zoom, old and new never drawn

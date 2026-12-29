@@ -6,6 +6,7 @@
 #pragma once
 #include <Arduino.h>
 #include "../../common/config/Config.h"
+#include "../../common/model/ExtractionState.h"
 
 // Why the extraction ended (the first reason wins: the end of a flush does not replace it)
 enum EndReason : uint8_t {
@@ -53,6 +54,10 @@ static_assert(sizeof(JournalEntry) == 20, "the layout of the journal in the data
 // The recall of the past coffees keeps these only (asked by the user 2026-12-24), as the box "only complete coffees" of the journal page does
 // (wentToItsEnd() in web/journal_viewer.html): one rule, to be changed on both sides.
 inline bool wentToItsEnd(const JournalEntry &line) { return line.reason == END_TARGET || line.reason == END_TIMER; }
+
+// A coffee whose last phase was over before its target: the tag TIME of the screen. Not "Manual", "Time" or a utility (all EXTRACTION_MANUAL), whose
+// duration is their usual end. phase: the one it was in when it ended.
+inline bool coffeeEndedOnTime(uint8_t reason, uint8_t phase) { return reason == END_TIMER && phase != EXTRACTION_MANUAL; }
 
 // The longest pass of the loop (CoffeeMachine::update(), the console included) while the pump ran, kept in the entry in steps of 2 ms (6 bits:
 // 0..126 ms, more is kept as 126). The line of the journal says it whenever it is not 0 (0 = no pump pass, or an entry before 2026-12-09).

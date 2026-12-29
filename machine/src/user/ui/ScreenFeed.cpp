@@ -100,7 +100,8 @@ void ScreenFeed::enter(Shown next, const MachineSnapshot &s) {
     // (a slot nobody has gives the AUTO profile: that name would be wrong)
     const ShotProfile &profile = profileOfSlot(past.profile);
     const char *name = past.name != nullptr ? past.name : profile.slot == past.profile ? profile.shortName : nullptr;
-    screen_.showPastCoffee(past.volumeTenths, past.durationSeconds, past.grams, past.number, name, verdictToShow(s));
+    screen_.showPastCoffee(past.volumeTenths, past.durationSeconds, past.grams, past.number, name, verdictToShow(s),
+                           endedOnTime(s));
   }
 }
 
@@ -183,7 +184,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   // measure, in another state). First, with shown_ as the last pass left it: the result that starts, below, wins.
   const bool justSettled = wasSettling_ && !s.settlePending;
   if (justSettled && s.state == EXTRACTION_FINISHED && shown_ == SHOWN_RESULT) {
-    screen_.showExtractionProgress(s.volumeTenths, s.durationSeconds);
+    screen_.showExtractionProgress(s.volumeTenths, s.durationSeconds, endedOnTime(s));
   }
   wasSettling_ = s.settlePending;
 
@@ -220,7 +221,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   }
 
   if (flushJustEnded && resultBeforeFlush_) {
-    screen_.showExtractionProgress(s.volumeTenths, s.durationSeconds);   // what was on the screen comes back
+    screen_.showExtractionProgress(s.volumeTenths, s.durationSeconds, endedOnTime(s));   // what was on the screen comes back
   } else if (extracting || resultStarts) {
     const ExtractionState state = s.state;
     const bool shotPhase = state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT || state == EXTRACTION_RUNNING;
@@ -259,7 +260,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
       default:
         // Main extraction (AUTO or MANUAL), or final values of an extraction that just stopped
         // (the volume is counted again every VOLUME_PERIOD_MS: its tenths need no other limit to be drawn)
-        screen_.showExtractionProgress(s.volumeTenths, s.durationSeconds);
+        screen_.showExtractionProgress(s.volumeTenths, s.durationSeconds, endedOnTime(s));
         break;
     }
   }
@@ -291,6 +292,9 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
 
   showPressureGraph(s);
   if (shown_ != SHOWN_PAST_COFFEE || pastSeen_ == past.changes || !s.temperatureValid) {   // (another one was read, it is not on the screen yet: enter() brings it)
+    if (!s.active) {   // (a flush has the place, the tag comes back with the result: above)
+      screen_.showEndedOnTime(endedOnTime(s));
+    }
     screen_.showVerdict(verdictToShow(s), !s.active);
   }
 }
@@ -305,6 +309,15 @@ Verdict ScreenFeed::verdictToShow(const MachineSnapshot &s) const {
     return s.pastCoffee.verdict;
   }
   return shown_ == SHOWN_RESULT && !arcEnds_ ? s.verdict : Verdict();
+}
+
+// The tag TIME: a coffee that the duration of its last phase ended, from the stop of the pump to the end of its result, or recalled. It goes on a probe
+// fault too, as the graph and the verdict do.
+bool ScreenFeed::endedOnTime(const MachineSnapshot &s) const {
+  if (s.active || !s.temperatureValid) {
+    return false;
+  }
+  return shown_ == SHOWN_PAST_COFFEE ? s.pastCoffee.endedOnTime : shown_ == SHOWN_RESULT && s.endedOnTime;
 }
 
 // The graph of the pressure in live during an extraction (drawsLive()), then the one of the result. That one goes with the result:

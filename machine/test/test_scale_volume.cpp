@@ -438,7 +438,7 @@ int main() {
       Rig r(120.0f);
       r.v.expectTare(t);
       r.weigh(120.3f);
-      r.v.beginSettle(t, 0.0f, 0.0f);
+      r.v.beginSettle(t, 0.0f, 0.0f, true);
       r.weigh(0.0f);
       CHECK(r.v.tareGrams() == 120.0f && r.v.settle(t) && !r.v.settlePending());
       r.weigh(0.0f);

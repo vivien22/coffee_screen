@@ -92,6 +92,8 @@ static Verdict anyVerdict() {
   return v;
 }
 
+static bool oneInThree() { return ((randomState ^ stubNow) * 2654435761u >> 8) % 3 == 0; }   // (as anyVerdict())
+
 struct ModelControl : MachineRequests {
   static const int FLUSH_SECONDS = 5, WAIT_SECONDS = 5, SHOT_SECONDS = 12, TAIL_SAMPLES = 10;
 
@@ -133,7 +135,8 @@ struct ModelControl : MachineRequests {
     }
     s.settlePending = true;
     s.settleMs = 1000 + below(4000);
-    s.endedOnTarget = onTarget;
+    s.endedOnTime = onTarget && oneInThree();
+    s.endedOnTarget = onTarget && !s.endedOnTime;
     stoppedAt = t;
     settledAt = t + (below(4) ? s.settleMs : below(s.settleMs));   // (cut short: the cup taken off the scale)
     sampleAt = t + 500;
@@ -394,6 +397,7 @@ struct ModelControl : MachineRequests {
         tenths = below(125);
       }
       past.verdict = anyVerdict();
+      past.endedOnTime = oneInThree();
       past.curve.tenths = pastCurve;
       past.curve.setpoints = below(2) ? setpoints : nullptr;
       past.curve.count = past.curve.total = 20 + below(41);
@@ -483,6 +487,7 @@ struct Walk {
   ModelControl control;
   UserInterface ui{control, control.s};
   ScreenController &screen = screenOf(ui);
+  int timeSeen = 0;    // the passes with the tag TIME
   std::string story;   // what was done and when, printed at the first failure
 
   Walk(int number) : number_(number) {
@@ -539,6 +544,15 @@ struct Walk {
     expect(!(sent.graph && control.s.active && control.s.state > EXTRACTION_RUNNING), "a graph while a flush or a warm up runs");
     expect(!(sent.graph && ringLeaving()), "a graph next to the ring that fades out");
     expect(!(ran && !control.s.active && sent.graph && sent.ring), "the graph of the result and a step of the arc in one pass");
+    // The tag TIME belongs to a coffee that the time ended, on the screen: never over what runs, nor on the target
+    const bool past = control.s.pastCoffee.open;
+    if (durationTagShown(screen) == PHASE_TAG_TIME) {
+      timeSeen++;
+      expect(!control.s.active && control.s.temperatureValid, "the tag TIME while something runs, or on a probe fault");
+      expect(past || (control.s.endedOnTime && UserInterfaceTestAccess::feed(ui).resultShown()), "the tag TIME without its coffee");
+    } else if (!control.s.active && control.s.temperatureValid && !past && UserInterfaceTestAccess::feed(ui).resultShown()) {
+      expect(!control.s.endedOnTime, "the tag TIME is missing");
+    }
     if (control.s.settlePending) {   // the drops of an extraction are counted
       expect(!holdArcShown(screen), "the arc of the held encoder over the one of the drops");
     }
@@ -675,11 +689,13 @@ int main(int argc, char **argv) {
   pixelSent() = watchPixel;
 
   std::map<std::string, int> endings;
+  int timeSeen = 0;
   for (int number = first; number < first + walks; number++) {
     Walk walk(number);
     walk.walk();
     walk.settle();
     endings[walk.ending()]++;
+    timeSeen += walk.timeSeen;
   }
   // Rare ones: the arc still has steps to draw in the very pass of a stop, which draws the graph of the result (one in 40000); "Clean" given up in
   // a pause that began just after a change of phase, its arc back at 0 (one in 10000)
@@ -692,6 +708,7 @@ int main(int argc, char **argv) {
   pixelSent() = nullptr;
 
   CHECK(unfinishedWindows() == 0);
+  CHECK(walks < WALKS || timeSeen > 1000);
   CHECK(walks < WALKS || endings.size() == 8);   // (no kind of screen was missed)
   for (const auto &ending : endings) printf("%d %s, ", ending.second, ending.first.c_str());
   printf("\n");

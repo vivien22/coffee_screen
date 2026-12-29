@@ -703,13 +703,15 @@ void ScreenController::showReady(bool grams, int16_t weightTenths, int8_t batter
   showPressureGraph(PressureCurve());   // the result is over: the temperature row fades in with the others
   ring_.clear();                  // nothing is going on: no ring
   // The target volume, not the last extraction
-  fadeToValues(TARGET, draft_->readyDuration(), grams, weightTenths, battery, Verdict());
+  fadeToValues(TARGET, draft_->readyDuration(), grams, weightTenths, battery, Verdict(), PHASE_TAG_NONE);
 }
 
-void ScreenController::showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams, uint8_t number, const char *profile, const Verdict &verdict) {
+void ScreenController::showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams, uint8_t number, const char *profile, const Verdict &verdict,
+                                      bool endedOnTime) {
   graph_.showPastCoffee(number, profile);
   finishFades();   // from one coffee to the next: a row that was fading shows its final look, the next fade starts from it
-  fadeToValues((int16_t)volumeTenths, (int16_t)durationSeconds, grams, NO_WEIGHT, NO_BATTERY, verdict);
+  fadeToValues((int16_t)volumeTenths, (int16_t)durationSeconds, grams, NO_WEIGHT, NO_BATTERY, verdict,
+               endedOnTime ? PHASE_TAG_TIME : PHASE_TAG_NONE);
 }
 
 // What the word says and where: the pressure that was missing comes before the flow, but for a fast coffee, which it goes with
@@ -720,6 +722,13 @@ static ScaleWord wordOf(const Verdict &verdict) {
     case Verdict::FAST:   return WORD_FAST;
     default:              return WORD_NONE;
   }
+}
+
+// "Fast" has the place of the tag "TIME", which stays: the scale on the ring still says fast. No built-in profile gives both (its last phase would
+// be over in less than a minute), one loaded on the ESP32 can.
+ScaleWord ScreenController::wordNow() const {
+  const ScaleWord word = wordOf(verdict_);
+  return word == WORD_FAST && durationTagShown_ == PHASE_TAG_TIME ? WORD_NONE : word;
 }
 
 void ScreenController::setVerdict(const Verdict &verdict) {
@@ -759,9 +768,9 @@ void ScreenController::dropHiddenTag(RowLook looks[2]) const {
   }
 }
 
-// The volume and the duration of something that does not run, no tag: a past coffee, or the target
+// The volume and the duration of something that does not run: a past coffee, or the target
 void ScreenController::fadeToValues(int16_t pastTenths, int16_t duration, bool grams, int16_t weightTenths, int8_t battery,
-                                    const Verdict &verdict) {
+                                    const Verdict &verdict, PhaseTag durationTag) {
   // The rows that change (their tag, or their number: "27 s" -> "0 s") fade, as at a change of parameter. A row that is in a fade already
   // (a change of mode) goes on with it.
   const bool animate = canAnimate();
@@ -780,7 +789,7 @@ void ScreenController::fadeToValues(int16_t pastTenths, int16_t duration, bool g
   volumeInGrams_ = grams;
   weightTenths_ = weightTenths;
   battery_ = battery;
-  durationTagShown_ = PHASE_TAG_NONE;
+  durationTagShown_ = durationTag;
   tagBlink_.stop();
   if (!(animate && !fade_[ROW_VOLUME].active && fadeRow(ROW_VOLUME, before[0], true))) {
     dirty_ |= DIRTY_VOLUME;
@@ -802,9 +811,15 @@ void ScreenController::fadeToValues(int16_t pastTenths, int16_t duration, bool g
 }
 
 // The next four functions give the screen the values of the phase in progress, each with its tag.
-// Main extraction (or the final values of a finished one): volume and elapsed time, no tag.
-void ScreenController::showExtractionProgress(uint16_t volumeTenths, uint16_t durationSeconds) {
-  showExtractionValues(volumeTenths, PHASE_TAG_NONE, durationSeconds, PHASE_TAG_NONE);
+// Main extraction (or the final values of a finished one): volume and elapsed time, no tag but the one of its end.
+void ScreenController::showExtractionProgress(uint16_t volumeTenths, uint16_t durationSeconds, bool endedOnTime) {
+  showExtractionValues(volumeTenths, PHASE_TAG_NONE, durationSeconds, endedOnTime ? PHASE_TAG_TIME : PHASE_TAG_NONE);
+}
+
+void ScreenController::showEndedOnTime(bool on) {
+  if (on ? durationTagShown_ == PHASE_TAG_NONE : durationTagShown_ == PHASE_TAG_TIME) {   // (never over the tag of a phase)
+    showExtractionValues(volumeShown_, volumeTagShown_, durationShown_, on ? PHASE_TAG_TIME : PHASE_TAG_NONE, volumeInTenths_);
+  }
 }
 
 // The programme of a utility: the step in progress, tag "PUMP", or the one just done, tag "WAIT" ("PAUSE" for both while it is paused); the time left.
@@ -987,7 +1002,7 @@ void ScreenController::render(uint32_t now) {
     drawHeaterIndicator(heaterShown_);
   }
   if ((dirty & (DIRTY_WORD | DIRTY_DURATION | DIRTY_DURATION_NUMBER)) && !fade_[ROW_WORD].active) {   // after the duration, whose zone may hold it
-    drawWord(wordOf(verdict_));
+    drawWord(wordNow());
   }
 }
 
@@ -1203,7 +1218,7 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
   RowLook look;
   if (row == ROW_WORD) {
     look.kind = LOOK_WORD;
-    look.tag = wordOf(verdict_);
+    look.tag = wordNow();
   } else if (row == ROW_TEMPERATURE && steamScreen()) {
     // The steaming mode: large digits, the setpoint being set or the measured temperature (or ERR)
     look.size = TEXT_SIZE_LARGE;

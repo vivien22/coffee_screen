@@ -86,6 +86,7 @@ struct State {
   bool pastGrams = false;
   uint8_t pastNumber = 0;         // its number in the journal and its profile, the two lines over its graph
   const char *pastProfile = nullptr;
+  bool onTime = false;            // that coffee was ended by the time: the tag TIME
   Verdict verdict;                // of the past coffee or of the result: its word, and its scale on the ring
   int8_t water = -1;              // the level of the tank, % (-1 = no sensor)
   int16_t weight = ScreenController::NO_WEIGHT;   // the scale, tenths of g: not over a past coffee
@@ -215,7 +216,9 @@ static void selectTemperature(ScreenRig &sc) {
 static void feed(ScreenRig &sc, const State &s) {
   sc.showVolumeInGrams(s.past ? s.pastGrams : s.weight != ScreenController::NO_WEIGHT);
   sc.showWeight(s.past ? ScreenController::NO_WEIGHT : s.weight);
-  if (!s.ready) sc.showExtractionProgress(264, 19);
+  const bool onTime = s.onTime && !s.error && !s.extracting && (s.past || !s.ready);   // (as ScreenFeed::endedOnTime())
+  if (!s.ready) sc.showExtractionProgress(264, 19, onTime);
+  if (!s.extracting) sc.showEndedOnTime(onTime);
   sc.showPressureGraph(curveOf(s), s.awaited);
   if (s.error) sc.showTemperatureError(); else sc.showLiveTemperature(t, s.celsius);
   sc.showHeaterState(s.heater);
@@ -999,7 +1002,7 @@ int main() {
 
   // ---- the past coffees: shown from the rest screen or over a result, one after the other (also two with as many samples), closed, an
   // extraction or a flush started over one, the profile screen, the scale that comes and goes, a fault. At any moment, in the fades too.
-  int pastCompared = 0;
+  int pastCompared = 0, timesCompared = 0;
   static const char *const PROFILES[] = {"Ascaso", "Const Flow", "Flat 6 bar", "Time", nullptr};   // (nullptr: a slot without a profile)
   for (int round = 0; round < 600; round++) {
     ScreenRig sc;
@@ -1015,13 +1018,14 @@ int main() {
           sc.leaveProfileScreen();
           if (s.past) { s.awaited = true; for (int i = rand() % 4; i > 0; i--) { feed(sc, s); run(sc, 1); } s.awaited = false; }
           s.ready = s.past = true;
-          s.pastVolume = rand() % 3 ? 200 + rand() % 600 : 400; s.pastSeconds = rand() % 3 ? 10 + rand() % 90 : 0; s.pastGrams = rand() % 2;
+          s.pastVolume = rand() % 3 ? 200 + rand() % 600 : 400; s.pastSeconds = rand() % 3 ? 10 + rand() % 111 : 0; s.pastGrams = rand() % 2;
           s.pastNumber = rand() % 256; s.pastProfile = PROFILES[rand() % 5];
           s.graph = rand() % 4; s.samples = rand() % 2 ? 60 : 2 + rand() % 178;
           s.setpoint = rand() % 5 - 1;
           s.total = s.samples;
           s.verdict = anyVerdict();
-          sc.showPastCoffee(s.pastVolume, s.pastSeconds, s.pastGrams, s.pastNumber, s.pastProfile, s.error ? Verdict() : s.verdict);
+          s.onTime = rand() % 2;
+          sc.showPastCoffee(s.pastVolume, s.pastSeconds, s.pastGrams, s.pastNumber, s.pastProfile, s.error ? Verdict() : s.verdict, s.onTime && !s.error);
           break;
         case 5: case 6:   // closed: the rest screen (ScreenFeed: the unit and the weight first)
           if (!s.past) break;
@@ -1034,6 +1038,7 @@ int main() {
             sc.showExtractionStarted();
           } else {
             s.extracting = s.live = false; s.graph = rand() % 4; s.samples = s.total = 60; s.setpoint = rand() % 5 - 1; s.verdict = anyVerdict();
+            s.onTime = rand() % 2;
           }
           break;
         case 8:   // the profile screen, which closes it, and back
@@ -1057,8 +1062,10 @@ int main() {
                           s.pastVolume, s.pastSeconds, s.pastGrams, s.graph, s.samples, s.extracting, s.ready, s.weight, s.error);
     CHECK(diff == 0);
     pastCompared += s.past && !s.error;
+    CHECK((durationTagShown(sc) == PHASE_TAG_TIME) == (s.onTime && !s.error && !s.extracting && (s.past || !s.ready)));
+    timesCompared += durationTagShown(sc) == PHASE_TAG_TIME;
   }
-  CHECK(pastCompared > 100);
+  CHECK(pastCompared > 100 && timesCompared > 50);
 
   // ---- the steaming screen: the pressure under the temperature, drawn again when it changes and as a fresh screen draws it
   {
