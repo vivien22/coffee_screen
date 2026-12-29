@@ -2,26 +2,47 @@
 # Host tests of the logic (no Arduino needed): ./test/run.sh
 #   ./test/run.sh test_encoder test_heater   only the tests named (without .cpp)
 #   JOBS=4 ./test/run.sh                     at most 4 tests built at the same time (default: one per processor thread)
+#   REUSE=no ./test/run.sh                   everything is built again (by default a program that nothing changed is not: test/reuse.awk). Every test is run in any case
 # The sources are copied to a build folder. Two flavours:
 #   test_*.cpp      the flow sensor is replaced by test/mock/FlowSensor.h (values set by the test)
 #   test_sim_*.cpp  the flow sensor is replaced by test/mock/FlowSimulator.h: the simulated water follows the pump relay
 set -e
 cd "$(dirname "$0")/.."
+SOURCES=$PWD
 for n in "$@"; do
   [ -f "test/$n.cpp" ] || { echo "FAIL: there is no test test/$n.cpp"; exit 1; }
 done
 # a build folder per worktree (two of them may share $TMPDIR), the same from run to run; tools/check.sh makes the same name
 TREE=$(pwd -P | cksum); TREE=${TREE%% *}
 B=${TMPDIR:-/tmp}/coffee_screen_test_$TREE
-rm -rf "$B"   # (on its own line: set -e does not see a failure on the left of &&)
-mkdir -p "$B/mock" "$B/real"
-for d in mock real; do
-  cp -r src "$B/$d/src"
-  cp test/stubs/EEPROM.h "$B/$d/"
-done
+# only made/ (the objects and the programs) and last/ (what they were made from) stay from the last run
+export PYTHONDONTWRITEBYTECODE=1   # (no folder of compiled Python among the sources)
+REUSE=${REUSE:-yes}; command -v sha256sum >/dev/null 2>&1 || REUSE=no
+[ "$REUSE" = yes ] || rm -rf "$B"
+mkdir -p "$B"
+find "$B" -mindepth 1 -maxdepth 1 ! -name made ! -name last -exec rm -rf {} +
+mkdir -p "$B/mock" "$B/real" "$B/made" "$B/last" "$B/d" "$B/log"
+# without python3, what needs it says "skip" (tools/check.sh shows these lines)
+PYTHON=yes; python3 -c "import sys" >/dev/null 2>&1 || PYTHON=no
+# The tools of the PC for the ESP32, against false boards: the backup, and the firmware put on the board. They mostly wait (for false
+# machines that say nothing): beside the rest of the run, which shows what they say at its end
+tools=""
+if [ $# -gt 0 ]; then :
+elif [ $PYTHON = yes ]; then
+  tools="flash_backup esp32_deploy"
+  for tool in $tools; do
+    { rc=0; python3 "test/${tool}_test.py" || rc=$?; echo $rc >"$B/$tool.rc"; } >"$B/$tool.out" 2>&1 </dev/null &
+  done
+  trap wait EXIT   # (none is left behind if this script stops before its end)
+else echo "skip flash_backup, esp32_deploy: no python3"
+fi
+cp -r src "$B/mock/src" & mock=$!
+cp -r src "$B/real/src" & real=$!
 # the compiler is started in the build folder and given relative paths only, so that what is in that folder or in another worktree
 # is the same compilation for ccache: the tests and the tools they include go there too (tools/mapping/flash_image.cpp includes ../../src)
 cp -r src test tools "$B/"
+wait $mock; wait $real   # (set -e: a copy that failed stops here)
+cp test/stubs/EEPROM.h "$B/mock/"; cp test/stubs/EEPROM.h "$B/real/"
 # the headers of the bridge that src/link shares with it, at the same place from the copies of src as from src itself
 mkdir -p "$B/bridge/src/bridge"
 for h in ../bridge/src/bridge/*.h; do
@@ -34,7 +55,7 @@ status=0
 # one job per processor thread, or JOBS=n ./test/run.sh (JOBS=1: one after the other). Each step is a queue that xargs -P empties:
 # the next job starts as soon as one ends, so a long test holds one thread only
 JOBS=${JOBS:-$(nproc 2>/dev/null || echo 4)}
-names=""; seen=""; last=""; skipped=""
+names=""; keys="|"; skipped=""
 # with ccache (if it is installed), what did not change since the last run is not built again: it compares the contents of the
 # source, of every header it includes and the options. The sources were copied a moment ago: their dates say nothing
 CXX=g++
@@ -51,8 +72,6 @@ if grep -rnE '#[[:space:]]*define[[:space:]]+(private|protected)' src test tools
   echo "FAIL: the keywords private / protected are redefined (lines above): use a helper and a <Class>TestAccess, see test/README.md"
   exit 1
 fi
-# without python3, what needs it says "skip" (tools/check.sh shows these lines)
-PYTHON=yes; python3 -c "import sys" >/dev/null 2>&1 || PYTHON=no
 # src/common/model/Profiles.h is generated from docs/profiles/*.json: it must be up to date. The files are given in the order it has
 # them (its comments), then those it does not have yet
 if [ $PYTHON = yes ]; then
@@ -69,21 +88,8 @@ if [ $PYTHON = yes ]; then
 else
   echo "skip profiles: no python3, Profiles.h is not compared with docs/profiles"
 fi
-# The tools of the PC for the ESP32, against false boards: the backup, and the firmware put on the board. They mostly wait (for false
-# machines that say nothing): beside the rest of the run, which shows what they say at its end
-tools=""
-if [ $# -gt 0 ]; then :
-elif [ $PYTHON = yes ]; then
-  tools="flash_backup esp32_deploy"
-  for tool in $tools; do
-    { rc=0; python3 "test/${tool}_test.py" || rc=$?; echo $rc >"$B/$tool.rc"; } >"$B/$tool.out" 2>&1 </dev/null &
-  done
-  trap wait EXIT   # (none is left behind if this script stops before its end)
-else echo "skip flash_backup, esp32_deploy: no python3"
-fi
-# The two queues, filled by the loop below: the arguments of each job, ended by a NUL (no path nor option is read as shell code)
-: >"$B/objects.queue"
-: >"$B/tests.queue"
+# The list of the tests, filled by the loop below: one line for each, its fields split by tabs (no path nor option is read as shell code)
+exec 3>"$B/tests.list"
 for t in test/test_*.cpp; do
   n=${t##*/}; n=${n%.cpp}   # (no process of its own: one is slow to start on Windows)
   if [ $# -gt 0 ]; then case " $* " in *" $n "*) ;; *) continue;; esac; fi
@@ -172,35 +178,48 @@ for t in test/test_*.cpp; do
     test_memory_use) C="$d/src/hw/platform/MemoryUse.cpp";;
     test_serial_console) C="$d/src/hw/platform/MemoryUse.cpp $d/src/hw/platform/ConsoleOut.cpp $d/src/core/storage/Journal.cpp $d/src/core/storage/Flash.cpp $d/src/core/storage/JournalFormat.cpp $d/src/core/storage/JournalText.cpp $d/src/console/SerialConsole.cpp $d/src/hw/platform/Perf.cpp $d/src/common/model/ShotProfile.cpp";;
   esac
-  # the objects of this test: a source is built ONCE for a flavour and a set of options, and shared by every test that has both
-  # (the object sits beside its source in the build folder, the flavour and the options in its name)
-  if [ "$d $EXTRA" != "$last" ]; then last="$d $EXTRA"; key=$d$(printf '%s' "$EXTRA" | cksum); key=${key%% *}; fi
-  O=""
-  for s in test/stubs/ArduinoStubs.cpp $C; do
-    case "$s" in test/stubs/*) o="ArduinoStubs.$key.o";; *) o="${s%.cpp}.$key.o";; esac
-    O="$O $o"
-    case " $seen " in *" $o "*) continue;; esac
-    seen="$seen $o"
-    printf '%s\0' "$d" "$EXTRA" "$s" "$o" >>"$B/objects.queue"
-  done
-  # for the second step, once every object is built
-  printf '%s\0' "$n" "$d" "$EXTRA" "$O" >>"$B/tests.queue"
+  # (the options are in the names of the objects as a number; the same for two tests that have the same ones)
+  case "$keys" in
+    *"|$d $EXTRA :"*) key=${keys#*"|$d $EXTRA :"}; key=${key%%"|"*};;
+    *) key=$d$(printf '%s' "$EXTRA" | cksum); key=${key%% *}; keys="$keys$d $EXTRA :$key|";;
+  esac
+  printf '%s\t%s\t%s\t%s\t%s\n' "$n" "$d" "$EXTRA" "$key" "test/stubs/ArduinoStubs.cpp $C" >&3
   names="$names $n"
 done
+exec 3>&-
 # a name that no test of the loop has (a path to another file of test/) must not pass for a success
 if [ -z "$names$skipped" ]; then echo "FAIL: no test was run (names of tests, without folder: test_encoder)"; exit 1; fi
 export B CXX PYTHON
-# an object that does not build is missing, and each test that needs it says so (-x: never a job with a part of its arguments)
-if [ -n "$names" ]; then
-  xargs -0 -x -n 4 -P "$JOBS" sh -c 'cd "$B" && $CXX -std=c++11 -w $2 -I"$1" -Itest/stubs -c "$3" -o "$4" 2>"$4.log" || true' object \
-    <"$B/objects.queue" || status=1
+# What is built again, and what is taken from the last run because nothing it was made from has changed (test/reuse.awk says how it
+# is known): the jobs of the two steps, a line each. Without a state of the last run, everything
+cd "$B"
+state=""; [ "$REUSE" = no ] || [ ! -f last/state ] || { mv last/state state.last; state=state.last; }   # (a run that is interrupted leaves none)
+[ -n "$state" ] || rm -rf made/* last/*
+toolchain="$CXX|$(stat -L -c '%n %s %Y' "$(command -v g++)" 2>/dev/null)|$CPATH|$CPLUS_INCLUDE_PATH|$LIBRARY_PATH" || state=""
+listing() { find made -type f -printf '%f\t%s %T@\n' 2>/dev/null; }   # (GNU find: with another one, nothing is reused)
+listing >made.list || state=""
+{ printf 'I\t%s\n' "$toolchain"; find mock real src test tools bridge -type f | awk '{ print "N\t" $0 }'; } >tree.list
+: >objects.todo; : >tests.todo; : >kept; : >obsolete; : >hashes
+if [ -n "$state" ]; then
+  tr '\n' '\0' <last/deps | xargs -0 sha256sum >hashes 2>/dev/null || true   # (a file that is gone has no line)
+  set -- which=deps last/deps which=hashes_before last/hashes which=state state.last
+else set --
 fi
+awk -v mode=plan -v first="test_profile_json test_journal_migration test_machine test_machine_clean" -f test/reuse.awk "$@" which=hashes hashes which=made made.list which=tree tree.list which=tests tests.list
+[ ! -s obsolete ] || tr '\n' '\0' <obsolete | xargs -0 rm -f
+# an object that does not build is missing, and each test that needs it says so (-x: never a job with a part of its arguments)
+complete=yes
+if [ -s objects.todo ]; then
+  tr '\t\n' '\0\0' <objects.todo | xargs -0 -x -n 4 -P "$JOBS" sh -c 'n=${4##*/}
+      $CXX -std=c++11 -w $2 -I"$1" -Itest/stubs -MD -MF "d/$n.d" -c "$3" -o "$4" 2>"log/$n.log" || rm -f "$4"' object || { status=1; complete=no; }
+fi
+cd "$SOURCES"
 
 # one test = one job of the queue (build of the test itself, link, run), its output kept in a file: the tests are shown in order at
 # the end. The job is a script of its own, for xargs to start
 cat >"$B/one.sh" <<'EOS'
 set -e
-n=$1; d=$2; EXTRA=$3; O=$4
+n=$1; d=$2; EXTRA=$3; O=$4; ready=$5
 # the first errors of a build, with the paths of the sources instead of those of their copies
 errors() {
   head -5 "$1" | sed -e 's#mock/src/hw/drivers/FlowSensor\.h#test/mock/FlowSensor.h#g' \
@@ -209,16 +228,17 @@ errors() {
 {
   rc=0
   missing=""
-  for o in $O; do [ -f "$B/$o" ] || { missing=$o; break; }; done
+  [ "$ready" = ready ] || for o in $O; do [ -f "$B/$o" ] || { missing=$o; break; }; done
   if [ -n "$missing" ]; then
     # a source of the firmware does not build: its own errors
-    echo "$n: BUILD FAILED"; errors "$B/$missing.log"; rc=1
-  elif (cd "$B" && $CXX -std=c++11 -w $EXTRA -I"$d" -Itest/stubs -c "test/$n.cpp" -o "$n.o" 2>"$n.log" &&
-        g++ $EXTRA "$n.o" $O -o "$n" 2>>"$n.log"); then   # (EXTRA: the libraries of the sanitizers)
+    echo "$n: BUILD FAILED"; errors "$B/log/${missing##*/}.log"; rc=1
+  elif [ "$ready" = ready ] ||
+       (cd "$B" && $CXX -std=c++11 -w $EXTRA -I"$d" -Itest/stubs -MD -MF "d/$n.d" -c "test/$n.cpp" -o "$n.o" 2>"log/$n.log" &&
+        { g++ $EXTRA "$n.o" $O -o "made/$n" 2>>"log/$n.log" || { rm -f "made/$n" "made/$n.exe"; false; }; }); then   # (EXTRA: the libraries of the sanitizers)
     # the images of the old layout it writes are converted by the tool, then it reads what came out
     set --   # (the arguments of the test)
     if [ "$n" = test_journal_migration ]; then
-      mkdir -p "$B/images" && "$B/$n" --old "$B/images"
+      mkdir -p "$B/images" && "$B/made/$n" --old "$B/images"
       for old in "$B"/images/*.old "$B/images/full.new"; do
         name=$(basename "$old" .old); [ "$name" = full.new ] && name=again
         python3 tools/mapping/journal_migrate.py "$old" "$B/images/$name.new" >"$B/images/$name.txt" 2>&1 || true   # (some are to be refused)
@@ -226,19 +246,19 @@ errors() {
       set -- "$B/images"
     fi
     # the status of the test itself (not the one of "tail"): a failing test fails the script
-    out=$("$B/$n" "$@") || rc=$?   # (set -e: a failing test must not stop the job before its status is written)
+    out=$("$B/made/$n" "$@") || rc=$?   # (set -e: a failing test must not stop the job before its status is written)
     printf "%s: %s\n" "$n" "$(printf '%s\n' "$out" | tail -3)"
     # the profile reader of the ESP32 and the converter of the R4 take and refuse the same profiles
     if [ "$n" = test_profile_json ] && [ $rc -eq 0 ]; then
       if [ $PYTHON = yes ]; then
-        python3 test/profile_json_compare.py "$B/$n" "$B/profile_cases" 2>&1 || rc=1
+        python3 test/profile_json_compare.py "$B/made/$n" "$B/profile_cases" 2>&1 || rc=1
       else
         echo "skip profile comparison: no python3, the reader of the ESP32 is not compared with profile_to_header.py"
       fi
     fi
     # docs/flash_map.html is generated from that test: it must be the map of this firmware
     if [ "$n" = test_flash_map ] && [ $rc -eq 0 ]; then
-      "$B/$n" --page tools/mapping/flash_map_template.html | tr -d '\r' >"$B/flash_map.html"
+      "$B/made/$n" --page tools/mapping/flash_map_template.html | tr -d '\r' >"$B/flash_map.html"
       if tr -d '\r' <docs/flash_map.html | cmp -s - "$B/flash_map.html"; then
         echo "flash map: docs/flash_map.html is up to date"
       else
@@ -247,14 +267,25 @@ errors() {
       fi
     fi
   else
-    echo "$n: BUILD FAILED"; errors "$B/$n.log"; rc=1
+    echo "$n: BUILD FAILED"; errors "$B/log/$n.log"; rc=1
   fi
   echo $rc >"$B/$n.rc"
 } >"$B/$n.out" 2>&1
 EOS
 # (a job that ends badly, not a failing test, has written no status: it is counted below, and the others are still shown)
 if [ -n "$names" ]; then
-  xargs -0 -x -n 4 -P "$JOBS" sh "$B/one.sh" <"$B/tests.queue" || status=1
+  tr '\t\n' '\0\0' <"$B/tests.todo" | xargs -0 -x -n 5 -P "$JOBS" sh "$B/one.sh" || { status=1; complete=no; }
+fi
+# what the next run may reuse, written last and only if every job came to its end (a program that says FAIL is a good program)
+if [ $complete = yes ] && [ "$REUSE" = yes ]; then
+  cd "$B"
+  : >state.new; : >deps.new; : >unhashed
+  listing >made.list &&
+    awk -v mode=keep -f test/reuse.awk which=deps "$([ -n "$state" ] && echo last/deps || echo /dev/null)" which=hashes hashes which=made made.list \
+      which=tree tree.list which=state kept which=objects objects.todo which=programs tests.todo &&
+    { tr '\n' '\0' <unhashed | xargs -0 sha256sum >>hashes 2>/dev/null || true; } &&
+    mv deps.new last/deps && mv hashes last/hashes && mv state.new last/state || rm -f last/state
+  cd "$SOURCES"
 fi
 wait   # (the tools)
 for tool in $tools; do

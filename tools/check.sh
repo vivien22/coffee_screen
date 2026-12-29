@@ -164,7 +164,7 @@ step_tests() {
     fail "tests" "$LOG/tests.log" "FAIL|BUILD FAILED|error" 30
     tree=$(pwd -P | cksum)   # the build folder of test/run.sh, named after this worktree
     for exe in $(grep -oE "^test_[a-z0-9_]+: .*FAIL" "$LOG/tests.log" | cut -d: -f1 | sort -u); do
-      "${TMPDIR:-/tmp}/coffee_screen_test_${tree%% *}/$exe" 2>&1 | grep "FAIL line" | head -10
+      "${TMPDIR:-/tmp}/coffee_screen_test_${tree%% *}/made/$exe" 2>&1 | grep "FAIL line" | head -10
     done
   fi
 
