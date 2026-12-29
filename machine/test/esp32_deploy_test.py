@@ -244,10 +244,22 @@ class Flash:
                     self.memory[offset:offset + size] = (name.encode() * size)[:size]
         self.memory[0x10000:0x10000 + len(app)] = app
         self.writes, self.starts, self.running, self.fails, self.mute, self.erased, self.lies = 0, 0, False, None, False, 0, False
+        self.chip = "f4:12:fa:00:00:01"
+        self.takes_usb = self.gone = False   # the bridge: once it runs, its USB is the one of the R4 and the port is gone
+        self.pieces = None                   # the USB unplugged after as many pieces
 
     def esptool(self, command, **_):
+        done = self.does(command)
+        self.gone = self.gone or self.takes_usb and command[command.index("--after") + 1] != "no_reset" and tool.runs_bridge(lambda address, size: self.memory[address:address + size])
+        return done
+
+    def does(self, command):
         assert command[:len(tool.ESPTOOL)] == tool.ESPTOOL and command[command.index("--chip") + 1] == "esp32s3"
         self.running = False
+        if self.gone:
+            return types.SimpleNamespace(returncode=2, stdout=b"A fatal error occurred: could not open the port\n")
+        if "read_mac" in command:
+            return types.SimpleNamespace(returncode=0, stdout=b"Chip is ESP32-S3\r\nMAC: %s\r\nStub is running...\r\nMAC: %s\r\n" % ((self.chip.encode(),) * 2))
         for name in ("read_flash", "write_flash", "verify_flash", "erase_flash"):
             if self.fails == name and name in command:
                 return types.SimpleNamespace(returncode=2, stdout=b"Connecting...\nA fatal error occurred: could not open\n")
@@ -268,7 +280,9 @@ class Flash:
         else:
             self.writes += 1
             pieces = command[command.index("--flash_size") + 2:]
-            for address, path in zip(pieces[::2], pieces[1::2]):
+            for number, (address, path) in enumerate(zip(pieces[::2], pieces[1::2])):
+                if number == self.pieces:
+                    return types.SimpleNamespace(returncode=2, stdout=b"A fatal error occurred: the port was lost\n")
                 with open(path, "rb") as file:
                     data = file.read()
                 address = int(address, 16)
@@ -320,6 +334,7 @@ def test_conversion(folder, flash, refused, bridge):
     """The bridge becomes the machine, and the way back. The bridge as it is on its board: updated by the Wi-Fi, it runs from the second place"""
     def bridge_board(number=2):
         board = Flash(BRIDGE, b"\xe9 the demo")
+        board.takes_usb = True
         board.memory[0x650000:0x650000 + len(bridge)] = bridge
         for place, value in ((0xE000, 1), (0xF000, number)):
             board.memory[place:place + 32] = struct.pack("<I24xI", value, zlib.crc32(struct.pack("<I", value), 0xFFFFFFFF))
@@ -336,7 +351,10 @@ def test_conversion(folder, flash, refused, bridge):
     refused("no good copy of the bridge", {"COM8": bridge_board()}, "COM8", "convert")
     refused("name the port", {"COM8": bridge_board()}, "convert")
     refused("the machine already", {"COM8": Flash(OURS)}, "COM8", "convert")
-    code, text = flash({"COM7": bridge_board()}, "save", "COM7")
+    # (what Windows says of the port proves nothing: the same number, another chip)
+    other = bridge_board()
+    other.chip = "f4:12:fa:00:00:02"
+    code, text = flash({"COM8": other}, "save", "COM8")
     assert code == 0, text
     refused("no good copy of the bridge", {"COM8": bridge_board()}, "COM8", "convert")
     code, text = flash({"COM8": bridge_board(number=3)}, "save", "COM8")   # (3: the first place again)
@@ -344,6 +362,10 @@ def test_conversion(folder, flash, refused, bridge):
     refused("no good copy of the bridge", {"COM8": bridge_board()}, "COM8", "convert")
     for name in files():
         os.remove(os.path.join(copies, name))
+
+    refused_app = bridge_board()   # its program was refused by the bootloader, the other place starts
+    refused_app.memory[0xF018:0xF01C] = struct.pack("<I", 4)
+    assert not tool.runs_bridge(lambda address, size: refused_app.memory[address:address + size])
 
     # a copy that cannot be trusted is not kept
     board = bridge_board()
@@ -354,7 +376,10 @@ def test_conversion(folder, flash, refused, bridge):
     refused("esptool failed", {"COM8": board}, "save", "COM8")
     assert files() == []
 
-    # git would take it: not even read
+    # git would take it, or cannot tell: not even read
+    write(folder, ".git", b"no link")
+    refused("git does not ignore", {"COM8": bridge_board()}, "save", "COM8")
+    os.remove(os.path.join(folder, ".git"))
     subprocess.run(["git", "init", "-q", folder], check=True, timeout=20)
     refused("git does not ignore", {"COM8": bridge_board()}, "save", "COM8")
     write(folder, ".gitignore", b"/logs/private/\n")
@@ -388,8 +413,30 @@ def test_conversion(folder, flash, refused, bridge):
     cut.fails = None
     assert flash({"COM8": cut}, "COM8")[0] == 0
 
+    # the USB unplugged during the erasing: the bridge may still be seen, the same line ends the work
+    for left in (0x9000, 0x700000):
+        cut = bridge_board()
+        cut.memory[:left] = b"\xff" * left
+        cut.fails = "erase_flash"
+        code, text = flash({"COM8": cut}, "COM8", "convert")
+        assert code == 1 and "partly erased" in text and "with convert" in text, text
+        cut.fails = None
+        assert flash({"COM8": cut}, "COM8", "convert")[0] == 0
+
+    # and after each piece of the writing: the usual words end it, whatever is there
+    for pieces in range(4):
+        cut = bridge_board()
+        cut.pieces = pieces
+        code, text = flash({"COM8": cut}, "COM8", "convert")
+        assert code == 1 and "The chip is erased" in text, text
+        cut.pieces = None
+        code, text = flash({"COM8": cut}, "COM8")
+        assert code == 0 and "it runs " + NEW in text, text
+
     # the way back: the same bytes; not a damaged copy, nor the one of another chip
-    refused("copy of the chip", {"COM7": Flash(OURS)}, "putback", "COM7", copy)
+    other = Flash(OURS)
+    other.chip = "f4:12:fa:00:00:02"
+    refused("copy of the chip", {"COM8": other}, "putback", "COM8", copy)
     refused("not a copy", {"COM8": Flash(OURS)}, "putback", "COM8", copy[:-4] + ".json")
     code, text = flash({"COM8": board}, "putback", "COM8", copy)
     assert code == 0 and "the bridge" in text and board.memory == before, text
@@ -398,7 +445,11 @@ def test_conversion(folder, flash, refused, bridge):
         file.write(b"?")
     refused("not whole", {"COM8": Flash(OURS)}, "putback", "COM8", copy)
     refused("no good copy", {"COM8": bridge_board()}, "COM8", "convert")
-    code, text = flash({"COM8": bridge_board()}, "COM8", "convert", "force")   # no copy can be made any more
+    # the other board that is the bridge (the NANO), or this one before its copy: not even with force
+    refused("Is it the right board", {"COM8": bridge_board()}, "COM8", "convert", "force")
+    tested = bridge_board()
+    tested.memory[0xF000:0xF020] = b"\xff" * 32
+    code, text = flash({"COM8": tested}, "COM8", "convert", "force")   # no copy can be made any more
     assert code == 0 and "to build it again" in text, text
 
 
