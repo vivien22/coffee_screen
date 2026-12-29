@@ -489,7 +489,7 @@ def test_usb(folder):
     board = Flash(OURS, image_of(OLD))
     before = bytes(board.memory)
     code, text = flash({"COM7": board})
-    assert code == 0 and "not touched" in text and "machine 0x610000-0x620000" in text and kept(board, before, OURS), text
+    assert code == 0 and "not touched" in text and "machine 0x810000-0x820000" in text and kept(board, before, OURS), text
     assert board.memory[0x10000:0x10000 + len(image_of(NEW))] == image_of(NEW) and board.memory[0xE000:0x10000] == b"\x01" * 0x2000
 
     def refused(words, boards, *arguments, **options):

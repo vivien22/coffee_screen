@@ -23,7 +23,7 @@ class FirmwareTarget : public UploadTarget {
         return "a new firmware waits for the restart";
       }
       partition_ = esp_ota_get_next_update_partition(nullptr);
-      // (sequential writes: each sector is erased when the image reaches it, not the 3 MB at once)
+      // (sequential writes: each sector is erased when the image reaches it, not the whole place at once)
       if (partition_ == nullptr || esp_ota_begin(partition_, OTA_WITH_SEQUENTIAL_WRITES, &handle_) != ESP_OK) {
         return "no place for a firmware";
       }

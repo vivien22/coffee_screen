@@ -269,8 +269,8 @@ const DIAGRAMS = {
     kind: "memory", title: "La flash de 16 Mo",
     text: "Les hauteurs ne suivent pas les tailles. Cette table ne se change qu'avec un câble USB : une mise à jour par le réseau remplace le programme, pas la table.",
     zones: [
-      ["0x9000", "20 Ko", "pc", "sto", "nvs", "Wi-Fi, clés Bluetooth"], ["0xE000", "8 Ko", "pc", "sto", "otadata", "quel programme démarre"], ["0x10000", "3 Mo", "pc", "ctl", "app0", "programme A"], ["0x310000", "3 Mo", "pc", "ctl", "app1", "programme B"],
-      ["0x610000", "64 Ko", "pc", "sto", "machine", "réglages, appris, démarrages, noms"], ["0x620000", "9,8 Mo", "pc", "sto", "spiffs (LittleFS)", "journal, courbes, profils, app"], ["0xFF0000", "64 Ko", "pc", "hw", "coredump", "trace d'un plantage"],
+      ["0x9000", "20 Ko", "pc", "sto", "nvs", "Wi-Fi, clés Bluetooth"], ["0xE000", "8 Ko", "pc", "sto", "otadata", "quel programme démarre"], ["0x10000", "4 Mo", "pc", "ctl", "app0", "programme A"], ["0x410000", "4 Mo", "pc", "ctl", "app1", "programme B"],
+      ["0x810000", "64 Ko", "pc", "sto", "machine", "réglages, appris, démarrages, noms"], ["0x820000", "7,8 Mo", "pc", "sto", "spiffs (LittleFS)", "journal, courbes, profils, app"], ["0xFF0000", "64 Ko", "pc", "hw", "coredump", "trace d'un plantage"],
     ],
   },
   write: {
@@ -689,7 +689,7 @@ cache rendu, interruptions et tâches reprennent // avant le bloc suivant`],
     ["h", "pc", "Les mises à jour"],
     ["fig", "update"],
     ["code", "pc", "Les deux places et le choix", `esp_ota_get_next_update_partition()      // app0 tourne : app1, et l'inverse
-esp_ota_begin(SEQUENTIAL)                // chaque secteur est effacé quand l'envoi y arrive, pas 3 Mo d'un coup
+esp_ota_begin(SEQUENTIAL)                // chaque secteur est effacé quand l'envoi y arrive, pas toute la place d'un coup
 esp_ota_write() par morceau de 1,4 Ko    // le drapeau de la flash est relu avant chacun
 esp_ota_end()                            // relit et vérifie l'empreinte ; le choix n'est pas encore écrit
 ... la boucle attend le repos ...

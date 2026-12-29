@@ -215,7 +215,7 @@ static void app() {
 
 // An app never takes the room of the journal, of the curves and of the profiles (link/FileRoom.h), whatever is there when it is received
 static void roomOfTheMachine() {
-  const size_t TOTAL = 0x9D0000, APK = 2814760;   // partitions_xiao_s3.csv, the app as it was before R8 (0.14 MB since): its room stays
+  const size_t TOTAL = 0x7D0000, APK = 2814760;   // partitions_xiao_s3.csv, the app as it was before R8 (0.14 MB since): its room stays
   // every file at its longest, in the blocks of LittleFS: 4096 bytes in the first one of a file, 4 to 44 less in the others
   size_t machine = 2 * 4096 + 2 * 4096;           // the first two folders, the lines of the journal and their copy
   const auto file = [](size_t size) {
