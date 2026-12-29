@@ -41,14 +41,18 @@ static void probeAt(double celsius){
 static unsigned long welcomeAt=0, welcomeEnd=0;   // the clock when the welcome picture starts and ends
 std::vector<std::string> calls;
 static void L(const char*f,double a=0,int b=0,int c=0,int d=0){char s[80];snprintf(s,80,"%s(%g,%d,%d,%d)",f,a,b,c,d);calls.push_back(s);}
-void beginDisplay(){} void showDisplay(){} void setBacklight(uint8_t v){L("backlight",v);} void beginWelcome(){L("welcome"); welcomeAt=t;} void endWelcome(){L("endwelcome"); welcomeEnd=t;} void showStandbyPicture(){L("standbypic");} void drawIcons(bool){L("icons");}
+void beginDisplay(){} void showDisplay(){} void setBacklight(uint8_t v){L("backlight",v);} void beginWelcome(){L("welcome"); welcomeAt=t;} void endWelcome(){L("endwelcome"); welcomeEnd=t;} void drawIcons(bool){L("icons");}
 void drawTemperature(double v,TextSize s){L("temp",v,s);} void drawVolume(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("vol",v,s,g,r);}
 void drawDuration(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("dur",v,s,g,r);}
 void clearTemperature(){} void clearVolume(){} void clearDuration(){} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,DropInside i,uint8_t n,bool){L("drop",0,v,i,n);} uint8_t dropWaterRows(uint8_t p){return p;} void drawTopName(const char*n,bool,bool alert){ calls.push_back("topName("+std::string(n)+(alert?",1)":",0)")); }   void drawTemperatureError(){L("temperr");}
 void drawFlowLimit(uint16_t,bool){} void drawPressureLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} static bool arcOnScreen=false; static int arcsErased=0; static bool arcSlices[ARC_SEGMENTS];
 bool arcDotCovers(uint8_t,uint8_t){ return false; }
 void drawArc(const ArcLook*looks,uint8_t,uint8_t){ for(int i=0;i<ARC_SEGMENTS;i++) if(looks[i]!=ARC_KEEP) arcSlices[i]=looks[i]!=ARC_OFF; arcOnScreen=false; for(bool slice:arcSlices) arcOnScreen|=slice; }
- void eraseArc(){arcOnScreen=false; memset(arcSlices,0,sizeof(arcSlices)); arcsErased++;} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
+static ScaleWord wordOnScreen=WORD_NONE;   // the word of the scale of a coffee
+// The scale of a coffee is on the ring, a part of it at least, and nothing else is: it has the lower half only, any arc starts from 12 o'clock
+static bool scaleOnScreen(){ int inside=0; for(int i=0;i<ARC_SEGMENTS;i++) if(arcSlices[i]){ if(i<ARC_SEGMENTS/4 || i>=ARC_SEGMENTS*3/4) return false; inside++; } return inside>0; }
+ void eraseArc(){arcOnScreen=false; memset(arcSlices,0,sizeof(arcSlices)); arcsErased++;} static void nothingOnRing(){wordOnScreen=WORD_NONE; arcOnScreen=false; memset(arcSlices,0,sizeof(arcSlices));}   // (whatever covers the whole screen)
+void clearScreen(){nothingOnRing(); L("clearscreen");} void showStandbyPicture(){nothingOnRing(); L("standbypic");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
 void drawSteps(uint8_t n,uint8_t of,PhaseTag g,bool r){L("steps",n,of,g,r);}
 void drawUtilityWater(uint16_t v,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("water",v,0,g,r);} void drawUtilityTag(PhaseTag g,bool v){L("tag",0,g,v);}
 void drawUtilityTime(uint16_t v,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("time",v);}
@@ -61,7 +65,7 @@ void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,u
 // The graph of the result is logged with its samples, those its width stands for and the last pressure (tenths of bar), then the highest
 // setpoint of the pressure when there is one
 static unsigned long graphMs=0;  // how long a graph takes (0: no time, as the rest of the screen)
-static int graphsOverArc=0;   // graphs drawn while the ring was lit
+static int graphsOverArc=0;   // graphs drawn while an arc was on the ring (not the scale of a coffee: it stays there from one past coffee to the next)
 static int graphKept=0;       // the samples the last drawing left as they were on the screen (0: a whole graph)
 // The graph of the extraction that runs is logged as "live", with the part of it that is drawn: a sample more, or some columns
 static bool liveTop=false;   // the top of the screen is the one of a graph in live
@@ -70,11 +74,12 @@ void drawLiveTop(){liveTop=true; calls.push_back("livetop");} void eraseLiveRow(
 void drawLivePressure(float b,bool v){char s[32];snprintf(s,sizeof s,"lpres(%.1f,%d)",b,v);calls.push_back(s);}
 void drawLiveTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ltemp(%.0f,%d)",c,e);calls.push_back(s);}
 void drawPressureGraphColumns(const PressureCurve&c,int16_t first,int16_t end){logLive(c,first,end);}
-void eraseUnderGraph(){} void drawPressureGraph(const PressureCurve&c,bool,uint16_t drawn){if(liveTop){logLive(c,-1,-1); return;} graphKept=drawn; if(arcOnScreen)graphsOverArc++; stubNow+=graphMs; char s[64];
+void eraseUnderGraph(){} void drawPressureGraph(const PressureCurve&c,bool,uint16_t drawn){if(liveTop){logLive(c,-1,-1); return;} graphKept=drawn; if(arcOnScreen && !scaleOnScreen())graphsOverArc++; stubNow+=graphMs; char s[64];
   int top=0; for(int i=0;c.setpoints && i<c.count;i++) top=max(top,(int)c.setpoints[i]);
   if(top) snprintf(s,sizeof s,"graph(%d,%d,%d) asked(%d)",c.count,c.total,c.tenths[c.count-1],top); else snprintf(s,sizeof s,"graph(%d,%d,%d)",c.count,c.total,c.tenths[c.count-1]);
   calls.push_back(s);}
 // The two lines over the graph of a past coffee
+void drawScaleWord(ScaleWord w,bool v){ if(v||w==wordOnScreen) wordOnScreen=v?w:WORD_NONE; L("word",w,v); }
 void drawPastCoffeeLines(uint8_t n,const char*p){char s[48];snprintf(s,sizeof s,"past(#%u %s)",n,p?p:"-");calls.push_back(s);}
 void drawTemperatureTop(){calls.push_back("temptop");}
 void drawSteamPressure(float b,bool v){char s[40];snprintf(s,sizeof s,"spres(%.1f,%d)",b,v);calls.push_back(s);}

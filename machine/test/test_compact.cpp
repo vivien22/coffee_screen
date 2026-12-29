@@ -77,6 +77,7 @@ struct State {
   bool pastGrams = false;
   uint8_t pastNumber = 0;         // its number in the journal and its profile, the two lines over its graph
   const char *pastProfile = nullptr;
+  Verdict verdict;                // of the past coffee or of the result: its word, and its scale on the ring
   int8_t water = -1;              // the level of the tank, % (-1 = no sensor)
   int16_t weight = ScreenController::NO_WEIGHT;   // the scale, tenths of g: not over a past coffee
 };
@@ -211,6 +212,16 @@ static void feed(ScreenRig &sc, const State &s) {
   sc.showHeaterState(s.heater);
   sc.showPressure(t, true, s.live, s.asked > 0 ? s.asked : s.bar, s.asked > 0 || s.valid, s.asked > 0);
   sc.showWaterLevel(s.water);
+  sc.showVerdict(s.error || s.extracting || (s.ready && !s.past) ? Verdict() : s.verdict, !s.extracting);   // (as ScreenFeed::verdictToShow())
+}
+
+// Any verdict, often none
+static Verdict anyVerdict() {
+  Verdict v;
+  v.speed = (Verdict::Speed)(rand() % 4);
+  v.lowPressure = rand() % 2;
+  v.rateHundredths = (uint16_t)(rand() % 400);
+  return v;
 }
 
 // A fresh screen in the state: what the incremental drawing must give
@@ -1000,7 +1011,8 @@ int main() {
           s.graph = rand() % 4; s.samples = rand() % 2 ? 60 : 2 + rand() % 178;
           s.setpoint = rand() % 5 - 1;
           s.total = s.samples;
-          sc.showPastCoffee(s.pastVolume, s.pastSeconds, s.pastGrams, s.pastNumber, s.pastProfile);
+          s.verdict = anyVerdict();
+          sc.showPastCoffee(s.pastVolume, s.pastSeconds, s.pastGrams, s.pastNumber, s.pastProfile, s.error ? Verdict() : s.verdict);
           break;
         case 5: case 6:   // closed: the rest screen (ScreenFeed: the unit and the weight first)
           if (!s.past) break;
@@ -1012,7 +1024,7 @@ int main() {
             close(); s.extracting = true; s.live = rand() % 2; s.ready = false;
             sc.showExtractionStarted();
           } else {
-            s.extracting = s.live = false; s.graph = rand() % 4; s.samples = s.total = 60; s.setpoint = rand() % 5 - 1;
+            s.extracting = s.live = false; s.graph = rand() % 4; s.samples = s.total = 60; s.setpoint = rand() % 5 - 1; s.verdict = anyVerdict();
           }
           break;
         case 8:   // the profile screen, which closes it, and back
