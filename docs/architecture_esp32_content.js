@@ -20,6 +20,8 @@ const INTRO = [
 <li><b>PSRAM</b> : 8 Mo de mémoire vive en plus, dans la puce, un peu plus lente.</li>
 <li><b>NVS</b> : un rangement de petites valeurs en flash. <b>LittleFS</b> : un système de fichiers en flash.</li>
 <li><b>Verrou</b> : un seul à la fois peut s'en servir. <b>File</b> : les demandes attendent leur tour, dans l'ordre.</li>
+<li><b>Mutex</b> : un verrou de FreeRTOS qui a un propriétaire. <b>Section critique</b> (<code>portMUX</code>) : les interruptions du cœur sont masquées et l'autre cœur attend en tournant. Quelques microsecondes, jamais plus.</li>
+<li><b>ISR</b> : routine d'interruption. <b>IRAM</b> : la RAM interne où vit le code qui doit tourner même quand la flash ne répond pas.</li>
 <li><b>Drapeau</b>, <b>mot atomique</b> : une valeur qu'une tâche écrit d'un coup et que l'autre lit, sans attendre.</li>
 <li><b>Photo</b> : la copie de l'état de la machine que l'écran affiche. <b>Brouillon</b> : le réglage en cours, pas encore pris.</li>
 <li><b>Digest</b> : une preuve du mot de passe, sans l'envoyer sur le réseau.</li>
@@ -162,7 +164,7 @@ const DIAGRAMS = {
   // ----- 4 -----
   tasksnow: {
     kind: "blocks", dir: "RIGHT", title: "Les tâches écrites, et ce qu'elles échangent",
-    text: "À gauche, ce qui sert la boucle au millième de seconde. À droite, le réseau, qu'elle n'attend jamais. Double flèche : ce qui va à droite / ce qui revient. Le détail est dans la table « Qui écrit, qui lit ».",
+    text: "À gauche, ce qui sert la boucle au millième de seconde. À droite, le réseau, qu'elle n'attend pas, sauf pour la flash ({S:flash}). Double flèche : ce qui va à droite / ce qui revient. Le détail est dans la table « Qui écrit, qui lit ».",
     groups: [["ctl", "Cœur 1", ["timer", "i2c", "encoder", "loop"]], ["br", "Cœur 0", ["scale", "web", "watch", "radio"]]],
     nodes: {
       timer: ["pc", "hw", "Minuterie", "interruption, 2,5 ms"],
@@ -220,6 +222,16 @@ const DIAGRAMS = {
       ["Affichage", ...[0, 5, 10, 15, 20, 25, 30].map((t) => [t + 1.4, t + 5, "new", "ui", t === 0 ? "Dessin" : "suite"]), [36.4, 40, "new", "ui", "Gestes"]],
     ],
   },
+  spitime: {
+    kind: "time", title: "La sonde trouve le bus occupé", from: 0, to: 12, scale: 84, left: 116, laneH: 56, marks: [[1, "Essai raté : drapeau « sonde en attente »"], [6, "Tour suivant : le bus est libre, la sonde est lue"]],
+    text: "Exemple à 20 MHz, durées calculées. Le contrôle ne s'arrête jamais : il repasse 5 ms après. L'affichage perd 4 ms de dessin, quatre fois par seconde au plus.",
+    ticks: [[0, "0"], [2, "2"], [4, "4"], [6, "6"], [8, "8"], [10, "10"], [12, "12 ms"]],
+    lanes: [
+      ["Contrôle|priorité 10", [1, 1.6, "new", "ctl", "essai"], [6, 6.6, "new", "ctl", "lit"], [11, 11.6, "new", "ctl", "tour"]],
+      ["Affichage|priorité 1", [0, 1, "new", "ui", "bande"], [1.6, 2.6, "new", "ui", "bande"], [2.6, 6, "ext", "mat", "laisse le bus libre"], [6.6, 8.6, "new", "ui", "bande suivante"], [8.6, 10.6, "new", "ui", "bande"]],
+      ["Mutex|du bus SPI", [0, 2.6, "new", "ui", "pris par l'affichage"], [6, 6.6, "new", "ctl", "sonde"], [6.6, 8.6, "new", "ui", "affichage"], [8.6, 10.6, "new", "ui", "affichage"]],
+    ],
+  },
   pushedit: {
     kind: "sequence", title: "Marche appuyée pendant un réglage", gap: 290,
     text: "L'affichage donne le réglage en cours à chaque cran, pas seulement à la fin. À l'appui, le contrôle a déjà la valeur affichée et la pompe part tout de suite.",
@@ -263,7 +275,7 @@ const DIAGRAMS = {
   },
   write: {
     kind: "time", title: "Pourquoi on n'écrit pas pendant un café", from: 0, to: 10, scale: 100, left: 130, laneH: 56, marks: [[3, "L'écriture commence"], [7, "Elle finit"]],
-    text: "Le programme est lu dans la même flash. Pendant qu'elle écrit, elle ne répond plus et les deux cœurs s'arrêtent. Seules les interruptions gardées en RAM continuent. Durée par bloc : quelques dizaines de ms attendues, à mesurer.",
+    text: "Le programme est lu dans la même flash. Pendant qu'elle écrit, elle ne répond plus et les deux cœurs s'arrêtent. Seules les interruptions en IRAM continuent, et le compteur matériel des débitmètres. Durée par bloc : quelques dizaines de ms attendues, à mesurer.",
     ticks: [[0, "sans échelle"]],
     lanes: [
       ["Cœur 1", [0, 3, "pc", "ctl", "Boucle, i2c"], [3, 7, "ext", "mat", "Arrêté"], [7, 10, "pc", "ctl", "Reprend"]],
@@ -277,8 +289,8 @@ const DIAGRAMS = {
     text: "Les relais sont coupés avant tout le reste. Le réseau vient en dernier : la machine est utilisable sans lui.",
     actors: [["hw", "ext", "hw", "Relais, capteurs"], ["loop", "pc", "ctl", "Boucle"], ["net", "pc", "br", "Réseau"]],
     steps: [
-      ["hw", null, "résistances : relais coupés"], ["loop", "hw", "sorties à 0", "pc"], ["loop", null, "cause du redémarrage|profils, réglages", "pc"], ["hw", "loop", "contacts (100 ms au plus)", "pc"], ["loop", null, "machine ON : accueil 2 s|machine OFF : écran noir", "pc"],
-      ["loop", "hw", "sonde, dimmer, pression", "pc"], ["loop", "net", "départ des tâches", "pc"], ["net", null, "Wi-Fi puis balance", "pc"], ["loop", null, "chien de garde armé", "pc"],
+      ["hw", null, "résistances : relais coupés"], ["loop", "hw", "sorties à 0", "pc"], ["loop", null, "bus SPI, port USB,|service d'interruptions (IRAM)", "pc"], ["loop", null, "tâche i2c créée", "pc"], ["loop", null, "cause du redémarrage|profils, réglages", "pc"], ["hw", "loop", "contacts (100 ms au plus)", "pc"], ["loop", null, "machine ON : accueil 2 s|machine OFF : écran noir", "pc"],
+      ["loop", "hw", "sonde (100 ms), débit, pression", "pc"], ["loop", "net", "tâches web et webwatch créées", "pc"], ["net", null, "attend : verrou d'écriture fermé", "pc"], ["loop", null, "chien de garde armé : 6 s", "pc"], ["loop", "net", "premier passage : verrou ouvert", "pc"], ["net", null, "Wi-Fi, puis balance,|puis serveur", "pc"],
     ],
   },
   onoff: {
@@ -327,7 +339,7 @@ const DIAGRAMS = {
       server: ["pc", "br", "Serveur web", "une demande à la fois"],
       guard: ["pc", "br", "Contrôles", "nom, en-tête, mot de passe"],
       mailbox: ["pc", "con", "Boîte d'une ligne", "reprise après 6 s"],
-      ring: ["pc", "con", "Texte de la console", "128 Ko en PSRAM"],
+      ring: ["pc", "con", "Texte de la console", "512 Ko en PSRAM"],
       upload: ["pc", "sto", "Mise à jour", "programme ou app"],
       profiles: ["pc", "sto", "Profils", "vérifiés, puis au repos"],
       scale: ["pc", "br", "Tâche balance"],
@@ -413,41 +425,87 @@ const SECTIONS = [
   {id: "taches", title: "Les tâches et leurs échanges", items: [
     `<p>C'est le découpage écrit aujourd'hui : une seule boucle pour la machine, comme sur la R4.</p>`,
     ["fig", "tasksnow"],
-    ["table", ["Tâche", "Cœur", "Priorité", "Pile", "Rythme", "Surveillance"], [
-      ["pc", "Boucle principale", "1", "1", "16 Ko", "Libre, sans pause", "Chien de garde 6 s"],
-      ["pc", "i2c", "1", "20", "4 Ko", "Minuterie, 2,5 ms", "Le même"],
-      ["pc", "scale (la balance)", "0", "3", "8 Ko", "10 ms", "Aucune"],
-      ["pc", "webwatch (surveille web)", "0", "2", "3 Ko", "1 s", "Aucune"],
-      ["pc", "web (le serveur)", "0", "1", "12 Ko", "2 ms de pause par tour", "webwatch : 60 s"],
+    ["table", ["Tâche", "Cœur", "Priorité", "Ce qui la réveille", "Pile", "Chien de garde", "Ce qu'elle peut attendre"], [
+      ["pc", "<code>loopTask</code>, la boucle", "1", "1", "Rien : elle ne dort jamais", "16 Ko", "Oui, 6 s", "Le bus I2C : 20 ms. La console : 100 ms par passage si la pompe tourne, 1 s sinon. La flash : le temps du bloc"],
+      ["pc", "<code>i2c</code>", "1", "20", "Le top de 2,5 ms, ou une demande de la boucle. Sinon 10 ms", "4 Ko", "Oui, 6 s", "Une transaction : 3,3 ms si l'horloge du bus se fige. 1 s si le périphérique ne donne plus d'interruption"],
+      ["pc", "<code>scale</code>, la balance", "0", "3", "Une tare, sinon 10 ms", "8 Ko", "Non", "Une connexion : quelques secondes"],
+      ["pc", "<code>webwatch</code>", "0", "2", "1 s", "3 Ko", "Non", "Rien"],
+      ["pc", "<code>web</code>, le serveur", "0", "1", "2 ms de pause par tour", "12 Ko", "Non : <code>webwatch</code>, 60 s", "Le navigateur : 60 s par réponse. Un envoi muet : sans limite, d'où <code>webwatch</code>"],
     ]],
-    `<p>Le Wi-Fi et le Bluetooth ajoutent leurs propres tâches sur le cœur 0. Les piles sont à mesurer sur la carte.</p>`,
+    `<p>FreeRTOS est préemptif, avec un tic de 1 ms : la tâche prête de plus haute priorité tourne, cœur par cœur. La boucle ne dort jamais, donc la tâche de repos du cœur 1 ne tourne jamais. Sans effet ici : le chien de garde ne la surveille pas. Les piles sont à mesurer sur la carte.</p>`,
+    `<p>Autour, les tâches du système. Presque toutes passent devant nos tâches du cœur 0 :</p>`,
+    ["list", ["Tâche du système", "Cœur", "Priorité", "Pile"], [
+      ["Écriture en flash, sur l'autre cœur (<code>ipc</code>)", "0 et 1", "24, le temps de l'écriture", "1 Ko"],
+      ["Contrôleur Bluetooth ; pilote Wi-Fi", "0", "23 (Wi-Fi : d'après la documentation)", "non relevée"],
+      ["<code>esp_timer</code>", "0", "22", "4 Ko"],
+      ["Bluetooth, côté programme (<code>nimble_host</code>)", "0", "21", "4 Ko"],
+      ["Événements réseau (<code>arduino_events</code>)", "0", "19", "4 Ko"],
+      ["TCP/IP (<code>tcpip</code>)", "0", "18", "2,5 Ko"],
+      ["Nom sur le réseau (<code>mdns</code>)", "0", "1", "4 Ko"],
+    ]],
+    `<p>Valeurs lues dans le socle installé (Arduino 2.0.17, ESP-IDF 4.4). Le socle met les événements réseau sur le cœur 1 pour cette carte ; nous les remettons sur le cœur 0.</p>`,
     ["h", "pc", "Le créneau du bus I2C"],
     ["fig", "slot"],
-    `<p>Après la pression, le créneau n'a de place que pour un seul autre échange : un ordre au dimmer s'il y en a un, sinon la lecture des boutons. Des boutons en retard de 10 ms passent devant.</p><p>Lire les boutons prend environ 1 ms, toutes les 10 ms ou dès qu'un contact bouge. Le bus est donc pris un peu moins de la moitié du temps.</p>`,
+    ["code", "pc", "Un tour de la tâche i2c", `xTaskNotifyWait(0, tous, &reveil, 10 ms)      // TOP de la minuterie, ou DEMANDE de la boucle
+esp_task_wdt_reset()
+si nouveau créneau :
+    si moins de 1 ms de retard : lance la conversion     // 0,38 ms
+    lit la précédente                                    // 0,48 ms ; jetée si finie après 1,4 ms
+si une demande attend et que l'expandeur a moins de 10 ms de retard :
+    sert la demande                                      // le dimmer, 0,3 ms
+sinon si l'expandeur est dû (borne INT basse, ou 10 ms écoulées) :
+    lit les contacts                                     // 0,96 ms`],
+    `<p>Le pilote d'ESP-IDF fait dormir la tâche pendant l'échange : la boucle continue. Après la pression, le créneau n'a de place que pour un seul autre échange. Le retard de 10 ms qui change l'ordre empêche le dimmer d'affamer les boutons, et l'inverse.</p><p>Le bus est pris un peu moins de la moitié du temps. Un créneau manqué est compté comme une lecture ratée ; cinq fenêtres mauvaises de suite (100 ms) font un défaut de pression.</p>`,
+    ["code", "pc", "La boucle donne un ordre au dimmer", `portENTER_CRITICAL : dépose la demande (8 octets au plus) et prend un numéro
+xTaskNotify(i2c, DEMANDE)                      // réveille la tâche tout de suite
+répète :
+    portENTER_CRITICAL : ma réponse est là ? la prend, fini
+                         20 ms passées ? abandonne, échec
+    xSemaphoreTake(repondu, ce qui reste des 20 ms)`],
+    `<p>Ici le sémaphore est binaire : il réveille, il ne protège rien. La donnée est sous la section critique. Le numéro empêche de prendre la réponse d'une demande abandonnée pour celle de la suivante. Normalement la boucle attend environ 3 ms (calcul).</p>`,
+    ["h", "pc", "Les interruptions"],
+    ["table", ["Source", "Ce que fait la routine", "Pendant une écriture en flash"], [
+      ["pc", "Minuterie du groupe 1, toutes les 2,5 ms, rechargée par le matériel", "Compte le top, prend l'heure, réveille la tâche i2c", "Continue : IRAM. La tâche, elle, attend. Elle retrouve ensuite le bon créneau"],
+      ["pc", "Encodeur, bornes 4 et 5, chaque front", "Lit les deux lignes d'un coup, note l'heure, range dans un anneau de 256 fronts (64 crans)", "Continue : IRAM"],
+      ["pc", "Écho du niveau d'eau, borne 2", "Date le début et la fin. Trois passages par mesure au plus", "Continue : IRAM"],
+      ["pc", "Débitmètres, bornes 44 et 39", "<b>Aucune routine.</b> Le compteur matériel (PCNT) compte les fronts descendants et ignore moins de 10 µs", "Continue : c'est du matériel"],
+      ["pc", "Pilote I2C", "Celle d'ESP-IDF", "Suspendue. L'échange en cours peut rater : la lecture est perdue, pas la suite"],
+    ]],
+    `<p>Le compteur de débit va de 0 à 32 766 et n'est jamais remis à zéro par le programme : effacer après avoir lu perdrait l'impulsion tombée entre les deux. La boucle prend la différence avec la lecture d'avant.</p>`,
+    `<p>Les règles d'une routine à nous :</p><ul><li>Code en <code>IRAM_ATTR</code>, données en RAM interne, enregistrement avec <code>ESP_INTR_FLAG_IRAM</code>. Un seul appel vers la flash pendant une écriture est un plantage.</li><li>Ni <code>digitalRead()</code> ni <code>millis()</code> : ils sont en flash. Le registre des bornes et <code>esp_timer_get_time()</code> à la place.</li><li>Pas de <code>attachInterrupt()</code> : il enregistre le service sans IRAM, pour toutes les bornes à la fois.</li><li>Elle note et réveille. Elle ne décide rien, ne coupe rien, n'attend rien, sauf une section critique de quelques instructions.</li></ul>`,
     ["h", "pc", "Un passage de la boucle"],
     ["fig", "passnow"],
     ["h", "pc", "Qui écrit, qui lit, comment"],
     ["table", ["Quoi", "De → vers", "Comment"], [
-      ["pc", "Fenêtres de pression", "i2c → boucle", "File de 16 (320 ms)"],
-      ["pc", "État des contacts", "i2c → boucle", "Copie sous verrou court"],
-      ["pc", "Ordre au dimmer", "boucle ↔ i2c", "Un seul à la fois. La boucle attend 20 ms au plus"],
-      ["pc", "Fronts de l'encodeur", "interruption → boucle", "File avec l'heure de chaque front"],
-      ["pc", "Poids et batterie", "scale → boucle", "Le plus récent seulement, sans file"],
-      ["pc", "Tare", "boucle → scale", "Une demande. Jetée après 0,5 s ou si la balance est absente"],
-      ["pc", "Ligne de console", "web → boucle", "Une seule place. Reprise après 6 s"],
-      ["pc", "Texte de la console", "boucle → web", "Anneau de 512 Ko en PSRAM"],
+      ["pc", "Fenêtres de pression", "i2c → boucle", "Anneau de 16 (320 ms) sous <code>portMUX</code>. Plein : la nouvelle est jetée et comptée. Rien depuis 40 ms : la boucle lit des fenêtres fausses, et le défaut vient à 120 ms"],
+      ["pc", "État des contacts", "i2c → boucle", "Quelques octets sous <code>portMUX</code>"],
+      ["pc", "Ordre au dimmer", "boucle ↔ i2c", "Une place, un numéro, un sémaphore binaire. La boucle attend 20 ms au plus"],
+      ["pc", "Fronts de l'encodeur", "interruption → boucle", "Anneau de 256 fronts datés sous <code>portMUX</code>. Plein : rien de plus n'est noté, et la boucle l'apprend"],
+      ["pc", "Poids et batterie", "scale → boucle", "Copie sous <code>portMUX</code>. Le plus récent seulement, sans file"],
+      ["pc", "Tare", "boucle → scale", "Drapeau et heure atomiques, plus une notification. Jetée après 0,5 s ou si la balance est absente"],
+      ["pc", "Ligne de console", "web → boucle", "Une place de 39 caractères. Trois états atomiques : vide, posée, en lecture. Reprise après 6 s par <code>compare_exchange</code> : la boucle l'a, ou ne l'aura jamais"],
+      ["pc", "Texte de la console", "boucle → web", "Anneau de 512 Ko en PSRAM, sans verrou. La boucle écrit sans regarder ; le web copie, puis vérifie que rien n'a été recouvert"],
       ["pc", "Numéro et marque de chaque ligne du journal", "boucle → web", "Deux mots atomiques par ligne. Le web lit alors le fichier de la courbe lui-même"],
-      ["pc", "État court (température, OFF)", "boucle → web", "Un mot atomique"],
-      ["pc", "Droit d'écrire en flash", "boucle → réseau", "Un drapeau, relu avant chaque morceau"],
-      ["pc", "Changement de profil", "web → boucle", "Un drapeau à trois états. Repris après 5 s"],
-      ["pc", "Redémarrage voulu", "réseau → boucle", "Un drapeau. La boucle choisit le moment"],
+      ["pc", "Courbes à écrire", "boucle → boucle", "3 places de 17,8 Ko en PSRAM : une en cours, deux qui attendent. Toutes prises : la plus vieille est perdue, jamais la nouvelle"],
+      ["pc", "État court (température, OFF)", "boucle → web", "Un mot atomique de 32 bits, remplacé deux fois par passage"],
+      ["pc", "Droit d'écrire en flash", "boucle → réseau", "Un drapeau atomique, relu avant chaque morceau"],
+      ["pc", "Changement de profil", "web → boucle", "Un drapeau à trois états : libre, posé, en cours. Repris après 5 s, sauf s'il est en cours"],
+      ["pc", "Redémarrage voulu", "réseau → boucle", "Un drapeau atomique. La boucle choisit le moment"],
+      ["pc", "Journal des événements", "tâches du réseau", "Un mutex. 90 événements en mémoire RTC : ils survivent à un redémarrage, pas à une coupure"],
     ]],
-    ["p", "pc", "<b>La règle : le réseau ne fait jamais attendre la machine.</b> Il dépose, la boucle prend quand elle passe. Une seule exception physique : une écriture en flash déjà commencée arrête les deux cœurs ({S:flash})."],
+    `<p>Un <code>portMUX</code> masque les interruptions de son cœur et fait tourner l'autre en attente. On n'y met donc qu'une copie courte, jamais un échange sur un bus ni un accès à la flash.</p>`,
+    ["p", "pc", "<b>La règle : le réseau ne fait jamais attendre la machine.</b> Il dépose, la boucle prend quand elle passe. Reste la flash, que les deux se partagent : une écriture en cours arrête les deux cœurs, et la boucle qui veut écrire attend que le réseau rende le système de fichiers ({S:flash})."],
   ]},
   {id: "split", title: "Contrôle et affichage : deux tâches", items: [
     `<p>Le principe est décidé (28 décembre) : le contrôle mesure, décide et commande ; l'affichage dessine et prend les gestes. Rien n'est partagé, tout est copié. D'abord une seule boucle sur la carte, les deux tâches en dernier.</p>`,
     ["p", "new", "Tout ce qui suit est une proposition. Rien n'en est écrit."],
     ["fig", "taskssplit"],
+    ["table", ["Tâche", "Cœur", "Priorité", "Ce qui la réveille", "Pile", "Chien de garde", "Ce qu'elle peut attendre"], [
+      ["new", "Contrôle", "1", "10", "<code>vTaskDelayUntil()</code>, 5 ms", "12 Ko", "Oui, 6 s, et la tâche i2c à 1 s {D:hangcontrol}", "Le dimmer : 20 ms au plus, 3 normalement. La flash, au repos. Jamais le bus SPI ni l'affichage"],
+      ["new", "Affichage", "1", "1", "Rien : c'est la boucle actuelle", "16 Ko, celle de la boucle", "Pas de redémarrage immédiat {D:hangdisplay}", "Le bus SPI, sans limite. En pratique rien : le contrôle le garde moins de 0,1 ms, sans dormir"],
+      ["new", "Vidage de la console vers l'USB", "0", "à fixer", "à fixer", "à fixer", "Non", "Le PC qui lit"],
+    ]],
+    `<p>i2c (20), contrôle (10), affichage (1) : sur le même cœur, chacun interrompt le suivant à n'importe quel endroit. Un dessin de 30 ms ne coûte donc rien au contrôle, sauf s'il tient quelque chose dont le contrôle a besoin. Il n'y a qu'une chose de ce genre : le bus SPI.</p>`,
     ["fig", "splittime"],
     `<p class="mut">1 : mesure et régulation. 2 : aussi la photo de l'état. 3 : l'appui est pris, l'action part.</p>`,
     ["table", ["Sujet", "Contrôle", "Affichage"], [
@@ -460,17 +518,59 @@ const SECTIONS = [
       ["new", "Bloqué {D:hangcontrol} {D:hangdisplay}", "Relais coupés après 1 s, puis redémarrage", "Le café finit, puis redémarrage au repos"],
     ]],
     ["h", "new", "Du contrôle vers l'affichage : la photo"],
-    `<p>Le contrôle garde son état pour lui. Toutes les 20 ms il en publie une copie, courbes comprises : environ 1 Ko, quelques microsecondes. L'affichage prend une copie de cette copie avant de dessiner. {D:snapshot}</p>`,
+    `<p>Le contrôle garde son état pour lui. Toutes les 20 ms il en publie une copie, courbes comprises. L'affichage prend une copie de cette copie avant de dessiner. {D:snapshot}</p>`,
+    `<p>La taille, avec le code d'aujourd'hui : 176 octets de valeurs, plus deux courbes (le café en cours, un ancien) de 180 points sur deux octets. Soit environ 900 octets, quelques microsecondes par calcul. C'est assez court pour une section critique (<code>portMUX</code>) : personne n'attend plus longtemps que la copie.</p>`,
+    ["code", "new", "Publier, puis prendre", `// contrôle, toutes les 20 ms
+portENTER_CRITICAL(&verrou);  photo = etat;  photo.points = points;  portEXIT_CRITICAL(&verrou);
+
+// affichage, avant chaque image
+portENTER_CRITICAL(&verrou);  copie = photo;  portEXIT_CRITICAL(&verrou);
+dessine(copie);                                // longtemps, sans aucun verrou`],
     `<p>Aujourd'hui les deux courbes de la photo sont des pointeurs vers les données du contrôle. C'est un point à changer. La liste des profils en est un autre : l'affichage y lit les noms, et le contrôle la remplace quand la page envoie un profil. {D:profilelist}</p>`,
     ["h", "new", "De l'affichage vers le contrôle : la file"],
     `<p>Une seule file, 16 places, dans l'ordre des gestes. Chaque demande porte son heure. {D:queue}</p>`,
+    `<p>C'est une file de FreeRTOS : <code>xQueueSend()</code> copie la demande, elle ne garde pas de pointeur. L'affichage dépose avec un délai de 0 : pleine, elle refuse aussitôt, et le geste est compté comme perdu. Le brouillon voyage entier : les réglages font 236 octets, donc 16 places prennent environ 4 Ko de RAM interne.</p>`,
     ["h", "new", "L'ordre d'un tour du contrôle"],
     `<ol><li>Vider la file des demandes, brouillon compris.</li><li>Lire marche, ON/OFF et vapeur, puis poids et lignes du réseau.</li><li>Lire l'heure, <b>après</b> tout cela : une demande ne doit jamais être plus jeune que le tour qui la traite.</li><li>Pression et sécurités, débit, étapes du café.</li><li>Dimmer.</li><li>Sonde si son tour est venu et si le bus SPI est libre. Chauffe.</li><li>Écriture en flash si tout est au repos.</li><li>Publier la photo, répondre à la console, dormir jusqu'au tour suivant.</li></ol>`,
+    ["code", "new", "Le corps de la tâche de contrôle", `reveil = xTaskGetTickCount()
+pour toujours :
+    tant que xQueueReceive(demandes, &d, 0) : traite(d)      // délai 0 : ne dort pas ici
+    contacts ; poids ; lignes du réseau
+    maintenant = millis()                                    // après les demandes
+    pression, sécurités, débit, étapes, dimmer
+    essaieLaSonde(maintenant) ; chauffe(maintenant)          // coupe après 1 s sans lecture
+    au repos : une écriture en flash au plus
+    toutes les 20 ms : publie la photo
+    signe de vie pour la tâche i2c ; esp_task_wdt_reset()
+    vTaskDelayUntil(&reveil, 5 ms)`],
     ["h", "new", "Marche pendant un réglage"],
     ["fig", "pushedit"],
     `<p>Le poids saisi pour CAL suit le même chemin. L'ordre d'aujourd'hui est gardé : poids de CAL, réglages, départ. {D:pushedit}</p>`,
     ["h", "new", "Le bus SPI"],
-    `<p>L'affichage prend le bus pour une bande d'une dizaine de lignes, environ 2 ms à 20 MHz, puis le rend. Le contrôle essaie de le prendre sans attendre. Occupé : la sonde sera lue au tour suivant. {D:spi}</p>`,
+    `<p>L'écran et la sonde partagent trois fils. L'affichage prend le bus pour une bande d'une dizaine de lignes, environ 2 ms à 20 MHz, puis le rend. Le contrôle essaie de le prendre avec un délai de 0. Occupé : la sonde sera lue au tour suivant, 5 ms après. {D:spi}</p>`,
+    ["code", "new", "Le mutex du bus, des deux côtés", `// contrôle : quand une lecture est due (250 ms)
+si xSemaphoreTake(busSpi, 0) == pdTRUE :
+    lit la sonde                                 // 4 octets à 1 MHz : environ 0,03 ms
+    xSemaphoreGive(busSpi) ; sondeEnAttente = faux
+sinon : sondeEnAttente = vrai                    // on n'attend pas : prochain tour, dans 5 ms
+
+// affichage : pour chaque bande
+xSemaphoreTake(busSpi, portMAX_DELAY)
+startWrite() ; envoie 10 lignes ; endWrite()     // environ 2 ms
+xSemaphoreGive(busSpi)
+tant que sondeEnAttente, et pas plus de 6 ms : vTaskDelay(1)`],
+    ["fig", "spitime"],
+    `<p><b>Pourquoi le drapeau.</b> Le contrôle interrompt l'affichage en plein dessin, donc presque toujours avec le bus pris. Sans rien dire, il pourrait échouer à chaque tour d'une longue animation. La pause doit couvrir un tour entier du contrôle : un seul tic de 1 ms ne suffirait pas, le bus serait repris avant son retour.</p>`,
+    `<p><b>Pourquoi un verrou à nous.</b> La bibliothèque SPI d'Arduino a déjà les siens : <code>beginTransaction()</code> prend un mutex, puis un second dans la couche du dessous, tous deux avec <code>portMAX_DELAY</code>. Elle n'a pas de version « essaie ». Si le contrôle l'appelait pendant que l'affichage tient le bus, il attendrait sans limite. Donc <b>tout accès passe par notre mutex d'abord</b>, écran, sonde et diagnostic de la sonde compris. Quand on l'a, celui de la bibliothèque est toujours libre. Vérifié dans le socle installé (2.0.17).</p>`,
+    ["table", ["Autre moyen", "Pourquoi pas"], [
+      ["new", "Sémaphore binaire", "Il n'a pas de propriétaire : n'importe qui peut le rendre, et une erreur passe inaperçue. Il n'a pas non plus l'héritage de priorité"],
+      ["new", "Section critique", "Interruptions masquées pendant 2 ms : le top de 2,5 ms et les fronts de l'encodeur arriveraient en retard"],
+      ["new", "Le verrou de la bibliothèque seul", "Il attend sans limite"],
+    ]],
+    `<p>Avec un délai de 0, l'héritage de priorité ne joue pas : le contrôle n'attend jamais, il n'y a donc rien à hériter. Il reste une protection si quelqu'un écrit un jour une attente à cet endroit.</p>`,
+    `<p><b>Pas de DMA.</b> La bibliothèque remplit un tampon matériel de 64 octets et attend qu'il parte. Le processeur est donc occupé pendant tout le dessin. Ce n'est pas gênant : l'affichage est la tâche la moins prioritaire, et l'horloge du bus s'arrête simplement quand on l'interrompt.</p>`,
+    `<p><b>Si l'affichage se bloque en tenant le bus.</b> Le contrôle échoue à chaque essai, sans jamais attendre. Au bout de 1 s sans lecture la chauffe est coupée ({S:securites}). La pompe, la pression et le bouton marche continuent. {D:hangdisplay}</p>`,
+    `<p>Aujourd'hui l'anneau entier part en une seule transaction. Il faudra d'abord le couper en bandes. Les transactions ne s'emboîtent pas : le mutex de la bibliothèque n'est pas récursif, une tâche qui en ouvre deux se bloque elle-même.</p>`,
     ["h", "new", "Ce que la boucle perd"],
     `<p>Ces mécanismes existent parce que la R4 a une boucle, 32 Ko de RAM et un écran lent. Proposition : les retirer un par un, chacun avec une mesure. {D:r4tricks}</p>`,
     ["table", ["Aujourd'hui", "Pourquoi", "Après"], [
@@ -530,7 +630,26 @@ const SECTIONS = [
     `<p>Si LittleFS refuse de s'ouvrir trois fois de suite, il est formaté : journal et profils perdus, réglages gardés (accepté le 28 décembre).</p>`,
     ["h", "pc", "Le verrou d'écriture"],
     ["fig", "write"],
-    `<p>Un arrêt de la carte de 100 ms ressemblerait à un capteur de pression en panne. La règle est donc simple : <b>pas d'écriture pendant un café, un rinçage, un refroidissement ou un étalonnage</b>. Le réseau écrit par morceaux de 4 Ko au plus et relit le verrou avant chacun.</p>`,
+    `<p>Ce qui se passe, lu dans le socle installé (ESP-IDF 4.4) :</p>`,
+    ["code", "pc", "Une écriture en flash, vue du système", `prend le mutex de la flash                      // portMAX_DELAY : un seul à la fois, tous cœurs
+sa tâche monte en priorité 24, la plus haute
+esp_ipc_call(autre cœur) : une tâche de priorité 24 y tourne en boucle, en RAM
+sur les deux cœurs : ordonnanceur suspendu, interruptions hors IRAM masquées
+cache coupé                                     // plus de code en flash, plus de PSRAM
+    efface un secteur de 4 Ko, ou écrit         // la durée à mesurer
+cache rendu, interruptions et tâches reprennent // avant le bloc suivant`],
+    `<p>La priorité n'y change donc rien : la tâche i2c (20) s'arrête aussi, même si c'est le serveur web (1) qui écrit.</p>`,
+    ["table", ["Pendant un arrêt de 50 ms, par exemple", "Effet"], [
+      ["pc", "Relais et dimmer", "Gardent leur état. Personne ne régule ni ne surveille la pression"],
+      ["pc", "Pression", "20 lectures perdues. Le défaut vient à 100 ms de fenêtres mauvaises"],
+      ["pc", "Débit", "Rien de perdu : compteur matériel"],
+      ["pc", "Encodeur", "Rien de perdu jusqu'à 256 fronts, traités après"],
+      ["pc", "Bouton marche", "Lu après l'arrêt : la pompe part en retard d'autant"],
+      ["pc", "Chien de garde", "Pas nourri. Il a 6 s : sans effet"],
+    ]],
+    `<p>Lire un <b>fichier</b> coupe aussi le cache, mais très peu : environ 0,1 ms pour 4 Ko, par calcul. Le réseau peut donc lire une courbe pendant un café. Le programme et ses constantes passent par le cache et n'arrêtent rien.</p>`,
+    `<p>Deux mutex se prennent dans cet ordre, sans limite d'attente : celui de LittleFS ou celui de NVS, puis celui de la flash. LittleFS n'en a qu'un pour tout le système de fichiers. Si le réseau est au milieu d'une opération quand la boucle veut écrire la ligne du journal avant la pompe, elle attend la fin de cette opération. L'héritage de priorité joue ici, mais la durée n'est pas bornée par notre code. À mesurer.</p>`,
+    `<p>Un arrêt de la carte de 100 ms ressemblerait à un capteur de pression en panne. La règle est donc simple : <b>pas d'écriture pendant un café, un rinçage, un refroidissement ou un étalonnage</b>. Le réseau écrit par morceaux de 4 Ko au plus et relit le drapeau avant chacun. Un café lancé juste après cette lecture attend la fin de ce morceau, pas du suivant.</p>`,
     ["p", "pc", "<b>Un café lancé tout de suite après un autre</b> n'attend pas la courbe du précédent : elle reste en PSRAM et s'écrit après. Une coupure de courant entre-temps perd cette courbe, pas la ligne du journal. Les réglages et la ligne en attente, courts, sont encore écrits avant la pompe."],
     ["p", "new", "Une option de l'ESP32 permet d'exécuter le programme depuis la PSRAM pendant une écriture. Elle demande de recompiler le socle Arduino : {D:psram}."],
     ["h", "pc", "Reprendre les valeurs de la R4"],
@@ -538,7 +657,10 @@ const SECTIONS = [
     ["p", "pc", "<b>Sauvegarder l'ESP32.</b> <code>flash_backup.py save --esp32</code>, par le Wi-Fi ; par l'USB, les profils manquent. Une mise à jour normale garde d'elle-même réglages, profils et journal : ils sont dans des partitions à part. Une sauvegarde de temps en temps suffit, et une avant une mise à jour qui change le rangement des données. Elle sert si la carte meurt, si le système de fichiers devient illisible, ou à ce changement. <code>check.sh deploy esp32 usb</code> refuse d'écrire si le découpage de la mémoire change ; par le Wi-Fi, il n'est pas vérifié."],
   ]},
   {id: "vie", title: "La vie de la machine", items: [
-    ["fig", "boot"], ["fig", "onoff"],
+    ["fig", "boot"],
+    `<p>La première mise à 0 des relais est faite dans un constructeur C++, avant que le système lance ses tâches. <code>setup()</code> la refait borne par borne : le niveau d'abord, la direction ensuite, donc sans impulsion. La tâche i2c se met sous le chien de garde dès sa création ; la boucle ne s'y met qu'à la fin de <code>setup()</code>. Avant, un blocage ne redémarre pas la carte, mais les relais sont déjà coupés.</p>`,
+    `<p>Les tâches du réseau sont créées plus tôt qu'elles ne travaillent : elles attendent, par pas de 100 ms, que la boucle ouvre le verrou d'écriture. La radio écrit en effet son étalonnage en flash à son premier démarrage.</p>`,
+    ["fig", "onoff"],
     `<p>Le réseau peut aussi demander un redémarrage, après une mise à jour. Il n'a lieu que si rien ne tourne, sans défaut verrouillé ni goutte « pas d'eau » qui clignote, et 10 s après le dernier geste. {D:delays}</p>`,
     ["h", "run", "Veille"],
     `<p>Après 30 min sans geste la chauffe s'arrête, 10 min plus tard l'écran s'éteint. La vapeur oubliée s'arrête après 5 min.</p>`,
@@ -566,6 +688,16 @@ const SECTIONS = [
     `<p>9 places de café et 3 d'utilitaires. Un profil envoyé est vérifié, écrit à côté, puis pris par la boucle quand la machine est au repos depuis 2 s. Après 5 s sans repos, le changement est refusé et rien n'a bougé. Un profil retiré le reste. « Ascaso » se remplace mais ne se retire pas. Les autres règles : {D:profsmall}.</p>`,
     ["h", "pc", "Les mises à jour"],
     ["fig", "update"],
+    ["code", "pc", "Les deux places et le choix", `esp_ota_get_next_update_partition()      // app0 tourne : app1, et l'inverse
+esp_ota_begin(SEQUENTIAL)                // chaque secteur est effacé quand l'envoi y arrive, pas 3 Mo d'un coup
+esp_ota_write() par morceau de 1,4 Ko    // le drapeau de la flash est relu avant chacun
+esp_ota_end()                            // relit et vérifie l'empreinte ; le choix n'est pas encore écrit
+... la boucle attend le repos ...
+esp_ota_set_boot_partition()             // vérifie encore, puis écrit otadata
+esp_restart()`],
+    `<p><code>otadata</code> dit au chargeur de démarrage quelle place lancer. Au premier démarrage, le nouveau programme est « à confirmer ». Aujourd'hui le socle Arduino le confirme tout de suite, avant <code>setup()</code>. Un programme qui plante encore plus tôt est abandonné par le chargeur ; un programme qui plante après ne l'est plus.</p>`,
+    `<p>Au redémarrage, les routines de sortie passent de la dernière enregistrée à la première. La vérification du nouveau programme a donc lieu <b>avant</b> la coupure des relais : la chauffe garde son état pendant ce temps, 6 s au plus à cause du chien de garde. À mesurer.</p>`,
+    ["p", "new", "Pour un vrai retour automatique, il faut dire au socle d'attendre (<code>verifyRollbackLater()</code>), puis confirmer soi-même une fois le Wi-Fi joint (<code>esp_ota_mark_app_valid_cancel_rollback()</code>). Cette confirmation écrit en flash : au repos seulement. Tant qu'elle n'est pas faite, ESP-IDF refuse aussi toute nouvelle mise à jour."],
     ["p", "new", "Un programme qui démarre mais ne rejoint pas le Wi-Fi se remplace par le port USB. C'est accepté pour les premiers essais. Pour la suite : {D:rollback}."],
     ["h", "new", "Le nom sur le réseau"],
     `<p>La carte s'appelle <code>coffee-screen-esp32</code>. Le nom <code>coffee-screen</code> reste au pont, donc au NANO, tant qu'il est en service. L'app cherche <code>coffee-screen</code> et ne trouve donc pas la machine. {D:name}</p>`,
@@ -590,8 +722,31 @@ const SECTIONS = [
     ]],
     `<p class="mut">Le capteur de niveau n'est pas câblé sur la R4 : sa règle est dans le programme en service, mais elle n'a jamais joué.</p>`,
     ["p", "pc", "<b>Sonde muette ou sonde en défaut : deux choses.</b> En défaut, elle a donné une valeur fausse : on ne la croit plus avant ON/OFF. Muette, elle n'a pas été lue, par exemple parce que l'écran tenait le bus, ou sa puce a perdu sa configuration et répète sa dernière valeur (elle est alors reconfigurée) : la température affichée est vieille, donc on ne chauffe plus, et tout revient avec la lecture suivante. Avec une seule boucle ce cas est rare. Il comptera avec les deux tâches ({D:spi})."],
-    ["p", "pc", "Une boucle bloquée laisse la pompe et la chauffe dans leur état pendant 6 s au plus (5,6 s sur la R4)."],
-    ["p", "new", "Avec deux tâches on peut faire mieux : {D:hangcontrol}."],
+    ["h", "pc", "Les chiens de garde"],
+    ["table", ["Gardien", "Ce qu'il surveille", "Délai", "Ce qu'il fait"], [
+      ["pc", "Chien de garde des tâches", "La boucle et la tâche i2c. Chacune doit le nourrir elle-même", "6 s", "Plantage voulu : relais coupés, trace, redémarrage"],
+      ["pc", "Chien de garde des interruptions (celui du socle)", "Les interruptions de chaque cœur, masquées trop longtemps", "0,3 s", "Le même plantage"],
+      ["pc", "<code>webwatch</code>", "Le serveur web", "60 s", "Demande un redémarrage, au repos"],
+      ["pc", "Âge des données", "Pression 120 ms, contacts 0,5 s, sonde 1 s, dimmer 3 s", "—", "Le défaut de chacun, sans redémarrer"],
+      ["pc", "Chute de tension (celui du socle)", "Le 3,3 V, seuil le plus bas de la puce", "—", "Remise à zéro par le matériel, sans passer par le programme. Les bornes flottent, les résistances coupent les relais"],
+    ]],
+    `<p>Par défaut le système surveille aussi la tâche de repos du cœur 0, à 5 s. Nous l'enlevons : un serveur web qui tourne en rond aurait redémarré la carte au milieu d'un café. Le délai de 6 s vient des 5,6 s de la R4, arrondies : il se compte en secondes entières.</p>`,
+    ["p", "pc", "Une boucle bloquée laisse donc la pompe et la chauffe dans leur état pendant 6 s au plus."],
+    ["code", "pc", "Couper les relais, quoi qu'il arrive", `IRAM_ATTR relaisCoupes() :
+    GPIO_OUT_W1TC = pompe | chauffe | vanne     // un registre, une écriture : ni flash, ni pilote, ni verrou
+
+__wrap_esp_panic_handler(info) :                // -Wl,--wrap=esp_panic_handler
+    relaisCoupes()                              // avant la trace, qui prend du temps
+    __real_esp_panic_handler(info)
+
+esp_register_shutdown_handler(relaisCoupes)     // esp_restart() n'est pas un plantage
+constructeur C++ : relaisCoupes()               // au redémarrage, avant setup()`],
+    `<p>Il le faut parce qu'un plantage ne redémarre que les deux cœurs : les bornes gardent leur niveau pendant la trace, le chargeur et le début du programme. Tout plantage passe par là : chien de garde, <code>abort()</code>, accès mémoire interdit, pile débordée. L'essai <code>xiao_s3_crash</code> doit le prouver sur des LED.</p>`,
+    ["p", "new", "Avec deux tâches on peut faire mieux : {D:hangcontrol}. Un piège à éviter : compter les passages de la tâche i2c, pas les tops de la minuterie, qui continuent pendant une écriture en flash."],
+    ["code", "new", "La tâche i2c surveille le contrôle", `// à chaque passage de la tâche i2c
+si signeDeVie a changé : muet = 0
+sinon si ++muet >= 400 :                        // 400 passages de 2,5 ms = 1 s
+    relaisCoupes() ; coupeParGarde = vrai       // le contrôle le lit s'il revient : café en erreur`],
     `<p><b>Ce qu'aucun programme ne remplace.</b> Un SSR en panne reste souvent fermé : la chauffe est alors bloquée en marche et le programme n'y peut rien. Il faut un fusible thermique indépendant sur la chaudière. À vérifier de ses yeux avant de remettre le 230 V. Pour la pression, l'OPV joue ce rôle.</p>`,
   ]},
   {id: "essais", title: "Essais et mise en route", items: [
@@ -670,12 +825,12 @@ const DECISIONS = [
   {n: 12, id: "contacts", when: "later", state: "new", ask: "Quels contacts le contrôle lit-il lui-même ?", take: "Marche, ON/OFF et vapeur. Sélection et encodeur restent à l'affichage.", why: "Les trois premiers commandent la machine. Le sens des deux autres dépend de l'écran affiché.", other: "Tout au contrôle. Une seule règle, mais il devrait connaître les écrans."},
   {n: 13, id: "consoletask", when: "later", state: "new", ask: "Dans quelle tâche vit la console ?", take: "Dans le contrôle, qui répond en mémoire. Une petite tâche du cœur 0 vide cette mémoire vers le port USB.", why: "La console lit les vraies valeurs du contrôle. Un PC qui ne lit plus ne le bloque plus.", other: "Une tâche console à part. Il faudrait lui copier réglages et valeurs apprises."},
   {n: 14, id: "writer", when: "later", state: "new", ask: "Qui écrit en flash quand il y a deux tâches ?", take: "Le contrôle, au repos, comme aujourd'hui.", why: "Une écriture arrête les deux cœurs de toute façon. Une tâche de plus n'y gagne presque rien.", other: "Une tâche d'écriture. Le contrôle reprendrait la main entre deux blocs, au prix de copies en plus."},
-  {n: 15, id: "hangcontrol", when: "later", state: "new", ask: "Faut-il couper plus vite quand le contrôle se bloque ?", take: "Oui : la tâche i2c coupe les trois relais si le contrôle n'a pas donné signe de vie depuis 1 s, comptée en créneaux de 2,5 ms pour qu'une écriture en flash ne compte pas. Un contrôle qui revient le sait, et le café finit en erreur. Au bout de 6 s la carte redémarre.", why: "La tâche i2c passe toutes les 2,5 ms et ne dépend pas du contrôle.", other: "C'est une sécurité de plus, on peut ne pas en vouloir. Garder 6 s, comme la R4 : rien à écrire, mais la pompe peut alors rester en marche 6 s sans régulation, limitée par l'OPV."},
+  {n: 15, id: "hangcontrol", when: "later", state: "new", ask: "Faut-il couper plus vite quand le contrôle se bloque ?", take: "Oui : la tâche i2c coupe les trois relais si le contrôle n'a pas donné signe de vie depuis 1 s, comptée en passages de la tâche i2c (un par créneau de 2,5 ms) pour qu'une écriture en flash ne compte pas. Un contrôle qui revient le sait, et le café finit en erreur. Au bout de 6 s la carte redémarre.", why: "La tâche i2c passe toutes les 2,5 ms et ne dépend pas du contrôle.", other: "C'est une sécurité de plus, on peut ne pas en vouloir. Garder 6 s, comme la R4 : rien à écrire, mais la pompe peut alors rester en marche 6 s sans régulation, limitée par l'OPV."},
   {n: 16, id: "hangdisplay", when: "later", state: "new", ask: "Que faire si l'affichage se bloque ?", take: "Laisser finir le café. Redémarrer dès que la machine est au repos.", why: "Le contrôle n'a pas besoin de l'écran, et le bouton marche arrête toujours. Si l'affichage se bloque en tenant le bus SPI, la sonde n'est plus lue : la chauffe se coupe après 1 s et le café finit sans elle.", other: "Redémarrer tout de suite. Plus simple, mais un défaut d'écran coûte un café."},
   {n: 17, id: "snapshot", when: "later", state: "new", ask: "Comment l'état passe-t-il à l'affichage ?", take: "Une copie complète toutes les 20 ms, courbes comprises, sous un verrou de quelques microsecondes.", why: "Environ 1 Ko : tout copier est plus simple que de suivre ce qui a changé.", other: "Trois copies qui tournent, sans verrou. Aucune attente, mais plus dur à relire."},
   {n: 18, id: "queue", when: "later", state: "new", ask: "Que faire si la file des demandes est pleine ?", take: "16 places. Pleine : le geste est perdu et compté.", why: "Le contrôle la vide toutes les 5 ms. Pleine, elle dit qu'il est bloqué.", other: "Faire attendre l'affichage. Aucun geste perdu, mais un geste ancien agirait en retard."},
   {n: 19, id: "pushedit", when: "later", state: "new", ask: "Comment lancer un café quand un réglage est ouvert ?", take: "L'affichage envoie le brouillon à chaque cran. À l'appui, le contrôle l'applique puis démarre.", why: "Le café part tout de suite, avec la valeur affichée. Personne n'attend personne.", other: "Le contrôle demande le brouillon au moment de l'appui. Moins d'échanges, mais un dessin en cours retarde la pompe."},
-  {n: 20, id: "spi", when: "later", state: "new", ask: "Et si la sonde trouve toujours le bus occupé ?", take: "Un drapeau « sonde en attente ». L'affichage le voit entre deux bandes et laisse un tour libre.", why: "Le contrôle interrompt l'affichage en plein dessin : il tomberait presque toujours sur un bus pris.", other: "Compter sur les pauses entre deux dessins. Rien à écrire, mais une longue animation peut approcher la seconde qui coupe la chauffe."},
+  {n: 20, id: "spi", when: "later", state: "new", ask: "Et si la sonde trouve toujours le bus occupé ?", take: "Un drapeau « sonde en attente ». L'affichage le voit entre deux bandes et laisse le bus libre pendant un tour du contrôle (5 ms).", why: "Le contrôle interrompt l'affichage en plein dessin : il tomberait presque toujours sur un bus pris.", other: "Compter sur les pauses entre deux dessins. Rien à écrire, mais une longue animation peut approcher la seconde qui coupe la chauffe."},
   {n: 21, id: "r4tricks", when: "later", state: "new", ask: "Quels mécanismes de la R4 retirer ?", take: "Ceux de la table de la {S:split}, un par un, après les deux tâches.", why: "Chacun retiré seul se vérifie. Tous ensemble, une faute serait dure à trouver.", other: "Tout garder. Aucun risque, mais du code compliqué sans raison."},
   {n: 22, id: "image", when: "later", state: "new", ask: "Dessiner l'image entière en mémoire ?", take: "Oui, en essai, après les deux tâches. Le garder si l'image reste fluide.", why: "Une image complète s'envoie en 46 ms environ à 20 MHz, 23 ms à 40 MHz, par le calcul. Le suivi de ce qu'il faut effacer disparaît.", other: "Garder le dessin direct, qui marche déjà. Le code reste plus compliqué."},
   {n: 23, id: "psram", when: "later", state: "new", ask: "Exécuter le programme depuis la PSRAM pendant les écritures ?", take: "Non au départ. Y revenir si les mesures montrent un arrêt gênant au repos.", why: "La règle « pas d'écriture pendant un café » suffit. L'option n'est pas dans le socle Arduino fourni.", other: "L'activer. Les cœurs ne s'arrêteraient plus, mais il faut recompiler le socle et tout réessayer."},

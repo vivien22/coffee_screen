@@ -616,6 +616,15 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
 - *The tasks:* the main loop is alone on core 1 with the I2C task; the core 0 has the radio, the scale (priority 3), a watch (2) and the web server with the
   Wi-Fi and the files (1). The events of the Wi-Fi are moved to core 0 (`ARDUINO_EVENT_RUNNING_CORE`), and the watchdog no longer watches the idle task of
   core 0: a server that spins would have restarted the board in the middle of a coffee. The main loop and the I2C task are watched as before.
+
+  | Task | Core | Priority | Woken by | Stack | Task watchdog | May block on |
+  |---|---|---|---|---|---|---|
+  | `loopTask` | 1 | 1 | never sleeps | 16 KB | 6 s | the I2C task 20 ms, the console 100 ms per pass (1 s at rest), the flash |
+  | `i2c` | 1 | 20 | the timer (2.5 ms), a request, else 10 ms | 4 KB | 6 s | one transaction: 3.3 ms with SCL stuck, 1 s if the peripheral gives no interrupt |
+  | `scale` | 0 | 3 | a tare, else 10 ms | 8 KB | no | a connection, seconds |
+  | `webwatch` | 0 | 2 | 1 s | 3 KB | no | nothing |
+  | `web` | 0 | 1 | 2 ms after each turn | 12 KB | no, `webwatch` (60 s) | the browser, 60 s per answer; a silent upload without a limit |
+
 - *The hand-over* (`HandOver.h`, the picture is in `LinkXiao.h`): a line for the console in one place, the text of the console in a ring, one word of state, the
   number and the mark of each line of the journal, flags. The loop never waits for the other side, and no task of the link touches the machine.
 - *A console line of the network* is read by `SerialConsole` as one typed on the USB port (`model/ConsoleSource.h`): same answers, same refusals, so nothing starts with the
@@ -640,7 +649,9 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
   line `w` of the console. The battery first, the weights 1.5 s later at most (`ScaleFeed`): the rules of the bridge.
 - *A tare is sent at once or never:* asked while the scale is away, or more than 0.5 s ago, it is dropped (`TareRequest`).
 - *The flash* (`FlashGate`): each write of the link is a piece of 4 KB at most, and looks at the gate just before; the radio starts at rest. A start that comes during
-  a piece waits for its end, some tens of ms, then no other begins. A pairing writes its keys in NVS: a scale whose key is not kept here is connected at rest only, and the keys are neither written nor deleted
+  a piece waits for its end, some tens of ms, then no other begins. During it (ESP-IDF 4.4, read in the libraries installed) the writer holds the mutex of the flash and has priority 24, a task of the
+  same priority spins on the other core, both schedulers are suspended, the cache and the PSRAM are off: the I2C task (20) stops too. Reading a FILE does the same, for some 0.1 ms per 4 KB (calculated).
+  LittleFS has one mutex for the whole file system, NVS another, both waited for without a limit: a loop that writes a line before the pump waits for the operation of the link in progress. To measure. A pairing writes its keys in NVS: a scale whose key is not kept here is connected at rest only, and the keys are neither written nor deleted
   while the gate is closed (a scale that lost its own key, a start pushed during a pairing): it is paired again at rest. An already paired scale comes back in the middle of a coffee too, as with the bridge.
 - *The updates* (`UpdatesXiao`, `GuardedUpload.h`): `POST /update` takes the firmware of this board, `POST /app` the phone app, `/app.apk` gives it to the phone, with
   the Digest of the bridge. OPEN 5: refused (409) while the machine works, and an upload in progress is dropped for good at the first piece that comes after
@@ -648,9 +659,10 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
   - *The firmware* goes in the partition that does not run. It is used only if it is whole, verified by its hash, for this chip, and holds the text
     `COFFEE_BOARD=xiao_s3`: the firmware of the bridge is a valid image for the same board, and would leave a machine without its program. Then the
     restart is asked, as above: at rest only. The partition is chosen during that restart, the only moment when nothing can be delayed (the image is verified once more): a power cut
-    before it keeps the old firmware.
+    before it keeps the old firmware. The shutdown handlers run from the last registered to the first: this check comes BEFORE `ssrOff()`, and the SSR of the heater keeps its state meanwhile (to measure).
   - *No way back by itself,* as on the bridge: the Arduino core takes a new firmware for good as soon as it begins (one that crashes before is left by the
-    bootloader). One that starts but does not join the network is replaced by the USB port. No ArduinoOTA: one way in, with one set of rules.
+    bootloader). A way back would need `verifyRollbackLater()` to return true, then `esp_ota_mark_app_valid_cancel_rollback()` once the network is joined (it writes the flash: at rest); until then ESP-IDF
+    refuses any other update. One that starts but does not join the network is replaced by the USB port. No ArduinoOTA: one way in, with one set of rules.
   - *The room of the machine comes first* (`FileRoom.h`): an app may take what is left once 50 curves of the longest coffee, 12 profiles at their longest, the journal and the copies
     made before each replacement are counted (1.4 MB), even when they are not written yet. So no curve nor profile is refused because of an app. The old app is removed before the new one comes.
   - *The app:* what a dropped upload leaves is removed at rest, not when it is dropped (closing a file writes).
@@ -701,7 +713,7 @@ new image in it, then send only the bands that changed. No flicker to avoid any 
 - *Order:* port the screen as it is first, to have a reference to compare with; then this trial, with step 5.
 - *To measure:* the time to send an image (by calculation, for a full one: about 46 ms at the 20 MHz of the first start, 23 ms at 40 MHz) and the time to draw in PSRAM, slower than the
   internal RAM.
-- *The probe on the same SPI bus:* it is read every 250 ms (`SENSOR_PERIOD_MS`), 3 bytes at 1 MHz (about 0.03 ms). A reading some ms late does not
+- *The probe on the same SPI bus:* it is read every 250 ms (`SENSOR_PERIOD_MS`), 4 bytes at 1 MHz (about 0.03 ms). A reading some ms late does not
   matter to the boiler; what matters is that the task that reads it also takes the pressure (windows of 20 ms), sets the pump (every 50 ms) and
   carries the safeties. So the control NEVER waits for the bus: if the screen holds it, the probe is read in a next pass.
 - *No reading for 1 s: the heater goes off* (**decided by the owner 2026-12-28, coded the same day** for both boards: `SafetyRules::probeSilentHeaterOff()`, asked by
@@ -718,8 +730,23 @@ Everything runs in one loop first (steps 1 to 4), so that a fault of the port is
    variable of the control.
 2. *The requests go through one queue*, in their order; the control decides, as today.
 3. *One lock, for the SPI bus.* The display takes it for one band (about 10 lines: by calculation 2 ms at 20 MHz, 1 ms at 40) and gives it back. The control tries to take it
-   WITHOUT waiting: taken, the probe is read in a next pass. At worst it waits for the end of an image (some 25 to 50 ms, to measure), for a
-   reading every 250 ms and a heater that goes off after 1 s.
+   WITHOUT waiting: taken, the probe is read in a next pass. Nothing bounds that wait by itself: the control cuts into the display in the middle of a band, so nearly every
+   try finds the lock taken while an animation lasts, and the heater goes off after 1 s. Hence the flag below.
+
+*The mechanisms of that split.* PROPOSED, nothing is written (D11 to D20 of `docs/architecture_esp32_fr.html`, with the pseudo-code):
+
+- *Control:* core 1, priority 10, `vTaskDelayUntil()` 5 ms, 12 KB of stack, watched by the task watchdog. It may block on the dimmer (20 ms at most, about 3 normally) and on the flash at rest,
+  never on the SPI bus nor on the display. *Display:* core 1, priority 1, the present `loopTask`.
+- *The snapshot:* 176 bytes, and two curves of 180 points on 2 bytes: some 900 bytes, a few microseconds by calculation, short enough for a critical section (`portMUX`).
+  *The queue:* `xQueueSend()` with a timeout of 0, 16 places; the draft goes by value (`Settings`: 236 bytes), so about 4 KB.
+- *The SPI lock is a FreeRTOS mutex of ours.* The display takes it per band with `portMAX_DELAY`; the control with a timeout of 0, and tries again in its next period. A binary semaphore has no
+  owner; a critical section of 2 ms would delay the tick of the I2C task and the edges of the encoder. With a timeout of 0 the priority inheritance never acts: it is only a net under a later mistake.
+- *Every access goes through it first*, the diagnosis of the probe included: `SPIClass::beginTransaction()` of the core (2.0.17, read) takes a mutex of its own, then `spiTransaction()` a second
+  one, both with `portMAX_DELAY`, and there is no "try". Neither is recursive: a transaction inside a transaction blocks its own task. The transfers are polled, 64 bytes at a time: no DMA.
+- *The flag "probe waiting":* set by a try that failed; the display looks at it between two bands and leaves the bus free until the probe is read, for one period of the control at most.
+  One tick (1 ms) is NOT enough: the control only comes back 5 ms after its try.
+- *A display that hangs with the bus:* the control goes on, the heater goes off after 1 s without a reading.
+- *A control that hangs:* the I2C task would switch the SSRs off after 1 s. It must count its own passes, not the ticks of `SlotClock`, which go on during a write of the flash.
 
 *The start button is read by the control*, not by the display: a display that hangs must not keep the pump running, so its push STOPS whatever happens.
 **To design at step 5:** a push that STARTS while a setting is being edited. Today the interface validates the draft before the push

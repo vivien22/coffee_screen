@@ -246,6 +246,12 @@ const DRAW = {blocks, time, sequence, memory};
       const [heads, rows] = a;
       return `<div class="scroll" tabindex="0" role="region" aria-label="Tableau"><table><thead><tr>${heads.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => i ? `<td>${marks(c)}</td>` : `<th scope="row">${marks(c)}</th>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     }
+    if (kind === "code") {   // a state, a title, the lines: a sketch of the mechanism, never the whole code
+      const [s, title, text] = a;
+      const lines = text.split("\n");
+      if (lines.length > 18) fail(`${where}: ${lines.length} lines of code in "${title}"`);
+      return `<div class="code p-${state(s)}"><div class="ch">${marks(title)} ${badge(s)}</div><pre tabindex="0" role="region" aria-label="${esc(title.replace(/<[^>]*>/g, ""))}">${esc(text)}</pre></div>`;
+    }
     if (kind === "fig") {
       if (!DIAGRAMS[a[0]]) fail(`no diagram ${a[0]}`);
       const d = JSON.parse(JSON.stringify(DIAGRAMS[a[0]]), (_, v) => typeof v === "string" ? v.replace(/D@([\w-]+)/g, (_m, id) => "D" + (number[id] || fail(`decision ${id} unknown in ${a[0]}`))) : v);
@@ -335,6 +341,8 @@ tr.p-new>*{border-bottom:2px dashed var(--line);background:repeating-linear-grad
 .decision{border:1.5px solid var(--line);border-radius:6px;padding:12px 16px;margin:0 0 14px;max-width:900px}.decision.p-new{border-style:dashed}
 .decision .n{color:var(--hot)}dl{display:grid;grid-template-columns:96px 1fr;gap:5px 12px;margin:0}dt{color:var(--mut)}dd{margin:0;max-width:72ch}
 :target{outline:3px solid var(--hot);outline-offset:3px}
+.code{border:1.5px solid var(--line);border-radius:6px;max-width:900px;margin:0 0 18px;overflow:hidden}.code.p-new{border-style:dashed}.ch{padding:7px 14px;font-weight:600;font-size:15px}
+pre{margin:0;padding:10px 14px;overflow-x:auto;background:var(--soft);font:13.5px/1.5 ui-monospace,Consolas,"DejaVu Sans Mono",monospace;tab-size:2}
 .count{display:flex;gap:4px;max-width:900px;margin:14px 0 6px}.count div{border:1.5px solid var(--ink);border-radius:5px;padding:10px;min-width:92px}.count b{font-size:24px;display:block;line-height:1.1}
 .c-run,.c-pc{background:light-dark(#e2ded9,#453d38)}.c-new{border-style:dashed!important;background:repeating-linear-gradient(135deg,transparent 0 6px,light-dark(#1b151226,#f3ece630) 6px 7.5px)}
 details{max-width:900px;border-top:1px solid light-dark(#54483f55,#b5a69a55);padding:6px 0}summary{cursor:pointer;font-weight:600;min-height:32px}.inv{list-style:none;padding:6px 0 0;margin:0}.inv li{margin-bottom:7px}
@@ -354,7 +362,7 @@ details{max-width:900px;border-top:1px solid light-dark(#54483f55,#b5a69a55);pad
 .sm{display:none}
 @media(max-width:640px){.st{display:none}.sm{display:block;margin-top:4px}#toc ol{columns:1}dl{grid-template-columns:1fr;gap:2px}dd{margin-bottom:8px}#legend{font-size:12px;padding:6px 12px;gap:3px 5px}#legend .lt{margin-right:4px}#legend .tag{font-size:11px;padding:1px 5px}h2{margin-top:44px}html{scroll-padding-top:90px}}
 @media (min-width:1200px){.fig{max-width:100%;height:auto}}
-@media print{h2,h3,h4{break-after:avoid}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}#legend{position:static}.scroll{overflow:visible}.fig{max-width:100%;height:auto}section{break-before:auto}figure,.decision,tr{break-inside:avoid}}
+@media print{h2,h3,h4{break-after:avoid}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}#legend{position:static}.scroll{overflow:visible}.fig{max-width:100%;height:auto}section{break-before:auto}figure,.decision,.code,tr{break-inside:avoid}pre{white-space:pre-wrap}}
 `;
 
 // A click on a block keeps its links only; a second click shows all again
