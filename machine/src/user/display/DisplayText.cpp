@@ -88,7 +88,7 @@ static void drawCell(const GFXfont *font, const CellGlyph *glyphs, uint8_t count
   uint16_t line[DIGIT_CELL_LARGE];
 
   screen().startWrite();
-  screen().setAddrWindow(x, y, blockWidth, height);
+  screen().openWindow(x, y, blockWidth, height);
   for (int16_t row = 0; row < height; row++) {
     memset(levels, 0, blockWidth);
     for (uint8_t i = 0; i < count; i++) {
@@ -164,7 +164,7 @@ void putText(const GFXfont *font, int16_t x, int16_t baseline, uint16_t color, T
   uint16_t line[TEXT_MAX_WIDTH];
 
   screen().startWrite();
-  screen().setAddrWindow(left, top, width, bottom - top);
+  screen().openWindow(left, top, width, bottom - top);
   for (int16_t row = top; row < bottom; row++) {
     memset(levels, 0, width);
     cursor = x;
@@ -202,7 +202,7 @@ void drawRolledDigits(int16_t left, int16_t top, uint8_t width, uint8_t height, 
   uint16_t line[DIGIT_CELL_LARGE];
 
   screen().startWrite();
-  screen().setAddrWindow(left, top, width, height);
+  screen().openWindow(left, top, width, height);
   for (int16_t row = top; row < top + height; row++) {
     memset(levels, 0, width);
     for (uint8_t i = 0; i < 2; i++) {

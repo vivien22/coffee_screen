@@ -215,7 +215,7 @@ static void drawColumns(const PressureCurve &curve, int16_t start, int16_t end, 
           windowEnd++;
         } while (windowEnd < rows && firstOf(windowEnd) == first && lastOf(windowEnd) == last);
         if (first <= last) {
-          screen().setAddrWindow(GRAPH_X + left + first, GRAPH_Y + i, last - first + 1, windowEnd - i);
+          screen().openWindow(GRAPH_X + left + first, GRAPH_Y + i, last - first + 1, windowEnd - i);
         }
       }
       if (first > last) {

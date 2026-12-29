@@ -2,6 +2,7 @@
 // TemperatureSensor, each a task here, over a false mutex and a clock in microseconds. The control cuts into the display at any call that reaches the
 // bus and goes to the end of its pass, as a task of a higher priority of the same core does.
 #include <math.h>
+#include <string.h>
 #include <string>
 #include "src/common/config/Config.h"
 #include "src/hw/drivers/TemperatureSensor.h"
@@ -12,12 +13,15 @@
 #include "TestSupport.h"
 
 uint16_t frameBuffer[240 * 240];
+static const uint32_t BAND = 2400;   // as at 20 MHz
+uint32_t stubBandPixels = BAND;
 
 // ---------- The two tasks and their clock ----------
 enum Task : uint8_t { NOBODY, DISPLAY_TASK, CONTROL_TASK };
 static Task running = DISPLAY_TASK, holder = NOBODY;
 
 static double now = 0;                       // us
+static double drawn = 0;                     // us of the display alone
 static void (*controlPass)() = nullptr;      // nullptr: one loop, nothing cuts in
 static double nextPass = 0;
 static const double PERIOD_US = 5000;
@@ -35,22 +39,28 @@ static void spend(double us) {
     until = now + left;
   }
   now = until;
+  drawn += us;
   t = (unsigned long)(now / 1000);
 }
 
 struct FakeMutex {
   int sleeps = 0, takes = 0;
-  bool sleepsForEver = false;   // the control never comes: only the time goes by
+  double refusedAt = -1, longestWait = 0;   // us of drawing between a refusal and the moment the bus is given back
+  double takenAt = 0, longestHold = 0;      // us of drawing between a take and its give
 
   void take() {
     spend(1);
     CHECK(holder == NOBODY);    // held by the same task: it would be blocked for good; the control never sleeps with it
     holder = running;
     takes++;
+    takenAt = drawn;
     spend(1);
   }
   bool tryTake() {
-    if (holder != NOBODY) return false;
+    if (holder != NOBODY) {
+      if (refusedAt < 0) refusedAt = drawn;
+      return false;
+    }
     holder = running;
     takes++;
     return true;
@@ -58,6 +68,11 @@ struct FakeMutex {
   void give() {
     CHECK(holder == running);
     holder = NOBODY;
+    if (running == DISPLAY_TASK && drawn - takenAt > longestHold) longestHold = drawn - takenAt;
+    if (running == DISPLAY_TASK && refusedAt >= 0) {
+      if (drawn - refusedAt > longestWait) longestWait = drawn - refusedAt;
+      refusedAt = -1;
+    }
     spend(1);
   }
   void sleepTick() {
@@ -68,10 +83,11 @@ struct FakeMutex {
 };
 static FakeMutex mutex;
 static SpiBusTurns<FakeMutex> turns(mutex);
-void spiBusTake() { turns.take(); }
+static bool noTurns = false;   // a display that looks at no flag: what the turns are worth
+void spiBusTake() { if (noTurns) mutex.take(); else turns.take(); }
 bool spiBusTryTake(bool comesBack) { return turns.tryTake(comesBack); }
 void spiBusGive() { turns.give(); }
-bool spiBusWanted() { return turns.wanted(); }
+bool spiBusWanted() { return !noTurns && turns.wanted(); }
 
 // ---------- Every access of both devices ----------
 static int withoutLock = 0;
@@ -299,6 +315,162 @@ static void everyDrawing() {
   printf("every drawing under the lock: ok (%d takes)\n", mutex.takes);
 }
 
+// ---------- The bands ----------
+static uint32_t pixelsHash = 0;
+static void hashPixel(int16_t x, int16_t y, uint16_t color) {
+  pixelsHash = (pixelsHash ^ (uint32_t)(x + 256 * y + color * 65536u)) * 16777619u;
+}
+struct Picture {
+  uint32_t hash, frame;   // the pixels in the order they are sent, and what the screen shows
+  long windows;
+  int takes, sleeps;
+};
+static Picture pictureOf(void (*draw)(), uint32_t band, bool probeWaits) {
+  memset(frameBuffer, 0x5A, sizeof(frameBuffer));
+  newBus();
+  for (uint8_t field = 0; field < 3; field++) forgetField(field);
+  if (probeWaits) {   // refused for ever: the bus is given up at every place where it may be
+    holder = DISPLAY_TASK;
+    running = CONTROL_TASK;
+    spiBusTryTake(true);
+    running = DISPLAY_TASK;
+    holder = NOBODY;
+  }
+  stubBandPixels = band;
+  pixelsHash = 1;
+  pixelSent() = hashPixel;
+  const long windows = screenTraffic().windows;
+  draw();
+  pixelSent() = nullptr;
+  stubBandPixels = BAND;
+  CHECK(holder == NOBODY && unfinishedWindows() == 0);
+  Picture picture = {pixelsHash, 1, screenTraffic().windows - windows, mutex.takes, mutex.sleeps};
+  for (uint16_t color : frameBuffer) picture.frame = (picture.frame ^ color) * 16777619u;
+  return picture;
+}
+
+static void bandsChangeNoPixel() {
+  microsecondsPerCall = 16;
+  int cuts = 0;
+  for (void (*draw)() : DRAWINGS) {
+    const Picture whole = pictureOf(draw, 1u << 24, false);
+    for (uint32_t band : {240u, 1200u, BAND, 4800u}) {
+      const Picture alone = pictureOf(draw, band, false), waited = pictureOf(draw, band, true);
+      CHECK(alone.hash == whole.hash && alone.frame == whole.frame && waited.hash == whole.hash && waited.frame == whole.frame);
+      CHECK(alone.takes == whole.takes && alone.sleeps == 0);            // nobody waits: the bus is kept
+      CHECK(waited.takes >= whole.takes && waited.windows == alone.windows);
+      cuts += waited.takes - whole.takes;
+      CHECK(mutex.longestHold <= (band + 20) * microsecondsPerPixel + 2 * microsecondsPerCall + 5);   // (the last window, CS twice)
+    }
+  }
+  CHECK(cuts > 100);
+  printf("the bands change no pixel: ok (%d cuts)\n", cuts);
+}
+
+// ---------- The two tasks ----------
+static TemperatureSensor *theProbe = nullptr;
+static double slowUs = 0;       // the longest wait of a pass for the dimmer, before the probe
+static int slowInARow = 0;      // the transactions of one operation of the dimmer, one pass in two (DIMMER_STEP_MS), every 50 ms
+static int passes = 0, refusals = 0, longestRun = 0;
+static uint32_t seed = 1;
+static double random01() {
+  seed = seed * 1103515245u + 12345u;
+  return ((seed >> 8) & 0xFFFF) / 65535.0;
+}
+static void pass() {
+  const int place = passes++ % 10;
+  now += 50 + (place % 2 == 0 && place / 2 < slowInARow ? slowUs * random01() : 0);
+  t = (unsigned long)(now / 1000);
+  const double began = now;
+  theProbe->update((uint32_t)t);
+  refusals = spiBusWanted() ? refusals + 1 : 0;
+  if (refusals > longestRun) longestRun = refusals;
+  now = began + 60;
+}
+
+struct Worst {
+  int refusals;
+  uint32_t gapMs;
+  double waitUs;
+};
+// The control starts at every place of a drawing in turn, while the screen never stops drawing
+static Worst animations(double perPixel, double slow, int inARow) {
+  microsecondsPerPixel = perPixel;
+  slowUs = slow;
+  slowInARow = inARow;
+  Worst worst = {0, 0, 0};
+  for (double phase = 0; phase < PERIOD_US; phase += 37) {
+    newBus();
+    now = 1000000;
+    t = 1000;
+    TemperatureSensor probe(PIN_MAX31865_CS);
+    begin(probe);
+    theProbe = &probe;
+    passes = (int)(phase / 37);
+    refusals = longestRun = 0;
+    nextPass = now + phase;
+    controlPass = pass;
+    for (int i = 0; now < 2200000; i++) DRAWINGS[(i + (int)phase) % (sizeof(DRAWINGS) / sizeof(DRAWINGS[0]))]();
+    controlPass = nullptr;
+    CHECK(probe.isValid());
+    const uint32_t gap = probe.takeLongestGap();
+    if (longestRun > worst.refusals) worst.refusals = longestRun;
+    if (gap > worst.gapMs) worst.gapMs = gap;
+    if (mutex.longestWait > worst.waitUs) worst.waitUs = mutex.longestWait;
+  }
+  microsecondsPerPixel = 0.8;
+  return worst;
+}
+
+// From one reading to the next, in ms: the period, up to the next pass, a pass per refusal, the wait of the last pass, and the rounding of millis()
+static uint32_t boundMs(int refused, double slow) { return SENSOR_PERIOD_MS + 5 + 5 * refused + (uint32_t)(slow / 1000) + 1; }
+
+static void probeNeverStarves() {
+  for (double perPixel : {0.4, 0.8, 1.4}) {   // 40 MHz, 20 MHz, and 20 MHz with 75 % more to prepare the pixels
+    // Passes that wait for nothing: ONE refusal at most
+    Worst worst = animations(perPixel, 0, 0);
+    printf("  %.1f us a pixel: %d refusal, %u ms between two readings, the bus given back after %.1f ms\n", perPixel, worst.refusals, (unsigned)worst.gapMs, worst.waitUs / 1000);
+    CHECK(worst.refusals == 1 && worst.gapMs <= boundMs(1, 0) && worst.waitUs < 4000);
+
+    // With the operations of the dimmer, up to 3 ms each: two more for each pass that waited for it
+    worst = animations(perPixel, 3000, 3);
+    printf("  with the dimmer: %d refusals, %u ms\n", worst.refusals, (unsigned)worst.gapMs);
+    CHECK(worst.refusals <= 1 + 2 * 3 && worst.gapMs <= boundMs(1 + 2 * 3, 3000));
+  }
+  // The dimmer does not answer: 20 ms each time. No bound is computed, and the heater stays far from its 1 s
+  Worst worst = animations(0.8, 20000, 3);
+  printf("  a dimmer that does not answer: %u ms\n", (unsigned)worst.gapMs);
+  CHECK(worst.gapMs < PROBE_SILENT_MS / 2);
+
+  noTurns = true;
+  worst = animations(0.8, 0, 0);
+  noTurns = false;
+  printf("  without the turns: %u ms\n", (unsigned)worst.gapMs);
+  CHECK(worst.gapMs > PROBE_SILENT_MS);
+  printf("the probe never starves: ok\n");
+}
+
+// Today: one loop, the drawing is over when the probe is read. Every try succeeds in the pass it is due, nobody sleeps
+static void oneLoop() {
+  newBus();
+  now = 1000000;
+  t = 1000;
+  TemperatureSensor probe(PIN_MAX31865_CS);
+  begin(probe);
+  uint32_t readAt = 1000;
+  for (int i = 0; i < 300; i++) {
+    DRAWINGS[i % (sizeof(DRAWINGS) / sizeof(DRAWINGS[0]))]();
+    const uint32_t ms = (uint32_t)(now / 1000);
+    const bool due = ms - readAt >= SENSOR_PERIOD_MS;
+    fakeProbe.bytes = 0;
+    look(probe, ms);
+    CHECK(fakeProbe.bytes == (due ? 4 : 0) && !spiBusWanted());
+    if (due) readAt = ms;
+  }
+  CHECK(mutex.sleeps == 0 && readAt > 3000);
+  printf("one loop: ok\n");
+}
+
 int main() {
   SPI.hook = answer;
   SPI.touched = probeCalled;
@@ -308,6 +480,9 @@ int main() {
   refusedReading();
   everyPathGivesTheBus();
   everyDrawing();
+  bandsChangeNoPixel();
+  oneLoop();
+  probeNeverStarves();
 
   CHECK(withoutLock == 0);
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
