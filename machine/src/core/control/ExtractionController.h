@@ -19,7 +19,8 @@
 
   The flush and the warm up of the cup are NOT part of an extraction: startFlush() and startWarm(), when nothing runs.
 
-      finish() is the normal end of the extraction (target volume reached, or stopped by the user).
+      finish() is the normal end of the extraction (target volume reached, or stopped by the user). The last phase may end by its duration
+      too: the last drops are counted the same way, but nothing is learned from them (endOnDuration()).
       stop() ends everything at once, in any state.
       Safety: no flow while the pump runs (PREINFUSION, RUNNING, MANUAL, WARMING) for NO_FLOW_TIMEOUT_MS. In PREINFUSION and RUNNING
       (AUTO / profile, asked by the user 2026-12-06) the extraction is PAUSED: the pump stops, the valve stays as it is, the state and
@@ -263,7 +264,7 @@ class ExtractionController {
     uint32_t settleMs() const { return cup_.source().settleMs(); }   // how long it is measured, by the source of this extraction
 
     // In - Out at the end of the extraction (final like volumeMl()), and whether this extraction can be
-    // used to correct the loss: an AUTO extraction ended normally (finish()) that gave at least
+    // used to correct the loss: an AUTO extraction ended normally (finish(), not on the duration of its last phase) that gave at least
     // CALIBRATION_MIN_ML. False after an abort, an error, a MANUAL extraction, until the next start(). False too after an extraction
     // that went on in a degraded way (asked by the user 2026-12-06): the "Auto" pre-infusion reached its timeout without resistance of
     // the puck, or a pause for lack of water. Its loss says nothing of a normal one: no CAL offered, no correction by the weight.
@@ -340,7 +341,13 @@ class ExtractionController {
     ExtractionOutcome outcome_; // the volume, the duration, the reason of the end, what the calibration may use: see the accessors
     OnDemandWater onDemand_;    // the time of the flush, the water of the warm up, what a warm up carries from the flush it replaced
 
-    // After finish(): once the water that came after the stop is measured (StopDelay), the final volume of the extraction is
+    // The end of an AUTO extraction: everything is stopped, and in its main phase the last drops are counted (settle()). teaches: the stop delay is
+    // learned from them, and the extraction may correct the loss (calibratable())
+    void endAndCountDrops(uint32_t now, bool teaches);
+    // The end on the duration of the last phase (END_TIMER), of a manual extraction too
+    void endOnDuration(uint32_t now);
+
+    // After the end of the main phase, reached, on its duration or by the user: once the water that came after the stop is measured (StopDelay), the final volume of the extraction is
     // brought up to date
     void settle(uint32_t now);
 

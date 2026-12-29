@@ -440,11 +440,48 @@ int main() {
     } else {
       while (e.isActive() && now < 60000) {
         now += 1000;
-        f.in += 1.0f;
+        f.in += 6.0f;
         pass(e, now, 0.0f, false, 500);   // a target out of reach: its 10 s end it
       }
       CHECK(e.state() == EXTRACTION_FINISHED && e.endReason() == END_TIMER && e.pumpLevel() == 0 && e.phaseIndex() == 8);
+      // Its last drops are counted, as after its target, and it teaches nothing
+      const uint16_t atStop = e.volumeTenths();
+      const float delay = c.flowStopDelaySeconds();
+      CHECK(e.settlePending());
+      f.in += 3.0f;
+      now += STOP_SETTLE_MS - 1;
+      pass(e, now, 0.0f, false, 500);
+      CHECK(e.settlePending() && e.volumeTenths() == atStop);
+      pass(e, ++now, 0.0f, false, 500);
+      CHECK(!e.settlePending() && e.volumeTenths() == atStop + 30 && !e.calibratable() && c.flowStopDelaySeconds() == delay && !c.stopDelayLearned());
     }
+  }
+
+  // ---- a profile that has no main phase ends by its time in its pre-infusion, on its duration or on the timeout of a puck that does not resist: no
+  //      drops are counted there, as on a target reached before the main phase
+  for (int resists = 0; resists < 2; resists++) {
+    FlowSensor f;
+    CupCounter cup(f);
+    ExtractionController e(4, 16, f, cup);
+    ShotProfile p = ninePhases();
+    p.phaseCount = 1;
+    p.phases[0].durationSeconds = 6;
+    if (resists) {
+      p.phases[0].targetCount = 1;
+      p.phases[0].targets[0] = {PROFILE_TARGET_RESISTANCE, PROFILE_OP_GTE, 0.0f};
+    }
+    e.begin();
+    uint32_t now = 1000;
+    t = now;
+    e.startProfile(now, p);
+    while (e.isActive() && now < 20000) {
+      now += 100;
+      f.in += 0.4f;
+      f.rate = 240;
+      pass(e, now, 0.2f, true, 500);
+    }
+    CHECK(now == 7000 && e.state() == EXTRACTION_FINISHED && e.endReason() == END_TIMER && e.degraded() == (resists == 1));
+    CHECK(!e.settlePending() && !e.calibratable() && pins[4] == LOW && pins[16] == LOW);
   }
 
   if (fails == 0) {

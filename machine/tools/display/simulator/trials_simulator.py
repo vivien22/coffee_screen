@@ -451,20 +451,50 @@ def steam_in_a_coffee(sim, images):
     return "with the scale and without: the coffee goes to its target, its line and its curve are kept, then the mode starts and heats"
 
 
+# The end by the time of the last phase: the last drops are counted as on the target (the arc stays where it is, the scale of the coffee comes after), and
+# nothing is learned
 def adaptive_to_its_end(sim, images):
-    fresh(sim, "s @%d volume 99" % ADAPTIVE)
-    choose(sim, "Adaptive")
-    sim.do("puck 3")   # a fine grind: the flow it holds does not reach 99 ml in the 80 s of its last phase
-    before = sim.settings(ADAPTIVE)
-    now = coffee(sim)
-    trace = sim.trace()
-    after = sim.settings(ADAPTIVE)
-    line = journal(sim)[0][0]
-    check("TIMER" in line and "Adaptive" in line, line)
-    check(not any(line["settling"] for line in trace), "the drops are counted")
-    check(not now["calOffered"], "CAL is offered")
-    check(before == after, "learned: %s" % {name: after[name] for name in after if after[name] != before[name]})
-    return "ended by its time (TIMER) at %.1f of 99 ml: no drops counted, nothing learned" % now["volume"]
+    def ring():
+        pixels = raw_pixels(sim.raw_frame())
+        return [brightness(pixels[slice_pixel(slice_)]) >= RING_LIT for slice_ in range(SLICES)]
+
+    out = []
+    for scale, settle_ms in ((False, 2000), (True, 5000)):
+        fresh(sim, "s @%d volume 99" % ADAPTIVE)
+        choose(sim, "Adaptive")
+        sim.do("puck 3")   # a fine grind: the flow it holds does not reach 99 ml in the 80 s of its last phase
+        if scale:
+            sim.do("scale on")
+            sim.go(3000)
+        before = sim.settings(ADAPTIVE)
+        sim.trace()
+        sim.do("start short")
+        stop = sim.go_until(lambda now: now["settling"], 130, 20)
+        check(stop, "the drops are not counted")
+
+        sim.go(300)
+        arc = ring()
+        check(arc[2] and not arc[SLICES - 3], "no open arc after the stop")   # it starts at 12 o'clock, and is not closed
+        late = sim.go(settle_ms - 600)
+        check(late["settling"] and ring() == arc, "the arc moves or goes while the drops are counted")
+        sim.do("start short")
+        check(sim.go(1000)["state"] == FINISHED, "a push during the count starts something")
+        check(not sim.go(1000)["settling"], "the count does not end")
+        after_it = ring()
+        quarter = SLICES // 4
+        check(not any(after_it[:quarter]) and not any(after_it[-quarter:]) and any(after_it), "the ring has not the scale of the coffee alone")
+
+        now = sim.go(3000)
+        check(not any(line["pump"] for line in sim.trace() if line["ms"] > stop["ms"]), "the pump runs again")
+        after = sim.settings(ADAPTIVE)
+        line = journal(sim)[0][0]
+        check("TIMER" in line and "Adaptive" in line and " cal " not in line, line)
+        cup = float(re.search(r"cup ([\d.]+)", line)[1])   # (without the scale it is In - Out - loss: Out still turns a little when the pump has stopped)
+        check(cup == round(now["volume"], 1) and (cup >= stop["volume"] or not scale), "the journal has %.1f, the screen %.1f, %.1f at the stop" % (cup, now["volume"], stop["volume"]))
+        check(not now["calOffered"], "CAL is offered")
+        check(before == after, "learned: %s" % {name: after[name] for name in after if after[name] != before[name]})
+        out.append("%.1f then %.1f of 99 %s" % (stop["volume"], cup, "g" if scale else "ml"))
+    return "ended by its time (TIMER), its drops counted with the arc still: %s; nothing learned" % ", ".join(out)
 
 
 # The last phase of "Adaptive": the flow through the puck at the end of the hold at 9 bar, held while the water opens the puck; a grind too

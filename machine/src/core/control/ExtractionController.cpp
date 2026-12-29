@@ -14,6 +14,7 @@
 //   PREINFUSION_WAIT   off   open   the wait time                RUNNING
 //                                   (both: the target volume, reached before the main phase: finish(), FINISHED)
 //   RUNNING            on    open   the target volume            finish(): FINISHED
+//                                   its duration (last phase)    endOnDuration(): FINISHED
 //   MANUAL             on    open   a push                       FINISHED          (a utility: as its phases say, one after the other)
 //   WARMING            on    open   the warm up volume           FINISHED          (not in the profile)
 //   FLUSHING           on    open   the flush time               FINISHED          (not in the profile)
@@ -200,19 +201,31 @@ void ExtractionController::finish(uint32_t now) {
     return;
   }
 
+  // The stop delay is learned from it, on every profile and under a flow limit too: it follows the settings in use (decided by the user
+  // 2026-12-23). Each source wants a flow strong enough to learn from (STOP_LEARN_MIN_ML_PER_S; the scale has its own, on the weight).
+  endAndCountDrops(now, true);
+}
+
+void ExtractionController::endAndCountDrops(uint32_t now, bool teaches) {
   // What the sensors count after the pump stops is measured (see settle()), for the main phase only
   const bool measureTail = (state_ == EXTRACTION_RUNNING);
   const float netAtStop = cup_.source().waterLiveMl();
   const float rateAtStop = cup_.source().waterRateMlPerSec();
 
   stop(EXTRACTION_FINISHED);
-  outcome_.finishedNormally = measureTail;   // stopped before its main phase, the cup still fills uncounted: it corrects no loss
+  outcome_.finishedNormally = measureTail && teaches;   // stopped before its main phase, the cup still fills uncounted: it corrects no loss
 
   if (measureTail) {
-    // The stop delay is learned from it, on every profile and under a flow limit too: it follows the settings in use (decided by the user
-    // 2026-12-23). Each source wants a flow strong enough to learn from (STOP_LEARN_MIN_ML_PER_S; the scale has its own, on the weight).
-    cup_.source().beginSettle(now, netAtStop, rateAtStop);
+    cup_.source().beginSettle(now, netAtStop, rateAtStop, teaches);
   }
+}
+
+// The last phase is over by its duration. The result of a coffee gets its last drops and the fall of its pressure, as on its target (asked by the owner
+// 2026-12-29), but it teaches nothing: an extraction that stops on the time probably had a problem (decided by the user 2026-12-24).
+// "Manual", "Time" and a utility (EXTRACTION_MANUAL) have no drops to count.
+void ExtractionController::endOnDuration(uint32_t now) {
+  endedBy(END_TIMER);
+  endAndCountDrops(now, false);
 }
 
 void ExtractionController::startFlush(uint32_t now, uint16_t seconds) {
@@ -516,8 +529,7 @@ bool ExtractionController::puckTimedOut(uint32_t now, uint8_t &flags, bool &phas
       enterProfilePhase(next, now);
       flags = flagsOf(state_);
     } else {   // (no phase after it in the profile: the end of the extraction, as for the last phase)
-      endedBy(END_TIMER);
-      stop(EXTRACTION_FINISHED);
+      endOnDuration(now);
       return true;
     }
   }
@@ -542,10 +554,11 @@ bool ExtractionController::nextPhaseOrEnd(uint32_t now, uint8_t &flags, bool pha
     return false;
   }
   // The last phase ended by its duration, or the flush is over
-  if (!(flags & PHASE_FLUSH)) {
-    endedBy(END_TIMER);
+  if (flags & PHASE_FLUSH) {
+    stop(EXTRACTION_FINISHED);
+  } else {
+    endOnDuration(now);
   }
-  stop(EXTRACTION_FINISHED);
   return true;
 }
 
@@ -643,8 +656,8 @@ float ExtractionController::cupVolumeMl() {
   return cup_.source().cupMl(manual_);
 }
 
-// Called on every pass. After the pump stopped at the end of the main phase, STOP_SETTLE_MS later the water that came after
-// it is known (StopDelay learns from it): the volume of the extraction is brought up to date (it was taken when the pump stopped,
+// Called on every pass. After the pump stopped at the end of the main phase, STOP_SETTLE_MS later (SCALE_SETTLE_MS weighed) the water that came after
+// it is known (StopDelay learns from it if that end may teach): the volume of the extraction is brought up to date (it was taken when the pump stopped,
 // before this water).
 void ExtractionController::settle(uint32_t now) {
   if (!cup_.source().settlePending()) {

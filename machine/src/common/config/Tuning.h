@@ -415,7 +415,7 @@
 // the pipes and the pump slowing down): measured on 2026-11-19, 100 ml of In were followed by 2 to 3 ml more. The pump is
 // stopped when the volume counted so far PLUS what is still to come reaches the target; what is still to come is the
 // flow at that moment times a delay, STOP_DELAY_* seconds. The delay is LEARNED: after every extraction that ends in the main
-// phase the water that came after the stop (STOP_SETTLE_MS later) is compared with what was expected, and the delay moves
+// phase (but on its duration) the water that came after the stop (STOP_SETTLE_MS later) is compared with what was expected, and the delay moves
 // STOP_DELAY_GAIN of the way toward the one that would have been right. It is saved (EEPROM) and used by the next extraction.
 #define STOP_DELAY_DEFAULT_S         0.40f     // first value (2 ml at 5 ml/s), used while nothing was learned
 #define STOP_DELAY_MAX_S             1.5f      // the delay is kept between 0 and this

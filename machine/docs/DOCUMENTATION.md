@@ -1078,9 +1078,11 @@ stateDiagram-v2
 | FLUSHING | on | open | the flush time is over, or a push |
 | MANUAL | on | open | a push |
 
-The last phase of a profile may have a duration ("Adaptive"). When it is reached before the target the extraction ends there: the drops
-after the stop are not counted and nothing is learned from it (neither the stop delay nor the loss), on purpose: an extraction
-that stops on the time probably had a problem.
+The last phase of a profile may have a duration ("Adaptive"). When it is reached before the target the extraction ends there (`TIMER` in the journal). Its last
+drops are counted as after a stop on the target, 2 s, 5 s with the scale (asked by the owner 2026-12-29): the result, the line of the journal and the curve get them, the arc
+stays where it is meanwhile, then [the scale of the coffee](#the-scale-of-a-coffee) comes. Nothing is learned from it (neither the stop delay nor the loss) and CAL is not offered, on
+purpose: an extraction that stops on the time probably had a problem. The curve on the screen, and the one the Nano R4 keeps, stop at 90 s: of a longer coffee they do not have
+the fall of the pressure. "Manual", "Time" and "Clean" have no drops counted, nor has an end within the pre-infusion.
 
 A phase whose setting is 0 is skipped. The valve is opened **before** the pump starts and closed **after**
 it stops: the pump never pushes against a closed valve.
@@ -1163,10 +1165,10 @@ down): measured on 100 ml, **2 to 3 ml more** came after the target. So the mach
 - the volume is checked on **every pass** of the loop, with the pulses counted so far (not every 250 ms);
 - the pump stops when `volume now + delay × flow ≥ target`: the **delay** (seconds of flow, 0.4 s at first) is the time the
   water still takes to stop, and the flow is that of In − Out at that moment (so 2 ml early at 5 ml/s);
-- **the delay is learned.** After each extraction that ends in the main phase, the machine keeps measuring for 2 s
+- **the delay is learned.** After each extraction that ends in the main phase, on its target or by the button, the machine keeps measuring for 2 s
   (`STOP_SETTLE_MS`) and compares the water that really came after the stop with what it expected; the delay moves 30 % of the
   way toward the one that would have been right. It is saved in the EEPROM, so the next extractions (and the next days)
-  start from it. Nothing is learned from a weak flow (under 2 ml/s), from the pre-infusion, from a coffee whose pressure never held 1 bar
+  start from it. Nothing is learned from a weak flow (under 2 ml/s), from the pre-infusion, from an end on the duration of the last phase, from a coffee whose pressure never held 1 bar
   (see "Water from 1 bar"), or when a flush starts inside the
   2 s;
 - once the 2 s have passed the final volume is brought up to date: the number on the screen is the volume that really
