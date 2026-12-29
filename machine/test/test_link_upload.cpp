@@ -2,6 +2,9 @@
 // the firmware of this machine is put in place.
 #include <functional>
 #include <string>
+#include <fstream>
+#include <sstream>
+#include "src/link/FileRoom.h"
 #include "TestSupport.h"
 #include "src/link/UploadChecks.h"
 
@@ -210,7 +213,39 @@ static void app() {
   printf("app: ok\n");
 }
 
+// An app never takes the room of the journal, of the curves and of the profiles (link/FileRoom.h), whatever is there when it is received
+static void roomOfTheMachine() {
+  const size_t TOTAL = 0x9D0000, APK = 2814760;   // partitions_xiao_s3.csv, the app of 2026-12-29
+  // every file at its longest, in the blocks of LittleFS: 4096 bytes in the first one of a file, 4 to 44 less in the others
+  size_t machine = 2 * 4096 + 2 * 4096;           // the first two folders, the lines of the journal and their copy
+  const auto file = [](size_t size) {
+    size_t blocks = 1;
+    for (size_t held = 4096; held < size; blocks++) {
+      size_t zeros = 0;
+      while (!((blocks >> zeros) & 1)) zeros++;
+      held += 4096 - 4 * (zeros + 1);
+    }
+    return blocks * 4096;
+  };
+  machine += (JOURNAL_COUNT + 1) * file(CURVE_FILE_MAX) + (PROFILE_PLACES + 1) * file(PROFILE_TEXT_MAX);
+  CHECK(machine <= MACHINE_FILES_ROOM);
+
+  // the longest app that may be received, over a journal that is empty, half full, full: what the machine still has to write has its place
+  for (size_t used : {(size_t)0, machine / 2, machine}) {
+    const size_t app = appRoom(TOTAL, used) / 4096 * 4096;
+    CHECK(app > 2 * APK && TOTAL - used - app >= machine - used);
+  }
+  CHECK(appRoom(TOTAL, TOTAL - 4096) == 4096 && appRoom(TOTAL, TOTAL) == 0 && appRoom(0, 0) == 0 && appRoom(MACHINE_FILES_ROOM, 0) == 0);
+  std::ifstream source("src/link/UpdatesXiao.cpp");   // (not built on the PC)
+  std::stringstream updates;
+  updates << source.rdbuf();
+  CHECK(updates.str().find("room = appRoom(LittleFS.totalBytes(), LittleFS.usedBytes());") != std::string::npos);
+  printf("room: 50 curves of the longest coffee, 12 profiles, the journal: %u KB at most, kept %u KB; with the app %u KB, free %u KB\n", (unsigned)(machine / 1024),
+         (unsigned)(MACHINE_FILES_ROOM / 1024), (unsigned)((machine + file(APK)) / 1024), (unsigned)((TOTAL - machine - file(APK)) / 1024));
+}
+
 int main() {
+  roomOfTheMachine();
   whole();
   theMachineFirst();
   wrongFiles();
