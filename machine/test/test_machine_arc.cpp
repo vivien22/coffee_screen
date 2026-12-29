@@ -84,8 +84,11 @@ struct Coffee {
     pass(); CHECK(arc==0 && !arcOnScreen);
     gone();
   }
-  // No arc comes back, the result stays
-  void gone(){ bool none=true; for(int i=0;i<200;i++){ pass(); none=none && arc==0 && !arcOnScreen; } CHECK(none); }
+  // No arc comes back, the result stays; the ring is empty, or has the scale of this coffee if it has one (test_machine_scale)
+  void gone(){
+    bool none=true; for(int i=0;i<200;i++){ pass(); none=none && arc==0 && (!arcOnScreen || scaleOnScreen()); } CHECK(none);
+    CHECK(scaleOnScreen()==(m.snapshot().verdict.speed!=Verdict::NONE && m.snapshot().temperatureValid));   // (not beside "ERR")
+  }
 };
 
 static int drawn(const char*what){ int n=0; for(auto&c:calls) n+=c.rfind(what,0)==0; return n; }

@@ -159,8 +159,9 @@ void ScreenController::redrawScreen() {
     drawFixedParts();
   }
   graph_.erased();
+  wordShown_ = WORD_NONE;
   dirty_ = steam ? (DIRTY_TEMPERATURE | DIRTY_HEATER) : (DIRTY_ALL_VALUES | DIRTY_HEATER);
-  dirty_ |= DIRTY_PRESSURE;
+  dirty_ |= DIRTY_PRESSURE | DIRTY_WORD;
   ring_.redrawn();                  // the ring is drawn again as it is wanted (the screen was cleared, or the ring is not on it)
   temperatureKey_ = -1;             // the live temperature is drawn again at once
   volumeRoll_ = DigitRoll();             // the fields are drawn as they are: no roll goes on
@@ -287,8 +288,9 @@ void ScreenController::update(uint32_t now) {
     settleNavigation();   // the turning paused: the parameter reached is drawn
   }
   const Top topBefore = topShown_;
+  const bool graphDue = ring_.hasScale() && graph_.ready();
   updateTop();   // before the rows: what they draw finds its place
-  if (topShown_ != topBefore) {
+  if (topShown_ != topBefore || (graphDue && !graph_.ready())) {
     rowDrawn = true;   // (at a stop the whole graph of the result, 26 ms: a ring that still has steps to draw goes on in the next pass)
   }
   if (leftRowFirst_) {
@@ -701,13 +703,52 @@ void ScreenController::showReady(bool grams, int16_t weightTenths, int8_t batter
   showPressureGraph(PressureCurve());   // the result is over: the temperature row fades in with the others
   ring_.clear();                  // nothing is going on: no ring
   // The target volume, not the last extraction
-  fadeToValues(TARGET, draft_->readyDuration(), grams, weightTenths, battery);
+  fadeToValues(TARGET, draft_->readyDuration(), grams, weightTenths, battery, Verdict());
 }
 
-void ScreenController::showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams, uint8_t number, const char *profile) {
+void ScreenController::showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams, uint8_t number, const char *profile, const Verdict &verdict) {
   graph_.showPastCoffee(number, profile);
   finishFades();   // from one coffee to the next: a row that was fading shows its final look, the next fade starts from it
-  fadeToValues((int16_t)volumeTenths, (int16_t)durationSeconds, grams, NO_WEIGHT, NO_BATTERY);
+  fadeToValues((int16_t)volumeTenths, (int16_t)durationSeconds, grams, NO_WEIGHT, NO_BATTERY, verdict);
+}
+
+// What the word says and where: the pressure that was missing comes before the flow, but for a fast coffee, which it goes with
+static ScaleWord wordOf(const Verdict &verdict) {
+  switch (verdict.speed) {
+    case Verdict::SLOW:   return verdict.lowPressure ? WORD_SLOW_LOW_PRESSURE : WORD_SLOW;
+    case Verdict::NORMAL: return verdict.lowPressure ? WORD_LOW_PRESSURE : WORD_NORMAL;
+    case Verdict::FAST:   return WORD_FAST;
+    default:              return WORD_NONE;
+  }
+}
+
+void ScreenController::setVerdict(const Verdict &verdict) {
+  verdict_ = verdict;
+  ring_.showScale(verdict);
+}
+
+void ScreenController::showVerdict(const Verdict &verdict, bool animate) {
+  if (verdict == verdict_) {
+    return;
+  }
+  const RowLook before = lookOf(ROW_WORD, shown_);
+  setVerdict(verdict);
+  fade_[ROW_WORD] = Fade();
+  if (animate && canAnimate() && fadeRow(ROW_WORD, before, false)) {
+    fade_[ROW_WORD].inOnly = before.tag == WORD_NONE;   // nothing goes out before it
+    fade_[ROW_WORD].dimming = before.tag != WORD_NONE;
+  } else {
+    dirty_ |= DIRTY_WORD;
+  }
+}
+
+// The word on the screen gives way to this one, or is drawn again over itself
+void ScreenController::drawWord(ScaleWord word) {
+  if (word != wordShown_) {
+    drawScaleWord(wordShown_, false);
+  }
+  drawScaleWord(word, true);
+  wordShown_ = word;
 }
 
 // A tag that its blinking hides has nothing to fade out
@@ -719,13 +760,16 @@ void ScreenController::dropHiddenTag(RowLook looks[2]) const {
 }
 
 // The volume and the duration of something that does not run, no tag: a past coffee, or the target
-void ScreenController::fadeToValues(int16_t pastTenths, int16_t duration, bool grams, int16_t weightTenths, int8_t battery) {
+void ScreenController::fadeToValues(int16_t pastTenths, int16_t duration, bool grams, int16_t weightTenths, int8_t battery,
+                                    const Verdict &verdict) {
   // The rows that change (their tag, or their number: "27 s" -> "0 s") fade, as at a change of parameter. A row that is in a fade already
   // (a change of mode) goes on with it.
   const bool animate = canAnimate();
   RowLook before[2] = {lookOf(ROW_VOLUME, shown_), lookOf(ROW_DURATION, shown_)};
   dropHiddenTag(before);
+  const RowLook wordBefore = lookOf(ROW_WORD, shown_);
 
+  setVerdict(verdict);
   volumeTagShown_ = PHASE_TAG_NONE;
   if (pastTenths == TARGET) {
     setTarget();
@@ -743,6 +787,17 @@ void ScreenController::fadeToValues(int16_t pastTenths, int16_t duration, bool g
   }
   if (!(animate && !fade_[ROW_DURATION].active && fadeRow(ROW_DURATION, before[1], true))) {
     dirty_ |= DIRTY_DURATION;
+  }
+
+  // The word goes with the duration, whose zone may hold it: the two fade together, even when the word stays the same. One that was still in a
+  // fade goes at once
+  const bool wordFading = fade_[ROW_WORD].active;
+  const bool wordChanges = !lookOf(ROW_WORD, shown_).sameShape(wordBefore);
+  fade_[ROW_WORD] = Fade();
+  if (animate && !wordFading && (wordChanges || (wordBefore.tag != WORD_NONE && fade_[ROW_DURATION].active))) {
+    startFade(ROW_WORD, wordBefore);
+  } else {
+    dirty_ |= DIRTY_WORD;
   }
 }
 
@@ -847,7 +902,7 @@ void ScreenController::render(uint32_t now) {
   }
 
   // The rows in a fade are drawn by stepFades(), and again as they are when it is over
-  uint8_t dirty = dirty_ & ~fadingRows();
+  uint16_t dirty = dirty_ & ~fadingRows();
   dirty_ = DIRTY_NONE;
   if (steamScreen()) {   // the temperature alone, and the heater dot
     if (dirty & DIRTY_TEMPERATURE) {
@@ -930,6 +985,9 @@ void ScreenController::render(uint32_t now) {
   }
   if (dirty & DIRTY_HEATER) {
     drawHeaterIndicator(heaterShown_);
+  }
+  if ((dirty & (DIRTY_WORD | DIRTY_DURATION | DIRTY_DURATION_NUMBER)) && !fade_[ROW_WORD].active) {   // after the duration, whose zone may hold it
+    drawWord(wordOf(verdict_));
   }
 }
 
@@ -1143,7 +1201,10 @@ void ScreenController::stepRolls(uint32_t now) {
 // itself while it is being set (large digits, with its tag), else the values of the machine.
 ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter active) const {
   RowLook look;
-  if (row == ROW_TEMPERATURE && steamScreen()) {
+  if (row == ROW_WORD) {
+    look.kind = LOOK_WORD;
+    look.tag = wordOf(verdict_);
+  } else if (row == ROW_TEMPERATURE && steamScreen()) {
     // The steaming mode: large digits, the setpoint being set or the measured temperature (or ERR)
     look.size = TEXT_SIZE_LARGE;
     look.kind = steamSetpointShown_ ? LOOK_STEAM_SETPOINT : (temperatureError_ ? LOOK_ERROR : LOOK_VALUE);
@@ -1195,6 +1256,12 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
 void ScreenController::drawLook(Row row, const RowLook &look, uint8_t brightness, bool erase) {
   if (look.kind == LOOK_GRAPH) {
     return;   // drawn and erased by showTop(), in one go
+  }
+  if (row == ROW_WORD) {
+    setTextBrightness(brightness);
+    drawWord(brightness > 0 ? (ScaleWord)look.tag : WORD_NONE);   // (dark: its place is free from now on)
+    setTextBrightness(255);
+    return;
   }
 
   if (erase) {
@@ -1250,8 +1317,8 @@ ScreenController::Row ScreenController::rowOf(ActiveParameter parameter) const {
   return ROW_VOLUME;   // the volume, the calibration, the pre-infusion, the flow limit
 }
 
-uint8_t ScreenController::dirtyOf(Row row) const {
-  return row == ROW_TEMPERATURE ? DIRTY_TEMPERATURE : (row == ROW_VOLUME ? DIRTY_VOLUME : DIRTY_DURATION);
+uint16_t ScreenController::dirtyOf(Row row) const {
+  return row == ROW_WORD ? DIRTY_WORD : row == ROW_TEMPERATURE ? DIRTY_TEMPERATURE : (row == ROW_VOLUME ? DIRTY_VOLUME : DIRTY_DURATION);
 }
 
 bool ScreenController::canAnimate() const {
@@ -1271,19 +1338,23 @@ bool ScreenController::fadeRow(Row row, const RowLook &before, bool numberToo) {
   } else if (row == ROW_DURATION) {
     durationRoll_ = DigitRoll();
   }
-  fade_[row] = Fade();
-  fade_[row].active = true;
-  fade_[row].from = before;
-  fade_[row].to = after;
+  startFade(row, before);
   return true;
 }
 
+void ScreenController::startFade(Row row, const RowLook &before) {
+  fade_[row] = Fade();
+  fade_[row].active = true;
+  fade_[row].from = before;
+  fade_[row].to = lookOf(row, shown_);
+}
+
 // The dirty flags of the rows that are in a fade
-uint8_t ScreenController::fadingRows() const {
-  uint8_t flags = DIRTY_NONE;
+uint16_t ScreenController::fadingRows() const {
+  uint16_t flags = DIRTY_NONE;
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
     if (fade_[row].active) {
-      flags |= (row == ROW_TEMPERATURE) ? DIRTY_TEMPERATURE : (row == ROW_VOLUME ? (DIRTY_VOLUME | DIRTY_VOLUME_NUMBER)
+      flags |= row == ROW_WORD ? DIRTY_WORD : (row == ROW_TEMPERATURE) ? DIRTY_TEMPERATURE : (row == ROW_VOLUME ? (DIRTY_VOLUME | DIRTY_VOLUME_NUMBER)
                                                                                : (DIRTY_DURATION | DIRTY_DURATION_NUMBER));
     }
   }
@@ -1373,7 +1444,9 @@ bool ScreenController::stepFades(uint32_t now) {
       fade.active = false;
       // The row as it is, whole, at full brightness. Drawn over the last frame, without erasing, when it is the look of that frame (an erase
       // followed by the drawing would blink at the very end of the fade); erased first when something changed meanwhile.
-      if (lookOf((Row)row, shown_) == fade.to) {
+      if (row == ROW_WORD) {
+        // (drawWord() erases what is to be)
+      } else if (lookOf((Row)row, shown_) == fade.to) {
         repaintField(row);
       } else {
         forgetField(row);

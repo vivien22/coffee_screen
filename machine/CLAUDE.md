@@ -237,6 +237,8 @@ Screen
   closes, by the time, while the last drops are counted; stopped by the button it stays where it is until then; it goes at once when that count is cut short or
   the result leaves the screen. The one of a flush, a warm up and "Time" is erased as soon as they end. A `"utility"` has a circle per phase, closed `ARC_CLOSED_MS` before its end, that unwinds a few segments a pass (`showStep()`). It goes with the cream dot at its tip (`ARC_DOT_SIZE`; the same on the hold of the encoder and at the tip of the gauge of an edit, none on the parts of the navigation). The ring must stay clear of everything (`eraseZone()` stops at its inner circle): everything stays 8 px from it, so within
   104 px of the middle (`CONTENT_RADIUS`), without exception (decided by the user 2026-12-23); the graph of the result is cut there.
+- With a result, once the count of the drops is over and the arc erased, and with a past coffee, the lower half of the ring is the scale slow / normal / fast with one word (chosen by the owner 2026-12-29): one part per pass, never
+  coming with the pump on, never in the pass of a whole graph; it goes with what it judges. Its rule is on TWO sides, `control/VerdictRule.h` and `verdict()` of `web/journal_viewer.html`: change both (`test_verdict` compares them).
 - A window of the screen (`setAddrWindow()`) is always filled to its last pixel: after an unfinished one the board seems to lose the next (`unfinishedWindows()` in the tests).
 - The drop holds the level of the tank (the water that fills it, or a number: `waterlook`), nothing without the sensor. At 0 % it blinks as for the
   no-water error and nothing that needs water starts (`MachineControl::tankEmpty()`: extraction, flush, warm up, steaming mode,

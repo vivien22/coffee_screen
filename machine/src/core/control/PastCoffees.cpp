@@ -1,6 +1,7 @@
 // PastCoffees.cpp: see PastCoffees.h
 
 #include "PastCoffees.h"
+#include "VerdictRule.h"
 
 void PastCoffees::turn(int16_t older, bool overResult, uint32_t now) {
   turnedAt_ = now;
@@ -68,9 +69,11 @@ void PastCoffees::makeList(int16_t resultSequence) {
 
 void PastCoffees::readSelected() {
   JournalEntry line;
+  uint8_t pumps[CURVE_SAMPLES];   // for the verdict only: not kept
+  uint8_t flags = 0;
   coffee_.curve.version = newCurveVersion();   // the buffers are written over, even by a reading that fails
   coffee_.curve.recording = coffee_.curve.version;
-  if (!journal_.readCoffee(sequences_[selected_], line, tenths_, setpoints_, coffee_.curve.count)) {
+  if (!journal_.readCoffee(sequences_[selected_], line, tenths_, setpoints_, coffee_.curve.count, pumps, &flags)) {
     dropSelected();   // the one before it is tried in the next pass
     return;
   }
@@ -81,6 +84,8 @@ void PastCoffees::readSelected() {
   coffee_.grams = line.weighed;
   coffee_.volumeTenths = line.cupTenths;
   coffee_.durationSeconds = line.duration;
+  const bool judged = (flags & CURVE_FLAG_PUMP) && (flags & CURVE_FLAG_SETPOINT);   // (as the page: a curve of before they were kept has no verdict)
+  coffee_.verdict = judged ? verdictOf(line, tenths_, setpoints_, pumps, coffee_.curve.count) : Verdict();
   coffee_.changes++;
   next_ = READ_NOTHING;
 }

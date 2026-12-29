@@ -47,6 +47,7 @@ class CurveRecorder {
     uint16_t recordingId() const { return points_.recordingId(); }
     const uint8_t *pressures() const { return points_.pressures(); }
     const uint8_t *setpoints() const { return points_.setpoints(); }
+    const uint8_t *pumps() const { return points_.pumps(); }   // for the verdict
 
   private:
     FlowRecorder points_;

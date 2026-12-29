@@ -125,6 +125,35 @@ static void drawLiveGraph(ScreenRig &sc, float seconds, const uint8_t *setpoints
   redraw(sc);
 }
 
+// The pump gives all it can, the pressure stays far under the one asked
+static PressureCurve weakCurve() {
+  static const Point POINTS[] = {{0, 0}, {9, 0.9f}, {13, 3.0f}, {18, 3.4f}, {31, 2.6f}, {34, 0}};
+  static uint8_t samples[CURVE_SAMPLES];
+  return curveThrough(POINTS, 34, samples);
+}
+
+static Verdict verdict(Verdict::Speed speed, uint16_t rateHundredths, bool lowPressure = false) {
+  Verdict v;
+  v.speed = speed;
+  v.rateHundredths = rateHundredths;
+  v.lowPressure = lowPressure;
+  return v;
+}
+
+// A result with its scale, weighed
+static void result(const char *name, uint16_t tenths, uint16_t seconds, const Verdict &v, PressureCurve curve) {
+  ScreenRig sc;
+  ready(sc);
+  sc.showExtractionStarted();
+  sc.showVolumeInGrams(true);
+  sc.showExtractionProgress(tenths, seconds);
+  sc.showVerdict(v, true);
+  curve.setpoints = adaptiveSetpoints();
+  sc.showPressureGraph(curve);
+  redraw(sc);
+  save(name);
+}
+
 int main(int argc, char **argv) {
   outDir = argc > 1 ? argv[1] : ".";
 
@@ -140,8 +169,13 @@ int main(int argc, char **argv) {
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76);
     for (int i = 0; i < 100; i++) { now_ += 20; sc.update(now_); }
     redraw(sc); save("no-transducer"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(401, 31);
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(401, 31); sc.showVerdict(verdict(Verdict::NORMAL, 135), true);
     PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); sc.showPressureGraph(curve); redraw(sc); save("auto-result"); }
+  // The other words of the scale on the ring, each at its place
+  result("result-slow", 502, 65, verdict(Verdict::SLOW, 88), usualCurve());
+  result("result-fast", 481, 31, verdict(Verdict::FAST, 234, true), weakCurve());
+  result("result-low-pressure", 481, 38, verdict(Verdict::NORMAL, 141, true), weakCurve());
+  result("result-slow-low-pressure", 481, 62, verdict(Verdict::SLOW, 80, true), weakCurve());
   // The same one 1 s after its stop: the last drops are counted, the tail grows with the dot at its tip and the arc closes
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(401, 31);
     sc.showWaterSent(85); sc.closeArc(0, STOP_SETTLE_MS); sc.closeArc(1000, STOP_SETTLE_MS);
@@ -149,7 +183,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 100; i++) { now_ += 20; sc.update(now_); }   // (the arc comes by steps)
     redraw(sc); save("auto-result-tail"); }
   // The same coffee shown again later: its number in the journal and its profile over the graph
-  { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showPastCoffee(364, 31, true, 245, "Ascaso");
+  { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showPastCoffee(364, 31, true, 245, "Ascaso", verdict(Verdict::NORMAL, 122));
     PressureCurve curve = usualCurve(); sc.showPressureGraph(curve); redraw(sc); save("past-coffee"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(401, 4, true, true); sc.showArcProgress(0.2f); redraw(sc); save("auto-flushing"); }
   { ScreenRig sc; ready(sc); sc.showFlushStarted(false); sc.showFlush(165, 3, true, true); sc.showArcProgress(0.54f); redraw(sc); save("flush-from-rest"); }

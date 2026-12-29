@@ -5,6 +5,8 @@
   the hold of the encoder: a fraction from 0 to 1), and the ring of the settings mode: one part per parameter, the one of the parameter
   reached lit, and in the edit a gauge of the value.
 
+  With the result of a coffee or a past one, once nothing else has it: the scale of its flow, on its lower half (showScale()).
+
   It is made of ARC_SEGMENTS slices (see Config.h). The progress arc: arcTarget_ slices are wanted, arcShown_ are on the screen; a smaller
   target (or the end) erases the ring first, but for showStep(). The arc grows a few slices at a time (step()), so that the loop goes on between two calls.
   A dot sits at its tip (ARC_DOT_SIZE), and at the tip of the gauge of the settings mode: when it moves, the slices under its old and its
@@ -24,6 +26,7 @@
 #pragma once
 #include <Arduino.h>
 #include "../../common/config/Config.h"
+#include "../../common/model/Verdict.h"
 #include "Display.h"   // ArcLook
 
 class ProgressRing {
@@ -46,6 +49,12 @@ class ProgressRing {
     void showHold(float done);
     void clearHold();
     void dropHold() { holdArc_ = false; }
+
+    // The scale of a coffee (decided by the owner 2026-12-29): three parts, slow, normal and fast, on the lower half of the ring; the one of this
+    // coffee is lit, with a dot at its flow. A verdict of NONE: no scale. Whatever else wants the ring has it first: the scale waits, or goes and comes
+    // back. It comes, changes and goes a part per step(), at once for the eye: a start over it has the pump on.
+    void showScale(const Verdict &verdict);
+    bool hasScale() const { return scale_.speed != Verdict::NONE || onScreen_ == SCALE; }   // (or what is left of one)
 
     // The screen was cleared (or the ring is not on it): the ring is drawn again as it is wanted by the next step()
     void redrawn();
@@ -80,6 +89,7 @@ class ProgressRing {
     enum OnScreen : uint8_t {
       ARC,        // the progress arc, or nothing
       SETTINGS,   // the one of the settings mode; the mode is over and no fade of its exit runs (clear()): the next step() erases it
+      SCALE,      // the scale of a coffee, or what is left of it
       LEAVING     // the one of the settings mode, whose lit slices fade out: the mode was left
     };
     // What was asked of the settings ring (showParts(), showGauge()) and the screen
@@ -89,6 +99,10 @@ class ProgressRing {
       DIM_FIRST    // a click: the next step() dims the part that is left, the one after lights the new part
     };
 
+    bool scaleWanted() const { return scale_.speed != Verdict::NONE && arcTarget_ == 0; }
+    ArcLook scaleLook(uint8_t slice) const;
+    uint8_t scaleDot() const;                      // the place of its dot
+    bool stepScale();                              // one of its parts; false: nothing was left to draw
     void moveGauge(uint8_t most);
     void fadeLeftPart(uint8_t most);
     void drawChanges(bool unlitOnly = false);
@@ -111,6 +125,8 @@ class ProgressRing {
     FilledBy filledBy_ = BY_WATER;   // ...of this measure
     bool circles_ = false;      // showStep(): a smaller target unwinds the arc, it does not erase the ring
     bool holdArc_ = false;      // the arc wanted is the hold of the encoder (see showHold()): a mark for clearHold(), nothing else looks at it
+
+    Verdict scale_;             // of the coffee shown (see showScale())
 
     // The settings mode (see showParts() and showGauge())
     Change change_ = DRAWN;

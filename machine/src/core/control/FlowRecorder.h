@@ -61,6 +61,9 @@ class FlowRecorder {
       return setpointSeen_ ? samples_ + setpointsAt_ : nullptr;
     }
 
+    // The level of the pump of each sample: only until appendExtras(), which moves the values. nullptr: nothing recorded.
+    const uint8_t *pumps() const { return count_ > 0 ? samples_ + (2 + SERIES_PUMP) * CURVE_SAMPLES : nullptr; }
+
   private:
     // In / Out of each sample, then one place of CURVE_SAMPLES bytes for each of the other values, which appendExtras() packs. No
     // array of their own: the RAM of the Nano R4 has no room for the samples twice.

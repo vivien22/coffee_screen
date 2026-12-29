@@ -12,7 +12,8 @@
 //     target; it is gone with the result, or ARC_CLOSED_MS after that time;
 //   - the graph of the result, drawn whole at the stop, and a step of the arc have a pass each;
 //   - a frame of that fade has its pass for itself: no row is drawn in it (but when a past coffee arrives just then);
-//   - the ring never has two parts at full brightness.
+//   - the ring never has two parts at full brightness;
+//   - the scale of a coffee: never while something runs but to go, a part of it and a whole graph have a pass each.
 // And at the end of each walk, once nothing moves any more: the screen is the one a fresh drawing gives, nothing is still "animating" (the
 // data flash would wait for ever), and no window of the screen was left unfinished.
 //
@@ -80,6 +81,16 @@ static void turn(bool right, unsigned long later = 0) {
 // ----- The control
 
 static uint8_t curve[CURVE_SAMPLES], setpoints[CURVE_SAMPLES], pastCurve[60];
+
+// One coffee in four has none. The clock and the walk so far choose, not below(): the rare walks of main() keep their numbers
+static Verdict anyVerdict() {
+  const uint32_t any = (randomState ^ stubNow) * 2654435761u;
+  Verdict v;
+  v.speed = (Verdict::Speed)(any >> 30);
+  v.lowPressure = (any >> 28 & 3) == 0;
+  v.rateHundredths = (any >> 12) % 400;
+  return v;
+}
 
 struct ModelControl : MachineRequests {
   static const int FLUSH_SECONDS = 5, WAIT_SECONDS = 5, SHOT_SECONDS = 12, TAIL_SAMPLES = 10;
@@ -259,6 +270,7 @@ struct ModelControl : MachineRequests {
       s.lossMl = 50;
       s.weighed = scale;
       s.calOffered = false;
+      s.verdict = Verdict();
 
       const int samples = 20 + below(60);
       const bool regulated = below(2);
@@ -362,6 +374,7 @@ struct ModelControl : MachineRequests {
       if (s.settlePending) {
         s.settlePending = false;
         s.pressureCurve.total = s.pressureCurve.count;
+        s.verdict = anyVerdict();
       }
     }
 
@@ -380,6 +393,7 @@ struct ModelControl : MachineRequests {
       for (uint8_t &tenths : pastCurve) {
         tenths = below(125);
       }
+      past.verdict = anyVerdict();
       past.curve.tenths = pastCurve;
       past.curve.setpoints = below(2) ? setpoints : nullptr;
       past.curve.count = past.curve.total = 20 + below(41);
@@ -439,7 +453,7 @@ static void preparePlaces() {
 
 static void watchPixel(int16_t x, int16_t y, uint16_t color) {
   const int i = y * 240 + x;
-  sent.whole |= i == 0;   // only a cleared screen reaches the corner
+  sent.whole |= i == 80;   // only a cleared screen reaches this place, on the first line and outside the disc
   switch (placeOf[i]) {
     case IN_RING:
       sent.ring = true;
@@ -451,11 +465,14 @@ static void watchPixel(int16_t x, int16_t y, uint16_t color) {
   }
 }
 
-// How many arcs at full brightness the ring has, all around
-static int litParts() {
+// How many arcs at full brightness the ring has, all around; the dot of the scale may lie inside its lit part: one arc all the same
+// (a slice that is lit and has not that color is under the dot)
+static int litParts(const ScreenController &screen) {
   int parts = 0;
   for (int slice = 0; slice < ARC_SEGMENTS; slice++) {
-    parts += sliceLit[slice] && !sliceLit[(slice + ARC_SEGMENTS - 1) % ARC_SEGMENTS];
+    int before = slice;
+    do before = (before + ARC_SEGMENTS - 1) % ARC_SEGMENTS; while (!sliceLit[before] && ringLook(screen, before) == ARC_LIT && before != slice);
+    parts += sliceLit[slice] && !sliceLit[before];
   }
   return parts;
 }
@@ -499,6 +516,7 @@ struct Walk {
     const bool leaving = ringLeaving();   // the ring of the settings mode is in its fade out
     const uint8_t coffeesRead = control.s.pastCoffee.changes;
     const int coffee = control.coffees, arc = arcWanted(screen);
+    const int scaleBefore = scaleSlices();
     const ExtractionState state = control.s.state;
     const bool ran = control.s.active;
     sent = Sent();
@@ -513,7 +531,7 @@ struct Walk {
     ui.showStatus();
     ui.draw(t);
 
-    expect(litParts() <= 1, "two parts of the ring at full brightness");
+    expect(litParts(screen) <= 1, "two parts of the ring at full brightness");
     if (sent.whole || screen.steaming() || screen.coolingDown() || screen.profileScreen() || control.s.standby) {
       return;   // another screen, or the usual one drawn whole in the dark
     }
@@ -524,6 +542,8 @@ struct Walk {
     if (control.s.settlePending) {   // the drops of an extraction are counted
       expect(!holdArcShown(screen), "the arc of the held encoder over the one of the drops");
     }
+    expect(!(sent.graph && sent.ring && (scaleBefore > 0 || scaleSlices() > 0)), "a graph and a part of the scale in one pass");
+    expect(!(control.s.active && scaleSlices() > scaleBefore), "the scale comes while something runs");
     watchArc(coffee, arc, state);
     // (but a past coffee that arrives: it finishes at once what was fading, the pump is off)
     const bool coffeeArrives = control.s.pastCoffee.changes != coffeesRead;
@@ -633,6 +653,13 @@ struct Walk {
     int number_;
     bool failed_ = false;
     bool ofHold_ = false;   // the arc is the one of the held encoder
+
+    // The slices of the scale of a coffee on the ring: an arc, or the ring of the settings mode, has the first slice too
+    int scaleSlices() const {
+      int slices = 0;
+      for (int slice = 0; slice < ARC_SEGMENTS; slice++) slices += ringLook(screen, slice) != ARC_OFF;
+      return ringLook(screen, 0) == ARC_OFF ? slices : 0;
+    }
 
     bool ringLeaving() const {
       for (int slice = 0; slice < ARC_SEGMENTS && !settingsModeOn(screen); slice++) {

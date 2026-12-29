@@ -76,7 +76,7 @@ is lit while the heater is on. The parameter being edited is shown with **large 
 </tr>
 <tr>
 <td align="center"><img src="images/auto-running.png" width="200"><br><b>Extraction</b><br>volume in the cup, time, and the graph of the pressure drawn in live from the start to the stop</td>
-<td align="center"><img src="images/auto-result.png" width="200"><br><b>Result</b><br>stays 30 s after the extraction, with the graph of its pressure, then the target and the temperature come back</td>
+<td align="center"><img src="images/auto-result.png" width="200"><br><b>Result</b><br>stays 30 s after the extraction, with the graph of its pressure and [how it ran](#the-scale-of-a-coffee) on the ring, then the target and the temperature come back</td>
 <td align="center"><img src="images/extraction-live.png" width="200"><br><b>A profile that asks for a pressure</b><br>its setpoint in grey under the line</td>
 </tr>
 <tr>
@@ -233,6 +233,35 @@ middle of the ring, with a contour of 1 px in the color of the faint circle that
 progress arc (the extraction, the last drops after its stop, the flush, the warm up, "Time", the hold of the encoder), from the first step to the full circle, and is erased with the arc.
 The gauge of the settings mode has the same one ([below](#the-ring-of-the-settings-mode)); the parts of its navigation have none. When the arc moves, the segments under the old and the new
 place of the dot are drawn again in the same windows (about 135 pixels in 15 windows a step, 27 in 7 without it); nothing is drawn while it does not move.
+
+#### The scale of a coffee
+
+<img src="images/auto-result.png" width="200"> <img src="images/result-slow.png" width="200"> <img src="images/result-fast.png" width="200"> <img src="images/result-low-pressure.png" width="200">
+
+With the result of a coffee and with a [past one](#the-past-coffees), the lower half of the ring is a scale of three parts, **slow, normal and fast** from the left to the right
+(chosen by the owner 2026-12-29). The part of this coffee is lit, the two others are dim, the cream dot is at its flow, and one word in the color of the icons is beside the lit part:
+
+| Word | The coffee |
+|---|---|
+| **Slow** | under 1.0 g/s, from 1 bar to the stop |
+| **Normal** | from 1.0 to 1.9 g/s |
+| **Fast** | over 1.9 g/s, whatever the pressure did |
+| **Low pressure** | slow or normal, and the pressure asked was missed by more than 3 bar with the pump at 100 %: the ring still shows the flow |
+
+It is the **verdict** of the [journal page](#the-journal-of-the-last-extractions) (there "no resistance" for "Low pressure"), one rule on two sides: `VerdictRule.h` and
+`verdict()` of `web/journal_viewer.html` are changed together, and `test_verdict` compares them. A coffee has none, and the ring stays empty, when it was stopped by hand or by an error, gave
+less than 10 g, or had no pressure transducer; nor have "Manual", "Time", the cleaning, a flush and a warm up.
+
+- **It comes** once the last drops are counted and the full circle has been erased: the three parts one pass after the other, the lit one last (a few ms each: at once for the eye), while the
+  word fades in as a row does. Nothing blinks.
+- **It goes** with the result or the past coffee, whatever ends them. A start does not wait for it: the pump is on in the pass of the push, the word goes in the same pass and the parts in the next three.
+  At the end of the 30 s the word fades out with the numbers. After a flush over the result it comes back with it. "ERR" takes it away with the graph.
+- **From one past coffee to the next** the parts change in place, the word fades with the numbers.
+- While the encoder is held the arc of the hold has the ring; released too early, the scale is back.
+
+The dot stays whole inside its part: at 1.0 g/s it sits beside the limit, not on it. The ends of the scale are 0.1 and 2.8 g/s (`SCALE_RATE_MIN`, `SCALE_RATE_MAX`), so that the two limits fall on the
+thirds; a flow beyond them has the dot at the end. The words have three places (`SCALE_*` in `Layout.h`): between the drop and the clock on the left, at the bottom, on the right of the time;
+"Low pressure" fits on one line at the first two, [on the left](images/result-slow-low-pressure.png) too.
 
 #### The ring of the settings mode
 
@@ -484,7 +513,7 @@ comes back with its graph (not once the settings mode has ended it).
 ### The past coffees
 
 At rest, a **turn of the encoder to the left** shows the last coffee that reached its target again as its result looked: its weight (g) or
-volume (ml), its duration, the graph of its pressure and, in grey, its setpoint (asked by the user 2026-12-23).
+volume (ml), its duration, the graph of its pressure and, in grey, its setpoint (asked by the user 2026-12-23), with [its scale](#the-scale-of-a-coffee) on the ring.
 
 <img src="images/past-coffee.png" width="200">
 
@@ -710,7 +739,8 @@ most recent extraction on the left (2026-12-08).
 (the cup over the time since 1 bar is under 1.0 g/s), "fast" (over 1.9 g/s), else "normal". The limits come from the 14 coffees of
 2026-12-23 to 26 and are the same for every profile and target: they compare a coffee with those, they do not say if it is good. Without
 the scale the figure is in ml/s and rests on the estimated cup. No verdict under 10 g (a rinse) or without the pressure. Channeling is
-not judged: no known case to check it against. The page alone computes it (`verdict()`), always on the 500 ms curve.
+not judged: no known case to check it against. It is computed on the 500 ms curve (`verdict()`), by the same rule as
+[on the screen of the machine](#the-scale-of-a-coffee).
 
 **Water from 1 bar.** For each extraction recorded with the pressure, the page shows In − Out counted only from the moment the pressure
 passes 1 bar, and, when the scale weighed the cup, how much that is above the weight. The machine uses the same count without the scale
@@ -1910,6 +1940,8 @@ The progress arc has `test_arc` (the ring between its two radii, each segment at
 and its dot `test_arc_progress` (at the tip at every step, the ring drawn step by step equal to a fresh one, also on the hold and on the gauge of the settings mode in both ways, none on the parts, its cost; the water, the weight and the time that fill one circle without a jump).
 `test_machine_arc` follows it over whole coffees of the machine (the first drops, the wait, each way to end, the scale lost and back, the probe fault, the
 overpressure) and `test_machine_arc_bare` is the same without the pressure transducer;
+`test_machine_scale` follows the scale of a coffee on the ring over whole coffees (when it comes, each way it goes, the coffees without one, fast clicks in the past coffees; `test_machine_scale_files`: with the journal of the ESP32), `test_scale_ring` its drawing (the words clear of everything,
+the dot for every flow, a part a pass), and `test_verdict` its rule, with the one of the journal page on the same coffees;
 `test_machine_clean` runs the cleaning program on the whole machine (its five cycles, its steps on the screen with and without the scale, the select button and the console that start no water, what it must not keep, the basket forgotten, the tank empty, the transducer lost, the backstop on a flush with the basket still in place, the choice that goes);
 `test_machine_probe` makes the probe fail in every phase of every coffee (it ends as without the fault, the next one is refused, the cleaning and the water are not), then leaves it without a reading (the heater alone waits for it);
 `test_machine_flush` follows the water of a flush on the screen (from rest, over a result, into a warm up, with the scale);
@@ -1980,6 +2012,7 @@ src/
       PhaseProgress.h        the countdowns and the progress of a phase, for the screen (functions)
       WaterEnd               the water is about to stop: predicted from what is left (pure logic)
       ExtractionJournal      the line and the flow curve of the AUTO extraction, for the journal
+      VerdictRule.h          slow, normal, fast, low pressure: the verdict of a coffee, the same rule as on the journal page (pure logic)
       PastCoffees            the past coffees shown again at rest: the list, the one chosen, its readings of the data flash, one per pass
       JournalLines           the two places that make a line of the journal (extraction end, overpressure stop), pure functions
       FlowRecorder           the curve of the flow In and Out of an extraction
@@ -2029,7 +2062,7 @@ src/
       Blinker, DigitRoll,    the timing of the animations: blinking (FLUSH tag, drop), rolling digits,
       BacklightFade            fade of the backlight at a big change of the screen
       ProfileScreen          the profile screen: its dots, the roll of its number, the fade of its name
-      ProgressRing           the ring around the screen: the progress arc, the parts and the gauge of the settings mode
+      ProgressRing           the ring around the screen: the progress arc, the parts and the gauge of the settings mode, the scale of a coffee
       PressureGraph          the graph of the pressure, in live or of a result: which curve is wanted, what the screen holds
       Display                drawing of the fields of the screen
       DisplayText            the text engine: anti-aliased glyphs, numbers that roll
@@ -2096,6 +2129,7 @@ src/
       Settings               the values the user sets and what each profile keeps for itself (plain data and its logic)
       PressureCurve          the pressure of the last extraction and its setpoint, for the screen: a pointer to the samples of the recorder, no copy
       PastCoffee             the past coffee shown again: its values, its pressures and their setpoints, for the screen
+      Verdict                how a coffee ran: slow, normal or fast, its flow, the pressure missed
       MachineSnapshot        what the machine is in a pass (temperature, pressure, extraction, scale, modes), taken once after the control
       MachineRequests        what the interface asks of the control (starts, stops, tare, settings validated, weight of CAL): the only way back
       RemoteGesture          a gesture made from the console, and where the user is in the menus, for its answer

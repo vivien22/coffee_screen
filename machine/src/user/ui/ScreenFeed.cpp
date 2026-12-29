@@ -100,7 +100,7 @@ void ScreenFeed::enter(Shown next, const MachineSnapshot &s) {
     // (a slot nobody has gives the AUTO profile: that name would be wrong)
     const ShotProfile &profile = profileOfSlot(past.profile);
     const char *name = past.name != nullptr ? past.name : profile.slot == past.profile ? profile.shortName : nullptr;
-    screen_.showPastCoffee(past.volumeTenths, past.durationSeconds, past.grams, past.number, name);
+    screen_.showPastCoffee(past.volumeTenths, past.durationSeconds, past.grams, past.number, name, verdictToShow(s));
   }
 }
 
@@ -290,6 +290,21 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   }
 
   showPressureGraph(s);
+  if (shown_ != SHOWN_PAST_COFFEE || pastSeen_ == past.changes || !s.temperatureValid) {   // (another one was read, it is not on the screen yet: enter() brings it)
+    screen_.showVerdict(verdictToShow(s), !s.active);
+  }
+}
+
+// The scale of the coffee on the screen (slow, normal, fast), with its result once the ring is free: the last drops are counted, the arc has closed.
+// It goes with the result; also on a probe fault, as the graph does.
+Verdict ScreenFeed::verdictToShow(const MachineSnapshot &s) const {
+  if (!s.temperatureValid) {
+    return Verdict();
+  }
+  if (shown_ == SHOWN_PAST_COFFEE) {
+    return s.pastCoffee.verdict;
+  }
+  return shown_ == SHOWN_RESULT && !arcEnds_ ? s.verdict : Verdict();
 }
 
 // The graph of the pressure in live during an extraction (drawsLive()), then the one of the result. That one goes with the result:

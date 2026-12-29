@@ -1,6 +1,7 @@
 // ExtractionJournal.cpp: see ExtractionJournal.h
 
 #include "ExtractionJournal.h"
+#include "VerdictRule.h"
 
 void ExtractionJournal::prepare() {
   if (writePending_) {
@@ -12,7 +13,7 @@ void ExtractionJournal::prepare() {
 }
 
 void ExtractionJournal::start(uint32_t pressTime, uint8_t tempStart) {
-  recorder_.begin(pressTime);    // the flow In and Out is recorded until the journal gets the extraction
+  begin(pressTime);              // the flow In and Out is recorded until the journal gets the extraction
   samples_.begin(pressTime);
   tempStart_ = tempStart;
   waiting_ = true;
@@ -20,7 +21,7 @@ void ExtractionJournal::start(uint32_t pressTime, uint8_t tempStart) {
 }
 
 void ExtractionJournal::startUnkept(uint32_t pressTime) {
-  recorder_.begin(pressTime);
+  begin(pressTime);
   waiting_ = false;              // no line will come
   last_ = LAST_SCREEN_ONLY;
 }
@@ -28,6 +29,7 @@ void ExtractionJournal::startUnkept(uint32_t pressTime) {
 void ExtractionJournal::forget() {
   waiting_ = false;
   last_ = LAST_NONE;
+  verdict_ = Verdict();
   recorder_.stop();
 }
 
@@ -37,6 +39,7 @@ void ExtractionJournal::capture(const JournalEntry &entry) {
   entry_.tempStart = tempStart_;
   entry_.cal = 0;                 // set later if the cup weight is entered in CAL
   recorder_.stop();               // the curve ends with the line, not when it is written
+  verdict_ = verdictOf(entry_, recorder_.pressures(), recorder_.setpoints(), recorder_.pumps(), recorder_.count());   // (before write() moves the values)
   waiting_ = false;
   writePending_ = true;
   samplesOpen_ = true;

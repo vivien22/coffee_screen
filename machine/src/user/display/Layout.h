@@ -263,6 +263,19 @@ inline int16_t profileDotX(uint8_t index, uint8_t count) { return 120 + (int16_t
 #define UTILITY_TAG_ZONE_Y            116   // y 116 -> 131: the foot of the "U" and of the "S" is a row under the baseline
 #define UTILITY_TAG_ZONE_HEIGHT       16
 
+// ---------- The scale of a coffee on the ring, with its result and in the recall: slow, normal, fast (proposal 5, chosen by the owner 2026-12-29) ----------
+// The lower half of the ring in three equal parts, the slow one on the left, the part of this coffee lit, a dot at its flow (ProgressRing).
+#define SCALE_DIM_PERCENT             28    // the two other parts, of the color of the icons: more than the faint circle, which has a lit arc over it
+#define SCALE_RATE_MIN                10    // hundredths of g/s: the flows of its two ends. The limits of the rule, 1.0 and 1.9 (control/VerdictRule.h),
+#define SCALE_RATE_MAX                280   // are then at the thirds: other limits need other ends
+// Its word, FontTopName, 12 px, in the orange of the icons, beside the lit part. The one of the slow part is between the drop and the clock, long enough for
+// "Low pressure"; the one of the fast part ends the row of the duration, where the tags are while something runs.
+#define SCALE_SLOW_X                  28
+#define SCALE_SLOW_BASELINE           162
+#define SCALE_FAST_X                  183
+#define SCALE_FAST_BASELINE           168
+#define SCALE_NORMAL_BASELINE         213   // centred; lower, the ends of "Low pressure" would leave CONTENT_RADIUS
+
 // ============================ 3. Icons (compressed 4-bit opacity) ============================
 // 0 = background, 1 = 1/3 of the icon color, 2 = 2/3, 3 = full color. The data (size of each icon, then a bit
 // stream of runs, read by drawIcon() in Display.cpp) is generated from tools/display/icons_raw.h by

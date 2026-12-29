@@ -337,7 +337,8 @@ uint8_t Journal::listCoffees(uint8_t minSeconds, uint8_t *sequences) const {
   return coffees;
 }
 
-bool Journal::readCoffee(uint8_t sequence, JournalEntry &line, uint8_t *tenths, uint8_t *setpoints, uint16_t &count) const {
+bool Journal::readCoffee(uint8_t sequence, JournalEntry &line, uint8_t *tenths, uint8_t *setpoints, uint16_t &count, uint8_t *pumps,
+                         uint8_t *flags) const {
   JournalEntry newest;
   if (!read(0, newest)) {
     return false;
@@ -359,6 +360,12 @@ bool Journal::readCoffee(uint8_t sequence, JournalEntry &line, uint8_t *tenths, 
   }
   count = header.count;
   readSeries(address, header, SERIES_SETPOINT, setpoints);
+  if (pumps != nullptr) {
+    readSeries(address, header, SERIES_PUMP, pumps);
+  }
+  if (flags != nullptr) {
+    *flags = header.flags;
+  }
   return readSeries(address, header, SERIES_PRESSURE, tenths);
 }
 

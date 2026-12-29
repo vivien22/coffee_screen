@@ -9,6 +9,7 @@
 #pragma once
 #include <stdint.h>
 #include "PressureCurve.h"
+#include "Verdict.h"
 
 struct PastCoffee {
   bool open = false;           // past coffees are being looked at: the turns go from one to another, a push of the encoder ends it
@@ -21,4 +22,5 @@ struct PastCoffee {
   uint16_t volumeTenths = 0;   // in the cup, tenths of ml or of g, as its line of the journal has it
   uint16_t durationSeconds = 0;
   PressureCurve curve;         // its pressure, and the setpoint it followed
+  Verdict verdict;             // slow, normal or fast
 };

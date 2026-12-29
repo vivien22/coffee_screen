@@ -50,7 +50,8 @@ class Journal {
 
     // The past coffees to show again, as in JournalR4.h, from the lines only; readCoffee() then says if the curve is there: one file read, some milliseconds
     uint8_t listCoffees(uint8_t minSeconds, uint8_t *sequences) const;
-    bool readCoffee(uint8_t sequence, JournalEntry &line, uint8_t *tenths, uint8_t *setpoints, uint16_t &count) const;
+    bool readCoffee(uint8_t sequence, JournalEntry &line, uint8_t *tenths, uint8_t *setpoints, uint16_t &count, uint8_t *pumps = nullptr,
+                    uint8_t *flags = nullptr) const;
 
     uint8_t curveCount() const;   // read by the tests only
 
