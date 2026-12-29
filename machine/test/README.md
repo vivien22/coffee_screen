@@ -10,6 +10,7 @@ Host tests of the logic (state machine, settings, screen controller), no Arduino
 `test/stubs` replaces the Arduino libraries, `test/mock/FlowSensor.h` replaces the flow sensor
 (values set by the tests). `test_sim_*` tests use `test/mock/FlowSimulator.h` (the simulated water follows the pump relay).
 `test_flow_sensor` includes the real driver; the interrupts themselves (`src/hw/platform/PinInterrupts.cpp`) are built as they are.
+`test_sim_flow_clock` moves the clock inside the passes: the time of the volumes must reach the flow limit as the sensor gave it.
 
 All the tests share `test/stubs/ArduinoStubs.cpp` (the clock `t`, the pins `pins[]`, `Serial`, `SPI`, `EEPROM`)
 and `test/stubs/TestSupport.h` (`CHECK` and the count of failures): include `TestSupport.h`, `run.sh` links the

@@ -17,6 +17,10 @@ for v in old new; do
   B="$D/$v"
   cp test/stubs/EEPROM.h "$B/"
   cp test/mock/FlowSensor.h "$B/src/hw/drivers/FlowSensor.h"
+  # before a62f91d the sensor gave the age of its volumes: 0, as they are always those of now in the mock
+  if grep -q volumeAgeMs "$B/src/core/pump/PumpController.h"; then
+    sed -i 's/uint32_t volumeAt() const { return stubNow; }/uint32_t volumeAgeMs() { return 0; }/' "$B/src/hw/drivers/FlowSensor.h"
+  fi
   g++ -std=c++11 -w -O1 -DBACKLIGHT_FADE_OUT_MS=0UL -DBACKLIGHT_FADE_IN_MS=0UL -DPRESSURE_SENSOR \
       -I"$B" -Itest/stubs tools/extraction/extraction_trace.cpp test/stubs/ArduinoStubs.cpp \
       "$B/src/core/control/ExtractionController.cpp" "$B/src/core/pump/FlowLimit.cpp" "$B/src/core/boiler/BoilerCooldown.cpp" \
