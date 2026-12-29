@@ -98,7 +98,7 @@ dated notes, no history here.
 - On the ESP32 (`FlashXiao.cpp`) the addresses are the same, cut into zones stored apart: a change of the map goes in `FlashZonesXiao.h` too.
 - No EEPROM versioning or migration in the firmware. When the layout of a zone changes, change its marker (`SETTINGS_MAGIC`,
   `LEARNED_SIGNATURE`: the zone takes its defaults once) and carry the values of the machine over: `python tools/mapping/flash_backup.py save
-  <folder>` BEFORE flashing, `restore <folder>` after. When the layout of the journal or of the curves changes, the data is MIGRATED (the
+  <folder>` BEFORE flashing, `restore <folder>` after (ESP32: with `--esp32`). When the layout of the journal or of the curves changes, the data is MIGRATED (the
   user's rule, 2026-12-23): read the data flash, save it, convert it on the PC, write it back, flash the firmware, in that order and
   without the new firmware running on the old layout. The tools: `tools/mapping/flash_image.py` (save, write, with the sketch of the env
   `flash_image` on the R4) and a converter for that change, like `tools/mapping/journal_migrate.py`, with a host test that reads its
