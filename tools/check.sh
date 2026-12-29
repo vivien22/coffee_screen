@@ -230,18 +230,23 @@ step_cppcheck() {
   # 3. cppcheck as the CI runs it, its exit status included (not installed = a failure too), but
   #    - without uninitMemberVarNoCtor, a check of recent versions that the one of the CI does not have;
   #    - on ONE thread, as the CI: with -j, cppcheck 2.22 for Windows corrupts its own memory now and then (0xC0000374, which the shell shows as status 127
-  #      and no output: about 1 run in 45 with 16 threads, half of them with 32). 2 s -> 12 s
-  run_cppcheck() {
-    cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=1 --suppress=missingInclude \
-      --suppress=unusedFunction --suppress=uninitMemberVarNoCtor -DPROGMEM= -I src src -q \
-      >"$LOG/cppcheck.log" 2>&1
-  }
-  run_cppcheck; code=$?
+  #      and no output: about 1 run in 45 with 16 threads, half of them with 32);
+  #    - with what it found last time for the files that did not change, headers included (its own option: 8 s -> 0.6 s). The findings of those files
+  #      are told again, and what concerns several files is still checked. The CI reads everything again. REUSE=no, as for the host tests: so does this run
+  set -- --enable=warning,performance,portability --inline-suppr --error-exitcode=1 --suppress=missingInclude \
+    --suppress=unusedFunction --suppress=uninitMemberVarNoCtor -DPROGMEM= -I src
+  kept=$LOG/cppcheck.kept
+  key="$(cppcheck --version 2>/dev/null) $*"   # another version or other options: nothing is kept
+  { [ "$REUSE" != no ] && [ "$(cat "$kept/key" 2>/dev/null)" = "$key" ]; } || rm -rf "$kept"
+  mkdir -p "$kept" && printf '%s\n' "$key" >"$kept/key"
+  run_cppcheck() { cppcheck "$@" "--cppcheck-build-dir=$(cygpath -m "$kept" 2>/dev/null || echo "$kept")" src -q >"$LOG/cppcheck.log" 2>&1; }
+  run_cppcheck "$@"; code=$?
   # An end without a word is no finding: that case only is run once more (findings are in the log, and so is the message of the shell when cppcheck is not installed)
   again=
   if [ $code != 0 ] && [ ! -s "$LOG/cppcheck.log" ] && command -v cppcheck >/dev/null 2>&1; then
     again=" (second try: the first one ended with $code and no output)"
-    run_cppcheck; code=$?
+    rm -rf "$kept"/*   # (what it was writing may be cut)
+    run_cppcheck "$@"; code=$?
   fi
   if [ $code = 0 ]; then
     echo "ok   cppcheck$again"
