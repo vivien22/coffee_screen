@@ -23,6 +23,25 @@ is tried on the PC only.
 
 Longest pass of the loop with the pump on: 44 ms in the extraction (5 passes of 20 ms or more in 60,264), 36.5 ms in the flush and in the warm up (the ring).
 
+## On the machine, without the pump (night of 2026-12-29)
+
+The same gestures by the line `g`, six rounds before the scale on the ring (`ecd24a6`) and six after (`140e63b`): at rest, past coffees one by one and in quick clicks, profile
+screen, settings mode. Median (lowest to highest), in ms; no pump pass in any of the 60 readings, no probe fault, the journal identical byte for byte over the update.
+
+| Measure (`p`) | Before | After |
+|---|---|---|
+| At rest, mean pass | 0.41 (0.41-0.42) | 0.42 (0.42-0.42) |
+| Past coffees, longest pass | 47.2 (47.2-47.3) | 47.8 (47.8-47.8) |
+| Past coffees, reading of one, verdict included | 42.5 | 46.8 |
+| Past coffees, longest drawing of the ring | none | 7.9 |
+| Quick clicks, longest pass | 88.7 (73.4-90.1) | 90.8 (89.0-92.6) |
+| Profile screen, longest pass | 128 (126-163) | 129 (128-129) |
+| Settings mode, longest pass | 31.7 (31.4-129) | 33.7 (32.2-33.9) |
+| Free RAM between stack and heap, lowest | 5908 B | 5852 B |
+
+The look of the scale on the glass was seen by nobody. The script of the gestures left another profile chosen: the profile screen closes 2.5 s after the last turn, so
+two turns sent apart may be two choices. It was put back; a script that turns the encoder compares `s` before and after.
+
 ## On the simulator
 
 The 33 scripted trials pass (`--trials`). Tried besides, by hand:
