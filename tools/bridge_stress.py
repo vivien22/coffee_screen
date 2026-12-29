@@ -150,6 +150,7 @@ def one_curve(bridge):
         page("/fast?n=" + random.choice(numbers))(bridge)
 
 
+skipped = set()              # --skip
 false_scale = None           # the FakeScale of --fake-scale
 
 
@@ -259,10 +260,10 @@ ACTIONS = [   # weight, name, action
 def choose():
     global last_journal
     with lock:
-        if time.monotonic() - last_journal >= JOURNAL_EVERY_S:
+        if "journal" not in skipped and time.monotonic() - last_journal >= JOURNAL_EVERY_S:
             last_journal = time.monotonic()
             return "journal", page("/journal")
-    _, name, action = random.choices(ACTIONS, weights=[a[0] for a in ACTIONS])[0]
+    _, name, action = random.choices(ACTIONS, weights=[0 if a[1] in skipped else a[0] for a in ACTIONS])[0]
     return name, action
 
 
@@ -496,12 +497,18 @@ def main():
     parser.add_argument("--host", default="coffee-screen.local")
     parser.add_argument("--out", required=True)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--skip", default="", help="actions left out: r4_line,journal,half_request...")
     parser.add_argument("--fake-scale", metavar="COM<n>")
     parser.add_argument("--wake", action="store_true", help="the R4 goes to its standby and is woken (boiler switched off only)")
     end_option = parser.add_mutually_exclusive_group(required=True)
     end_option.add_argument("--minutes", type=float)
     end_option.add_argument("--until", help="HH:MM, the next one")
     args = parser.parse_args()
+
+    skipped.update(filter(None, args.skip.split(",")))
+    unknown = skipped - {a[1] for a in ACTIONS} - {"journal"}
+    if unknown:
+        parser.error(f"unknown actions: {', '.join(sorted(unknown))}")
 
     now = datetime.datetime.now()
     if args.until:
