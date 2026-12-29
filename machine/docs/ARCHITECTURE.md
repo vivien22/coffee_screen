@@ -530,7 +530,8 @@ decided on 2026-12-28 (end of this section).
   ratio of 0, which `PressureSensor` already takes as a fault after 5 windows.
 - *An expander that restarts alone reads as "start pushed, steam on"* (its pins come back as outputs at 0). Its configuration is read with the levels, and
   those levels are dropped if it is not the one written; a button must then be seen open before a push counts.
-- *A crash does not release the pins* on this chip: the three SSRs are put off at the start of the panic, at a restart and before `setup()`.
+- *A crash does not release the pins* on this chip: the three SSRs are put off at the start of the panic, at the start of a restart and before `setup()` (`xiao_s3/SsrPins.h`).
+  A restart also stops them being outputs until `setup()`: `esp_restart()` is wrapped at the link, so it is so whoever calls it, from any task, and nothing the loop still writes reaches an SSR.
 - *Traps of this board:* no `attachInterrupt()` (`GpioInterruptsXiao.h`), no `SPI.end()` nor `Wire`, no internal pull-up on the flow inputs.
 - *Not in step 1:* the storage and the use of the ON/OFF contact (steps 2 and 3, below).
 - **OPEN 8, decided by the owner 2026-12-28, coded:** the buttons are lost while the pump runs (`platformContactsLost()`, 500 ms without the expander):
@@ -659,7 +660,7 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
   - *The firmware* goes in the partition that does not run. It is used only if it is whole, verified by its hash, for this chip, and holds the text
     `COFFEE_BOARD=xiao_s3`: the firmware of the bridge is a valid image for the same board, and would leave a machine without its program. Then the
     restart is asked, as above: at rest only. The partition is chosen during that restart, the only moment when nothing can be delayed (the image is verified once more): a power cut
-    before it keeps the old firmware. The shutdown handlers run from the last registered to the first: this check comes BEFORE `ssrOff()`, and the SSR of the heater keeps its state meanwhile (to measure).
+    before it keeps the old firmware. The SSRs are off before this check, which is a shutdown handler: `esp_restart()` begins by them.
   - *No way back by itself,* as on the bridge: the Arduino core takes a new firmware for good as soon as it begins (one that crashes before is left by the
     bootloader). A way back would need `verifyRollbackLater()` to return true, then `esp_ota_mark_app_valid_cancel_rollback()` once the network is joined (it writes the flash: at rest); until then ESP-IDF
     refuses any other update. One that starts but does not join the network is replaced by the USB port. No ArduinoOTA: one way in, with one set of rules.

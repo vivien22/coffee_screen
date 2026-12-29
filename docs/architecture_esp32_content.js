@@ -696,7 +696,7 @@ esp_ota_end()                            // relit et vérifie l'empreinte ; le c
 esp_ota_set_boot_partition()             // vérifie encore, puis écrit otadata
 esp_restart()`],
     `<p><code>otadata</code> dit au chargeur de démarrage quelle place lancer. Au premier démarrage, le nouveau programme est « à confirmer ». Aujourd'hui le socle Arduino le confirme tout de suite, avant <code>setup()</code>. Un programme qui plante encore plus tôt est abandonné par le chargeur ; un programme qui plante après ne l'est plus.</p>`,
-    `<p>Au redémarrage, les routines de sortie passent de la dernière enregistrée à la première. La vérification du nouveau programme a donc lieu <b>avant</b> la coupure des relais : la chauffe garde son état pendant ce temps, 6 s au plus à cause du chien de garde. À mesurer.</p>`,
+    `<p>Au redémarrage, les relais sont coupés en tout premier. La vérification du nouveau programme, qui est longue, vient après.</p>`,
     ["p", "new", "Pour un vrai retour automatique, il faut dire au socle d'attendre (<code>verifyRollbackLater()</code>), puis confirmer soi-même une fois le Wi-Fi joint (<code>esp_ota_mark_app_valid_cancel_rollback()</code>). Cette confirmation écrit en flash : au repos seulement. Tant qu'elle n'est pas faite, ESP-IDF refuse aussi toute nouvelle mise à jour."],
     ["p", "new", "Un programme qui démarre mais ne rejoint pas le Wi-Fi se remplace par le port USB. C'est accepté pour les premiers essais. Pour la suite : {D:rollback}."],
     ["h", "new", "Le nom sur le réseau"],
@@ -739,7 +739,10 @@ __wrap_esp_panic_handler(info) :                // -Wl,--wrap=esp_panic_handler
     relaisCoupes()                              // avant la trace, qui prend du temps
     __real_esp_panic_handler(info)
 
-esp_register_shutdown_handler(relaisCoupes)     // esp_restart() n'est pas un plantage
+__wrap_esp_restart() :                          // -Wl,--wrap=esp_restart : ce n'est pas un plantage
+    relaisCoupes()
+    GPIO_ENABLE_W1TC = pompe | chauffe | vanne  // plus des sorties : une tâche qui tourne encore ne peut pas les rallumer
+    __real_esp_restart()                        // les routines de sortie, puis le redémarrage
 constructeur C++ : relaisCoupes()               // au redémarrage, avant setup()`],
     `<p>Il le faut parce qu'un plantage ne redémarre que les deux cœurs : les bornes gardent leur niveau pendant la trace, le chargeur et le début du programme. Tout plantage passe par là : chien de garde, <code>abort()</code>, accès mémoire interdit, pile débordée. L'essai <code>xiao_s3_crash</code> doit le prouver sur des LED.</p>`,
     ["p", "new", "Avec deux tâches on peut faire mieux : {D:hangcontrol}. Un piège à éviter : compter les passages de la tâche i2c, pas les tops de la minuterie, qui continuent pendant une écriture en flash."],

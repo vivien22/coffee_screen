@@ -6,6 +6,7 @@
 enum esp_reset_reason_t { ESP_RST_UNKNOWN, ESP_RST_POWERON, ESP_RST_EXT, ESP_RST_SW, ESP_RST_PANIC, ESP_RST_INT_WDT, ESP_RST_TASK_WDT,
                           ESP_RST_WDT, ESP_RST_DEEPSLEEP, ESP_RST_BROWNOUT, ESP_RST_SDIO };
 #include "src/hw/platform/xiao_s3/ResetCauseXiao.h"
+#include "src/hw/platform/xiao_s3/SsrPins.h"
 #include "src/hw/platform/xiao_s3/TraceWord.h"
 #include "src/hw/platform/CrashTrial.h"
 
@@ -78,10 +79,26 @@ static void causes() {
   CHECK(crash > RESET_OTHER && crash != 0xFF);
 }
 
+// Every pin is an output at 1: the SSRs go off, the others stay as they are
+static void ssrsOff() {
+  fakeOut = fakeEnable = 0xFFFFFFFFUL;
+  ssrOff();
+  CHECK((fakeOut & fakeEnable) == ~SSR_MASK && fakeEnable == 0xFFFFFFFFUL);   // (a crash: they are still held at 0)
+
+  // At a restart asked by another task, the loop runs on until the two CPUs are stopped: what it writes then reaches no SSR
+  fakeOut = fakeEnable = 0xFFFFFFFFUL;
+  ssrOffForGood();
+  CHECK((fakeOut & fakeEnable) == ~SSR_MASK);
+  fakeOut |= SSR_MASK;   // digitalWrite(HIGH) of the three
+  CHECK((fakeOut & fakeEnable) == ~SSR_MASK);
+}
+
 int main() {
   traceKept();
   garbageIsNoTrace();
   causes();
+  crashTrialWords();
+  ssrsOff();
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
   return fails != 0;
 }

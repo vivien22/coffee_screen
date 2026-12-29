@@ -1618,6 +1618,12 @@ entries: add the new one and mark the old one superseded.
     at every tenth (read in its binary, 2026-12-29), so every 40 s: to look at on the board, by the lost windows of the pressure.
   - *The code* (asked: elegant): two transports with the same two functions, the I2C one shared with the R4, and a small selector above them.
   - *The pulse on Trig is 20 µs*, no longer 10: the RCWL-9610 datasheet V3.0 asks for more than 10.
+- **2026-12-29, for the ESP32: a restart begins by the SSRs** (`xiao_s3/SsrPins.h`, `__wrap_esp_restart()`). They went off in a shutdown handler, and `esp_restart()` runs those from the last registered
+  to the first: the check of a new firmware and the end of the Wi-Fi came before, with the heater as it was.
+  - *Wrapped at the link and not a call in `platformRestart()`,* its only caller once the machine runs (read in the image, 2026-12-29; the core has another, before `setup()`): a library that
+    restarts the board one day, from another task, passes there too.
+  - *The three pins stop being outputs,* the pull-downs of the board hold the SSRs. The level alone would not be enough for a restart asked by another task: the loop runs on until the two
+    CPUs are stopped, and would switch the heater on again. A crash keeps the level only: the other core is already stopped.
 
 ## 14. Tried and dropped
 
