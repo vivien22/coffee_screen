@@ -43,5 +43,6 @@
 #define I2C_ADDRESS_DIMMER       0x50
 // The water level sensor of the tank (SEN-US01, optional, drivers/WaterLevel.h)
 #define I2C_ADDRESS_WATER_LEVEL  0x57
+#define LEVEL_SENSOR_I2C         1      // its I2C mode, the only one on this board (platform/DistanceSensor.h)
 
 #endif   // BOARD_XIAO_S3

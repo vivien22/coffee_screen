@@ -355,7 +355,7 @@
 
 // ---------- Water level of the tank (I2C, see drivers/WaterLevel.h) ----------
 #define WATER_LEVEL_PERIOD_MS             2000UL // between two measurements, at rest only
-#define WATER_LEVEL_MEASURE_MS            200UL  // between the order of a measurement and the read of its distance (the time of the maker's example)
+#define WATER_LEVEL_MEASURE_MS            200UL  // between the order of a measurement and the read of its distance (the maker's example; the sensor takes 120 ms at most, RCWL-9610 datasheet V3.0)
 #define WATER_LEVEL_DETECT_TRIES          3      // measurements asked at the start before the sensor is taken as absent, for good
 #define WATER_LEVEL_LOST                  3      // that many measurements in a row without a distance: the level is not known
 #define WATER_LEVEL_MIN_MM                20     // the range of the sensor (2 to 450 cm): out of it, no echo

@@ -24,7 +24,7 @@ class BusSchedule {
     static const uint32_t SLOT_US = 2500;          // 8 in a window of 20 ms: every harmonic of the 50 Hz but the 8th (400 Hz) cancels out
     static const uint32_t LATE_MAX_US = 1000;      // 1.5 ms are left before the next order, for the 1.29 ms of a conversion
     static const uint32_t READ_BEFORE_US = 1400;   // from the beginning of the order to the end of the read
-    static const uint32_t REQUEST_US = 600;        // a request of the loop, the driver included (0.3 ms on the bus)
+    static const uint32_t REQUEST_US = 600;        // a request of the loop, the driver included (0.3 ms on the bus, 0.4 for the 3 bytes of the level sensor)
     static const uint32_t EXPANDER_LATE_MS = 10;   // the expander due for this long goes before the loop: neither can starve the other
 
     enum Service : uint8_t { SERVE_NOTHING, SERVE_REQUEST, SERVE_EXPANDER };

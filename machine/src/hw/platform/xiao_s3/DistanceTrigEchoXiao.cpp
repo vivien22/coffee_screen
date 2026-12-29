@@ -1,10 +1,10 @@
-// DistanceXiao.cpp: DistanceSensor.h with the sensor in its Trig / Echo mode. NOT TRIED ON A BOARD YET.
+// DistanceTrigEchoXiao.cpp: see DistanceTrigEcho.h. NOT TRIED ON A BOARD YET.
 //
-// What "true" means for platformDistanceAsk() here: an echo has been seen once. Before that it returns false, the measurement being made all the same,
+// What "true" means for ask() here: an echo has been seen once. Before that it returns false, the measurement being made all the same,
 // and its echo is looked at by the next call. drivers/WaterLevel.cpp asks WATER_LEVEL_DETECT_TRIES times (3) at the start: two measurements
 // can prove the sensor, one good echo is enough. Without one the sensor is absent for the whole run: no level, which refuses nothing.
 #include "../../../common/config/Config.h"
-#include "../DistanceSensor.h"
+#include "../DistanceTrigEcho.h"
 #include "EchoMeter.h"
 #include <driver/gpio.h>
 #include <esp_timer.h>
@@ -13,6 +13,8 @@
 
 static const uint32_t TRIG_US = 20;       // the sensor wants MORE than 10 us (RCWL-9610 datasheet V3.0): 10 would be the limit itself
 static const uint32_t TRIG_OVER_US = 2;   // the wires of Trig and Echo run side by side: the edge of Trig must be over before Echo is heard
+
+static const uint32_t ECHO_DOWN_US = 10;  // the pull-down brings a floating line to 0
 
 static const gpio_num_t ECHO_GPIO = (gpio_num_t)PIN_LEVEL_ECHO;
 static_assert(PIN_LEVEL_ECHO < 32, "GPIO_IN_REG holds the GPIOs 0 to 31");
@@ -38,13 +40,13 @@ static void begin() {
   digitalWrite(PIN_LEVEL_TRIG, LOW);
   pinMode(PIN_LEVEL_TRIG, OUTPUT);
   pinMode(PIN_LEVEL_ECHO, INPUT_PULLDOWN);
-  delayMicroseconds(TRIG_US);   // the line comes down
+  delayMicroseconds(ECHO_DOWN_US);
   gpio_set_intr_type(ECHO_GPIO, GPIO_INTR_ANYEDGE);
   gpio_isr_handler_add(ECHO_GPIO, onEchoEdge, nullptr);
   begun = true;
 }
 
-bool platformDistanceAsk() {
+bool DistanceTrigEcho::ask() {
   if (!begun) {
     begin();
   }
@@ -66,7 +68,7 @@ bool platformDistanceAsk() {
   return proven;
 }
 
-bool platformDistanceTake(uint32_t &mm) {
+bool DistanceTrigEcho::take(uint32_t &mm) {
   portENTER_CRITICAL(&lock);
   const bool measured = meter.distance(mm);
   portEXIT_CRITICAL(&lock);

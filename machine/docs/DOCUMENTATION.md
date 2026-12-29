@@ -1807,6 +1807,24 @@ Optional: a Joy-IT **SEN-US01** (an HC-SR04P board) above the tank, in its **I2C
   `tankempty` (the tab Settings of the page and of the app, or `s tankfull 55`). They are kept in the data flash.
 - Constants `WATER_LEVEL_*` in `Tuning.h`, driver `src/hw/drivers/WaterLevel.{h,cpp}`.
 
+**On the ESP32 board** (never run on a board yet) the sensor is an HC-SR04P with the chip RCWL-9610A, and there are two ways to read it, chosen when the firmware is built by
+`LEVEL_SENSOR_I2C` in `src/common/config/PinsXiao.h`. It is not detected: the mode is a resistor soldered on the module. All the rest above (rest only, every 2 s, the median, 0 %) is the same.
+
+| | `0`: Trig / Echo, the default | `1`: I2C |
+|---|---|---|
+| Module | as it is sold: pins 7 and 9 of the chip not connected | 10 kΩ on the pin 7 of the chip, pin 9 open |
+| Connector of the interconnect board | J11 "LEVEL" | J10 "I2C", the same straight cable: Trig becomes SCL, Echo becomes SDA |
+| Is the sensor there? | an echo says it, from the second measurement | it acknowledges the first order |
+| What it takes | 20 µs of pulse and two short interrupts per measurement | two transactions of the shared bus per measurement, 0.2 and 0.4 ms |
+
+- **Where the 10 kΩ goes is to be checked on the board**: the sources disagree on the name of the place (M1 for most of them, R6 or R8 for others). With the power off, the right one is joined to
+  the pin 7 of the chip by the ohmmeter.
+- **Never plug a module left in Trig / Echo on J10**: its Echo pin holds SDA at 0, and the whole bus stops (buttons, dimmer, pressure). The machine then goes to its safe state, "No button".
+  A module in I2C on J11, or a firmware built for the other mode, only gives no level.
+- The constant is changed in the file, not by the build flag: a flag lasts one build, and the next update would go back to Trig / Echo without a word.
+- Times of the sensor (RCWL-9610 datasheet V3.0, `hardware/board/datasheets/sensors/` of the repository esp32_coffee_screen): a pulse on Trig of more than 10 µs, Echo that rises some 20 ms later, 120 ms at most
+  for a measurement, in both modes. The 200 ms before the distance is taken cover them.
+
 **Parts:** Arduino Nano R4, GC9A01 round display, CJMCU-111 encoder, MAX31865 board with a PT100, three relays
 (pump, heater, valve; solid state relays in the author's build: a DC-DC one for the pump, an AC one for the heater and one for the
 valve), two flow sensors (In and Out / OPV return), a 5 V power supply (2 A), the pump dimmer (RobotDyn DimmerLink).
@@ -2106,10 +2124,11 @@ src/
       FlowSensor             flow sensors (the pulses the board counted, as volumes and rates); replaced by a mock or a simulator in the tests, but in test_flow_sensor
       PressureSensor         the pressure transducer: conversion, faults; PressureFilter, its Kalman filter (pure logic)
       PumpDimmer             the dimmer of the pump (I2C): level written and read back, silence detected
-      WaterLevel             the ultrasonic sensor of the tank (I2C): detected at the start, distance and level
+      WaterLevel             the ultrasonic sensor of the tank: detected at the start, distance and level
       DigitalOutput          an on / off output, active high: the heater relay, the pump SSR, the valve relay (owned by HeaterController and PumpController)
     platform/
       Platform, I2cBus       what is specific to the board (watchdog, interrupts, ADC timer of the pressure, I2C of the dimmer and of the water level sensor)
+      DistanceSensor         one measurement of that sensor, by one of two transports: DistanceI2c, DistanceTrigEcho (the ESP32 only)
       ConsoleOut             console text that never blocks the loop; where it goes (the USB, or another destination)
       FormatFixed            a number as text for the console lines, without the float printing of printf
       Perf                   the performance trace (longest loop pass, drawing, flash operation), printed by the console command p

@@ -1,12 +1,13 @@
 /*
   EchoMeter: one measurement of the ultrasonic sensor in its Trig / Echo mode, and what proves that the sensor is there.
 
-  After a pulse on Trig the sensor holds Echo high for as long as the sound took to the water and back. Nothing acknowledges the order. An
+  After a pulse on Trig the sensor holds Echo high for as long as the sound took to the water and back. Echo rises some 20 ms after the pulse, and a
+  measurement lasts 120 ms at most (RCWL-9610 datasheet V3.0): only the length of the pulse counts here, never when it comes. Nothing acknowledges the order. An
   input with no sensor on it can move by itself (review of 2026-12-28, F7), so an echo is ONE pulse, rise then fall, and no other edge
   before the next measurement; the 50 Hz picked up by a loose wire gives several. A pulse too short for the range of the sensor is refused, and one
   too long too (what the sensor gives when nothing comes back).
 
-  edge() is called by the interrupt, the rest by the loop, each with the same lock held (DistanceXiao.cpp). edge() is always inlined: the interrupt must
+  edge() is called by the interrupt, the rest by the loop, each with the same lock held (DistanceTrigEchoXiao.cpp). edge() is always inlined: the interrupt must
   not call code that is in the flash. No Arduino call here: tested on the PC with WaterLevel itself (test/test_xiao_distance.cpp).
 */
 
