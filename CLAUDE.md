@@ -55,7 +55,7 @@ The rules below apply to both; the rules of a part apply inside its folder.
 - `deploy esp32 [force]`: the ESP32 that is the machine (the port, `machine/tools/esp32_deploy.py`), by the Wi-Fi; only when it is named, a plain `deploy` never looks for it; exit 2 = put
   off, the machine is in use. `deploy esp32 usb [COM<n>]`: the first flash, or a board that no longer joins the network; it never erases the settings, the profiles nor the journal, and refuses the
   bridge, several boards without a port named, and a new layout (`force`, with the port named). The bridge and the machine are the same board: nothing is sent to one that does not say which it is.
-  There is ONE XIAO: the one of the bridge becomes the machine (2026-12-29), once, by `deploy esp32 usb COM<n> convert`, which erases the chip and wants a copy of its flash first
+  There is ONE XIAO (the old board of the bridge, the ESP32-S3 NANO, probably takes its place beside the R4 for a time, as `coffee-screen`): the one of the bridge becomes the machine (2026-12-29), once, by `deploy esp32 usb COM<n> convert`, which erases the chip and wants a copy of its flash first
   (`machine/tools/esp32_deploy.py save`; `putback` is the way back). `deploy esp32 usb COM<n> crash`: the trial build `xiao_s3_crash`, bench only, taken off by the same line without `crash`.
 - `logs/private/` is ignored by git: whole copies of a flash, with the password of the Wi-Fi. Never print, send nor commit one.
 - The paths of the PC are in `tools/check.local.sh` (ignored by git). The bridge is at `BRIDGE` (default `coffee-screen.local`), the ESP32 of the machine at

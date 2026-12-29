@@ -1492,7 +1492,7 @@ entries: add the new one and mark the old one superseded.
   The code of the bridge is used where it is (`bridge/lib`, the headers of `bridge/src/bridge`), not copied nor moved: one copy, and the bridge in service
   serves the same thing.
 - **2026-12-28, accepted by the owner, for the ESP32: the network (`link/`).** Choices of the assistant at first.
-  - Its name is `coffee-screen-esp32` as long as the bridge answers to `coffee-screen`: two boards of one name on a network hide each other. (2026-12-29: there is one board only, the name is to be decided again.)
+  - Its name is `coffee-screen-esp32` as long as the bridge answers to `coffee-screen`: two boards of one name on a network hide each other. (Still so on 2026-12-29: the ESP32-S3 NANO is probably the bridge for a time.)
   - A line of the network that may start water is refused (503) when the server was busy for the last 2 s: it would act late. What stops always passes.
   - A network lost during a coffee is joined again only after it.
   - No restart by the network while the drop of the no-water error blinks, nor with a fault that only a restart clears.
@@ -1523,11 +1523,13 @@ entries: add the new one and mark the old one superseded.
   - A profile of the firmware that was removed or replaced comes back only by sending its JSON (`docs/profiles`).
   - With `"menu": true`, a phase "brew" is needed: the pre-infusion can be switched off. The converter of the R4 does not ask it.
   - The settings blanked just before a cut stay blank, even if the old profile is still there: a profile with its defaults rather than with the values of another.
-- **2026-12-29, decided by the owner, for the ESP32: the XIAO of the bridge becomes the board of the machine; there is no second one.** The two never run side by side. So all that needs
+- **2026-12-29, decided by the owner, for the ESP32: the XIAO of the bridge becomes the board of the machine; there is no second XIAO.** The owner still has the board
+  the bridge started on, an ESP32-S3 NANO N16R8 (same firmware, a radio about 28 dB weaker), and will probably use it as the bridge of the R4 for a time: it is then the normal way back, and the names stay different. So all that needs
   the bridge comes before its board is taken (its `/log` for the rule of 2026-12-28, the backup of the R4), and before the program that tests the boards, which writes over it.
-  Once soldered on the carrier it does not come off: the way back is the R4 alone, without the scale nor the network, or the copy of the bridge put back on that board. Choices of the assistant:
+  Once soldered on the carrier it does not come off: the way back is the R4 with the NANO, the R4 alone (without the scale nor the network), or the copy of the bridge put back on that board. Choices of the assistant:
   `convert`, a word of its own in `tools/esp32_deploy.py`, erases the whole chip, since the bridge leaves files where the new table puts the settings and the profiles, and its
-  program in the second place, where the tool would go on seeing the bridge; it wants a verified copy of the flash first. The copies hold the password of the Wi-Fi: `logs/private/`, ignored by git.
+  program in the second place, where the tool would go on seeing the bridge; it wants a verified copy of the flash first,
+  of that very chip (its MAC, asked of the chip), and `force` does not replace it while the board still starts the bridge: the NANO looks the same on the USB. The copies hold the password of the Wi-Fi: `logs/private/`, ignored by git.
 - **2026-12-29, decided by the owner, for the ESP32: a trial build that crashes and blocks its loop on demand** (env `xiao_s3_crash`, `hw/platform/CrashTrial.h`), to prove on LEDs that the
   SSRs go off, before any 230 V. A build apart, so that the firmware of the machine holds no way to crash; its version ends with `CRASH-TEST`. No line for a stuck i2c task (the same
   watchdog, the same panic) nor for the network (it drives no output).
