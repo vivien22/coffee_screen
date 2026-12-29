@@ -326,6 +326,43 @@ int main() {
     CHECK(at(5.0f, true) == 67);
   }
 
+  // ---- coffee #8 of 2026-12-29, ground far too fine, from 18 s, a row per 0.5 s: nothing went through the puck and more water left through the
+  //      OPV than entered, so In - Out went down. On the machine the pump followed the pressure down, 63 to 51 %, until the no-flow safety
+  //      paused it. The measures are the recorded ones: this says what the pump answers to them, not what the pressure would have done
+  {
+    static const struct { int in, out, bar; } COFFEE_8[] = {   // hundredths of ml and of bar
+      {5345, 737, 899}, {5384, 779, 892}, {5423, 821, 887}, {5463, 867, 869}, {5502, 909, 859}, {5533, 949, 835},
+      {5572, 991, 813}, {5603, 1030, 795}, {5634, 1072, 773}, {5665, 1111, 752}, {5680, 1154, 733}, {5711, 1193, 715},
+      {5726, 1232, 692}, {5741, 1274, 669}, {5756, 1314, 648}, {5756, 1356, 627}, {5771, 1395, 607}, {5786, 1434, 587},
+      {5786, 1463, 566}, {5786, 1493, 553}, {5786, 1522, 533}, {5786, 1551, 517}
+    };
+    const int rows = sizeof(COFFEE_8) / sizeof(COFFEE_8[0]);
+    const PumpCommand hold = command(PUMP_HOLD_PRESSURE, 9.0f), last = command(PUMP_HOLD_MEASURED_FLOW, 0.0f, 9.0f);
+    PumpController p(PUMP, VALVE);
+    p.begin();
+    p.newPhase();
+    const PumpMeasures start = measures(COFFEE_8[0].bar / 100.0f, true, COFFEE_8[0].in / 100.0f, (COFFEE_8[0].in - COFFEE_8[0].out) / 100.0f);
+    p.beginRegulation(true, hold, start, 0);
+    for (uint32_t now = 50; now <= 5000; now += 50) p.step(hold, start, now);
+    p.run(true, 63);
+    p.newPhase();
+    p.beginRegulation(true, last, start, 5000);
+    CHECK(p.previousHold().held() && p.constantFlow() == HELD_FLOW_MIN_ML_PER_S);
+
+    uint32_t now = 5000;
+    int lowest = 100;
+    for (int i = 1; i < rows; i++) {
+      for (int k = 1; k <= 10; k++) {   // the pressure moves between two rows, the volumes are counted on the row
+        const float bar = COFFEE_8[i - 1].bar + (COFFEE_8[i].bar - COFFEE_8[i - 1].bar) * k / 10.0f;
+        const auto &counted = COFFEE_8[k < 10 ? i - 1 : i];
+        p.step(last, measures(bar / 100.0f, true, counted.in / 100.0f, (counted.in - counted.out) / 100.0f), now += 50);
+        lowest = p.level() < lowest ? p.level() : lowest;
+      }
+    }
+    printf("coffee #8, nothing through the puck: %d %% at the lowest, %u %% at the end\n", lowest, p.level());
+    CHECK(lowest >= 62 && p.level() >= 74);
+  }
+
   // ---- and nothing else does: the same levels at every step whether the pressure moves or not (no pressure limit here)
   {
     enum Case { HELD_RUNNING, HELD_AFTER_PAUSE, DEFAULT_FLOW, FLOW_MODE, CONSTANT };

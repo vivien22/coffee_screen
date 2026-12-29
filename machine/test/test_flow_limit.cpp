@@ -150,6 +150,29 @@ int main() {
     CHECK(limiter.tick(1000, 1.0f) == FLOW_LIMIT_MIN_LEVEL + 7);   // the window from begin(): 1 ml/s, 5 % up
   }
 
+  // 9. more water leaves through the OPV than enters (In - Out goes down): a flow of 0, no more, so the level climbs back at the pace of a
+  //    dry pump. Never up while something else holds the pump
+  {
+    FlowLimit limiter;
+    limiter.begin(0.5f, 0, 10.0f, 60.0f);
+    limiter.tick(1000, 9.4f);
+    CHECK(limiter.measuredFlow() == 0.0f);
+    limiter.tick(2000, 8.8f);
+    CHECK(limiter.level() == 65);                       // 2.5 % per window, whatever goes back
+    CHECK(limiter.tick(3000, 8.2f, false) == 65);
+    CHECK(limiter.tick(4000, 10.2f) == 58);             // the next window is counted from there: 2 ml/s, 7.5 % down (57.5)
+  }
+
+  // 10. a volume that starts again from 0 (a new extraction) is not a flow: begin() takes the new reference
+  {
+    FlowLimit limiter;
+    limiter.begin(2.0f, 0, 0.0f, 80.0f);
+    limiter.tick(1000, 100.0f);
+    limiter.begin(2.0f, 1500, 0.0f, 80.0f);
+    CHECK(limiter.level() == 80);
+    CHECK(limiter.tick(2500, 2.0f) == 80);              // 2 ml/s, as asked
+  }
+
   if (fails == 0) printf("test_flow_limit: ALL OK\n");
   return fails ? 1 : 0;
 }

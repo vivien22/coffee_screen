@@ -329,6 +329,19 @@ entries: add the new one and mark the old one superseded.
   - Not after a pause: the pressure climbs back from about 0, and the term would add 3 % per bar to the level the pump restarts at.
   - Not for the 2.2 ml/s by default, "Constant Flow" (same structure, not simulated) nor any other mode.
   - A positive feedback: the simulation hunts at 5 %/bar.
+- **2026-12-29, decided by the owner: a negative flow through the puck counts as 0** (`FlowLimit::tick()`), so that the pump climbs back.
+  - *Seen on coffee #8 of 2026-12-29*, ground far too fine: in the last phase of "Adaptive" the pressure fell from 9.0 to 5.0 bar in 11 s and the pump
+    went down with it, 63 to 51 %, until the no-flow safety paused it. In - Out was negative in every window, a window under 0 corrected nothing, and the
+    3 % per bar of the entry above worked alone. The recorded measures given to the code give the recorded levels again (1 % apart at most).
+  - *The old test* (`entered >= 0`) dates from 2026-11-24, when the only volume was In. In never goes down, and the volumes start again from 0 before a
+    regulation begins, never during one: it protected nothing, and nothing replaces it. "Constant Flow", held on In - Out too, gets the same rule.
+  - *Simulated* on the pump and the OPV of the study of 2026-12-24 (the OPV set to what #8 shows), a puck that lets nothing through: the pressure
+    stays between 8.6 and 9.1 bar where it fell to nothing (6.5 and 10.1 with an OPV that lets back twice as much); from 5 bar and 51 % it is back at 8.5 bar in 6 to 9 s. **Untried on a coffee.**
+  - *Not cured, and not new:* a pressure that climbs back fast passes the limit of 9 bar, up to about 10.4 bar for 3 to 4 s in simulation (#8 itself, after its
+    pause: 9.85 bar). The lock at 12 bar is far.
+  - *Tried in simulation and not kept:* no move down with the pressure while the flow is under the one held. It changes nothing for a blocked puck
+    and lets more water through on #4 (4.2 ml over instead of 3.1).
+  - Coffees #3, #4, #248 and #254 replayed: the same levels at every step, their In - Out never goes down.
 - **2026-12-25, decided by the user: a held flow stays the flow through the puck (In - Out), at the end of the hold.**
   - Not the flow into the cup (the scale): it comes late (the puck, the fall, Bluetooth and the phone), the scale may be missing or disturbed, and
     there is nothing to measure at the end of the hold (coffee #4: first drops at about 18 s, end of the hold at about 19.5 s), so the flow would have to be

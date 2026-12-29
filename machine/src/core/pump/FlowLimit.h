@@ -7,7 +7,8 @@
   known (it depends on the pressure, and the pump does not pump at all below some level): it is measured
   instead. Once per window (FLOW_LIMIT_WINDOW_MS) the water that entered the boiler (In, flow sensor) gives the flow, and the level
   is corrected by FLOW_LIMIT_GAIN % per ml/s of difference with the limit, kept between FLOW_LIMIT_MIN_LEVEL and 100 %: a flow
-  under the limit makes the level climb up to 100 % (the limit is a ceiling, the pump is never held back below it).
+  under the limit makes the level climb up to 100 % (the limit is a ceiling, the pump is never held back below it). The volume given may also
+  be In - Out (the flow through the puck): when it goes down, the flow is 0.
 
   Pure logic (no Arduino): the time and the volume In are given by the caller, so the test runs on the PC (test/test_flow_limit.cpp).
   The time given must be the time of the volume (when the flow sensor counted it), not the time of the call: see PumpController::step().

@@ -21,6 +21,7 @@ struct Coffee {
 
   float barPerMlS;        // the resistance of the puck
   float erosionPerS = 0;  // the part of it lost each second in the last phase
+  float opv = 1;          // how much more the OPV lets back
   bool water = true;
   float bar = 0, in = 0, out = 0;   // now: bar, ml/s
   float windowIn = 0, windowOut = 0;
@@ -35,7 +36,7 @@ struct Coffee {
     const float seconds = PASS_MS / 1000.0f;
     const float drive = water && e.pumpLevel() > 42 ? (e.pumpLevel() - 42) / 58.0f : 0.0f;
     in = drive > 0.0f ? fmaxf(0.0f, 5.2f * powf(drive, 0.7f) * (1.0f - bar / (3.0f + 29.0f * drive))) : 0.0f;
-    out = fminf(1.5f * bar, 0.53f + 0.156f * bar);
+    out = opv * fminf(1.5f * bar, 0.53f + 0.156f * bar);
     bar = fmaxf(0.0f, bar + (in - out - bar / barPerMlS) * seconds / 0.35f);
     if (e.phaseIndex() == LAST) barPerMlS *= 1.0f - erosionPerS * seconds;
 
@@ -163,6 +164,24 @@ int main() {
     }
     printf("the puck opens fast: held %.2f ml/s, at most %.2f over it, %.1f bar\n", held, over, c.bar);
     CHECK(over < 0.30f);   // 0.22 with the term, 0.45 without
+  }
+
+  // ---- nothing goes through the puck and the OPV lets a little more back than at the end of the hold (coffee #8 of 2026-12-29): In - Out goes
+  //      down. The pump climbs back to the pressure limit, it does not follow the pressure down until the no-flow safety pauses it
+  for (float opv : {1.1f, 1.3f}) {
+    Coffee c(10000.0f);
+    c.start();
+    c.runToPhase(LAST);
+    CHECK(c.e.previousHold().held());
+    c.opv = opv;
+    float lowest = 99, highest = 0;
+    for (int i = 0; i < 4000; i++) {
+      c.pass();
+      lowest = fminf(lowest, c.bar);
+      highest = fmaxf(highest, c.bar);
+    }
+    printf("nothing through the puck, the OPV gives %.1f times more back: %.1f to %.1f bar, %.1f at the end\n", opv, lowest, highest, c.bar);
+    CHECK(!c.e.paused() && fabsf(c.bar - 9.0f) < 0.3f && lowest > 6.0f && highest < 10.0f);
   }
 
   // ---- a coarse grind: the pump cannot hold 9 bar, 2.2 ml/s of the PUMP are held, as before
