@@ -197,13 +197,14 @@ int main() {
   // ---- the flow held from the phase before ("flow": -1): what the measure gives, for a hold of 5 s at this pressure and these flows
   {
     struct { float bar; bool valid; float net; bool pause; float flow; bool ofPuck; const char *what; } CASES[] = {
-      {9.0f, true, 0.7f, false, 0.7f, true, "the flow of the puck"},
-      {8.6f, true, 0.7f, false, 0.7f, true, "just over the margin"},
-      {8.4f, true, 0.7f, false, HELD_FLOW_DEFAULT_ML_PER_S, false, "the pressure not held"},
+      {9.0f, true, 1.3f, false, 1.3f, true, "the flow of the puck"},
+      {8.6f, true, 1.3f, false, 1.3f, true, "just over the margin"},
+      {8.4f, true, 1.3f, false, HELD_FLOW_DEFAULT_ML_PER_S, false, "the pressure not held"},
       {9.0f, true, 0.1f, false, HELD_FLOW_MIN_ML_PER_S, true, "a choked puck: the lowest flow"},
+      {9.0f, true, 0.7f, false, HELD_FLOW_MIN_ML_PER_S, true, "a puck that has not opened yet: the lowest flow too"},
       {9.0f, true, 4.4f, false, 4.4f, true, "no upper limit when the pressure was held"},
-      {9.0f, false, 0.7f, false, HELD_FLOW_DEFAULT_ML_PER_S, false, "a pressure that cannot be trusted"},
-      {9.0f, true, 0.7f, true, HELD_FLOW_DEFAULT_ML_PER_S, false, "a pause during the hold"},
+      {9.0f, false, 1.3f, false, HELD_FLOW_DEFAULT_ML_PER_S, false, "a pressure that cannot be trusted"},
+      {9.0f, true, 1.3f, true, HELD_FLOW_DEFAULT_ML_PER_S, false, "a pause during the hold"},
     };
     for (const auto &c : CASES) {
       const PumpCommand hold = command(PUMP_HOLD_PRESSURE, 9.0f), last = command(PUMP_HOLD_MEASURED_FLOW, 0.0f, 9.0f);
