@@ -92,6 +92,8 @@ the pressure, and a turbine reads a pulsed flow badly.
 - `c opv 10 save`, valve closed during the rests: 10.8 then 11.0 to 11.2 bar, mean 11.07. With the valve OPEN during the rests
   (commit `b89779b`): 10.8 to 11.0 bar, mean 10.95, and the first measurement is no longer lower. The OPV did not close again
   between two measurements while the pressure stayed on it.
+- Later: lowered by the owner on 2026-12-23, 10.51 bar stored (read on 2026-12-26); opened, cleaned and set again on 2026-12-29,
+  10.71 bar stored. It still lets water back from the first bar (coffees #9 and #10, `docs/TRIALS.md`).
 
 ## The correction of In
 

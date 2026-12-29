@@ -75,8 +75,8 @@ Adaptive, weighed: 50.2 g for 50 g asked, in 38 s, found good.
 | Trial | Result |
 |---|---|
 | Pressure | no overshoot (8.8 bar at most); 8.3 bar at the end of the hold, the pump at 98 % |
-| Last phase | two jumps of the pump of 11 % (0.3 bar): the time of the volumes went back by 1 ms, corrected since (`FlowSensor::volumeAt()`), not tried yet |
-| OPV | still leaks: 1.4 ml/s through Out at 8.7 bar, 0.8 at 2.8 bar |
+| Last phase | two jumps of the pump of 11 % (0.3 bar): the time of the volumes went back by 1 ms, corrected since (`FlowSensor::volumeAt()`, `a62f91d`, on the R4 since that day), not tried on a coffee yet |
+| OPV | still leaks: 1.4 ml/s through Out at 8.7 bar, 0.8 at 2.8 bar. It had been opened, cleaned and set again that morning; `c opv` then gave 10.71 bar, stored |
 
 ## On the simulator
 
@@ -93,7 +93,8 @@ The 33 scripted trials pass (`--trials`). Tried besides, by hand:
 
 - The warm up to its end, and a flush stopped by hand, with water in the tank. The number of the flush: is its water right against a weighed glass, does it move well.
 - A weighed Adaptive coffee with the held flow of 1.0 ml/s at least: its duration, the pressure at its end (after a dip it may pass 9 bar for 3 to 4 s, 10.4 bar at most on the
-  simulator), and by eye the arc that closes.
+  simulator), and by eye the arc that closes. In the same coffee: no more jump of the pump in the last phase (coffee #10).
+- If the OPV is replaced: `c opv 10 save`, nothing through Out at 2 to 3 bar during a coffee, then the loss without the scale (`barloss`) again.
 - If a coffee ends by its time: the tag TIME, the arc that stands still while the drops are counted (5 s with the scale, 2 s without), then the verdict.
 - Flat turned during a real coffee, and at 1 bar; Bloom, the Auto pre-infusion and the first drop on a real puck; steam.
 - With Clean chosen, the select button (short, double, long) and `g flush` start nothing. With another profile chosen nothing stops a flush against the blind basket: at 100 % the pump may reach the 12 bar of the overpressure safety, which only a restart clears.
