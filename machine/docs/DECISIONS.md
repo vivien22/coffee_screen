@@ -725,6 +725,15 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-14, asked by the user.** The calibration steps `c sweep` and `c step` were removed; `c zero|opv|filter [level]|stop`
   remain.
 - **2026-12-19, asked by the user.** Update of the app over the Wi-Fi: the bridge keeps the APK and the app installs it.
+- **2026-12-29, asked by the user: a faster transfer of the app.** The APK took 16 s from the bridge to a PC (2.8 MB at about 180 KB/s), and went twice from the PC to the
+  bridge. Two changes, none in a firmware:
+  - *R8 shrinks the debug build*, 2,776,861 -> 135,993 bytes: 2.5 MB were libraries in which the app calls almost nothing (Kotlin, brought by the annotations
+    of the USB library). Still the debug variant, so the same name and the same key: it installs over the app of before. The names are kept
+    (`-dontobfuscate`, a readable trace). The code is compressed in the APK too: 65 KB less, no difference seen in the time of the installation.
+    What is reached by name has its rules in `app/app/proguard-rules.pro`.
+  - *`curl --digest`* in place of `--anyauth` for the uploads (`/app`, `/update`): the question that brings the number of the Digest has an empty body, the file
+    travels once. The handlers already took an empty body (`isMultipart()`).
+  - The room kept for the app in the files (3 MB on the bridge, `appRoom()` on the ESP32) is not changed: an app without R8 still fits.
 - **2026-12-21, chosen by the user (review).** The wait for a reader of the console that stalls or reads slowly is a budget of the
   PASS: 1 s in all at rest, 100 ms in all while the pump may run; once spent, the rest of what the pass prints is dropped; the
   console does not feed the watchdog. A reader that keeps up loses nothing; a slower one loses the end of what a pass prints:
@@ -1548,7 +1557,7 @@ entries: add the new one and mark the old one superseded.
   system that cannot be read any more and a change of layout. Choices of the assistant: a slot whose profile is another one gets none of the values of the backup;
   `deploy esp32` only when it is named.
 - **2026-12-29, for the ESP32: 9.8 MB for the files, 3 MB for each of the two programs** (`partitions_xiao_s3.csv`; it was 3.3 and 6.25 MB). The program is 1.4 MB, the phone app kept in
-  the files 2.8 MB, and a curve for each of the 50 coffees comes beside. Changed before the first flash of a board: later, it would lose the files. The first format does not
+  the files 2.8 MB (0.14 since R8, the same day; the room stays), and a curve for each of the 50 coffees comes beside. Changed before the first flash of a board: later, it would lose the files. The first format does not
   grow with the partition: `esp_littlefs_format()` of this core calls `lfs_format()`, which erases some four sectors of 4 KB and no more (read in the library, 2026-12-29), so about 0.2 s
   by calculation at 45 ms a sector, before the watchdog of the machine starts.
 - **2026-12-29, for the ESP32: one curve per coffee, for each of the 50 lines of the journal** (asked by the owner; the R4 keeps its ring of 500 ms and the bridge its fast curves). No more slow
