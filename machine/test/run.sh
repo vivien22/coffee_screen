@@ -69,13 +69,16 @@ if [ $PYTHON = yes ]; then
 else
   echo "skip profiles: no python3, Profiles.h is not compared with docs/profiles"
 fi
-# The tools of the PC for the ESP32, against false boards: the backup, and the firmware put on the board
+# The tools of the PC for the ESP32, against false boards: the backup, and the firmware put on the board. They mostly wait (for false
+# machines that say nothing): beside the rest of the run, which shows what they say at its end
+tools=""
 if [ $# -gt 0 ]; then :
 elif [ $PYTHON = yes ]; then
-  for tool in flash_backup esp32_deploy; do
-    said=$(python3 test/${tool}_test.py 2>&1) || { echo "FAIL $tool: $said"; exit 1; }   # (not inside the echo: its status would be the one kept)
-    echo "$tool: $said"
+  tools="flash_backup esp32_deploy"
+  for tool in $tools; do
+    { rc=0; python3 "test/${tool}_test.py" || rc=$?; echo $rc >"$B/$tool.rc"; } >"$B/$tool.out" 2>&1 </dev/null &
   done
+  trap wait EXIT   # (none is left behind if this script stops before its end)
 else echo "skip flash_backup, esp32_deploy: no python3"
 fi
 # The two queues, filled by the loop below: the arguments of each job, ended by a NUL (no path nor option is read as shell code)
@@ -253,6 +256,12 @@ EOS
 if [ -n "$names" ]; then
   xargs -0 -x -n 4 -P "$JOBS" sh "$B/one.sh" <"$B/tests.queue" || status=1
 fi
+wait   # (the tools)
+for tool in $tools; do
+  rc=1; [ -f "$B/$tool.rc" ] && read rc <"$B/$tool.rc"
+  if [ "$rc" = 0 ]; then printf '%s: ' "$tool"; else printf 'FAIL %s: ' "$tool"; status=1; fi
+  cat "$B/$tool.out"
+done
 set --   # (the outputs, shown by one cat: a process per test takes a second in all on Windows)
 for n in $names; do
   [ -f "$B/$n.out" ] || echo "$n: BUILD FAILED (its job did not run)" >"$B/$n.out"
