@@ -105,10 +105,10 @@ for t in test/test_*.cpp; do
   # the tests that follow the cup volume number by number were written for a loss of 30 ml: the default of the machine is free to change
   case "$n" in test_volume|test_pre|test_manual|test_sim_flow) EXTRA="$EXTRA -DDEFAULT_LOSS_ML=30.0f";; esac
   # the journal of the ESP32, a file per curve (src/core/storage/Journal.h); without the option it is the one of the Nano R4
-  case "$n" in test_xiao_flash|test_xiao_curves|test_xiao_profiles|test_machine_profiles|test_machine_curves|test_link_upload) EXTRA="$EXTRA -DJOURNAL_IN_FILES";; esac
+  case "$n" in test_xiao_flash|test_xiao_curves|test_xiao_profiles|test_machine_profiles|test_machine_curves|test_machine_scale_files|test_link_upload) EXTRA="$EXTRA -DJOURNAL_IN_FILES";; esac
   # the tests that draw thousands of screens are built with the optimiser: they run 4 to 20 s without it, and every other test
   # under 1 s, so that they alone decide how long the whole run lasts
-  case "$n" in test_fade_random|test_fade_machine|test_compact|test_settings_ring|test_text|test_fade_feed|test_fade|test_screen_walk) EXTRA="$EXTRA -O2";; esac
+  case "$n" in test_fade_random|test_fade_machine|test_compact|test_settings_ring|test_text|test_fade_feed|test_fade|test_screen_walk|test_scale_ring) EXTRA="$EXTRA -O2";; esac
   # a hostile text is read there: with the sanitizers of the compiler. The one of the PC of the machine (MinGW) has not the library of the
   # address sanitizer: there the undefined behaviour stops the test, and its texts end at a page that cannot be read
   case "$n" in test_profile_json)
@@ -129,11 +129,12 @@ for t in test/test_*.cpp; do
   C="$d/src/core/control/ExtractionController.cpp $d/src/core/pump/FlowLimit.cpp $d/src/core/boiler/BoilerCooldown.cpp $d/src/core/volume/StopDelay.cpp $d/src/core/volume/FlowVolume.cpp $d/src/core/volume/Scale.cpp $d/src/core/volume/ScaleVolume.cpp $d/src/core/volume/CupCounter.cpp $d/src/common/model/ShotProfile.cpp $d/src/core/pump/PressureControl.cpp $d/src/core/pump/PressureCalibration.cpp $d/src/core/pump/PumpController.cpp $d/src/hw/platform/FormatFixed.cpp"
   XIAO_JOURNAL="$d/src/core/storage/JournalXiao.cpp $d/src/core/storage/CurveFile.cpp $d/src/core/storage/CurvePool.cpp"
   MACHINE_FLASH="$d/src/core/storage/Journal.cpp $d/src/core/storage/Flash.cpp"
-  case "$n" in test_machine_profiles|test_machine_curves) MACHINE_FLASH=$XIAO_JOURNAL;; esac   # (they include FlashXiao.cpp)
+  case "$n" in test_machine_profiles|test_machine_curves|test_machine_scale_files) MACHINE_FLASH=$XIAO_JOURNAL;; esac   # (they include FlashXiao.cpp)
   case "$n" in
     test_remote_settings) C="$d/src/hw/platform/ConsoleOut.cpp $d/src/console/RemoteSettings.cpp $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp $d/src/common/model/ShotProfile.cpp";;
     test_puck_resistance) C="$C $d/src/user/ui/ParameterEditor.cpp $d/src/common/model/Settings.cpp";;
     test_safety_rules) C="";;   # (header only: control/SafetyRules.h)
+    test_verdict) C="";;   # (header only: control/VerdictRule.h)
     test_loss_calibration) C="";;   # (header only: volume/LossCalibration.h)
     test_first_drop|test_menu_values) C="$C $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp";;
     test_flow_recorder) C="$d/src/core/control/FlowRecorder.cpp";;
@@ -164,7 +165,7 @@ for t in test/test_*.cpp; do
     test_heater) C="$d/src/core/boiler/HeaterController.cpp $d/src/core/boiler/BoilerControl.cpp";;
     test_boiler_control|test_boiler_control_delay) C="";;   # (they include the source: one model each)
     test_display|test_welcome|test_text|test_arc) C="$DISPLAY_SRC";;
-    test_roll|test_fade|test_fade_random|test_fade_machine|test_backlight|test_steam_dot|test_compact|test_arc_progress|test_settings_ring) C="$DISPLAY_SRC $SCREEN_SRC $d/src/common/model/ShotProfile.cpp $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp";;
+    test_roll|test_fade|test_fade_random|test_fade_machine|test_backlight|test_steam_dot|test_compact|test_arc_progress|test_settings_ring|test_scale_ring) C="$DISPLAY_SRC $SCREEN_SRC $d/src/common/model/ShotProfile.cpp $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp";;
     test_fade_feed|test_screen_walk) C="$d/src/user/ui/UserInterface.cpp $d/src/user/ui/ScreenFeed.cpp $d/src/user/ui/UserInput.cpp $d/src/hw/drivers/CJMCU111.cpp $d/src/hw/platform/PinInterrupts.cpp $d/src/hw/drivers/PushButton.cpp $d/src/hw/drivers/SteamSwitch.cpp $DISPLAY_SRC $SCREEN_SRC $d/src/common/model/ShotProfile.cpp $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp";;
     test_machine*) C="$C $d/src/hw/platform/MemoryUse.cpp $d/src/core/control/PastCoffees.cpp $d/src/core/control/FlowRecorder.cpp $d/src/core/control/LiveSamples.cpp $MACHINE_FLASH $d/src/common/model/Settings.cpp $d/src/core/storage/SettingsStore.cpp $SCREEN_SRC $d/src/app/CoffeeMachine.cpp $d/src/core/control/MachineControl.cpp $d/src/user/ui/UserInterface.cpp $d/src/user/ui/ScreenFeed.cpp $d/src/user/ui/UserInput.cpp $d/src/core/control/ShotLearning.cpp $d/src/core/control/MachineModes.cpp $d/src/core/storage/StorageScheduler.cpp $d/src/hw/drivers/PumpDimmer.cpp $d/src/hw/drivers/WaterLevel.cpp $d/src/hw/drivers/PressureSensor.cpp $d/src/hw/drivers/PressureFilter.cpp $d/src/core/control/ExtractionJournal.cpp $d/src/hw/drivers/PushButton.cpp $d/src/hw/drivers/SteamSwitch.cpp $d/src/core/boiler/HeaterController.cpp $d/src/core/boiler/BoilerControl.cpp $d/src/hw/drivers/TemperatureSensor.cpp $d/src/hw/drivers/CJMCU111.cpp $d/src/hw/platform/PinInterrupts.cpp $d/src/console/SerialConsole.cpp $d/src/console/ConsoleCommands.cpp $d/src/console/ConsoleEvents.cpp $d/src/hw/platform/Perf.cpp $d/src/core/storage/JournalFormat.cpp $d/src/core/storage/JournalText.cpp $d/src/console/RemoteSettings.cpp $d/src/core/storage/BootLog.cpp $d/src/hw/platform/ConsoleOut.cpp";;
   esac
@@ -229,6 +230,7 @@ errors() {
     fi
     # the status of the test itself (not the one of "tail"): a failing test fails the script
     [ "$n" = test_xiao_curves ] && mkdir -p "$B/curves" && set -- "$B/curves"   # (it writes real files there, for the page: below)
+    [ "$n" = test_verdict ] && set -- "$B/verdicts.txt"   # (coffees made at random, for the rule of the page: below)
     out=$("$B/$n" "$@") || rc=$?   # (set -e: a failing test must not stop the job before its status is written)
     printf "%s: %s\n" "$n" "$(printf '%s\n' "$out" | tail -3)"
     # the profile reader of the ESP32 and the converter of the R4 take and refuse the same profiles
@@ -245,6 +247,14 @@ errors() {
         node ../web/test_curve_file.js "$B/curves" 2>&1 || rc=1
       else
         echo "skip curve files: no node, the journal page is not tried on the files of the curves"
+      fi
+    fi
+    # the page and the machine say the same of the same coffees
+    if [ "$n" = test_verdict ] && [ $rc -eq 0 ]; then
+      if command -v node >/dev/null 2>&1; then
+        node ../web/test_verdict.js "$B/verdicts.txt" 2>&1 || rc=1
+      else
+        echo "skip verdict: no node, the rule of the journal page is not compared with the one of the machine"
       fi
     fi
     # docs/flash_map.html is generated from that test: it must be the map of this firmware

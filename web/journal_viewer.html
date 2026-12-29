@@ -451,9 +451,15 @@ function fromPressureNote(entries, found) {
 // The verdict on a coffee that went to its end, from its curve of 500 ms (never the fast one: the limits were chosen on these samples, on the
 // 14 coffees of 2026-12-23 to 26, and compare a coffee with those, not with a good espresso; the same for every profile and target).
 // No resistance: the pressure asked, steady for 2 s, is missed by more than 3 bar on average although the pump gave all it can for 3 s.
-// Slow, fast: the cup over the time since FROM_BAR. null: not a complete coffee, under 10 g (a rinse), or a curve without what it needs.
+// Slow, fast: the cup over the time since FROM_BAR.
+// null: not a complete coffee, under 10 g (a rinse), or a curve without what it needs.
+// ONE RULE ON TWO SIDES: the machine shows it on its screen by the same one (machine/src/core/control/VerdictRule.h, the scale on the ring): change
+// both. In whole tenths, as there: a value just on a limit falls on the same side. web/test_verdict.js and machine/test/test_verdict.cpp give both
+// the same coffees.
+// ==== VERDICT (read alone by web/test_verdict.js)
 const SHORT_BAR = 3, FULL_PUMP_S = 3, SLOW = 1.0, FAST = 1.9;   // SLOW and FAST in g/s (ml/s without the scale)
 function verdict(c, entry) {
+  const tenths = (v) => Math.round(v * 10);
   if (!c || !entry || !wentToItsEnd(entry) || entry.cup < 10 || !c.pressure || !c.setpoint || !c.pump) return null;
   const dt = c.ms / 1000, { pressure, setpoint, pump } = c;
   const count = Math.min(pressure.length, setpoint.length, pump.length), back = Math.round(2 / dt);
@@ -465,16 +471,17 @@ function verdict(c, entry) {
   if (first < 0 || time <= 0) return null;
   let missing = 0, steady = 0, full = 0;
   for (let i = 0; i <= last; i++) {
-    if (pump[i] >= 99 && pressure[i] > FROM_BAR) full += dt;
+    if (pump[i] >= 99 && tenths(pressure[i]) > tenths(FROM_BAR)) full += dt;
     // (from FROM_BAR on: "Flat" holds its setpoint while the group and the puck still fill, no pressure is missing yet)
-    if (i >= Math.max(first, back) && setpoint[i] >= 2 && Math.abs(setpoint[i] - setpoint[i - back]) < 0.2) { missing += setpoint[i] - pressure[i]; steady++; }
+    if (i >= Math.max(first, back) && setpoint[i] >= 2 && Math.abs(tenths(setpoint[i]) - tenths(setpoint[i - back])) < 2) { missing += tenths(setpoint[i]) - tenths(pressure[i]); steady++; }
   }
-  const rate = entry.cup / time, words = [];
-  if (steady * dt >= 2 && missing / steady > SHORT_BAR && full >= FULL_PUMP_S) words.push("no resistance");
+  const rate = tenths(entry.cup) / tenths(time), words = [];
+  if (steady * dt >= 2 && missing > tenths(SHORT_BAR) * steady && full >= FULL_PUMP_S) words.push("no resistance");
   if (rate < SLOW) words.push("slow");
   else if (rate > FAST) words.push("fast");
   return { rate, normal: !words.length, text: `${words.join(", ") || "normal"}, ${rate.toFixed(2)} ${c.weight ? "g/s" : "ml/s"}` };
 }
+// ==== END OF VERDICT
 const verdictHtml = (v) => (v ? `<span${v.normal ? "" : ' class="msg"'}>${v.text}</span>` : "");
 
 // ---- drawing

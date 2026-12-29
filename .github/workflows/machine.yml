@@ -7,6 +7,7 @@ on:
       - "machine/**"
       - "web/journal_viewer.html"
       - "web/test_profile_editor.js"
+      - "web/test_verdict.js"
       # what the machine on the ESP32 (src/link) shares with the bridge
       - "bridge/lib/**"
       - "bridge/src/bridge/*.h"
@@ -18,6 +19,7 @@ on:
       - "machine/**"
       - "web/journal_viewer.html"
       - "web/test_profile_editor.js"
+      - "web/test_verdict.js"
       # what the machine on the ESP32 (src/link) shares with the bridge
       - "bridge/lib/**"
       - "bridge/src/bridge/*.h"
