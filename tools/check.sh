@@ -20,6 +20,8 @@
 #                                      Exit status 2: put off, the machine is in use
 #   sh tools/check.sh deploy esp32 usb [COM7] [force]  the same by the USB: the first time, or a board that no longer joins the network. The settings, the profiles and the
 #                                      journal are not touched. "force" there: machine/tools/esp32_deploy.py
+#   sh tools/check.sh deploy esp32 usb COM7 convert    the ESP32 of the bridge becomes the machine, for good: the whole chip is erased (a copy of it first, see that tool)
+#   sh tools/check.sh deploy esp32 usb COM7 crash      the build that crashes on demand (env xiao_s3_crash), for the bench: built for this line only
 #
 # The paths of the PC come from the environment, or from tools/check.local.sh (not committed) if it exists, e.g.:
 #   PIO=/c/Users/me/.platformio/penv/Scripts/pio.exe        (default: pio)
@@ -115,6 +117,8 @@ versions() {
     echo "?    ESP32 (the machine without the R4) does not answer at $ESP32 (not in service?), this tree builds $(esp32_tree_version)"
   elif ! is_machine "$s"; then
     echo "?    ESP32: $ESP32 is not the machine (the bridge?)"
+  elif case "$s" in *CRASH-TEST*) true ;; *) false ;; esac; then
+    echo "OLD  ESP32 runs the CRASH TEST, not the firmware of the machine: sh tools/check.sh deploy esp32"
   else
     compare ESP32 "$(echo "$s" | field r4Version)" "$(esp32_tree_version)" machine xiao_s3
     case "$s" in *'"updating":true'*) echo "WAIT ESP32: a new firmware is received, the machine restarts with it at rest" ;; esac
@@ -128,7 +132,7 @@ trap keep_failure EXIT
 # "force": write even what runs the same version, because what a firmware is built from can change without moving the version
 # (wifi_secrets.h is ignored by git)
 mode=$1
-force=; parts=; usb=; port=
+force=; parts=; usb=; port=; trial=
 if [ "$mode" = deploy ]; then
   shift
   for word in "$@"; do
@@ -137,12 +141,16 @@ if [ "$mode" = deploy ]; then
       r4|bridge|app) parts="$parts $word" ;;
       esp32) parts="$parts $word" ;;
       usb) usb=1 ;;
+      convert|crash) trial="$trial$word" ;;
       [Cc][Oo][Mm][0-9]*|/dev/*) port=$word ;;
-      *) echo "FAIL deploy: unknown word '$word' (r4, bridge, app, force; esp32, usb, COM<n>)"; exit 1 ;;
+      *) echo "FAIL deploy: unknown word '$word' (r4, bridge, app, force; esp32, usb, COM<n>, convert, crash)"; exit 1 ;;
     esac
   done
   if [ -n "$usb$port" ] && { [ -z "$usb" ] || [ "$parts" != " esp32" ]; }; then
     echo "FAIL deploy: by the USB, only the ESP32: deploy esp32 usb [COM<n>] [force]"; exit 1
+  fi
+  if [ -n "$trial" ] && { [ -z "$usb" ] || [ -z "$port" ] || [ "$trial" = convertcrash ] || [ "$trial" = crashconvert ]; }; then
+    echo "FAIL deploy: convert, or crash, only with the port named: deploy esp32 usb COM<n> convert"; exit 1
   fi
   parts=${parts:-r4 bridge app}
 fi
@@ -199,6 +207,10 @@ step_builds() {
 
   # 2c. the same machine for the ESP32-S3 (the port, in progress): only deploy esp32 flashes it
   "$PIO" run -e xiao_s3 >"$LOG/xiao_s3.log" 2>&1 && echo "ok   build xiao_s3" || fail "build xiao_s3" "$LOG/xiao_s3.log" "error|undefined" 10
+  # the crash on demand (env xiao_s3_crash, not built here: the CI does it, and "deploy ... crash") is in no firmware of the machine
+  for env in nano_r4 xiao_s3; do
+    ! grep -qa "CRASH-TEST\|x crash" .pio/build/$env/firmware.bin || { echo "FAIL $env holds the crash test (src/hw/platform/CrashTrial.h)"; status=1; }
+  done
 }
 
 step_cppcheck() {
@@ -433,8 +445,11 @@ fi
 if wants esp32; then
   if [ -n "$usb" ]; then
     python=$(command -v "$(dirname "$PIO")/python") || python=python3
+    if [ "$trial" = crash ] && ! (cd machine && "$PIO" run -e xiao_s3_crash >"$LOG/xiao_s3_crash.log" 2>&1); then
+      fail "build xiao_s3_crash: nothing was written" "$LOG/xiao_s3_crash.log" "error|undefined" 10; exit 1
+    fi
     # shellcheck disable=SC2086
-    "$python" machine/tools/esp32_deploy.py usb $port ${force:+force}
+    "$python" machine/tools/esp32_deploy.py usb $port $trial ${force:+force}
   else
     # shellcheck disable=SC2086
     python3 machine/tools/esp32_deploy.py wifi "$ESP32" ${force:+force}

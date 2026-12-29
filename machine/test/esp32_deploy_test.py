@@ -8,10 +8,12 @@ import json
 import os
 import re
 import struct
+import subprocess
 import sys
 import tempfile
 import threading
 import types
+import zlib
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import esp32_deploy as tool
@@ -196,6 +198,13 @@ def test_wifi(folder):
     board, code, text = update(dies=True)
     assert code == 1 and "has not answered since" in text
 
+    # the crash test is on the board: another version, so it is taken off without a word more. It is never what the usual words send
+    board, code, text = update(version=NEW + tool.CRASH_MARK)
+    assert code == 0 and board.version == NEW
+    write(folder, "firmware.bin", image_of(NEW + tool.CRASH_MARK))
+    board, code, text = update()
+    assert code == 1 and "crash test" in text and not board.received, text
+
     # what was built is not the machine
     write(folder, "firmware.bin", image_of(NEW, b"bridgeVersion"))
     board, code, text = update()
@@ -234,22 +243,31 @@ class Flash:
                 if kind == 1:
                     self.memory[offset:offset + size] = (name.encode() * size)[:size]
         self.memory[0x10000:0x10000 + len(app)] = app
-        self.writes, self.starts, self.running, self.fails, self.mute = 0, 0, False, None, False
+        self.writes, self.starts, self.running, self.fails, self.mute, self.erased, self.lies = 0, 0, False, None, False, 0, False
 
     def esptool(self, command, **_):
         assert command[:len(tool.ESPTOOL)] == tool.ESPTOOL and command[command.index("--chip") + 1] == "esp32s3"
         self.running = False
-        for name in ("read_flash", "write_flash"):
+        for name in ("read_flash", "write_flash", "verify_flash", "erase_flash"):
             if self.fails == name and name in command:
                 return types.SimpleNamespace(returncode=2, stdout=b"Connecting...\nA fatal error occurred: could not open\n")
-        assert not any("erase" in word for word in command)
-        if "read_flash" in command:
+        if "erase_flash" in command:
+            self.erased += 1
+            self.writes += 1
+            self.memory[:] = b"\xff" * len(self.memory)
+        elif "verify_flash" in command:
+            address, path = command[-2:]
+            with open(path, "rb") as file:
+                data = file.read()
+            if self.lies or self.memory[int(address, 16):int(address, 16) + len(data)] != data:
+                return types.SimpleNamespace(returncode=2, stdout=b"-- verify FAILED (digest mismatch)\n")
+        elif "read_flash" in command:
             address, size, path = command[command.index("read_flash") + 1:]
             with open(path, "wb") as file:
                 file.write(self.memory[int(address, 16):int(address, 16) + int(size, 16)])
         else:
             self.writes += 1
-            pieces = command[command.index("16MB") + 1:]
+            pieces = command[command.index("--flash_size") + 2:]
             for address, path in zip(pieces[::2], pieces[1::2]):
                 with open(path, "rb") as file:
                     data = file.read()
@@ -298,12 +316,98 @@ class Port:
         return piece
 
 
+def test_conversion(folder, flash, refused, bridge):
+    """The bridge becomes the machine, and the way back. The bridge as it is on its board: updated by the Wi-Fi, it runs from the second place"""
+    def bridge_board(number=2):
+        board = Flash(BRIDGE, b"\xe9 the demo")
+        board.memory[0x650000:0x650000 + len(bridge)] = bridge
+        for place, value in ((0xE000, 1), (0xF000, number)):
+            board.memory[place:place + 32] = struct.pack("<I24xI", value, zlib.crc32(struct.pack("<I", value), 0xFFFFFFFF))
+        return board
+
+    copies = os.path.join(folder, "logs", "private")
+    tool.private_folder = lambda: copies
+    before = bytes(bridge_board().memory)
+
+    def files():
+        return sorted(os.listdir(copies)) if os.path.isdir(copies) else []
+
+    # no copy: nothing is written. Nor with one of another chip, of a board that does not start the bridge, or damaged
+    refused("no good copy of the bridge", {"COM8": bridge_board()}, "COM8", "convert")
+    refused("name the port", {"COM8": bridge_board()}, "convert")
+    refused("the machine already", {"COM8": Flash(OURS)}, "COM8", "convert")
+    code, text = flash({"COM7": bridge_board()}, "save", "COM7")
+    assert code == 0, text
+    refused("no good copy of the bridge", {"COM8": bridge_board()}, "COM8", "convert")
+    code, text = flash({"COM8": bridge_board(number=3)}, "save", "COM8")   # (3: the first place again)
+    assert code == 0 and "does NOT start the bridge" in text, text
+    refused("no good copy of the bridge", {"COM8": bridge_board()}, "COM8", "convert")
+    for name in files():
+        os.remove(os.path.join(copies, name))
+
+    # a copy that cannot be trusted is not kept
+    board = bridge_board()
+    board.lies = True
+    refused("not the same as the board", {"COM8": board}, "save", "COM8")
+    board = bridge_board()
+    board.fails = "read_flash"
+    refused("esptool failed", {"COM8": board}, "save", "COM8")
+    assert files() == []
+
+    # git would take it: not even read
+    subprocess.run(["git", "init", "-q", folder], check=True, timeout=20)
+    refused("git does not ignore", {"COM8": bridge_board()}, "save", "COM8")
+    write(folder, ".gitignore", b"/logs/private/\n")
+    board = bridge_board()
+    code, text = flash({"COM8": board}, "save", "COM8")
+    assert code == 0 and "It starts the bridge" in text and "password" in text and board.writes == 0, text
+    copy = os.path.join(copies, next(name for name in files() if name.endswith(".bin")))
+    with open(copy, "rb") as file:
+        assert file.read() == before
+
+    # the board is taken: nothing of the bridge is left, and the usual words find the machine
+    code, text = flash({"COM8": board}, "COM8", "convert")
+    assert code == 0 and board.erased == 1 and copy in text and "it runs " + NEW in text, text
+    assert b"bridgeVersion" not in board.memory and board.memory[0xC90000:0xFF0000] == b"\xff" * 0x360000 and board.memory[0x9000:0xE000] == b"\xff" * 0x5000
+    code, text = flash({"COM8": board})
+    assert code == 0 and "not touched" in text, text
+    refused("the machine already", {"COM8": Flash(OURS)}, "COM8", "convert", "force")
+
+    # the program that tests the boards went first: the copy made before it is still good, and nothing of it has to be left
+    tested = bridge_board()
+    tested.memory[0x8000:0x8C00], tested.memory[0xF000:0xF020] = table(*BRIDGE), b"\xff" * 32
+    refused("is the BRIDGE", {"COM8": tested}, "COM8")
+    code, text = flash({"COM8": tested}, "COM8", "convert")
+    assert code == 0 and copy in text, text
+
+    # erased, then the write fails: said, and the usual words end the work
+    cut = bridge_board()
+    cut.fails = "write_flash"
+    code, text = flash({"COM8": cut}, "COM8", "convert")
+    assert code == 1 and "The chip is erased" in text and cut.erased == 1, text
+    cut.fails = None
+    assert flash({"COM8": cut}, "COM8")[0] == 0
+
+    # the way back: the same bytes; not a damaged copy, nor the one of another chip
+    refused("copy of the chip", {"COM7": Flash(OURS)}, "putback", "COM7", copy)
+    refused("not a copy", {"COM8": Flash(OURS)}, "putback", "COM8", copy[:-4] + ".json")
+    code, text = flash({"COM8": board}, "putback", "COM8", copy)
+    assert code == 0 and "the bridge" in text and board.memory == before, text
+    with open(copy, "r+b") as file:
+        file.seek(0x700000)
+        file.write(b"?")
+    refused("not whole", {"COM8": Flash(OURS)}, "putback", "COM8", copy)
+    refused("no good copy", {"COM8": bridge_board()}, "COM8", "convert")
+    code, text = flash({"COM8": bridge_board()}, "COM8", "convert", "force")   # no copy can be made any more
+    assert code == 0 and "to build it again" in text, text
+
+
 def test_usb(folder):
     sys.path.insert(0, os.path.join(tool.MACHINE, "tools", "mapping"))
     import flash_backup
     flash_backup.QUIET_S, flash_backup.FIRST_ANSWER_S = 0.01, 0.05
     tool.USB_START_S = 1
-    tool.time = types.SimpleNamespace(monotonic=tool.time.monotonic, sleep=lambda _: None)
+    tool.time = types.SimpleNamespace(monotonic=tool.time.monotonic, strftime=tool.time.strftime, sleep=lambda _: None)
     write(folder, "partitions.bin", table(*OURS))
     write(folder, "bootloader.bin", b"\xe9boot" * 3000)
     tool.BOOT_APP0 = write(folder, "boot_app0.bin", b"\x01" * 0x2000)
@@ -313,9 +417,10 @@ def test_usb(folder):
         ports = [types.SimpleNamespace(device=name, vid=0x303A, serial_number="chip " + name, description="USB") for name in boards]
         ports += [types.SimpleNamespace(device=name, vid=0x2341, serial_number="R4", description="Nano R4") for name in others]
         tool.serial = types.SimpleNamespace(Serial=Port, tools=types.SimpleNamespace(list_ports=types.SimpleNamespace(comports=lambda: ports)))
-        tool.subprocess = types.SimpleNamespace(run=lambda command, **_: boards[command[command.index("--port") + 1]].esptool(command),
-                                                PIPE=-1, STDOUT=-2)
-        return run("usb", *arguments)
+        really = subprocess.run
+        tool.subprocess = types.SimpleNamespace(run=lambda command, **options: really(command, timeout=20, **options) if command[0] == "git" else
+                                                boards[command[command.index("--port") + 1]].esptool(command), PIPE=-1, STDOUT=-2)
+        return run(*(arguments if arguments[:1] in (("save",), ("putback",)) else ("usb",) + arguments))
 
     def kept(board, before, rows):
         for name, kind, subtype, offset, size in rows:
@@ -348,7 +453,7 @@ def test_usb(folder):
     refused("is the BRIDGE", {"COM8": Flash(BRIDGE, bridge)})
     refused("is the BRIDGE", {"COM8": Flash(BRIDGE, bridge)}, "force")   # (the port is not named)
     refused("is the BRIDGE", {"COM8": Flash(BRIDGE, bridge)}, "COM8")
-    assert flash({"COM8": Flash(BRIDGE, bridge)}, "COM8", "force")[0] == 0
+    refused("is the BRIDGE", {"COM8": Flash(BRIDGE, bridge)}, "COM8", "force")   # (convert is its word)
     updated = Flash(BRIDGE, b"demo")   # updated by the Wi-Fi, the bridge runs from the second place: the first one keeps something older
     updated.memory[0x650000:0x650000 + len(bridge)] = bridge
     refused("is the BRIDGE", {"COM8": updated}, "COM8")
@@ -356,6 +461,26 @@ def test_usb(folder):
     assert flash({"COM7": Flash(BRIDGE, b"demo")}, "com7")[0] == 0
     two = {"COM7": Flash(OURS), "COM8": Flash(BRIDGE, bridge)}
     assert flash(two, "COM7")[0] == 0 and two["COM7"].writes == 1 and two["COM8"].writes == 0
+
+    test_conversion(folder, flash, refused, bridge)
+
+    # the crash test: its own build, said in the line; the usual words take it off
+    os.mkdir(tool.CRASH_BUILD)
+    for name in ("partitions.bin", "bootloader.bin"):
+        with open(os.path.join(folder, name), "rb") as file:
+            write(tool.CRASH_BUILD, name, file.read())
+    refused("not built", {"COM7": Flash(OURS)}, "COM7", "crash")
+    write(tool.CRASH_BUILD, "firmware.bin", image_of(NEW))
+    refused("not the build of the crash test", {"COM7": Flash(OURS)}, "COM7", "crash")
+    write(tool.CRASH_BUILD, "firmware.bin", image_of(NEW + tool.CRASH_MARK))
+    refused("name the port", {"COM7": Flash(OURS)}, "crash")
+    refused("is the BRIDGE", {"COM7": Flash(BRIDGE, bridge)}, "COM7", "crash")
+    board = Flash(OURS, image_of(NEW))
+    before = bytes(board.memory)
+    code, text = flash({"COM7": board}, "COM7", "crash")
+    assert code == 0 and "THE CRASH TEST" in text and NEW + tool.CRASH_MARK in text and kept(board, before, OURS), text
+    code, text = flash({"COM7": board}, "COM7")
+    assert code == 0 and "CRASH" not in text and kept(board, before, OURS), text
 
     # the layout changes
     moved = [(name, kind, subtype, offset, 0x340000 if name == "spiffs" else size) for name, kind, subtype, offset, size in OURS]
@@ -391,7 +516,7 @@ def test_usb(folder):
 
 
 with tempfile.TemporaryDirectory() as build:
-    tool.BUILD = build
+    tool.BUILD, tool.CRASH_BUILD = build, os.path.join(build, "crash")
     tool.SECRETS = write(build, "wifi_secrets.h", b'#define WIFI_SSID "x"\n#define OTA_PASSWORD  "' + PASSWORD.encode() + b'"\n')
     write(build, "firmware.bin", image_of(NEW))
     test_wifi(build)

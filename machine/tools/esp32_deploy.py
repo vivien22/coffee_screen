@@ -4,8 +4,13 @@
     sh tools/check.sh deploy esp32 [force]               by the Wi-Fi
     sh tools/check.sh deploy esp32 usb [COM7] [force]    by the USB: the first time, or when the board no longer joins the network
 
+    sh tools/check.sh deploy esp32 usb COM7 convert [force]   the board of the BRIDGE becomes the machine, once
+    sh tools/check.sh deploy esp32 usb COM7 crash        the trial build that crashes on demand (env xiao_s3_crash), on the bench; the same without crash takes it off
+
     python tools/esp32_deploy.py wifi <name or address> [force]
-    python tools/esp32_deploy.py usb [COM7] [force]      (with the python of PlatformIO: pyserial)
+    python tools/esp32_deploy.py usb [COM7] [force | convert | crash]      (with the python of PlatformIO: pyserial)
+    python tools/esp32_deploy.py save COM7               a copy of the WHOLE flash of a board on the PC, compared with the board; it writes nothing on it
+    python tools/esp32_deploy.py putback COM7 <copy.bin> [force]           that copy, back on the board: the way back to the bridge
 
 One line says what came of it. Exit status: 0 done, or already up to date; 1 failed; 2 put off, the machine is in use.
 
@@ -16,9 +21,17 @@ force: also when the board runs that version already.
 By the USB: esptool writes the bootloader, the table of the partitions, the choice of the application and the application, each sector by sector:
 nothing else is erased. The table of the board is read first, and nothing is written if one of these pieces touched the data (settings, what was learned,
 profiles, journal) or if their place changed. This tool never erases the whole flash.
-force, with the port named: also when the layout changes (the data are lost) or when the board is the bridge.
+force, with the port named: also when the layout changes (the data are lost). Never on the bridge: a board that holds its program, even in the place it does not run
+from, is only written by the word convert.
+
+convert: the ESP32 of the bridge is the one that becomes the machine. It ERASES the whole chip: the bridge leaves its program in the second place, its table, its
+Wi-Fi settings, and its files where the new table puts others. So it wants a good copy of the bridge first (save), of that very chip; force: without it, for a bridge that was
+already written over (by the program that tests the boards). Nothing to say afterwards: the usual commands find the machine.
+The copies hold the password of the Wi-Fi and the keys of the scale: they go to logs/private, that git ignores, and nowhere git would take them.
 Tests: test/esp32_deploy_test.py.
 """
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -27,6 +40,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zlib
 
 try:
     import serial   # pyserial, for the USB only
@@ -36,6 +50,8 @@ except ImportError:
 
 MACHINE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 BUILD = os.path.join(MACHINE, ".pio", "build", "xiao_s3")
+CRASH_BUILD = BUILD + "_crash"
+CRASH_MARK = " CRASH-TEST"   # the end of its version (src/Version.h)
 SECRETS = os.path.join(MACHINE, "..", "bridge", "src", "bridge", "wifi_secrets.h")
 CORE = os.environ.get("PLATFORMIO_CORE_DIR") or os.path.join(os.path.expanduser("~"), ".platformio")
 ESPTOOL = [sys.executable, os.path.join(CORE, "packages", "tool-esptoolpy", "esptool.py")]
@@ -49,6 +65,8 @@ BOARD = b"COFFEE_BOARD=xiao_s3\0"
 USB_VENDORS = (0x303A, 0x2886)   # Espressif (the USB of the chip itself), Seeed
 SECTOR = 0x1000
 TABLE_AT, TABLE_SIZE = 0x8000, 0xC00
+FLASH_SIZE = 0x1000000
+KEEP = ["--flash_mode", "keep", "--flash_freq", "keep", "--flash_size", "keep"]   # the bytes of the copy as they are
 
 
 sys.path.insert(0, os.path.join(MACHINE, "tools", "mapping"))
@@ -72,13 +90,16 @@ def read(path):
         raise Refused("not built, or not found: %s" % error)
 
 
-def built():
+def built(crash=False):
     """The image and its version, read in the image itself: what is sent is what is announced"""
-    image = read(os.path.join(BUILD, "firmware.bin"))
+    image = read(os.path.join(CRASH_BUILD if crash else BUILD, "firmware.bin"))
     version = re.search(rb"COFFEE_VERSION=([\w .:+-]+)\0", image)
     if image[:1] != b"\xe9" or BOARD not in image or not version:
         raise Refused("firmware.bin is not the machine for the ESP32")
-    return image, version.group(1).decode()
+    version = version.group(1).decode()
+    if version.endswith(CRASH_MARK) != crash:
+        raise Refused("firmware.bin is%s the build of the crash test" % (" not" if crash else ""))
+    return image, version
 
 
 # ---------------------------------------------------------------- By the Wi-Fi
@@ -197,8 +218,8 @@ def plan(new_rows, board_rows, bootloader, table, choice, image):
     return [piece[:3] for piece in pieces]
 
 
-def esptool(port, *arguments):
-    command = ESPTOOL + ["--chip", "esp32s3", "--port", port, "--baud", "460800", "--before", "default_reset", "--after", "hard_reset"] + list(arguments)
+def esptool(port, *arguments, after="hard_reset"):
+    command = ESPTOOL + ["--chip", "esp32s3", "--port", port, "--baud", "460800", "--before", "default_reset", "--after", after] + list(arguments)
     done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if done.returncode != 0:
         said = [line for line in done.stdout.decode("utf-8", "replace").splitlines() if line.strip()]
@@ -234,8 +255,12 @@ def choose_port(wanted):
     return boards[0]
 
 
-def who(port, table, rows, folder):
-    """What the board holds: "machine", "bridge", "new" or "other" """
+def kind_of(texts):
+    return "machine" if BOARD in texts else "bridge" if b"bridgeVersion" in texts else "other"   # (the machine has that word too)
+
+
+def who(table, rows, piece):
+    """What the board holds: "machine", "bridge", "new" or "other". piece(address, size): bytes of its flash"""
     if not rows and not table.strip(b"\xff"):
         return "new"
     if any(row[0] == "machine" for row in rows):
@@ -244,9 +269,120 @@ def who(port, table, rows, folder):
     found = set()
     for row in rows:
         if row[1] == 0:
-            texts = read_flash(port, row[3], min(row[4], 0x80000), folder)   # the texts are at the start of an image
-            found.add("machine" if BOARD in texts else "bridge" if b"bridgeVersion" in texts else "other")
+            found.add(kind_of(piece(row[3], min(row[4], 0x80000))))   # the texts are at the start of an image
     return next((kind for kind in ("bridge", "machine") if kind in found), "other")
+
+
+def runs_bridge(flash):
+    """Whether a whole flash starts the bridge: its program may be there and another one be chosen"""
+    rows = parse_table(flash[TABLE_AT:TABLE_AT + TABLE_SIZE])
+    apps = sorted((row for row in rows if row[1] == 0 and row[2] >= 0x10), key=lambda row: row[2])
+    choice = next((row[3] for row in rows if row[1:3] == (1, 0)), None)
+    if not apps or choice is None:
+        return False
+    newest = 1   # nothing chosen: the first place
+    for at in (choice, choice + SECTOR):
+        number, check = struct.unpack("<I24xI", flash[at:at + 32])
+        if number not in (0, 0xFFFFFFFF) and check == zlib.crc32(struct.pack("<I", number), 0xFFFFFFFF):
+            newest = max(newest, number)
+    app = apps[(newest - 1) % len(apps)]
+    return kind_of(flash[app[3]:app[3] + min(app[4], 0x80000)]) == "bridge"
+
+
+# ---------------------------------------------------------------- The whole flash, to a file and back
+
+def private_folder():
+    return os.path.join(flash_backup.logs(), "private")
+
+
+def kept_from_git(path):
+    """Refused if git would take the file: it holds the password of the Wi-Fi"""
+    try:
+        done = subprocess.run(["git", "-C", os.path.dirname(path), "check-ignore", "-q", path], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    except OSError as error:
+        raise Refused("git cannot be asked whether it ignores %s: %s" % (path, error))
+    if done.returncode not in (0, 128):   # 128: not a repository
+        raise Refused("git does not ignore %s, and the copy holds the password of the Wi-Fi: nothing was read (is /logs/private/ in .gitignore?)" % path)
+
+
+def named_port(wanted, action):
+    if not wanted:
+        raise Refused("%s: name the port, COM<n>" % action)
+    return choose_port(wanted)
+
+
+def sha256_of(path):
+    return hashlib.sha256(read(path)).hexdigest()
+
+
+def save(wanted):
+    port = named_port(wanted, "save")
+    folder = private_folder()
+    os.makedirs(folder, exist_ok=True)
+    name = "flash_%s_%s.bin" % (re.sub(r"\W", "", str(port.serial_number)), time.strftime("%Y-%m-%d_%H%M%S"))
+    path = os.path.join(folder, name)
+    kept_from_git(path)
+    part = path + ".part"
+    try:
+        # the board stays in its bootloader between the two: its program would write in the flash
+        esptool(port.device, "read_flash", "0x0", hex(FLASH_SIZE), part, after="no_reset")
+        flash = read(part)
+        if len(flash) != FLASH_SIZE:
+            raise Refused("the flash of the board could not be read whole: no copy was kept")
+        try:
+            esptool(port.device, "verify_flash", *KEEP, "0x0", part)
+        except Refused as why:
+            raise Refused("the copy is not the same as the board, it was not kept: %s" % why)
+        bridge = runs_bridge(flash)
+        os.rename(part, path)
+    finally:
+        if os.path.exists(part):
+            os.remove(part)
+    with open(path[:-4] + ".json", "w", encoding="utf-8") as file:
+        json.dump({"chip": port.serial_number, "sha256": hashlib.sha256(flash).hexdigest(), "date": time.strftime("%Y-%m-%d %H:%M"), "bridge": bridge}, file)
+    return "copied whole and compared with the board: %s. %s. It holds the password of the Wi-Fi: keep it out of git and of any share. Press RESET to start the board" % (
+        path, "It starts the bridge" if bridge else "WARNING, it does NOT start the bridge: it is no way back to it")
+
+
+def told(path):
+    """What was written beside a copy, checked against it"""
+    try:
+        with open(path[:-4] + ".json", encoding="utf-8") as file:
+            facts = json.load(file)
+        good = os.path.getsize(path) == FLASH_SIZE and facts["sha256"] == sha256_of(path)
+        return facts if good and {"chip", "bridge", "date"} <= set(facts) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def copy_of_bridge(chip):
+    """The newest good copy that starts the bridge, of that chip; None"""
+    folder = private_folder()
+    for name in sorted(os.listdir(folder) if os.path.isdir(folder) else [], key=lambda name: name[-21:], reverse=True):
+        path = os.path.join(folder, name)
+        facts = told(path) if name.endswith(".bin") else None
+        if facts and facts["bridge"] and facts["chip"] == chip:
+            return path
+    return None
+
+
+def putback(wanted, path, force):
+    port = named_port(wanted, "putback")
+    if not path.endswith(".bin"):
+        raise Refused("%s is not a copy (.bin)" % path)
+    facts = told(path)
+    if facts is None:
+        raise Refused("%s is not whole, or not what was saved (its .json is beside it): nothing was written" % path)
+    if facts["chip"] != port.serial_number and not force:
+        raise Refused("%s is the copy of the chip %s, not of the one on %s (%s): nothing was written (force: all the same)" %
+                      (path, facts["chip"], port.device, port.serial_number))
+    try:
+        esptool(port.device, "write_flash", "-z", *KEEP, "0x0", path)
+        esptool(port.device, "verify_flash", *KEEP, "0x0", path)
+    except Refused as why:
+        raise Refused("%s. The board may be half written: run this again" % why)
+    return "is again what it was on %s, compared with %s%s. Press RESET" % (
+        facts["date"], path, ": the bridge, its USB port is for the R4 again" if facts["bridge"] else "")
 
 
 def reset(device):
@@ -288,21 +424,30 @@ def version_by_usb(number, device):
     return None
 
 
-def usb(wanted, force):
-    image, version = built()
-    table = read(os.path.join(BUILD, "partitions.bin"))
-    bootloader, choice = read(os.path.join(BUILD, "bootloader.bin")), read(BOOT_APP0)
+def usb(wanted, force, mode=None):
+    build = CRASH_BUILD if mode == "crash" else BUILD
+    image, version = built(mode == "crash")
+    table = read(os.path.join(build, "partitions.bin"))
+    bootloader, choice = read(os.path.join(build, "bootloader.bin")), read(BOOT_APP0)
     new_rows = parse_table(table)
-    port = choose_port(wanted)
+    port = named_port(wanted, mode) if mode else choose_port(wanted)
     force = force and wanted   # never on a board nobody named
 
     with tempfile.TemporaryDirectory() as folder:
         board_table = read_flash(port.device, TABLE_AT, TABLE_SIZE, folder)
         board_rows = parse_table(board_table)
-        kind = who(port.device, board_table, board_rows, folder)
+        kind = who(board_table, board_rows, lambda address, size: read_flash(port.device, address, size, folder))
         again = "sh tools/check.sh deploy esp32 usb %s" % port.device
-        if kind == "bridge" and not force:
-            raise Refused("the board on %s is the BRIDGE: nothing was written (to make it the machine for good: %s force)" % (port.device, again))
+        if mode == "convert":
+            if kind == "machine":
+                raise Refused("the board on %s is the machine already: nothing was written. To update it: %s" % (port.device, again))
+            copy = copy_of_bridge(port.serial_number)
+            if not copy and not force:
+                raise Refused("no good copy of the bridge of this chip (%s) in %s: nothing was written. First: python machine/tools/esp32_deploy.py save %s. If the "
+                              "bridge is already written over, no copy can be made any more: %s convert force, and the way back is to build the bridge again" %
+                              (port.serial_number, private_folder(), port.device, again))
+        elif kind == "bridge":
+            raise Refused("the board on %s is the BRIDGE, or still holds its program: nothing was written. To make it the machine, for good: %s convert" % (port.device, again))
         if kind == "other" and not wanted:
             raise Refused("the board on %s holds another program: nothing was written. If it is the one: %s" % (port.device, again))
 
@@ -320,24 +465,35 @@ def usb(wanted, force):
             with open(path, "wb") as file:
                 file.write(data)
             arguments += [hex(address), path]
-        esptool(port.device, *arguments)
+        if mode == "convert":
+            esptool(port.device, "erase_flash", after="no_reset")
+        try:
+            esptool(port.device, *arguments)
+        except Refused as why:
+            raise Refused("%s%s" % (why, ". The chip is erased and starts nothing: %s ends the work" % again if mode == "convert" else ""))
 
-    data = "no data of the machine was there" if kind != "machine" else "the data moved with the layout are lost: " + shown(moved) if moved else \
+    data = "the whole chip was erased, the way back to the bridge is " + (copy or "to build it again") if mode == "convert" else "no data of the machine was there" if kind != "machine" else "the data moved with the layout are lost: " + shown(moved) if moved else \
         "settings, learned values, profiles and journal not touched: " + shown(old.values())
     runs = version_by_usb(port.serial_number, port.device)
     if runs != version:
         raise Refused("written on %s (%s), but %s: press RESET, then ask v on the console" %
                       (port.device, data, "it says it runs '%s', not '%s'" % (runs, version) if runs else "it does not say its version"))
-    return "written by the USB (%s), it runs %s; %s" % (port.device, version, data)
+    crash = "THE CRASH TEST, for the bench only (to take it off: %s): " % again if mode == "crash" else ""
+    return "%swritten by the USB (%s), it runs %s; %s" % (crash, port.device, version, data)
 
 
 def main(arguments):
     force = "force" in arguments
-    words = [word for word in arguments if word != "force"]
-    if words[:1] == ["wifi"] and len(words) == 2:
+    mode = next((word for word in ("convert", "crash") if word in arguments), None)
+    words = [word for word in arguments if word not in ("force", mode)]
+    if words[:1] == ["wifi"] and len(words) == 2 and not mode:
         work = lambda: wifi(words[1], force)
     elif words[:1] == ["usb"] and len(words) <= 2:
-        work = lambda: usb(words[1] if len(words) == 2 else None, force)
+        work = lambda: usb(words[1] if len(words) == 2 else None, force, mode)
+    elif words[:1] == ["save"] and len(words) == 2 and not mode:
+        work = lambda: save(words[1])
+    elif words[:1] == ["putback"] and len(words) == 3 and not mode:
+        work = lambda: putback(words[1], words[2], force)
     else:
         sys.exit(__doc__)
     try:
