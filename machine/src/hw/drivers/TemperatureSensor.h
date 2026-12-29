@@ -2,7 +2,7 @@
   TemperatureSensor: MAX31865 reading every SENSOR_PERIOD_MS, validity check
   (sensor fault, implausible value) and low-pass filter.
   Minimal driver on the hardware SPI (shared with the screen, own chip select):
-  the chip converts continuously, so reading it never blocks the loop.
+  the chip converts continuously, so reading it never blocks the loop. The bus is asked for, never waited for (platform/SpiBus.h).
   Knows nothing about the heater or the screen.
 */
 
@@ -42,6 +42,7 @@ class TemperatureSensor {
     // fault detection of the chip, run there (0x00: the inputs are fine).
     // The fault bits are those of the MAX31865 (0x80 RTD high, 0x40 RTD low, 0x20 / 0x10 REFIN-, 0x08 RTDIN-, 0x04 over / under
     // voltage); "last rtd" is the raw register (0x0000 or 0xFFFF: the chip does not answer).
+    // On the ESP32, while the screen has the bus: "PROBE ok | not tested, the screen is being drawn: ask again", and nothing starts again.
     void takeDiagnosis(char *text, size_t size);
 
     // The readings out of range, one line each, for the command p after the one of takeDiagnosis(): the OUT_OF_RANGE_KEPT first

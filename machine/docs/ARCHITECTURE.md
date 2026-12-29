@@ -28,14 +28,14 @@ line per include the table does not allow, and refuses a table with a cycle). `t
 |---|---|---|
 | `config/` | The constants: `Pins.h` (wiring), `Tuning.h` (limits, defaults, thresholds, calibrations, safeties, regulations), `UiConfig.h` (gestures, screen durations, animations). `Config.h` includes the three. | nothing |
 | `model/` | Plain data every layer shares, and the interfaces between the sides: `Settings`, `ShotProfile` / `Profiles.h`, `ExtractionState.h`, `MachineSnapshot.h`, `LearnedValues.h`, `MachineRequests.h`, `ConsoleRequests.h`, `MachineEvents.h`, `MachineLink.h`, `ConsoleSource.h`. Knows nobody. | `config` |
-| `platform/` | What is specific to the board: interrupts of the flow pulses and of the encoder (`PinInterrupts`: the drivers take what they noted), watchdog, trace of where the loop is, ADC timer of the pressure, I2C bus (dimmer, water level sensor), console output and the text of its numbers, performance trace, use of the stack and of the heap. | `config` |
+| `platform/` | What is specific to the board: interrupts of the flow pulses and of the encoder (`PinInterrupts`: the drivers take what they noted), watchdog, trace of where the loop is, ADC timer of the pressure, I2C bus (dimmer, water level sensor), lock of the SPI bus (screen, probe), console output and the text of its numbers, performance trace, use of the stack and of the heap. | `config` |
 | `drivers/` | One sensor or actuator each: encoder, buttons, steam switch, probe, flow sensor, pressure sensor and its filter, pump dimmer, water level sensor, and `DigitalOutput` (an on / off output: the heater relay, the pump SSR, the valve relay). The pins are written here and in `platform/`, never in the layers above. | `config platform` |
 | `pump/` | How the pump is driven: SSR, valve, lock, the regulations (flow limit, pressure, constant flow), the calibration of the pressure. Pure logic over the drivers: `PumpController` decides the levels and their order (valve before pump at a start, pump before valve at a stop), its two `drivers/DigitalOutput` write the pins. | `config model platform drivers` |
 | `boiler/` | The heater relay, the model of the boiler that gives its power, the cooldown after the steam. `HeaterController` decides when the relay is on (and writes it only when it changes), its `drivers/DigitalOutput` writes the pin. | `config model platform drivers` |
 | `volume/` | Where the water of an extraction is counted: flow sensors, scale, the choice between them, stop delay, first drop, loss calibration. | `config model platform drivers` |
 | `storage/` | The data flash: what is kept and where (`SettingsStore`, `Journal`, `BootLog`), the only door to it (`Flash`), the writes that can wait (`StorageScheduler`). Not who decides. | `config model platform` |
 | `control/` | The extraction, the modes, the learning, the journal of an extraction, and `MachineControl`, which owns them. Never the user's side. | all of the above |
-| `display/` | Drawing: shows plain data, decides nothing. Reads the draft of the settings through `DraftView.h`. | `config model` |
+| `display/` | Drawing: shows plain data, decides nothing. Reads the draft of the settings through `DraftView.h`. (`platform`: the lock of the SPI bus, `SpiBus.h`.) | `config model platform` |
 | `ui/` | The user's side: gestures, settings mode, draft of the settings, what the screen is fed with. Asks through `model/MachineRequests.h`. | `config model drivers display` |
 | `console/` | The USB serial line: letters and lines read, answers, names and limits of the settings of the phone, and the lines the machine says by itself (`ConsoleEvents`, which answers `model/MachineEvents.h`). Reads the snapshot, asks through `model/ConsoleRequests.h`. | `config model platform drivers storage` and `src/Version.h` |
 | `link/` | The outside held by the board itself, on the ESP32 only: the Bluetooth scale, the Wi-Fi and the web server, in tasks of their own. Gives and takes through `model/MachineLink.h`, touches nothing of the machine (section 7, step 4). | `config model platform storage console` and `src/Version.h` |
@@ -412,8 +412,8 @@ returns at once (accepted / refused, saved / not saved, the zero of the transduc
   the line GA, which the counter cannot tell from a turn): it is the one whose edges a write of the flash could lose. The Echo pulse, if it is timed by an
   interrupt and not by the RMT receiver, would only give a wrong distance.
 - **One SPI bus, settled by the board:** the probe (MAX31865) and the screen share GPIO 11 to 13, and no pin is left for a second bus.
-  `drawArc()` holds its transaction for the whole ring (about 30 ms): with two tasks the control would wait for the drawing. Shorter
-  transactions, before the interface has its own task.
+  `drawArc()` opens one transaction for the whole ring (about 30 ms on the R4): with two tasks the control would wait for the drawing. So the bus has a lock that the control never waits for, and
+  the drawings are cut in bands (written 2026-12-29: "The control and the display, two tasks" below).
 
 **Rules the port adds:**
 
@@ -518,7 +518,7 @@ decided on 2026-12-28 (end of this section).
 4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5). **The scale, the Wi-Fi, the web server and the updates: written 2026-12-28, tested on the PC only, never
    run on a board:** "Step 4, what is written" below.
    The profiles read from their JSON files, with the checks of the converter in the firmware, and the tab Profiles that writes them: written too, same state.
-5. The interface in its own task, last, once the transactions of the shared SPI bus are short: "The control and the display, two tasks" below.
+5. The interface in its own task, last (the transactions of the shared SPI bus are short since 2026-12-29): "The control and the display, two tasks" below.
 
 **Step 1, what is written** (2026-12-28, env `xiao_s3`, `src/hw/platform/xiao_s3/`; the wiring is in `config/PinsXiao.h`). The R4 does not build any of it.
 
@@ -733,18 +733,21 @@ Everything runs in one loop first (steps 1 to 4), so that a fault of the port is
    WITHOUT waiting: taken, the probe is read in a next pass. Nothing bounds that wait by itself: the control cuts into the display in the middle of a band, so nearly every
    try finds the lock taken while an animation lasts, and the heater goes off after 1 s. Hence the flag below.
 
-*The mechanisms of that split.* PROPOSED, nothing is written (D11 to D20 of `docs/architecture_esp32_fr.html`, with the pseudo-code):
+*The mechanisms of that split.* PROPOSED, only the lock of the SPI bus is written (D11 to D19 of `docs/architecture_esp32_fr.html`, with the pseudo-code):
 
 - *Control:* core 1, priority 10, `vTaskDelayUntil()` 5 ms, 12 KB of stack, watched by the task watchdog. It may block on the dimmer (20 ms at most, about 3 normally) and on the flash at rest,
   never on the SPI bus nor on the display. *Display:* core 1, priority 1, the present `loopTask`.
 - *The snapshot:* 176 bytes, and two curves of 180 points on 2 bytes: some 900 bytes, a few microseconds by calculation, short enough for a critical section (`portMUX`).
   *The queue:* `xQueueSend()` with a timeout of 0, 16 places; the draft goes by value (`Settings`: 236 bytes), so about 4 KB.
-- *The SPI lock is a FreeRTOS mutex of ours.* The display takes it per band with `portMAX_DELAY`; the control with a timeout of 0, and tries again in its next period. A binary semaphore has no
+- *The SPI lock is a FreeRTOS mutex of ours* (**written 2026-12-29**, `platform/SpiBus.h`, tested on the PC only, in use in the one loop already, where every try succeeds). The display takes it per band with `portMAX_DELAY`; the control with a timeout of 0, and tries again in its next period. A binary semaphore has no
   owner; a critical section of 2 ms would delay the tick of the I2C task and the edges of the encoder. With a timeout of 0 the priority inheritance never acts: it is only a net under a later mistake.
 - *Every access goes through it first*, the diagnosis of the probe included: `SPIClass::beginTransaction()` of the core (2.0.17, read) takes a mutex of its own, then `spiTransaction()` a second
   one, both with `portMAX_DELAY`, and there is no "try". Neither is recursive: a transaction inside a transaction blocks its own task. The transfers are polled, 64 bytes at a time: no DMA.
-- *The flag "probe waiting":* set by a try that failed; the display looks at it between two bands and leaves the bus free until the probe is read, for one period of the control at most.
-  One tick (1 ms) is NOT enough: the control only comes back 5 ms after its try.
+- *The flag "probe waiting":* set by a try that failed; the display looks at it between two bands and leaves the bus free until the probe is read, for one period of the control at most
+  (6 ticks: `xiao_s3/SpiBusTurns.h`). One tick (1 ms) is NOT enough: the control only comes back 5 ms after its try. Nobody waits: the bus is kept, nothing is given back.
+  Bound, by calculation: one failed try, so 261 ms between two readings; two more tries for each pass that waited for the dimmer before the probe.
+- *The bands are cut in one place*, `Screen::openWindow()`: a window too high is sent as several ones, and the bus is only given up between two windows. The files that draw know nothing of
+  it. On the R4 the bus has no lock and no band: every function kept its size.
 - *A display that hangs with the bus:* the control goes on, the heater goes off after 1 s without a reading.
 - *A control that hangs:* the I2C task would switch the SSRs off after 1 s. It must count its own passes, not the ticks of `SlotClock`, which go on during a write of the flash.
 

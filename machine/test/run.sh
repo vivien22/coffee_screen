@@ -129,6 +129,8 @@ for t in test/test_*.cpp; do
   case "$n" in test_volume|test_pre|test_manual|test_sim_flow) EXTRA="$EXTRA -DDEFAULT_LOSS_ML=30.0f";; esac
   # the journal of the ESP32, a file per curve (src/core/storage/Journal.h); without the option it is the one of the Nano R4
   case "$n" in test_xiao_flash|test_xiao_curves|test_xiao_profiles|test_machine_profiles|test_machine_curves|test_machine_scale_files|test_link_upload) EXTRA="$EXTRA -DJOURNAL_IN_FILES";; esac
+  # the SPI bus of the ESP32, with its lock (src/hw/platform/SpiBus.h); the test gives the mutex
+  case "$n" in test_xiao_spi) EXTRA="$EXTRA -DSPI_BUS_SHARED -O2";; esac
   # the tests that draw thousands of screens are built with the optimiser: they run 1 to 16 s without it (and
   # share its objects). Not the test_machine*, 2 s at most: their forty sources would take five times longer to build
   case "$n" in test_fade_random|test_fade_machine|test_compact|test_settings_ring|test_text|test_fade_feed|test_fade|test_screen_walk|test_display|test_journal|test_steam_dot|test_arc_progress|test_scale_ring) EXTRA="$EXTRA -O2";; esac
@@ -180,6 +182,7 @@ for t in test/test_*.cpp; do
     test_xiao_platform|test_xiao_pulses|test_xiao_encoder|test_xiao_distance) C="";;   # (the decisions of the ESP32-S3: headers only, or the source included)
     test_xiao_pressure) C="$d/src/hw/drivers/PressureSensor.cpp $d/src/hw/drivers/PressureFilter.cpp";;   # (the windows of the XIAO, then the driver they go to)
     test_xiao_bus|test_xiao_expander) C="";;   # (headers only)
+    test_xiao_spi) C="$DISPLAY_SRC $d/src/hw/drivers/TemperatureSensor.cpp";;
     test_link_console) C="$d/src/hw/platform/ConsoleOut.cpp";;
     test_link_*) C="";;   # (src/link, for the ESP32: headers only)
     test_xiao_flash|test_xiao_curves) C="$XIAO_JOURNAL $d/src/core/control/FlowRecorder.cpp $d/src/core/storage/SettingsStore.cpp $d/src/core/storage/StorageScheduler.cpp $d/src/core/storage/BootLog.cpp $d/src/common/model/Settings.cpp $d/src/common/model/ShotProfile.cpp $d/src/hw/platform/ConsoleOut.cpp $d/src/hw/platform/FormatFixed.cpp $d/src/hw/platform/Perf.cpp";;   # (it includes FlashXiao.cpp, which takes the place of Flash.cpp)

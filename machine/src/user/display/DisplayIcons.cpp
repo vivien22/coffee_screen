@@ -62,7 +62,7 @@ static void drawIcon(int16_t x, int16_t y, const uint8_t *data, uint8_t width, u
     while (run) {
       const uint8_t part = (run < width - column) ? run : (uint8_t)(width - column);   // up to the end of the row
       if (level && row >= firstRow) {
-        screen().setAddrWindow(x + column, y + row, part, 1);
+        screen().openWindow(x + column, y + row, part, 1);
         const uint16_t color = BLEND_COLOR(level);
         screen().pushColor(dimColor(color), part);
       }

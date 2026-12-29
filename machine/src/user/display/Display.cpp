@@ -500,7 +500,7 @@ static void drawDot(int16_t cx, int16_t cy, uint8_t radius, uint16_t color) {
   const int16_t r = PROFILE_DOT_RADIUS + 1;
   uint16_t line[2 * PROFILE_DOT_RADIUS + 3];
   screen().startWrite();
-  screen().setAddrWindow(cx - r, cy - r, 2 * r + 1, 2 * r + 1);
+  screen().openWindow(cx - r, cy - r, 2 * r + 1, 2 * r + 1);
   for (int16_t y = -r; y <= r; y++) {
     for (int16_t x = -r; x <= r; x++) {
       uint8_t inside = 0;

@@ -2,6 +2,7 @@
 
 #include "TemperatureSensor.h"
 #include "../../common/config/Config.h"
+#include "../platform/SpiBus.h"
 #include <SPI.h>
 #include <stdio.h>
 
@@ -42,6 +43,7 @@ static float rtdCelsius(uint16_t rtdRegister) {
 }
 
 // ---------- SPI access (mode 1: the screen uses mode 0, so every access is a transaction) ----------
+// The three functions below are called with the bus taken (SpiBus.h): by begin(), update() and takeDiagnosis(), which give it back.
 static void writeRegister(uint8_t csPin, uint8_t reg, uint8_t value) {
   SPI.beginTransaction(SPISettings(MAX31865_SPI_HZ, MSBFIRST, SPI_MODE1));
   digitalWrite(csPin, LOW);
@@ -108,18 +110,30 @@ void TemperatureSensor::begin() {
   digitalWrite(csPin_, HIGH);
   SPI.begin();
 
+  spiBusTake();
   writeConfig(csPin_);
+  spiBusGive();
+
   delay(100);   // bias settling + first conversion (setup only)
+
+  spiBusTake();
   sample(millis());
+  spiBusGive();
 }
 
 // Reads every SENSOR_PERIOD_MS. The difference is signed: the stamp of a diagnosis (testInputs()) may be later than the `now` of the pass,
 // where an unsigned one would wrap to 49 days and read at once.
+// A bus that the screen holds (the ESP32 only) is not a fault: nothing is noted, the reading stays due and the next pass tries again. If that
+// lasts, the age of the last reading switches the heater off (SafetyRules::probeSilentHeaterOff()).
 void TemperatureSensor::update(uint32_t now) {
   if ((int32_t)(now - lastSampleAt_) < (int32_t)SENSOR_PERIOD_MS) {
     return;
   }
+  if (!spiBusTryTake(true)) {
+    return;
+  }
   sample(now);
+  spiBusGive();
 }
 
 // One reading: resistance -> degrees, validity check (fault flag, plausible range, configuration), then a low-pass filter.
@@ -226,9 +240,16 @@ uint8_t TemperatureSensor::testInputs() {
   return fault;
 }
 
+// The bus is kept for the whole of it, the wait for the test included (1 ms, 10 at most): the configuration must not be read by a sample() in the middle.
 void TemperatureSensor::takeDiagnosis(char *text, size_t size) {
+  if (!spiBusTryTake(false)) {   // (the ESP32 only; whoever asked does it again)
+    snprintf(text, size, "PROBE %s | not tested, the screen is being drawn: ask again", valid_ ? "ok" : "ERR");
+    return;
+  }
   const uint8_t config = readRegister8(csPin_, REG_CONFIG);   // what the chip keeps, before the test changes it
   const uint8_t test = testInputs();
+  spiBusGive();
+
   const int written = snprintf(text, size, "PROBE %s | config 0x%02X test 0x%02X | %u readings, %u faults (bits 0x%02X), %u out of range",
                                valid_ ? "ok" : "ERR", (unsigned)config, (unsigned)test, (unsigned)readings_, (unsigned)faults_,
                                (unsigned)faultBits_, (unsigned)outOfRange_);

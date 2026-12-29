@@ -38,6 +38,7 @@ const INVENTORY = [
     ["pc", "Fronts de l'encodeur datés par interruption", "La file est testée au PC, l'interruption est compilée seulement"],
     ["pc", "Mesure du niveau d'eau", "Testé au PC"],
     ["pc", "Console sur le port USB", "Compilé seulement"],
+    ["pc", "Verrou du bus SPI, écran et sonde", "<code>SpiBus.h</code>. Les tours sont testés au PC avec les vrais dessins, le mutex est compilé seulement"],
     ["run", "Pilotes communs", "Sonde, dimmer, encodeur, boutons, filtre de pression, relais"],
   ]],
   ["Machine", [
@@ -207,11 +208,11 @@ const DIAGRAMS = {
       i2c: ["pc", "hw", "i2c", "priorité 20"],
       control: ["new", "ctl", "Contrôle", "priorité 10, toutes les 5 ms", "mesure, décide, commande"],
       display: ["new", "ui", "Affichage", "priorité 1", "gestes et dessin"],
-      spi: ["new", "hw", "Verrou du bus SPI", "écran ou sonde"],
+      spi: ["pc", "hw", "Verrou du bus SPI", "écran ou sonde"],
       net: ["pc", "br", "Réseau", "balance, web, Wi-Fi"],
     },
     links: [["i2c", "control", "mesures / dimmer", "new", "<>"], ["control", "display", "photo de l'état", "new"], ["display", "control", "demandes, une file", "new"],
-      ["display", "spi", "prend par bandes", "new"], ["control", "spi", "essaie sans attendre", "new"], ["control", "net", "textes / poids, lignes", "new", "<>"]],
+      ["display", "spi", "prend par bandes", "pc"], ["control", "spi", "essaie sans attendre", "pc"], ["control", "net", "textes / poids, lignes", "new", "<>"]],
   },
   splittime: {
     kind: "time", title: "Un dessin long ne retarde plus la pompe", from: 0, to: 40, scale: 25, left: 116, laneH: 56, marks: [[22, "Appui confirmé (après 30 ms d'anti-rebond) : pris au tour suivant"]],
@@ -227,9 +228,9 @@ const DIAGRAMS = {
     text: "Exemple à 20 MHz, durées calculées. Le contrôle ne s'arrête jamais : il repasse 5 ms après. L'affichage perd 4 ms de dessin, quatre fois par seconde au plus.",
     ticks: [[0, "0"], [2, "2"], [4, "4"], [6, "6"], [8, "8"], [10, "10"], [12, "12 ms"]],
     lanes: [
-      ["Contrôle|priorité 10", [1, 1.6, "new", "ctl", "essai"], [6, 6.6, "new", "ctl", "lit"], [11, 11.6, "new", "ctl", "tour"]],
-      ["Affichage|priorité 1", [0, 1, "new", "ui", "bande"], [1.6, 2.6, "new", "ui", "bande"], [2.6, 6, "ext", "mat", "laisse le bus libre"], [6.6, 8.6, "new", "ui", "bande suivante"], [8.6, 10.6, "new", "ui", "bande"]],
-      ["Mutex|du bus SPI", [0, 2.6, "new", "ui", "pris par l'affichage"], [6, 6.6, "new", "ctl", "sonde"], [6.6, 8.6, "new", "ui", "affichage"], [8.6, 10.6, "new", "ui", "affichage"]],
+      ["Contrôle|priorité 10", [1, 1.6, "pc", "ctl", "essai"], [6, 6.6, "pc", "ctl", "lit"], [11, 11.6, "new", "ctl", "tour"]],
+      ["Affichage|priorité 1", [0, 1, "pc", "ui", "bande"], [1.6, 2.6, "pc", "ui", "bande"], [2.6, 6, "ext", "mat", "laisse le bus libre"], [6.6, 8.6, "pc", "ui", "bande suivante"], [8.6, 10.6, "pc", "ui", "bande"]],
+      ["Mutex|du bus SPI", [0, 2.6, "pc", "ui", "pris par l'affichage"], [6, 6.6, "pc", "ctl", "sonde"], [6.6, 10.6, "pc", "ui", "affichage : personne n'attend, il le garde"]],
     ],
   },
   pushedit: {
@@ -498,11 +499,11 @@ répète :
   ]},
   {id: "split", title: "Contrôle et affichage : deux tâches", items: [
     `<p>Le principe est décidé (28 décembre) : le contrôle mesure, décide et commande ; l'affichage dessine et prend les gestes. Rien n'est partagé, tout est copié. D'abord une seule boucle sur la carte, les deux tâches en dernier.</p>`,
-    ["p", "new", "Tout ce qui suit est une proposition. Rien n'en est écrit."],
+    ["p", "new", "Tout ce qui suit est une proposition. Un seul morceau est écrit : le verrou du bus SPI, plus bas."],
     ["fig", "taskssplit"],
     ["table", ["Tâche", "Cœur", "Priorité", "Ce qui la réveille", "Pile", "Chien de garde", "Ce qu'elle peut attendre"], [
       ["new", "Contrôle", "1", "10", "<code>vTaskDelayUntil()</code>, 5 ms", "12 Ko", "Oui, 6 s, et la tâche i2c à 1 s {D:hangcontrol}", "Le dimmer : 20 ms au plus, 3 normalement. La flash, au repos. Jamais le bus SPI ni l'affichage"],
-      ["new", "Affichage", "1", "1", "Rien : c'est la boucle actuelle", "16 Ko, celle de la boucle", "Pas de redémarrage immédiat {D:hangdisplay}", "Le bus SPI, sans limite. En pratique rien : le contrôle le garde moins de 0,1 ms, sans dormir"],
+      ["new", "Affichage", "1", "1", "Rien : c'est la boucle actuelle", "16 Ko, celle de la boucle", "Pas de redémarrage immédiat {D:hangdisplay}", "Le bus SPI, sans limite. En pratique rien : le contrôle le garde moins de 0,1 ms, sans dormir. Seul le diagnostic de la sonde, demandé par la ligne <code>p</code>, le garde plus : 1 ms environ, 10 essais d'une milliseconde au plus"],
       ["new", "Vidage de la console vers l'USB", "0", "à fixer", "à fixer", "à fixer", "Non", "Le PC qui lit"],
     ]],
     `<p>i2c (20), contrôle (10), affichage (1) : sur le même cœur, chacun interrompt le suivant à n'importe quel endroit. Un dessin de 30 ms ne coûte donc rien au contrôle, sauf s'il tient quelque chose dont le contrôle a besoin. Il n'y a qu'une chose de ce genre : le bus SPI.</p>`,
@@ -546,31 +547,35 @@ pour toujours :
     ["h", "new", "Marche pendant un réglage"],
     ["fig", "pushedit"],
     `<p>Le poids saisi pour CAL suit le même chemin. L'ordre d'aujourd'hui est gardé : poids de CAL, réglages, départ. {D:pushedit}</p>`,
-    ["h", "new", "Le bus SPI"],
-    `<p>L'écran et la sonde partagent trois fils. L'affichage prend le bus pour une bande d'une dizaine de lignes, environ 2 ms à 20 MHz, puis le rend. Le contrôle essaie de le prendre avec un délai de 0. Occupé : la sonde sera lue au tour suivant, 5 ms après. {D:spi}</p>`,
-    ["code", "new", "Le mutex du bus, des deux côtés", `// contrôle : quand une lecture est due (250 ms)
+    ["h", "pc", "Le bus SPI"],
+    `<p>L'écran et la sonde partagent trois fils. L'affichage dessine par bandes d'une dizaine de lignes, environ 2 ms à 20 MHz. Entre deux bandes, si la sonde attend, il rend le bus. Le contrôle essaie de le prendre avec un délai de 0. Occupé : la sonde sera lue au tour suivant, 5 ms après.</p>`,
+    ["p", "pc", "C'est écrit, et déjà en service dans la boucle unique. Les essais y réussissent toujours, puisqu'un dessin est fini quand la sonde est lue. La séparation des tâches n'aura rien à changer ici."],
+    ["code", "pc", "Le mutex du bus, des deux côtés", `// contrôle : quand une lecture est due (250 ms)
 si xSemaphoreTake(busSpi, 0) == pdTRUE :
     lit la sonde                                 // 4 octets à 1 MHz : environ 0,03 ms
     xSemaphoreGive(busSpi) ; sondeEnAttente = faux
 sinon : sondeEnAttente = vrai                    // on n'attend pas : prochain tour, dans 5 ms
 
-// affichage : pour chaque bande
-xSemaphoreTake(busSpi, portMAX_DELAY)
-startWrite() ; envoie 10 lignes ; endWrite()     // environ 2 ms
-xSemaphoreGive(busSpi)
-tant que sondeEnAttente, et pas plus de 6 ms : vTaskDelay(1)`],
+// affichage : entre deux bandes de 2 ms
+si sondeEnAttente :                              // sinon il garde le bus et continue
+    endWrite() ; xSemaphoreGive(busSpi)
+    tant que sondeEnAttente, et 6 fois au plus : vTaskDelay(1)
+    xSemaphoreTake(busSpi, portMAX_DELAY) ; startWrite()`],
     ["fig", "spitime"],
     `<p><b>Pourquoi le drapeau.</b> Le contrôle interrompt l'affichage en plein dessin, donc presque toujours avec le bus pris. Sans rien dire, il pourrait échouer à chaque tour d'une longue animation. La pause doit couvrir un tour entier du contrôle : un seul tic de 1 ms ne suffirait pas, le bus serait repris avant son retour.</p>`,
+    `<p><b>Ce que cela garantit.</b> Un essai raté au plus, puis la sonde est lue : 261 ms au plus entre deux lectures. Il faut pour cela que rien ne retienne le contrôle avant l'essai. Un tour qui attend le dimmer arrive plus tard et peut coûter deux essais de plus. Avec trois tours de ce genre : 294 ms. On reste loin de la seconde qui coupe la chauffe. C'est calculé, et vérifié au PC avec les vrais dessins, enchaînés sans pause. Sans le drapeau, le même essai dépasse la seconde.</p>`,
     `<p><b>Pourquoi un verrou à nous.</b> La bibliothèque SPI d'Arduino a déjà les siens : <code>beginTransaction()</code> prend un mutex, puis un second dans la couche du dessous, tous deux avec <code>portMAX_DELAY</code>. Elle n'a pas de version « essaie ». Si le contrôle l'appelait pendant que l'affichage tient le bus, il attendrait sans limite. Donc <b>tout accès passe par notre mutex d'abord</b>, écran, sonde et diagnostic de la sonde compris. Quand on l'a, celui de la bibliothèque est toujours libre. Vérifié dans le socle installé (2.0.17).</p>`,
     ["table", ["Autre moyen", "Pourquoi pas"], [
-      ["new", "Sémaphore binaire", "Il n'a pas de propriétaire : n'importe qui peut le rendre, et une erreur passe inaperçue. Il n'a pas non plus l'héritage de priorité"],
-      ["new", "Section critique", "Interruptions masquées pendant 2 ms : le top de 2,5 ms et les fronts de l'encodeur arriveraient en retard"],
-      ["new", "Le verrou de la bibliothèque seul", "Il attend sans limite"],
+      ["pc", "Sémaphore binaire", "Il n'a pas de propriétaire : n'importe qui peut le rendre, et une erreur passe inaperçue. Il n'a pas non plus l'héritage de priorité"],
+      ["pc", "Section critique", "Interruptions masquées pendant 2 ms : le top de 2,5 ms et les fronts de l'encodeur arriveraient en retard"],
+      ["pc", "Le verrou de la bibliothèque seul", "Il attend sans limite"],
     ]],
     `<p>Avec un délai de 0, l'héritage de priorité ne joue pas : le contrôle n'attend jamais, il n'y a donc rien à hériter. Il reste une protection si quelqu'un écrit un jour une attente à cet endroit.</p>`,
     `<p><b>Pas de DMA.</b> La bibliothèque remplit un tampon matériel de 64 octets et attend qu'il parte. Le processeur est donc occupé pendant tout le dessin. Ce n'est pas gênant : l'affichage est la tâche la moins prioritaire, et l'horloge du bus s'arrête simplement quand on l'interrompt.</p>`,
     `<p><b>Si l'affichage se bloque en tenant le bus.</b> Le contrôle échoue à chaque essai, sans jamais attendre. Au bout de 1 s sans lecture la chauffe est coupée ({S:securites}). La pompe, la pression et le bouton marche continuent. {D:hangdisplay}</p>`,
-    `<p>Aujourd'hui l'anneau entier part en une seule transaction. Il faudra d'abord le couper en bandes. Les transactions ne s'emboîtent pas : le mutex de la bibliothèque n'est pas récursif, une tâche qui en ouvre deux se bloque elle-même.</p>`,
+    `<p><b>Les bandes sont coupées à un seul endroit</b>, <code>Screen.h</code>. Les fichiers qui dessinent n'en savent rien. Une fenêtre de l'écran est toujours remplie jusqu'à son dernier pixel avant de rendre le bus. Sur la R4, rien de tout cela n'est compilé.</p>`,
+    `<p>Les transactions ne s'emboîtent pas : le mutex n'est pas récursif, une tâche qui en ouvre deux se bloque elle-même.</p>`,
+    `<p>La ligne <code>p</code> de la console teste la sonde, donc prend le bus. Pendant un dessin, elle répondra « redemander » au lieu d'attendre.</p>`,
     ["h", "new", "Ce que la boucle perd"],
     `<p>Ces mécanismes existent parce que la R4 a une boucle, 32 Ko de RAM et un écran lent. Proposition : les retirer un par un, chacun avec une mesure. {D:r4tricks}</p>`,
     ["table", ["Aujourd'hui", "Pourquoi", "Après"], [
@@ -721,7 +726,7 @@ esp_restart()`],
       ["pc", "Machine sur OFF", "S'arrête", "Refusé", "Coupée", "Noir", "ON"],
     ]],
     `<p class="mut">Le capteur de niveau n'est pas câblé sur la R4 : sa règle est dans le programme en service, mais elle n'a jamais joué.</p>`,
-    ["p", "pc", "<b>Sonde muette ou sonde en défaut : deux choses.</b> En défaut, elle a donné une valeur fausse : on ne la croit plus avant ON/OFF. Muette, elle n'a pas été lue, par exemple parce que l'écran tenait le bus, ou sa puce a perdu sa configuration et répète sa dernière valeur (elle est alors reconfigurée) : la température affichée est vieille, donc on ne chauffe plus, et tout revient avec la lecture suivante. Avec une seule boucle ce cas est rare. Il comptera avec les deux tâches ({D:spi})."],
+    ["p", "pc", "<b>Sonde muette ou sonde en défaut : deux choses.</b> En défaut, elle a donné une valeur fausse : on ne la croit plus avant ON/OFF. Muette, elle n'a pas été lue, par exemple parce que l'écran tenait le bus, ou sa puce a perdu sa configuration et répète sa dernière valeur (elle est alors reconfigurée) : la température affichée est vieille, donc on ne chauffe plus, et tout revient avec la lecture suivante. Avec une seule boucle ce cas est rare. Il comptera avec les deux tâches ({S:split})."],
     ["h", "pc", "Les chiens de garde"],
     ["table", ["Gardien", "Ce qu'il surveille", "Délai", "Ce qu'il fait"], [
       ["pc", "Chien de garde des tâches", "La boucle et la tâche i2c. Chacune doit le nourrir elle-même", "6 s", "Plantage voulu : relais coupés, trace, redémarrage"],
@@ -806,6 +811,7 @@ sinon si ++muet >= 400 :                        // 400 passages de 2,5 ms = 1 s
       ["29 décembre", "Écran à 20 MHz au premier démarrage. 40 MHz essayé ensuite, quand l'image est propre."],
       ["29 décembre", "Pas de sauvegarde avant chaque mise à jour : elle garde tout d'elle-même. Une de temps en temps, et une avant un changement de rangement des données."],
       ["29 décembre", "Le XIAO du pont devient l'ESP32 de la machine. Il n'y a pas de deuxième XIAO ; l'ancienne carte du pont, le NANO, le remplace sans doute un temps."],
+      ["29 décembre", "Sonde qui trouve le bus SPI occupé : un drapeau « sonde en attente ». L'affichage le voit entre deux bandes et laisse le bus libre jusqu'à la lecture, 6 ms au plus. Écrit le même jour."],
       ["29 décembre", "Plantage et blocage provoqués par un programme d'essai à part, jamais dans celui de la machine."],
     ]],
   ]},
@@ -830,7 +836,6 @@ const DECISIONS = [
   {n: 17, id: "snapshot", when: "later", state: "new", ask: "Comment l'état passe-t-il à l'affichage ?", take: "Une copie complète toutes les 20 ms, courbes comprises, sous un verrou de quelques microsecondes.", why: "Environ 1 Ko : tout copier est plus simple que de suivre ce qui a changé.", other: "Trois copies qui tournent, sans verrou. Aucune attente, mais plus dur à relire."},
   {n: 18, id: "queue", when: "later", state: "new", ask: "Que faire si la file des demandes est pleine ?", take: "16 places. Pleine : le geste est perdu et compté.", why: "Le contrôle la vide toutes les 5 ms. Pleine, elle dit qu'il est bloqué.", other: "Faire attendre l'affichage. Aucun geste perdu, mais un geste ancien agirait en retard."},
   {n: 19, id: "pushedit", when: "later", state: "new", ask: "Comment lancer un café quand un réglage est ouvert ?", take: "L'affichage envoie le brouillon à chaque cran. À l'appui, le contrôle l'applique puis démarre.", why: "Le café part tout de suite, avec la valeur affichée. Personne n'attend personne.", other: "Le contrôle demande le brouillon au moment de l'appui. Moins d'échanges, mais un dessin en cours retarde la pompe."},
-  {n: 20, id: "spi", when: "later", state: "new", ask: "Et si la sonde trouve toujours le bus occupé ?", take: "Un drapeau « sonde en attente ». L'affichage le voit entre deux bandes et laisse le bus libre pendant un tour du contrôle (5 ms).", why: "Le contrôle interrompt l'affichage en plein dessin : il tomberait presque toujours sur un bus pris.", other: "Compter sur les pauses entre deux dessins. Rien à écrire, mais une longue animation peut approcher la seconde qui coupe la chauffe."},
   {n: 21, id: "r4tricks", when: "later", state: "new", ask: "Quels mécanismes de la R4 retirer ?", take: "Ceux de la table de la {S:split}, un par un, après les deux tâches.", why: "Chacun retiré seul se vérifie. Tous ensemble, une faute serait dure à trouver.", other: "Tout garder. Aucun risque, mais du code compliqué sans raison."},
   {n: 22, id: "image", when: "later", state: "new", ask: "Dessiner l'image entière en mémoire ?", take: "Oui, en essai, après les deux tâches. Le garder si l'image reste fluide.", why: "Une image complète s'envoie en 46 ms environ à 20 MHz, 23 ms à 40 MHz, par le calcul. Le suivi de ce qu'il faut effacer disparaît.", other: "Garder le dessin direct, qui marche déjà. Le code reste plus compliqué."},
   {n: 23, id: "psram", when: "later", state: "new", ask: "Exécuter le programme depuis la PSRAM pendant les écritures ?", take: "Non au départ. Y revenir si les mesures montrent un arrêt gênant au repos.", why: "La règle « pas d'écriture pendant un café » suffit. L'option n'est pas dans le socle Arduino fourni.", other: "L'activer. Les cœurs ne s'arrêteraient plus, mais il faut recompiler le socle et tout réessayer."},

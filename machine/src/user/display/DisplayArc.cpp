@@ -162,7 +162,7 @@ static void drawArcQuarter(const ArcLook *looks, const uint16_t (*shades)[16], c
         count++;
       } else if (count > 0) {
         const uint8_t end = r.first + i;   // (from the middle, not included)
-        screen().setAddrWindow(left ? 120 - end : 120 + end - count, bottom ? 239 - row : row, count, 1);
+        screen().openWindow(left ? 120 - end : 120 + end - count, bottom ? 239 - row : row, count, 1);
         screen().pushPixels(left ? colors + ARC_ROW_MAX - count : colors, count);
         count = 0;
       }

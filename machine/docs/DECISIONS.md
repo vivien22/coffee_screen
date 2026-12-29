@@ -1591,6 +1591,15 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-29, decided by the owner, for the ESP32: the screen starts at 20 MHz** (`TFT_SPI_HZ` in `PinsXiao.h`), 40 MHz is tried once the image is clean. The ribbon is
   20 cm long and the documents of the board advise 20 to 27 MHz to begin with. The Nano R4 keeps the clock of the library. No console line to change it: the
   console does not reach the display (`check_layers.sh`), so it would cross four files; a build flag does the trial.
+- **2026-12-29, decided by the owner, for the ESP32: the lock of the SPI bus and its flag "probe waiting"**, as proposed the day before, before the two tasks exist. The display leaves the bus
+  free between two bands of about 2 ms, 6 ms at most, only when the probe was refused. What the assistant chose:
+  - *The bus is not given back at every band*, only when the probe waits: a release that nobody uses costs a window and two mutexes, and changes nothing, since the control always tries first.
+  - *The pause is before the next take, not after the give*: a drawing that is over does not wait.
+  - *A refused reading is not noted*: the period of 250 ms goes on being due, so the next pass tries again. A refused diagnosis (`p`) does not raise the flag: nobody would lower it before the next
+    reading, and the display would lose 6 ms per band meanwhile. It answers "ask again".
+  - *The bands are of 1920 µs of pixels*, whatever the clock of the screen; a band under 4 ms in all is what the bound of ONE refusal rests on. By calculation on the PC: 261 ms between two readings;
+    294 with three passes held up by the dimmer; over 1 s without the flag, for a screen that never stops drawing.
+  - *The class of the screen hides* the calls of the library that go to the bus without `startWrite()` (`sendCommand()`, `setRotation()`, `invertDisplay()`): they no longer compile.
 - **2026-12-29, decided by the owner, for the ESP32: no backup before each update.** A normal update keeps the settings, the profiles and the journal by itself: they are in
   partitions of their own. A backup now and then (`flash_backup.py`), and before an update that changes the layout of the data. It is for a dead board, a file
   system that cannot be read any more and a change of layout. Choices of the assistant: a slot whose profile is another one gets none of the values of the backup;
