@@ -104,9 +104,9 @@ for t in test/test_*.cpp; do
   case "$n" in test_roll) EXTRA="$EXTRA -DROLL_VOLUME_MS=160UL";; esac
   # the tests that follow the cup volume number by number were written for a loss of 30 ml: the default of the machine is free to change
   case "$n" in test_volume|test_pre|test_manual|test_sim_flow) EXTRA="$EXTRA -DDEFAULT_LOSS_ML=30.0f";; esac
-  # the tests that draw thousands of screens are built with the optimiser: they run 4 to 20 s without it, and every other test
-  # under 1 s, so that they alone decide how long the whole run lasts
-  case "$n" in test_fade_random|test_fade_machine|test_compact|test_settings_ring|test_text|test_fade_feed|test_fade|test_screen_walk) EXTRA="$EXTRA -O2";; esac
+  # the tests that draw thousands of screens are built with the optimiser: they run 1 to 16 s without it (and
+  # share its objects). Not the test_machine*, 2 s at most: their forty sources would take five times longer to build
+  case "$n" in test_fade_random|test_fade_machine|test_compact|test_settings_ring|test_text|test_fade_feed|test_fade|test_screen_walk|test_display|test_journal|test_steam_dot|test_arc_progress) EXTRA="$EXTRA -O2";; esac
   # a hostile text is read there: with the sanitizers of the compiler. The one of the PC of the machine (MinGW) has not the library of the
   # address sanitizer: there the undefined behaviour stops the test, and its texts end at a page that cannot be read
   case "$n" in test_profile_json)

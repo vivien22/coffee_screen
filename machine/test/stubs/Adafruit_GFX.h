@@ -31,7 +31,13 @@ class Adafruit_GFX {
     void fillScreen(uint16_t color) { fillRect(0, 0, 240, 240, color); }
     void fillRect(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color) {
       screenTraffic().pixels += (long)w * h; screenTraffic().windows++;
-      for (int16_t j = y; j < y + h; j++) for (int16_t i = x; i < x + w; i++) writePixel(i, j, color);
+      if (pixelSent()) {
+        for (int16_t j = y; j < y + h; j++) for (int16_t i = x; i < x + w; i++) writePixel(i, j, color);
+        return;
+      }
+      // the same pixels, row by row: the tests of the screen fill thousands of screens
+      const int left = x < 0 ? 0 : x, right = x + w > 240 ? 240 : x + w, bottom = y + h > 240 ? 240 : y + h;
+      for (int j = y < 0 ? 0 : y; j < bottom; j++) for (int i = left; i < right; i++) frameBuffer[j * 240 + i] = color;
     }
     void startWrite() { screenTraffic().bursts++; }
     void endWrite() { leaveWindow(); }
