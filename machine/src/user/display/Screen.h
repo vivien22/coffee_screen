@@ -6,6 +6,7 @@
 #pragma once
 #include <SPI.h>
 #include <Adafruit_GC9A01A.h>
+#include "../../hw/platform/SpiBus.h"
 
 // The screen driver. Its text engine (Print::write -> Adafruit_GFX::drawChar, and the default 5 x 7 font) is not used: every text
 // is drawn by putText() below. Overriding write() with nothing keeps that code, and the 1280 bytes of the default font, out of
@@ -14,6 +15,27 @@ class Screen : public Adafruit_GC9A01A {
   public:
     Screen(int8_t cs, int8_t dc, int8_t rst) : Adafruit_GC9A01A(cs, dc, rst) {}
     size_t write(uint8_t) override { return 0; }
+
+#ifdef SPI_BUS_SHARED
+    // Every transaction of the screen has the lock of the bus. The drawings of the library open theirs by startWrite() too, which is virtual. NOT its
+    // commands: sendCommand() goes straight to the SPI, so the start of the screen is locked as a whole (300 ms or more: the setup only), and
+    // those that send one afterwards are out of reach (at the end of the class).
+    void begin(uint32_t clock) override {
+      spiBusTake();
+      Adafruit_GC9A01A::begin(clock);
+      spiBusGive();
+    }
+
+    void startWrite() override {
+      spiBusTake();
+      Adafruit_GC9A01A::startWrite();
+    }
+
+    void endWrite() override {
+      Adafruit_GC9A01A::endWrite();
+      spiBusGive();
+    }
+#endif
 
     // Fast pixel output (board only). On this core Adafruit_SPITFT has no fast path: writePixels() and writeColor() (and so every fill)
     // send each pixel as two SPI.transfer(uint8_t), each one waiting for its byte to come back. ArduinoSPI::transfer(buffer, count)
@@ -50,7 +72,9 @@ class Screen : public Adafruit_GC9A01A {
         count -= part;
       }
     }
+#endif
 
+#if !defined(ARDUINO_STUB) || defined(SPI_BUS_SHARED)
     // As Adafruit_SPITFT::fillRect (same clipping), but the pixels go through pushColor(). fillScreen() of the GFX calls it.
     void fillRect(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color) override {
       if (w < 0) { x += w + 1; w = -w; }
@@ -71,8 +95,17 @@ class Screen : public Adafruit_GC9A01A {
       pushColor(color, (uint32_t)w * h);
       endWrite();
     }
+#endif
 
+#ifndef ARDUINO_STUB
   private:
+    using Adafruit_GC9A01A::sendCommand;
+    using Adafruit_GC9A01A::sendCommand16;
+    using Adafruit_GC9A01A::readcommand8;
+    using Adafruit_GC9A01A::readcommand16;
+    using Adafruit_GC9A01A::setRotation;
+    using Adafruit_GC9A01A::invertDisplay;
+
     static const uint16_t CHUNK_PIXELS = 128;                 // 256 bytes per transfer
     uint8_t buffer_[2 * CHUNK_PIXELS] __attribute__((aligned(4))) = {};   // the core reads it as 32-bit words
 #endif

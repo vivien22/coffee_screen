@@ -44,7 +44,8 @@ NVS and LittleFS (`stubs/FakeFlash.h`) that refuse a write or lose the power at 
 the recorder of the R4 and to the one of the ESP32 must give the same points; then it hands real files to `web/test_curve_file.js`, the reader of the journal page (needs `node`). `test_machine_curves.cpp` is the
 whole machine with them. `test_xiao_profiles.cpp` is the profiles kept in files over
 the same flash: damaged files, a change cut at every operation, the slots and the names of the journal, the way from the web server. `test_machine_profiles.cpp` is when the
-machine takes a change (never under a coffee, a setting or a result), and what the screen and the settings show after it.
+machine takes a change (never under a coffee, a setting or a result), and what the screen and the settings show after it. `test_xiao_spi.cpp` is the SPI bus of the screen and of the probe:
+the real drawing code and the real `TemperatureSensor` over a false mutex, with a clock in microseconds. It is the only one built with `SPI_BUS_SHARED`: in the others the lock is empty, as on the Nano R4.
 
 `test_link_routes.cpp` reads `WebXiao.cpp` as text: each route has its rule (reads, action, password). The other `test_link_*.cpp` test the pure logic of `src/link` (the scale and the network held by the ESP32), and `test_machine_link.cpp` the whole machine with a
 false `MachineLink`. `src/link` includes headers of the bridge: `run.sh` copies them beside. The Bluetooth, the Wi-Fi and the web server themselves (the `*Xiao.cpp`)

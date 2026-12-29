@@ -21,7 +21,7 @@ boiler:   config model platform drivers                               # the same
 volume:   config model platform drivers                               # the same
 storage:  config model platform                                       # the data flash: what is kept, not who decides it
 control:  config model platform drivers pump boiler volume storage    # the extraction, the modes, the learning, MachineControl that owns them: never the user side
-display:  config model                                                # drawing: shows plain data, decides nothing
+display:  config model platform                                       # drawing: shows plain data, decides nothing (platform: the lock of the SPI bus the screen shares with the probe)
 ui:       config model drivers display                                # the user side: its buttons and its screen; asks through model/MachineRequests.h
 console:  config model platform drivers storage src                   # the serial line: reads the snapshot, asks through model/ConsoleRequests.h (drivers: the encoder counters of e)
 link:     config model platform storage console src                   # the ESP32 only: the scale and the network, in tasks of their own. NEVER control nor ui: it gets what the application gives it (model/MachineLink.h) and touches nothing of the machine
