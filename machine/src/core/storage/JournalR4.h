@@ -84,9 +84,11 @@ class Journal {
     // board, never with the pump on.
     uint8_t listCoffees(uint8_t minSeconds, uint8_t *sequences) const;
     // One of them: its line, its pressures and their setpoints (CURVE_SAMPLES bytes each; the setpoints are all 0 in a coffee without
-    // any, as in a curve of before they were recorded). Returns false if it can no longer be shown: damaged, overwritten since the
+    // any, as in a curve of before they were recorded); if asked, the levels of its pump in the same way, and the flags of its curve, which say
+    // what it holds. Returns false if it can no longer be shown: damaged, overwritten since the
     // list was made (its line or its curve), or without any pressure (the list does not read them). About 30 ms at most on the board.
-    bool readCoffee(uint8_t sequence, JournalEntry &line, uint8_t *tenths, uint8_t *setpoints, uint16_t &count) const;
+    bool readCoffee(uint8_t sequence, JournalEntry &line, uint8_t *tenths, uint8_t *setpoints, uint16_t &count, uint8_t *pumps = nullptr,
+                    uint8_t *flags = nullptr) const;
 
     // The number of curves the chain holds now (the console, the tests)
     uint8_t curveCount() const;   // read by the tests only

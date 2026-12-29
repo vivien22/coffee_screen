@@ -71,6 +71,7 @@ struct MachineSnapshot {
   // grows in a width that goes by steps (LIVE_GRAPH_SECONDS). After the stop it still grows while settlePending, by the pressure
   // that falls, in a width settled at the stop (MachineControl::takePressureCurve()).
   PressureCurve pressureCurve;
+  Verdict verdict;                  // how the last coffee ran, once its last drops are counted; nothing for what is not a coffee of the journal
   PastCoffee pastCoffee;            // a coffee of the journal shown again at rest
 
   // ----- Tank -----

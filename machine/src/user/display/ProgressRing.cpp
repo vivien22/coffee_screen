@@ -2,6 +2,7 @@
 
 #include "ProgressRing.h"
 #include "FadeCurve.h"
+#include "Layout.h"   // SCALE_*
 #include <string.h>
 
 // The ring is erased, or changes what it shows in the settings mode
@@ -11,6 +12,7 @@ bool ProgressRing::changesAtOnce(bool settingsMode) const {
   }
   switch (onScreen_) {
     case SETTINGS: return true;   // the mode is left: erased...
+    case SCALE:    return false;  // (by parts)
     case LEAVING:  return left_.level == 255 || arcTarget_ > 0;   // ...or the first step of its fade, where the faint circle goes
     // (no arc wanted over a faint circle that has none left: showStep() went back to 0, then the end came)
     default:       return !circles_ && (arcTarget_ < arcShown_ || (arcTarget_ == 0 && shown_[0] != ARC_OFF));
@@ -44,6 +46,13 @@ void ProgressRing::step(uint8_t most, bool settingsMode) {
     return;
   }
 
+  if (onScreen_ == SCALE || (onScreen_ == ARC && shown_[0] == ARC_OFF && scaleWanted())) {
+    onScreen_ = SCALE;
+    while (stepScale() && most >= ARC_SEGMENTS) {
+    }
+    return;
+  }
+
   if (changesAtOnce(false)) {
     eraseArc();
     forget();
@@ -56,6 +65,63 @@ void ProgressRing::step(uint8_t most, bool settingsMode) {
     arcShown_ = (arcTarget_ - arcShown_ > most) ? arcShown_ + most : arcTarget_;
     drawChanges();
   }
+}
+
+// The lower half of the ring, clockwise from 3 o'clock: the fast part, the normal one, the slow one, with a slice of background on each side of the normal one
+static const uint8_t SCALE_FIRST = ARC_SEGMENTS / 4, SCALE_PART = ARC_SEGMENTS / 6;
+static uint8_t scalePlace(uint8_t speed) { return Verdict::FAST - speed; }
+
+void ProgressRing::showScale(const Verdict &verdict) { scale_ = verdict; }
+
+ArcLook ProgressRing::scaleLook(uint8_t slice) const {
+  const uint8_t normalFrom = SCALE_FIRST + SCALE_PART, slowFrom = normalFrom + SCALE_PART;
+  if (!scaleWanted() || slice < SCALE_FIRST || slice >= slowFrom + SCALE_PART || slice == normalFrom - 1 || slice == slowFrom) {
+    return ARC_OFF;
+  }
+  return (slice - SCALE_FIRST) / SCALE_PART == scalePlace(scale_.speed) ? ARC_LIT : ARC_FADING;
+}
+
+// At its flow, from the left to the right of the scale; whole in the lit part, even for a flow on a limit or beyond the ends
+uint8_t ProgressRing::scaleDot() const {
+  static const uint8_t EDGE = 2;   // the slices it covers on each side
+  const int32_t along = ((int32_t)scale_.rateHundredths - SCALE_RATE_MIN) * 3 * SCALE_PART / (SCALE_RATE_MAX - SCALE_RATE_MIN);
+  const int32_t from = SCALE_FIRST + scalePlace(scale_.speed) * SCALE_PART;
+  const int32_t gapBefore = scale_.speed == Verdict::SLOW ? 1 : 0, gapAfter = scale_.speed == Verdict::FAST ? 1 : 0;
+  return (uint8_t)constrain(SCALE_FIRST + 3 * SCALE_PART - along, from + gapBefore + EDGE, from + SCALE_PART - gapAfter - EDGE);
+}
+
+// The first part that is not as it should be, the lit one last: two are never lit together
+bool ProgressRing::stepScale() {
+  const uint8_t lit = scaleWanted() ? scalePlace(scale_.speed) : 0;
+  const uint8_t dot = scaleWanted() ? scaleDot() : ARC_NO_DOT;
+  for (uint8_t i = 1; i <= 3; i++) {
+    const uint8_t part = (lit + i) % 3, first = SCALE_FIRST + part * SCALE_PART;
+    const uint8_t dotHere = part == lit ? dot : ARC_NO_DOT;
+    const bool hadDot = dotShown_ != ARC_NO_DOT && dotShown_ >= first && dotShown_ < first + SCALE_PART;
+    const bool dotMoves = (hadDot ? dotShown_ : ARC_NO_DOT) != dotHere;
+
+    ArcLook looks[ARC_SEGMENTS];
+    memset(looks, ARC_KEEP, sizeof(looks));
+    bool changes = false;
+    for (uint8_t slice = first; slice < first + SCALE_PART; slice++) {
+      const ArcLook look = scaleLook(slice);
+      if (look != shown_[slice] || (dotMoves && ((hadDot && arcDotCovers(dotShown_, slice)) || arcDotCovers(dotHere, slice)))) {
+        looks[slice] = shown_[slice] = look;
+        changes = true;
+      }
+    }
+    if (changes) {
+      drawArc(looks, (SCALE_DIM_PERCENT - ARC_TRACK_PERCENT) * 255 / (100 - ARC_TRACK_PERCENT), dotHere);
+      if (hadDot || dotHere != ARC_NO_DOT) {
+        dotShown_ = dotHere;
+      }
+      return true;
+    }
+  }
+  if (!scaleWanted()) {
+    forget();   // the ring is empty
+  }
+  return false;
 }
 
 // At the tip of whatever fills the ring from 12 o'clock: the progress arc (the hold of the encoder too), the gauge of an edit. None while
@@ -161,7 +227,7 @@ ArcLook ProgressRing::leavingLook(uint8_t slice) const {
 }
 
 void ProgressRing::leaveSettings() {
-  if (onScreen_ == ARC || SETTINGS_RING_FADE_MS == 0) {
+  if (onScreen_ == ARC || onScreen_ == SCALE || SETTINGS_RING_FADE_MS == 0) {
     return;   // nothing of it is on the screen, or it goes at once
   }
   onScreen_ = LEAVING;

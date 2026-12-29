@@ -490,6 +490,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   }
 
   takePressureCurve(justStopped);
+  s.verdict = journal_.verdict();
   pastCoffees_.show(s.pastCoffee);
   s.pastCoffee.ready = s.pastCoffee.ready && !pastReadNow_;   // drawn in the pass after its reading
 

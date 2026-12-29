@@ -429,6 +429,27 @@ void drawProfileName(const char *name, bool erase) {
   }
 }
 
+void drawScaleWord(ScaleWord word, bool visible) {
+  if (word == WORD_NONE) {
+    return;
+  }
+  char codes[16];
+  nameCodes(word == WORD_SLOW ? "Slow" : word == WORD_NORMAL ? "Normal" : word == WORD_FAST ? "Fast" : "Low  pressure", codes, sizeof(codes));   // (two spaces: the one of this font is thin)
+  const Text text = reinterpret_cast<Text>(codes);
+
+  const bool slow = word == WORD_SLOW || word == WORD_SLOW_LOW_PRESSURE;
+  const int16_t x = slow ? SCALE_SLOW_X : word == WORD_FAST ? SCALE_FAST_X : 120 - widthOf(FONT_TOP_NAME, codes) / 2;
+  const int16_t baseline = slow ? SCALE_SLOW_BASELINE : word == WORD_FAST ? SCALE_FAST_BASELINE : SCALE_NORMAL_BASELINE;
+  if (visible) {
+    putText(FONT_TOP_NAME, x, baseline, COLOR_TAG, text);
+    return;
+  }
+  int16_t left, top, right, bottom;
+  if (textBox(FONT_TOP_NAME, x, baseline, text, left, top, right, bottom)) {
+    screen().fillRect(left, top, right - left, bottom - top, COLOR_BG);
+  }
+}
+
 // The two lines over a past coffee and the name of the profile in use replace each other
 void drawTopName(const char *name, bool erase, bool alert) {
   static const TextZone ZONE = {TOP_ZONE_X, TOP_ZONE_Y, TOP_ZONE_WIDTH, UNDER_NAME_Y - TOP_ZONE_Y};

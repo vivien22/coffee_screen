@@ -162,6 +162,11 @@ class ScreenController {
     // a flush or a warm up runs. While the temperature is selected, on a probe fault ("ERR") and in the steaming mode the row is
     // shown all the same, and the graph is drawn again after it. Call it on every pass: it only draws a change.
     void showPressureGraph(const PressureCurve &curve, bool awaited = false);
+    // The scale of the coffee whose result is shown, on the ring, and its word (ProgressRing::showScale()); NONE: none. The word fades in; it fades out
+    // with the values, or goes at once (animate false: something starts). Call it on every pass: it only acts on a change. The one of a past coffee comes
+    // with it (showPastCoffee()), and showReady() takes it away.
+    void showVerdict(const Verdict &verdict, bool animate);
+
     // How long the graph took to draw since the last call, 0 if it was not drawn (the display does not know the performance trace: the
     // application records it, console command p)
     uint32_t takeGraphMicros() { return graph_.takeDrawMicros(); }
@@ -190,7 +195,7 @@ class ScreenController {
     // by showPressureGraph(), as the one of a result, and has two lines over it: the number of the coffee in the journal and the profile it
     // ran (nullptr: not known). What the scale says now (weight, battery) leaves the volume field: the caller
     // gives none of them while it is shown.
-    void showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams, uint8_t number, const char *profile);
+    void showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams, uint8_t number, const char *profile, const Verdict &verdict = Verdict());
 
     // A flush starts: the ring starts empty. overResult: the volume of the extraction stays on the screen; else the field starts again at 0,
     // at once as for an extraction, and counts the water of the flush.
@@ -266,7 +271,7 @@ class ScreenController {
     bool utilityLayoutShown_ = false;   // what is on the screen
     bool layoutChanges() const { return page() == PAGE_MAIN && utilityLayout() != utilityLayoutShown_; }
 
-    enum DirtyFlags : uint8_t {
+    enum DirtyFlags : uint16_t {
       DIRTY_NONE        = 0,
       DIRTY_VOLUME      = 1 << 0,   // the whole field: number, unit and tag
       DIRTY_TEMPERATURE = 1 << 1,
@@ -276,6 +281,7 @@ class ScreenController {
       DIRTY_TAG         = 1 << 5,   // the tag of the duration only: it blinks
       DIRTY_VOLUME_NUMBER = 1 << 6,   // the number of the volume only: the tag already on the screen is kept
       DIRTY_PRESSURE    = 1 << 7,   // the pressure over the graph in live, or the one of the steaming screen
+      DIRTY_WORD        = 1 << 8,   // the word of the scale of a coffee
       DIRTY_ALL_VALUES  = DIRTY_VOLUME | DIRTY_TEMPERATURE | DIRTY_DURATION
     };
 
@@ -290,7 +296,7 @@ class ScreenController {
     // The tags of the duration field that blink while the water runs
     static bool blinkingTag(uint8_t tag) { return tag == PHASE_TAG_FLUSH || tag == PHASE_TAG_WARM; }
     static const int16_t TARGET = -1;   // for fadeToValues(): not a past coffee
-    void fadeToValues(int16_t pastTenths, int16_t duration, bool grams, int16_t weightTenths, int8_t battery);   // without tag
+    void fadeToValues(int16_t pastTenths, int16_t duration, bool grams, int16_t weightTenths, int8_t battery, const Verdict &verdict);   // without tag
     void showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag, bool inTenths = true);
 
     const DraftView *draft_ = nullptr;   // the settings being edited and the parameter selected: the interface's, read only
@@ -379,7 +385,12 @@ class ScreenController {
     void showTop(Top top);
     void updateTop();                // the top becomes what is wanted, if it can now
 
-    uint8_t dirty_ = DIRTY_NONE;
+    uint16_t dirty_ = DIRTY_NONE;
+
+    Verdict verdict_;                   // of the coffee shown (see showVerdict())
+    ScaleWord wordShown_ = WORD_NONE;   // the word on the screen
+    void setVerdict(const Verdict &verdict);
+    void drawWord(ScaleWord word);
 
     // The ring around the screen: the progress arc of what runs, the ring of the settings mode (see ProgressRing.h)
     ProgressRing ring_;
@@ -399,12 +410,12 @@ class ScreenController {
     void stepRolls(uint32_t now);
 
     // Change of parameter (see FADE_OUT_MS in Config.h): the rows whose look changes fade out, then the new ones fade in.
-    enum Row : uint8_t { ROW_TEMPERATURE, ROW_VOLUME, ROW_DURATION, ROW_COUNT };
+    enum Row : uint8_t { ROW_TEMPERATURE, ROW_VOLUME, ROW_DURATION, ROW_WORD, ROW_COUNT };   // (ROW_WORD: the word of the scale of a coffee)
     // LOOK_GRAPH: a graph (or nothing, for a utility) in place of the temperature (see Top). It is no text: in a fade its half of the time
     // draws nothing.
     // LOOK_STEAM_SETPOINT: the steaming mode shows the setpoint being set (the measured temperature is LOOK_VALUE): a change between the two fades
     enum LookKind : uint8_t { LOOK_VALUE, LOOK_ERROR, LOOK_PREINFUSION, LOOK_FLOW_LIMIT, LOOK_PRESSURE, LOOK_CALIBRATION, LOOK_WAIT, LOOK_FLUSH, LOOK_WARM,
-                              LOOK_STEAM_SETPOINT, LOOK_GRAPH };
+                              LOOK_STEAM_SETPOINT, LOOK_GRAPH, LOOK_WORD };   // (LOOK_WORD: the tag is the ScaleWord)
     // What a row shows: kind of the content, size of the digits, tag and number. Two rows with the same kind, size and tag differ only by the number.
     struct RowLook {
       uint8_t kind = LOOK_VALUE;
@@ -435,13 +446,14 @@ class ScreenController {
     TextSize durationSize(ActiveParameter active) const;
     bool timeIsMain(ActiveParameter active) const;   // the duration has the large digits, not the volume: "Time" in the settings mode
     void resizeRow(Row row, const RowLook &before);    // fades to the look of the row now, if its shape changed
-    uint8_t dirtyOf(Row row) const;
-    uint8_t fadingRows() const;
+    uint16_t dirtyOf(Row row) const;
+    uint16_t fadingRows() const;
     void dropHiddenTag(RowLook looks[2]) const;   // of the volume and of the duration, about to fade out
     bool canAnimate() const;   // a row can fade now: no steaming screen, nothing going dark, the fades are not switched off
     // A row changed (the state is already the new one): starts its fade from the look it had (before) to the look it has now. Only when the
     // look changed (its size, kind or tag; numberToo: its number too). false: nothing started, the caller marks the row dirty.
     bool fadeRow(Row row, const RowLook &before, bool numberToo);
+    void startFade(Row row, const RowLook &before);
     void finishFades();      // the rows in a fade show their look as it is, at once
     void dropFade(Row row);  // the fade of this row stops where it is, nothing is drawn
     bool stepFades(uint32_t now);   // true: a frame was drawn

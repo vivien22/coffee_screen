@@ -239,16 +239,23 @@ uint8_t Journal::listCoffees(uint8_t minSeconds, uint8_t *sequences) const {
   return coffees;
 }
 
-bool Journal::readCoffee(uint8_t sequence, JournalEntry &line, uint8_t *tenths, uint8_t *setpoints, uint16_t &count) const {
+bool Journal::readCoffee(uint8_t sequence, JournalEntry &line, uint8_t *tenths, uint8_t *setpoints, uint16_t &count, uint8_t *pumps,
+                         uint8_t *curveFlags) const {
   static uint8_t samples[CURVE_BYTES];
   uint8_t flags;
   if (!lineOf(sequence, line) || !readCurve(sequence, samples, count, &flags) || count < 2 || !(flags & CURVE_FLAG_PRESSURE)) {
     return false;
   }
+  if (curveFlags != nullptr) {
+    *curveFlags = flags;
+  }
   bool some = false;   // (without any pressure over 0 the transducer gave nothing: FlowRecorder::pressures())
   for (uint16_t i = 0; i < count; i++) {
     tenths[i] = samples[curveSeriesStart(count, flags, SERIES_PRESSURE) + i];
     setpoints[i] = flags & CURVE_FLAG_SETPOINT ? samples[curveSeriesStart(count, flags, SERIES_SETPOINT) + i] : 0;
+    if (pumps != nullptr) {
+      pumps[i] = flags & CURVE_FLAG_PUMP ? samples[curveSeriesStart(count, flags, SERIES_PUMP) + i] : 0;
+    }
     some = some || tenths[i] > 0;
   }
   return some;

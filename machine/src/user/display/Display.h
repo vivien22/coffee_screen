@@ -104,6 +104,11 @@ uint8_t dropWaterRows(uint8_t percent);
 // but the lines of a past coffee; erase: it takes their place. alert: in the orange of the tags, for what the user has to do.
 void drawTopName(const char *name, bool erase = false, bool alert = false);
 
+// The word beside the scale of a coffee (SCALE_* in Layout.h): what it says and its place, beside the part that is lit. Drawn over what is there, at
+// the brightness of setTextBrightness(); visible false: its place is erased.
+enum ScaleWord : uint8_t { WORD_NONE, WORD_SLOW, WORD_NORMAL, WORD_FAST, WORD_SLOW_LOW_PRESSURE, WORD_LOW_PRESSURE };
+void drawScaleWord(ScaleWord word, bool visible);
+
 // The progress arc: a ring of ARC_SEGMENTS segments along the edge of the screen, clockwise from 12 o'clock, in the icon color
 // with smooth edges. drawArc() gives each segment its look, whatever it had before; the whole ring in one go costs about 30 ms. eraseArc()
 // clears the ring (it is quick to compute: a few rows of pixels). prepareArc(): once at start-up, the geometry (slow).

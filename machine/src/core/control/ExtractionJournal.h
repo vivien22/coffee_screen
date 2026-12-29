@@ -14,6 +14,7 @@
 #include <Arduino.h>
 #include "../../common/model/MachineEvents.h"
 #include "../../common/model/PressureCurve.h"
+#include "../../common/model/Verdict.h"
 #include "../storage/Journal.h"
 #include "../storage/StorageScheduler.h"
 #include "CurveRecorder.h"
@@ -81,6 +82,9 @@ class ExtractionJournal : public JournalWrites {
       return curve;
     }
 
+    // How the last extraction ran, from its final values on (capture()); nothing before, nor for one that is not journalled
+    Verdict verdict() const { return verdict_; }
+
     // The number of the line of the last extraction, once it is in the journal; -1 otherwise, and after one that is not journalled
     int16_t lastSequence() const { return last_ == LAST_KEPT && !waiting_ && !writePending_ ? sequence_ : -1; }
 
@@ -121,11 +125,17 @@ class ExtractionJournal : public JournalWrites {
     bool stepCurve() override { return journal_.stepCurve() != Journal::CURVE_REFUSED; }
 
   private:
+    void begin(uint32_t pressTime) {
+      recorder_.begin(pressTime);
+      verdict_ = Verdict();
+    }
+
     MachineEvents &events_;
     Journal journal_;
     CurveRecorder recorder_;
     LiveSamples samples_;
     JournalEntry entry_ = {};
+    Verdict verdict_;
     uint8_t tempStart_ = 0;
     bool waiting_ = false;        // an AUTO extraction was started and is not in the journal yet
     bool writePending_ = false;   // its line is made (entry_) and waits for write()
