@@ -257,8 +257,8 @@ const DIAGRAMS = {
     kind: "memory", title: "La flash de 16 Mo",
     text: "Les hauteurs ne suivent pas les tailles. Cette table ne se change qu'avec un câble USB : une mise à jour par le réseau remplace le programme, pas la table.",
     zones: [
-      ["0x9000", "20 Ko", "pc", "sto", "nvs", "Wi-Fi, clés Bluetooth"], ["0xE000", "8 Ko", "pc", "sto", "otadata", "quel programme démarre"], ["0x10000", "6,25 Mo", "pc", "ctl", "app0", "programme A"], ["0x650000", "6,25 Mo", "pc", "ctl", "app1", "programme B"],
-      ["0xC90000", "64 Ko", "pc", "sto", "machine", "réglages, appris, démarrages, noms"], ["0xCA0000", "3,3 Mo", "pc", "sto", "spiffs (LittleFS)", "journal, courbes, profils, app"], ["0xFF0000", "64 Ko", "pc", "hw", "coredump", "trace d'un plantage"],
+      ["0x9000", "20 Ko", "pc", "sto", "nvs", "Wi-Fi, clés Bluetooth"], ["0xE000", "8 Ko", "pc", "sto", "otadata", "quel programme démarre"], ["0x10000", "3 Mo", "pc", "ctl", "app0", "programme A"], ["0x310000", "3 Mo", "pc", "ctl", "app1", "programme B"],
+      ["0x610000", "64 Ko", "pc", "sto", "machine", "réglages, appris, démarrages, noms"], ["0x620000", "9,8 Mo", "pc", "sto", "spiffs (LittleFS)", "journal, courbes, profils, app"], ["0xFF0000", "64 Ko", "pc", "hw", "coredump", "trace d'un plantage"],
     ],
   },
   write: {

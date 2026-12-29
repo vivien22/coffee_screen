@@ -1538,6 +1538,10 @@ entries: add the new one and mark the old one superseded.
   partitions of their own. A backup now and then (`flash_backup.py`), and before an update that changes the layout of the data. It is for a dead board, a file
   system that cannot be read any more and a change of layout. Choices of the assistant: a slot whose profile is another one gets none of the values of the backup;
   `deploy esp32` only when it is named.
+- **2026-12-29, for the ESP32: 9.8 MB for the files, 3 MB for each of the two programs** (`partitions_xiao_s3.csv`; it was 3.3 and 6.25 MB). The program is 1.4 MB, the phone app kept in
+  the files 2.8 MB, and a curve for each of the 50 coffees comes beside. Changed before the first flash of a board: later, it would lose the files. The first format does not
+  grow with the partition: `esp_littlefs_format()` of this core calls `lfs_format()`, which erases some four sectors of 4 KB and no more (read in the library, 2026-12-29), so about 0.2 s
+  by calculation at 45 ms a sector, before the watchdog of the machine starts.
 
 ## 14. Tried and dropped
 

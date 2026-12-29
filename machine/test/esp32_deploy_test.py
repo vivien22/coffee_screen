@@ -229,7 +229,8 @@ def rows_of_csv():
 
 
 OURS = rows_of_csv()
-BRIDGE = [row for row in OURS if row[0] != "machine" and row[0] != "spiffs"] + [("spiffs", 1, 0x82, 0xC90000, 0x360000)]
+BRIDGE = [("nvs", 1, 2, 0x9000, 0x5000), ("otadata", 1, 0, 0xE000, 0x2000), ("app0", 0, 0x10, 0x10000, 0x640000), ("app1", 0, 0x11, 0x650000, 0x640000),
+          ("spiffs", 1, 0x82, 0xC90000, 0x360000), ("coredump", 1, 3, 0xFF0000, 0x10000)]   # default_16MB.csv of the Arduino core
 
 
 class Flash:
@@ -435,7 +436,7 @@ def test_usb(folder):
     board = Flash(OURS, image_of(OLD))
     before = bytes(board.memory)
     code, text = flash({"COM7": board})
-    assert code == 0 and "not touched" in text and "machine 0xc90000-0xca0000" in text and kept(board, before, OURS), text
+    assert code == 0 and "not touched" in text and "machine 0x610000-0x620000" in text and kept(board, before, OURS), text
     assert board.memory[0x10000:0x10000 + len(image_of(NEW))] == image_of(NEW) and board.memory[0xE000:0x10000] == b"\x01" * 0x2000
 
     def refused(words, boards, *arguments, **options):
