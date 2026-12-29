@@ -202,10 +202,11 @@ void updatesBegin() {
   esp_register_shutdown_handler(beforeRestart);
   const FileTurn turn(restForFiles);
   File file = LittleFS.exists(APP_MD5_FILE) ? LittleFS.open(APP_MD5_FILE, "r") : File();
-  const String md5 = file ? file.readStringUntil('\n') : String();
+  char md5[sizeof(keptMd5)] = "";
+  const size_t length = file ? file.read(reinterpret_cast<uint8_t *>(md5), sizeof(md5)) : 0;   // (not readString...(): it waits 1 s at the end of a file, with the turn)
   file.close();
-  if (md5.length() == 32 && LittleFS.exists(APP_FILE)) {
-    strlcpy(keptMd5, md5.c_str(), sizeof(keptMd5));
+  if (length == sizeof(keptMd5) - 1 && LittleFS.exists(APP_FILE)) {
+    memcpy(keptMd5, md5, length);
   } else {
     appLeftover = true;   // an upload cut by a restart
   }
