@@ -317,8 +317,6 @@ void wifiBegin() {
   WiFi.mode(WIFI_STA);
   // joined by wifiUpdate(): the known network heard best; the core then reconnects by itself after a short loss
 
-  configTime(0, 0, "pool.ntp.org", "time.google.com");   // UTC, to date the fast curves
-
   if (!MDNS.begin(LINK_HOST_NAME) || !MDNS.addService("http", "tcp", 80)) {
     logEvent("Wi-Fi: the name " LINK_HOST_NAME ".local is not announced");
   }

@@ -7,13 +7,14 @@
 
   A zone in LittleFS is a file: a header (FileHeader), then its bytes. The new file is written under another name, read back, then renamed over the
   old one: a power cut leaves the old one or the new one.
-  A zone that is missing, damaged or of another size reads as blank (0xFF), the others are kept.
+  A zone that is missing, damaged or of another size reads as blank (0xFF), the others are kept. One of the Nano R4 only (NOWHERE) is always blank.
 
   One loop only calls this: nothing here is made for two tasks.
 */
 #include "Flash.h"
 #include "../../hw/platform/Perf.h"
 #include "../../hw/platform/xiao_s3/FlashMedium.h"
+#include "Crc32.h"
 #include "FlashZonesXiao.h"
 #include <string.h>
 
@@ -48,18 +49,6 @@ static ZoneFile readBack;
 
 static int sizeOf(const FlashZone &zone) { return zone.end - zone.address; }
 
-// CRC-32 (the one of zip and Ethernet)
-static uint32_t crc32(const uint8_t *bytes, int size) {
-  uint32_t crc = 0xFFFFFFFFUL;
-  for (int i = 0; i < size; i++) {
-    crc ^= bytes[i];
-    for (uint8_t bit = 0; bit < 8; bit++) {
-      crc = (crc & 1) ? (crc >> 1) ^ 0xEDB88320UL : crc >> 1;
-    }
-  }
-  return ~crc;
-}
-
 // The file `name` holds this zone, whole; its bytes are then in file.bytes
 static bool readZoneFile(const char *name, int size, ZoneFile &file) {
   const size_t length = sizeof(FileHeader) + size;
@@ -87,6 +76,10 @@ static bool writeZoneFile(const char *name, int size) {
 
 static void loadZone(const FlashZone &zone) {
   const int size = sizeOf(zone);
+  if (zone.place == NOWHERE) {
+    memset(copy + zone.address, BLANK, size);
+    return;
+  }
   const bool found = zone.place == IN_NVS ? flashMedium().readValue(zone.name, zoneFile.bytes, size) == (size_t)size
                                           : readZoneFile(zone.name, size, zoneFile);
   if (found) {
@@ -110,9 +103,17 @@ static uint8_t *bytes() {
   return copy;
 }
 
-// zoneFile.bytes = the zone as it is, with the ranges over it. false: none of them is in this zone
-static bool buildZone(const FlashZone &zone, const FlashRange *ranges, uint8_t count) {
-  bool touched = false;
+static bool touches(const FlashZone &zone, const FlashRange *ranges, uint8_t count) {
+  for (uint8_t r = 0; r < count; r++) {
+    if (ranges[r].size > 0 && ranges[r].address < zone.end && ranges[r].address + ranges[r].size > zone.address) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// zoneFile.bytes = the zone as it is, with the ranges over it
+static void buildZone(const FlashZone &zone, const FlashRange *ranges, uint8_t count) {
   memcpy(zoneFile.bytes, copy + zone.address, sizeOf(zone));
   for (uint8_t r = 0; r < count; r++) {
     const int from = ranges[r].address > zone.address ? ranges[r].address : zone.address;
@@ -120,10 +121,8 @@ static bool buildZone(const FlashZone &zone, const FlashRange *ranges, uint8_t c
     const int to = rangeEnd < zone.end ? rangeEnd : zone.end;
     if (from < to) {
       memcpy(zoneFile.bytes + (from - zone.address), (const uint8_t *)ranges[r].data + (from - ranges[r].address), to - from);
-      touched = true;
     }
   }
-  return touched;
 }
 
 // zoneFile.bytes, in the flash
@@ -148,7 +147,15 @@ FlashResult flashWrite(const FlashRange *ranges, uint8_t count) {
 
   for (uint8_t i = 0; i < FLASH_ZONE_COUNT; i++) {
     const FlashZone &zone = FLASH_ZONES[i];
-    if (!buildZone(zone, ranges, count) || (!unsure[i] && memcmp(zoneFile.bytes, stored + zone.address, sizeOf(zone)) == 0)) {
+    if (!touches(zone, ranges, count)) {
+      continue;
+    }
+    if (zone.place == NOWHERE) {
+      result.written = false;
+      continue;
+    }
+    buildZone(zone, ranges, count);
+    if (!unsure[i] && memcmp(zoneFile.bytes, stored + zone.address, sizeOf(zone)) == 0) {
       continue;
     }
     unsure[i] = !storeZone(zone);

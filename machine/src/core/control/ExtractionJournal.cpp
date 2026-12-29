@@ -6,7 +6,7 @@ void ExtractionJournal::prepare() {
   if (writePending_) {
     write();                     // (the previous extraction is normally written long before)
   }
-  journal_.flushCurve();         // the previous curve is in the EEPROM before its buffer is used again
+  journal_.flushCurve();         // (the Nano R4: the previous curve is in the EEPROM before its buffer is used again)
   tellSamplesOver(false);        // before the first sample of the extraction that starts; the pump is about to start, as for the tare
   writePending_ = false;         // if it could not be written, the extraction that starts does not wait: that line is lost, with its curve
 }

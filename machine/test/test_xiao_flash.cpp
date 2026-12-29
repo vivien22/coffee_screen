@@ -1,5 +1,5 @@
-// The storage of the ESP32-S3 (core/storage/FlashXiao.cpp): the 8 KB kept in zones, in NVS and in LittleFS, with the journal and the settings of the
-// firmware above it. The flash is not there: FakeFlash holds the values and the files, refuses a write, and loses its power in the middle
+// The storage of the ESP32-S3 (core/storage/FlashXiao.cpp): the 8 KB kept in zones, in NVS and in LittleFS, with the lines of the journal and the settings of the
+// firmware above it (the curves have their own test, test_xiao_curves.cpp; here they are written among the rest). The flash is not there: FakeFlash holds the values and the files, refuses a write, and loses its power in the middle
 // of any of its operations. What the real NVS and LittleFS do is assumed here, not proven: the board has to.
 #include <algorithm>
 #include <functional>
@@ -13,7 +13,6 @@
 #include "src/core/storage/Journal.h"
 #include "src/core/storage/SettingsStore.h"
 #include "src/core/storage/StorageScheduler.h"
-#include "CurveFlags.h"
 #include "FakeFlash.h"
 #include "TestSupport.h"
 
@@ -27,7 +26,9 @@ static void restart() {
   fake.refusal = NONE;
   memset(copy, 0x55, sizeof(copy));
   loaded = false;
+  curvePool() = CurvePool();
   flashRead(0);
+  journalTellLines();
 }
 
 static void newBoard() {
@@ -72,16 +73,6 @@ static bool learn(float seconds) {
   return store.saveLearned(0, update);
 }
 
-// A curve of a length and of bytes made from its number: from the longest one (up to three blocks) to two thirds of it, so that
-// the ring goes to its end
-static uint8_t samples[CURVE_BYTES];
-static uint16_t samplesOf(uint8_t sequence) { return (uint16_t)(CURVE_SAMPLES - (sequence % 4) * 20); }
-static void makeSamples(uint8_t sequence) {
-  for (uint16_t i = 0; i < CURVE_BYTES; i++) {
-    samples[i] = (uint8_t)(sequence * 31 + i * 13 + i / 256);
-  }
-}
-
 static Journal::Added addLine(const Journal &journal) {
   JournalEntry line = {};
   line.reason = END_TARGET;
@@ -90,20 +81,26 @@ static Journal::Added addLine(const Journal &journal) {
   return journal.add(line);
 }
 
+// A curve of 1 s, whose pressure is made from the number of the coffee
+static float barOf(uint8_t sequence) { return 1.0f + (sequence % 80) * 0.1f; }
 static void beginCurve(Journal &journal, uint8_t sequence) {
-  makeSamples(sequence);
-  journal.beginCurve(sequence, samples, samplesOf(sequence), curveFlags(true, true, true, true, true));
+  CurveInRam *curve = curvePool().toRecord();
+  const float bar = barOf(sequence);
+  for (int tick = 0; tick < 20; tick++) {
+    curve->add({tick * 0.1f, 0.0f, nullptr, &bar, 100, nullptr, nullptr, 0});
+  }
+  journal.beginCurve(sequence, curve, 2, CURVE_FLAG_PRESSURE | CURVE_FLAG_PUMP);
 }
 
-// The curve of this coffee is read back whole; false: it is not there. A wrong one is a failure.
+// The curve of this coffee is read back; false: it is not there. A wrong one is a failure.
 static bool curveRead(uint8_t sequence) {
   static uint8_t back[CURVE_BYTES];
   uint16_t count = 0;
-  if (!Journal().readCurve(sequence, back, count)) {
+  uint8_t flags = 0;
+  if (!Journal().readCurve(sequence, back, count, &flags)) {
     return false;
   }
-  makeSamples(sequence);
-  CHECK(count == samplesOf(sequence) && memcmp(back, samples, 8 * count) == 0);
+  CHECK(count == 2 && back[curveSeriesStart(count, flags, SERIES_PRESSURE)] == (uint8_t)(barOf(sequence) * 10.0f + 0.5f));
   return true;
 }
 
@@ -121,7 +118,7 @@ static void extraction(const std::function<void()> &after = [] {}) {
   after();
 }
 
-// A machine in use: every zone holds something, the ring of the curves has turned
+// A machine in use: every zone holds something
 static void usedBoard() {
   newBoard();
   saveFlush(7);
@@ -137,6 +134,9 @@ static void usedBoard() {
 
 static void zonesOfTheTable() {
   for (const FlashZone &zone : FLASH_ZONES) {
+    if (zone.place == NOWHERE) {
+      continue;
+    }
     CHECK(zone.place == IN_NVS ? strlen(zone.name) <= 15 && zone.name[0] != '/' : zone.name[0] == '/');
     CHECK(strcmp(zone.name, TEMP_FILE) != 0);
     CHECK(std::count_if(std::begin(FLASH_ZONES), std::end(FLASH_ZONES), [&](const FlashZone &other) { return !strcmp(zone.name, other.name); }) == 1);
@@ -184,7 +184,7 @@ static void keptThroughARestart() {
   }
   JournalEntry oldest;
   CHECK(Journal().read(JOURNAL_COUNT - 1, oldest) && oldest.sequence == 15);
-  CHECK(Journal().curveCount() >= 4 && !curveRead(oldest.sequence));   // the ring of the curves is shorter
+  CHECK(Journal().curveCount() == JOURNAL_COUNT && curveRead(oldest.sequence) && !curveRead(14));   // every line has its curve
   Journal().setLastCal(38);
   restart();
   CHECK(Journal().read(0, oldest) && oldest.cal == 38 && store.load().flush == 9);
@@ -194,7 +194,7 @@ static void keptThroughARestart() {
 static void operationsCounted() {
   usedBoard();
   uint8_t here[2] = {1, 2}, there[2] = {3, 4};
-  const FlashRange oneZone[] = {{JOURNAL_ADDRESS, here, 1}, {JOURNAL_ADDRESS + 40, there, 2}};
+  const FlashRange oneZone[] = {{LINES_ADDRESS, here, 1}, {LINES_ADDRESS + 40, there, 2}};
   FlashResult result = flashWrite(oneZone, 2);
   CHECK(result.operations == 1 && result.written);
   fake.written.clear();
@@ -203,12 +203,18 @@ static void operationsCounted() {
 
   // a range over the limit of two zones, each has its part
   uint8_t across[4] = {0x11, 0x22, 0x33, 0x44};
-  result = flashWrite(SETTINGS_ADDRESS - 2, across, 4);
-  CHECK(result.operations == 2 && result.written && fake.written == (std::vector<std::string>{"/curves_7.bin", "settings"}));
+  result = flashWrite(LINES_ADDRESS - 2, across, 4);
+  CHECK(result.operations == 2 && result.written && fake.written == (std::vector<std::string>{"learned", "/journal.bin"}));
   restart();
   uint8_t back[4];
-  flashGet(SETTINGS_ADDRESS - 2, back, 4);
-  CHECK(memcmp(back, across, 4) == 0 && flashRead(JOURNAL_ADDRESS) == 1 && flashRead(JOURNAL_ADDRESS + 41) == 4);
+  flashGet(LINES_ADDRESS - 2, back, 4);
+  CHECK(memcmp(back, across, 4) == 0 && flashRead(LINES_ADDRESS + 41) == 4);
+
+  // what only the Nano R4 has: nothing is there, a write is refused and stays out of the zone after it
+  fake.written.clear();
+  result = flashWrite(SETTINGS_ADDRESS - 2, across, 4);
+  CHECK(result.operations == 1 && !result.written && fake.written == std::vector<std::string>{"settings"} && flashRead(SETTINGS_ADDRESS - 1) == 0xFF);
+  CHECK(!flashWrite(CURVE_HEAD_ADDRESS, across, 1).written && flashRead(CURVE_HEAD_ADDRESS) == 0xFF);
 }
 
 // The power is lost at each operation of the flash during `action`, from the board `start`. After the restart each zone is as it was before or after one of
@@ -314,7 +320,8 @@ static void powerCuts() {
     try {
       Journal journal;
       beginCurve(journal, addLine(journal).sequence);
-      journal.flushCurve();
+      while (journal.stepCurve() == Journal::CURVE_MORE) {
+      }
     } catch (const PowerCut &) {
       lost = 1;
     }
@@ -328,8 +335,8 @@ static void powerCuts() {
 // A write refused, in each way, in each medium: said, the copy stays as the zone was, and the same write asked again is done
 static void refusedThenAgain() {
   struct Case { int address; Refusal refusal; };
-  const Case CASES[] = {{SETTINGS_ADDRESS + 1, WRITE_REFUSED}, {SETTINGS_ADDRESS + 1, STORED_BUT_REFUSED}, {JOURNAL_ADDRESS + 5, WRITE_REFUSED},
-                        {JOURNAL_ADDRESS + 5, FILE_CUT_SHORT}, {JOURNAL_ADDRESS + 5, RENAME_REFUSED}, {4000, RENAME_REFUSED}};
+  const Case CASES[] = {{SETTINGS_ADDRESS + 1, WRITE_REFUSED}, {SETTINGS_ADDRESS + 1, STORED_BUT_REFUSED}, {LINES_ADDRESS + 5, WRITE_REFUSED},
+                        {LINES_ADDRESS + 5, FILE_CUT_SHORT}, {LINES_ADDRESS + 5, RENAME_REFUSED}};
   for (const Case &c : CASES) {
     usedBoard();
     const std::vector<Bytes> before = allZones();
@@ -373,29 +380,17 @@ static void refusedOverTwoZones() {
 
   // a range over the limit of a file and of a value, the file refused
   const uint8_t across[2] = {0x12, 0x34};
-  const uint8_t before = flashRead(SETTINGS_ADDRESS - 1);
+  const uint8_t before = flashRead(LINES_ADDRESS);
   fake.refusal = RENAME_REFUSED;
-  FlashResult result = flashWrite(SETTINGS_ADDRESS - 1, across, 2);
-  CHECK(!result.written && result.operations == 1 && flashRead(SETTINGS_ADDRESS - 1) == before && flashRead(SETTINGS_ADDRESS) == 0x34);
-  result = flashWrite(SETTINGS_ADDRESS - 1, across, 2);
-  CHECK(result.written && result.operations == 1 && flashRead(SETTINGS_ADDRESS - 1) == 0x12);
+  FlashResult result = flashWrite(LINES_ADDRESS - 1, across, 2);
+  CHECK(!result.written && result.operations == 1 && flashRead(LINES_ADDRESS) == before && flashRead(LINES_ADDRESS - 1) == 0x12);
+  result = flashWrite(LINES_ADDRESS - 1, across, 2);
+  CHECK(result.written && result.operations == 1 && flashRead(LINES_ADDRESS) == 0x34);
 }
 
-// A curve refused in the middle goes on from the same part; the scheduler asks for the settings again by itself
+// The scheduler asks for the settings again by itself
 static void ownersAskAgain() {
   usedBoard();
-  Journal journal;
-  const uint8_t sequence = addLine(journal).sequence;
-  beginCurve(journal, sequence);
-  int refused = 0;
-  for (int call = 0; journal.curvePending() && call < 20; call++) {
-    fake.refusal = call % 2 ? NONE : RENAME_REFUSED;
-    refused += journal.stepCurve() == Journal::CURVE_REFUSED;
-  }
-  CHECK(refused >= 3 && !journal.curvePending());
-  restart();
-  CHECK(curveRead(sequence));
-
   struct NoJournal : JournalWrites {
     bool writePending() const override { return false; }
     bool write() override { return true; }
@@ -448,6 +443,9 @@ static void damagedZones() {
   const std::vector<Bytes> before = allZones();
 
   for (int zone = 0; zone < FLASH_ZONE_COUNT; zone++) {
+    if (FLASH_ZONES[zone].place == NOWHERE) {
+      continue;
+    }
     const std::string name = FLASH_ZONES[zone].name;
     const bool value = FLASH_ZONES[zone].place == IN_NVS;
     Bytes &stored = value ? fake.values[name] : fake.files[name];
@@ -510,9 +508,6 @@ static void mediumDown() {
   CHECK(store.load().flush == 7 && saveFlush(7) && !Journal().read(0, line) && Journal().curveCount() == 0);
   Journal journal;
   CHECK(!addLine(journal).written);
-  beginCurve(journal, 0);
-  CHECK(journal.stepCurve() == Journal::CURVE_REFUSED);
-  journal.flushCurve();   // it ends
   fake.filesMount = true;
   restart();
   CHECK(allZones() == before);
@@ -525,7 +520,6 @@ static void mediumDown() {
 // What the owner asks of the ESP32: many extractions, no write of a curve or of a line in the zone of the settings or of the learned values
 static void curvesKeepAway() {
   usedBoard();
-  std::map<std::string, int> count;
   for (int coffee = 0; coffee < 200; coffee++) {
     Journal journal;
     fake.written.clear();
@@ -538,20 +532,14 @@ static void curvesKeepAway() {
       more = journal.stepCurve() == Journal::CURVE_MORE;
       CHECK(fake.written.size() <= 1);   // one operation per pass
       for (const std::string &name : fake.written) {
-        count[name]++;
+        CHECK(name == curveFileName((uint8_t)((coffee + 10) % JOURNAL_COUNT)).text);
       }
     }
     fake.written.clear();
     learn(0.5f + (coffee % 9) * 0.1f);
     CHECK(fake.written == std::vector<std::string>{"learned"});
   }
-  CHECK(count.size() == 8);   // the journal (the address of the newest curve) and the seven blocks of the curves
-  for (const FlashZone &zone : FLASH_ZONES) {   // (by their addresses: whatever the table calls them)
-    if (count.count(zone.name)) {
-      CHECK(zone.end <= SETTINGS_ADDRESS && (zone.end <= LEARNED_ADDRESS || zone.address >= LEARNED_ADDRESS + LEARNED_ZONE_SIZE));
-      CHECK(zone.address > BOOT_LOG_ADDRESS);
-    }
-  }
+  CHECK(fake.files.size() == JOURNAL_COUNT + 1u);   // a file per line, and the lines
 }
 
 int main() {

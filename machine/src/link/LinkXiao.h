@@ -7,7 +7,7 @@
         tareScale()                  ── a flag ─────────────────────────────────>  the scale
         read(): a console line       <── one place (LineMailbox) ────────────────  the web server (WebXiao)
         the text of the console      ── a ring (ConsoleTee, ConsoleRing) ───────>  the web server
-        the samples of a coffee      ── two buffers (FastCurve) ────────────────>  the web server, which writes them in the flash
+        the lines of the journal     ── two words per line (storage/JournalXiao) >  the web server, which reads the file of a curve by itself
         machineIs()                  ── a word (MachineWord), a flag (FlashGate) ─>  both
         a profile takes its place    <── one place (storage/ProfileFilesXiao) ──  the web server, which waits for it
         restartAsked()               <── a flag ─────────────────────────────────  the web server, its watch
@@ -30,7 +30,8 @@ class LinkXiao : public MachineLink {
 
     // What the machine says by itself (MachineEvents). No line of the console here: the scale and the web server are told directly
     void tareScale(bool idle) override;
-    void sample(const LiveSample &sample) override;
-    void samplesOver(bool kept, uint8_t sequence, bool idle) override;
-    void journalChanged() override {}   // the journal is read from the machine itself, at each request: no copy to renew
+    // The curve and the journal are kept by the machine itself, and read at each request: no copy to fill nor to renew
+    void sample(const LiveSample &) override {}
+    void samplesOver(bool, uint8_t, bool) override {}
+    void journalChanged() override {}
 };

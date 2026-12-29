@@ -13,4 +13,3 @@ extern LineMailbox lineMailbox;           // a line for the console
 extern ConsoleRing consoleRing;           // what the console says
 extern MachineWord machineWord;           // what the machine is
 extern std::atomic<bool> restartWanted;   // the board is to be restarted, when the control finds it good (never by a task of the link)
-extern std::atomic<bool> curveLost;       // a coffee ended before the fast curve of the one before was written

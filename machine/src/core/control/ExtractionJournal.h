@@ -1,6 +1,6 @@
 /*
   ExtractionJournal: what the journal of the last extractions (storage/Journal.h) gets from the AUTO extraction in progress: its line
-  and the curve of its flow In and Out (FlowRecorder). Over the same time, its samples told to the outside (LiveSamples).
+  and its curve (CurveRecorder). Over the same time, its samples told to the outside (LiveSamples).
 
   The curve is recorded from the push. Once the extraction is over and its volumes are final, the machine gives its line (capture()). It
   is written to the data flash by write(), which the machine (storage/StorageScheduler.h) calls only when a block operation (some milliseconds) can delay nothing:
@@ -16,7 +16,7 @@
 #include "../../common/model/PressureCurve.h"
 #include "../storage/Journal.h"
 #include "../storage/StorageScheduler.h"
-#include "FlowRecorder.h"
+#include "CurveRecorder.h"
 #include "LiveSamples.h"
 
 class ExtractionJournal : public JournalWrites {
@@ -123,7 +123,7 @@ class ExtractionJournal : public JournalWrites {
   private:
     MachineEvents &events_;
     Journal journal_;
-    FlowRecorder recorder_;
+    CurveRecorder recorder_;
     LiveSamples samples_;
     JournalEntry entry_ = {};
     uint8_t tempStart_ = 0;

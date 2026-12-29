@@ -2,8 +2,10 @@
 // the middle of any of its operations. What the real NVS and LittleFS do is assumed here, not proven: the board has to.
 // A program includes it once: it DEFINES flashMedium().
 #pragma once
+#include <functional>
 #include <map>
 #include <set>
+#include <string.h>
 #include <string>
 #include <vector>
 #include "src/hw/platform/xiao_s3/FlashMedium.h"
@@ -34,12 +36,23 @@ class FakeFlash : public FlashMedium {
     void cutAfter(int operations) { cutAt_ = operations; operations_ = 0; }
     int operations() const { return operations_; }
 
+    std::function<void()> duringRead;        // what the other core does in the middle of the next reading of a file, once
+
     size_t room = (size_t)-1;                // bytes left for the files: one that does not fit is cut, and the medium says so
 
     void begin() override { valuesReady_ = valuesMount; filesReady_ = filesMount; }
 
     size_t readValue(const char *name, void *data, size_t size) override { return valuesReady_ ? read(values, name, data, size) : 0; }
-    size_t readFile(const char *name, void *data, size_t size) override { return filesReady_ && !unreadable.count(name) ? read(files, name, data, size) : 0; }
+    size_t readFile(const char *name, void *data, size_t size) override {
+      const size_t stored = filesReady_ && !unreadable.count(name) ? read(files, name, data, size) : 0;
+      if (stored > 0 && duringRead) {
+        const std::function<void()> meanwhile = duringRead;
+        duringRead = nullptr;
+        meanwhile();
+        memset((uint8_t *)data + size_t(stored / 2), 0xEE, (stored < size ? stored : size) - stored / 2);   // its blocks now hold something else
+      }
+      return stored;
+    }
     bool fileExists(const char *name) override { return filesReady_ && files.count(name); }
     const char *filesProblem() const override { return problem.c_str(); }
 

@@ -29,6 +29,8 @@ const char *stubFlashString(const char *literal);
 #define F(x) stubFlashString(x)
 #define constrain(a,lo,hi) ((a)<(lo)?(lo):((a)>(hi)?(hi):(a)))
 #define min(a,b) ((a)<(b)?(a):(b))
+extern bool stubNoPsram;   // the ESP32 without its PSRAM
+inline void *ps_malloc(size_t size) { return stubNoPsram ? nullptr : malloc(size); }
 #define max(a,b) ((a)>(b)?(a):(b))
 unsigned long millis(); unsigned long micros(); void delay(unsigned long);
 void pinMode(uint8_t,uint8_t); void digitalWrite(uint8_t,uint8_t); int digitalRead(uint8_t);

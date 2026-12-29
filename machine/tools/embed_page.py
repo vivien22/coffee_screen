@@ -1,6 +1,7 @@
 # PlatformIO extra script of the env xiao_s3: puts the journal page into the firmware, as bridge/tools/embed_page.py does for the bridge, from the same two files
 # (web/journal_viewer.html, and bridge/web/bridge_shim.js, its link to the machine), into a header of its own: src/link/page_generated.h (not committed). The two
-# builds may run at the same time. The page is told that this machine keeps its profiles in files (window.machineProfiles): its tab Profiles writes them.
+# builds may run at the same time. The page is told that this machine keeps its profiles in files (window.machineProfiles): its tab Profiles writes them; and the whole curve of
+# every coffee (window.machineCurves): it is read from /curve?n=.
 # The JSON of the profiles of the firmware (docs/profiles) go into src/link/profiles_generated.h, for that tab to open them.
 import glob
 import gzip
@@ -25,7 +26,7 @@ def replaced(text, old, new):
 
 
 shim = replaced(read(root, "bridge", "web", "bridge_shim.js"), "Coffee bridge: state and R4 update", "Coffee machine: state and update")
-page = replaced(read(root, "web", "journal_viewer.html"), "<script>", "<script>\nwindow.machineProfiles = true;\n" + shim + "</script>\n<script>")
+page = replaced(read(root, "web", "journal_viewer.html"), "<script>", "<script>\nwindow.machineProfiles = true;\nwindow.machineCurves = true;\n" + shim + "</script>\n<script>")
 
 data = gzip.compress(page.encode("utf-8"), 9, mtime=0)
 lines = [",".join(str(byte) for byte in data[i:i + 20]) for i in range(0, len(data), 20)]

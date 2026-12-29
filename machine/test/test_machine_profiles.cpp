@@ -3,6 +3,7 @@
 // what was learned then follow.
 #include "MachineRig.h"
 #include "FakeFlash.h"
+#include "src/core/storage/FlashXiao.cpp"   // (included: a new board empties its copy)
 #include "src/core/storage/ProfileFilesXiao.h"
 
 static std::string profile(const char *id, const char *name, int slot, int volume = 33) {
@@ -19,8 +20,7 @@ struct Rig {
 
   Rig() {
     fake = FakeFlash();
-    fake.begin();   // (the zones of the settings are those of the Nano R4 here: nothing else makes it ready)
-    memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+    loaded = false;
     { SettingsStore st; st.load(); SAVE(st, preinfusion, 0); SAVE(st, preinfusionWait, 0); SAVE(st, volume, 20); }
     boot();
   }
