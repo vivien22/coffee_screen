@@ -18,6 +18,8 @@ drift apart):
   `architecture_esp32_fr.html`: the same for the port to the ESP32, what is written and what is only designed (drawn apart), and the decisions left
   to the owner; the whole page is built by `architecture_esp32_build.js` (node, elkjs) from `architecture_esp32_content.js`, never edited by hand: a piece
   of the port that is written changes its state there, a decision that is taken moves to the list of the decided ones.
+  `mise_en_route_esp32_fr.html`: the sheet of the first power-up of the ESP32, a checklist for the owner (phone or paper), edited by hand. The commands
+  of the computer are in ONE place of it (`COMMANDS`): a tool or a console line that changes is changed in the sheet too.
 
 The rules below apply to both; the rules of a part apply inside its folder.
 
