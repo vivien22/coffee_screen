@@ -349,6 +349,9 @@ def test_usb(folder):
     refused("is the BRIDGE", {"COM8": Flash(BRIDGE, bridge)}, "force")   # (the port is not named)
     refused("is the BRIDGE", {"COM8": Flash(BRIDGE, bridge)}, "COM8")
     assert flash({"COM8": Flash(BRIDGE, bridge)}, "COM8", "force")[0] == 0
+    updated = Flash(BRIDGE, b"demo")   # updated by the Wi-Fi, the bridge runs from the second place: the first one keeps something older
+    updated.memory[0x650000:0x650000 + len(bridge)] = bridge
+    refused("is the BRIDGE", {"COM8": updated}, "COM8")
     refused("another program", {"COM7": Flash(BRIDGE, b"demo")})
     assert flash({"COM7": Flash(BRIDGE, b"demo")}, "com7")[0] == 0
     two = {"COM7": Flash(OURS), "COM8": Flash(BRIDGE, bridge)}

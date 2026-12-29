@@ -240,9 +240,13 @@ def who(port, table, rows, folder):
         return "new"
     if any(row[0] == "machine" for row in rows):
         return "machine"
-    apps = [row for row in rows if row[1] == 0]
-    texts = read_flash(port, apps[0][3], min(apps[0][4], 0x80000), folder) if apps else b""   # the texts are at the start of an image
-    return "machine" if BOARD in texts else "bridge" if b"bridgeVersion" in texts else "other"
+    # Every application: an update by the Wi-Fi goes to the other place, the first one may hold something older. The bridge wins: never written by mistake
+    found = set()
+    for row in rows:
+        if row[1] == 0:
+            texts = read_flash(port, row[3], min(row[4], 0x80000), folder)   # the texts are at the start of an image
+            found.add("machine" if BOARD in texts else "bridge" if b"bridgeVersion" in texts else "other")
+    return next((kind for kind in ("bridge", "machine") if kind in found), "other")
 
 
 def reset(device):
