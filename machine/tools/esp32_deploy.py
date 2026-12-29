@@ -117,10 +117,11 @@ def password():
 
 
 def send(host):
-    """(HTTP status, answer); the status 0: no answer. curl, as for the bridge: its Digest is the one that was tried on a board"""
+    """(HTTP status, answer); the status 0: no answer. curl, as for the bridge: its Digest is the one that was tried on a board. --digest: asked first with
+    an empty body, the image travels once"""
     config = 'user = "admin:%s"\n' % password().replace("\\", "\\\\").replace('"', '\\"')
     try:
-        done = subprocess.run([shutil.which("curl") or "curl", "-s", "-m", str(SEND_S), "--anyauth", "-K", "-", "-F", "firmware=@firmware.bin", "-w", "\n%{http_code}",
+        done = subprocess.run([shutil.which("curl") or "curl", "-s", "-m", str(SEND_S), "--digest", "-K", "-", "-F", "firmware=@firmware.bin", "-w", "\n%{http_code}",
                                "http://%s/update" % host], cwd=BUILD, input=config.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     except OSError as error:
         raise Refused("curl cannot be run: %s" % error)
