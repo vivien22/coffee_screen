@@ -62,7 +62,7 @@ const INVENTORY = [
     ["pc", "Réglages, journal et courbes en flash", "<code>FlashXiao.cpp</code>, coupures testées au PC avec une fausse flash"],
     ["pc", "Profils en fichiers JSON", "Testé au PC"],
     ["pc", "Reprise des réglages de la R4", "<code>flash_backup.py</code>, testé au PC"],
-    ["new", "Sauvegarde de l'ESP32", "De temps en temps, et avant un changement de rangement des données"],
+    ["pc", "Sauvegarde de l'ESP32", "<code>flash_backup.py --esp32</code>, testé au PC. De temps en temps, et avant un changement de rangement des données"],
     ["new", "Journal plus long", "{D:journal}"],
   ]],
   ["Réseau", [
@@ -523,8 +523,8 @@ const SECTIONS = [
     ["p", "pc", "<b>Point faible connu.</b> Un café lancé juste après un changement écrit d'abord ce qui attend. Le départ de la pompe est retardé d'autant : {D:beforestart}."],
     ["p", "new", "Une option de l'ESP32 permet d'exécuter le programme depuis la PSRAM pendant une écriture. Elle demande de recompiler le socle Arduino : {D:psram}."],
     ["h", "pc", "Reprendre les valeurs de la R4"],
-    `<p><code>flash_backup.py save</code> lit la R4 par le pont. <code>restore</code> écrit dans l'ESP32 par USB et relit. Les réglages et les valeurs apprises suivent. Le profil choisi et le zéro de pression sont à refaire. L'historique, c'est-à-dire le journal et ses courbes, ne suit pas : c'est décidé (29 décembre). Il reste lisible en texte sur le PC, et l'ESP32 commence avec un journal vide.</p>`,
-    ["p", "new", "<b>Sauvegarder l'ESP32.</b> Une mise à jour normale garde d'elle-même réglages, profils et journal : ils sont dans des partitions à part. Une sauvegarde de temps en temps suffit, et une avant une mise à jour qui change le rangement des données. Elle sert si la carte meurt, si le système de fichiers devient illisible, ou à ce changement."],
+    `<p><code>flash_backup.py save</code> lit la R4 par le pont. <code>restore</code> écrit dans l'ESP32, par le Wi-Fi ou par l'USB, et relit. Les réglages et les valeurs apprises suivent. Le profil choisi et le zéro de pression sont à refaire. L'historique, c'est-à-dire le journal et ses courbes, ne suit pas : c'est décidé (29 décembre). Il reste lisible en texte sur le PC, et l'ESP32 commence avec un journal vide.</p>`,
+    ["p", "pc", "<b>Sauvegarder l'ESP32.</b> <code>flash_backup.py save --esp32</code>, par le Wi-Fi ; par l'USB, les profils manquent. Une mise à jour normale garde d'elle-même réglages, profils et journal : ils sont dans des partitions à part. Une sauvegarde de temps en temps suffit, et une avant une mise à jour qui change le rangement des données. Elle sert si la carte meurt, si le système de fichiers devient illisible, ou à ce changement. <code>check.sh deploy esp32 usb</code> refuse d'écrire si le découpage de la mémoire change ; par le Wi-Fi, il n'est pas vérifié."],
   ]},
   {id: "vie", title: "La vie de la machine", items: [
     ["fig", "boot"], ["fig", "onoff"],

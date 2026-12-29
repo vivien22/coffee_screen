@@ -1507,8 +1507,6 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-29, decided by the owner, for the ESP32: the history of the journal and its curves is NOT carried over from the R4** at the port. The settings and
   the learned values are (`tools/mapping/flash_backup.py`). The journal of the ESP32 starts empty; the one of the R4 stays as text in the folder of
   the backup, to be read. Nothing is to be written to import it.
-- **2026-12-29, decided by the owner, for the ESP32: a backup on the PC now and then, and before an update that changes the layout,** not before each update, which keeps the data by
-  itself (`flash_backup.py`). Choices of the assistant: a slot whose profile is another one gets none of the values of the backup; `deploy esp32` only when it is named.
 - **2026-12-28, choices of the assistant, to confirm by the owner: the profiles kept on the ESP32** (`ARCHITECTURE.md`, section 7, step 4).
   - One file per place, and the profiles of the firmware wherever there is no file: a new firmware can still bring one.
   - A file that cannot be used any more (refused, damaged, gone) gives the profile of the firmware if it is the same one, nothing otherwise. Its place, settings and learned values are kept
@@ -1524,8 +1522,9 @@ entries: add the new one and mark the old one superseded.
   20 cm long and the documents of the board advise 20 to 27 MHz to begin with. The Nano R4 keeps the clock of the library. No console line to change it: the
   console does not reach the display (`check_layers.sh`), so it would cross four files; a build flag does the trial.
 - **2026-12-29, decided by the owner, for the ESP32: no backup before each update.** A normal update keeps the settings, the profiles and the journal by itself: they are in
-  partitions of their own. A backup now and then, and before an update that changes the layout of the data. It is for a dead board, a file
-  system that cannot be read any more and a change of layout.
+  partitions of their own. A backup now and then (`flash_backup.py`), and before an update that changes the layout of the data. It is for a dead board, a file
+  system that cannot be read any more and a change of layout. Choices of the assistant: a slot whose profile is another one gets none of the values of the backup;
+  `deploy esp32` only when it is named.
 
 ## 14. Tried and dropped
 
