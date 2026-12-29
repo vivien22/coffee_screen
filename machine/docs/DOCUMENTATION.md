@@ -937,7 +937,7 @@ system that cannot be read, a layout of the flash that changes. So: now and then
 
 - *Kept and put back:* the settings, the learned values, the pressure of the OPV, the profiles kept in files with their slots, the removal of the profiles of the firmware. The
   machine does not say which ones were removed: they are those of the commit of its version that it does not have, so not known for a version `+dirty` or of another repository.
-- *Kept to be read only:* the journal and its curves (`j.txt`), the fast curves, the log of the restarts, the version, the profiles of the firmware. `summary.txt` says it all in clear.
+- *Kept to be read only:* the journal and its curves (`j.txt`), the whole curve of each coffee (`curves/<number>.bin`, `tools/journal/curve_file.py` makes a table of it), the log of the restarts, the version, the profiles of the firmware. `summary.txt` says it all in clear.
 - *Not put back:* the zero of the pressure (it is in the summary; no console line sets it: `c zero`), the profile chosen.
 - *What the backup does not name stays,* but a profile that is in the slot of one of the backup: it is removed, and said before the question.
 - *A restore cut in the middle* says what is done and what is not. The same line again ends it: what is right already is not sent.
@@ -2053,7 +2053,7 @@ src/
     WifiXiao               joins the Wi-Fi and keeps it
     ProfilesXiao           the routes of the profiles kept in files
     ProfileOrder.h, ProfileAnswers.h   a checked profile on its way to the loop, and what is answered (pure logic)
-    FilesXiao              the fast curves in LittleFS, written at rest, a piece at a time
+    FileRoom.h             what an app may take of the files: the room of the journal, of the curves and of the profiles is kept (pure logic)
     LogXiao                the last events, and the page /log
     UpdatesXiao            the firmware and the phone app received by the network
     GuardedUpload.h, UploadChecks.h   a file received at rest only, and what it must be (pure logic)

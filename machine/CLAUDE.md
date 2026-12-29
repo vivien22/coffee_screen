@@ -88,14 +88,17 @@ dated notes, no history here.
 - A block operation makes the loop wait about 50 ms: ONE per pass at most, NONE while the pump may have to stop
   (`MachineControl::flashQuiet()`), NONE while the screen animates or is about to change. A write that can wait is an entry of
   `StorageScheduler::run()`.
-- The writes of a start (settings, pending journal line, rest of the curve) are done BEFORE the pump starts (decided by the user).
+- The writes of a start (settings, pending journal line, rest of the curve) are done BEFORE the pump starts (decided by the user). On the ESP32 not the curve: it waits in RAM and is written after
+  the coffee (`CurvePool.h`).
 - The map is `src/core/storage/FlashMap.h`: the journal in the block 0, what the machine LEARNED in the block 1, the SETTINGS in the
   block 7. What an extraction writes never goes in the block of the settings (a power cut during a write loses the block):
   `test_flash_map` checks it. The ONE exception is the curve, whose ring enters the blocks 1 and 7 (`CURVES_IN_SETTINGS_BLOCK`):
   accepted by the user on the R4, NOT on the ESP32. `test_machine_r4` (`flashOfManyExtractions`) follows every write of whole
   extractions and allows that one only: a new writer in the block of the settings fails there. A new value takes a free place of
   its zone.
-- On the ESP32 (`FlashXiao.cpp`) the addresses are the same, cut into zones stored apart: a change of the map goes in `FlashZonesXiao.h` too.
+- On the ESP32 (`FlashXiao.cpp`) the addresses of the settings, of the learned values and of the starts are the same, cut into zones stored apart: a change of the map goes in `FlashZonesXiao.h` too.
+- The journal has two implementations behind the same functions, chosen in `storage/Journal.h` and `control/CurveRecorder.h` only (`JOURNAL_IN_FILES`): the ring of the R4, a file per curve on the
+  ESP32. Nothing above them knows which. A new value of the curve of the ESP32, a period or a unit: the table `CURVE_KINDS` of `CurveFile.h`, and its reader in the journal page.
 - No EEPROM versioning or migration in the firmware. When the layout of a zone changes, change its marker (`SETTINGS_MAGIC`,
   `LEARNED_SIGNATURE`: the zone takes its defaults once) and carry the values of the machine over: `python tools/mapping/flash_backup.py save
   <folder>` BEFORE flashing, `restore <folder>` after (ESP32: with `--esp32`). When the layout of the journal or of the curves changes, the data is MIGRATED (the

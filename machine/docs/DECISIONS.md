@@ -1542,6 +1542,13 @@ entries: add the new one and mark the old one superseded.
   the files 2.8 MB, and a curve for each of the 50 coffees comes beside. Changed before the first flash of a board: later, it would lose the files. The first format does not
   grow with the partition: `esp_littlefs_format()` of this core calls `lfs_format()`, which erases some four sectors of 4 KB and no more (read in the library, 2026-12-29), so about 0.2 s
   by calculation at 45 ms a sector, before the watchdog of the machine starts.
+- **2026-12-29, for the ESP32: one curve per coffee, for each of the 50 lines of the journal** (asked by the owner; the R4 keeps its ring of 500 ms and the bridge its fast curves). No more slow
+  and fast curves: one file per coffee, each value at its own period (`storage/CurveFile.h`), so a damaged file loses itself only. The screen shows the same points as on the R4.
+  - *A start does not wait for the curve of the coffee before* (it was OPEN: D8 of `docs/architecture_esp32_fr.html`): it stays in the PSRAM and is written after. A power cut meanwhile loses that
+    curve, not its line. The settings and the line are still written before the pump.
+  - *The sizes:* 12.3 KB for 90 s, more than the 7.5 KB first thought: a value takes two bytes where one would lose what the sensor gives (0.01 bar, 0.025 ml, 0.01 C). The whole coffee is kept,
+    130 s, 17.8 KB: 50 of them are 1 MB of 9.8.
+  - *Chosen while coding, easy to change:* three places in RAM; a curve refused five times by the flash is given up; an app may take all the room but 1.4 MB, kept for the machine even when it is still empty.
 
 ## 14. Tried and dropped
 
