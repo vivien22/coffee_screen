@@ -1,9 +1,6 @@
 // JournalXiao.cpp: see JournalXiao.h. NOT TRIED ON A BOARD YET.
 
-#include "Journal.h"
-#ifndef JOURNAL_IN_FILES
-#error "this source goes with the option JOURNAL_IN_FILES (platformio.ini, test/run.sh)"
-#endif
+#include "Journal.h"   // (with the option JOURNAL_IN_FILES: platformio.ini, test/run.sh)
 #include <atomic>
 #include <stdio.h>
 #include <string.h>
