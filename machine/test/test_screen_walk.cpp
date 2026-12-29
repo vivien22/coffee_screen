@@ -177,7 +177,6 @@ struct ModelControl : MachineRequests {
   }
 
   void selectPushed(bool warm) override {
-    warm = warm && !cleaning();   // (every push is a flush then)
     if (s.steaming || s.cooldown || s.noWaterError) {
       return;
     }
@@ -190,6 +189,8 @@ struct ModelControl : MachineRequests {
         s.state = EXTRACTION_WARMING;
         phaseAt = t;
       }
+    } else if (cleaning()) {
+      return;   // no flush nor warm up with a utility
     } else if (!warm) {   // (a flush keeps the numbers of the result)
       endDrops();
       startPhase(EXTRACTION_FLUSHING);

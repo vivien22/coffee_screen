@@ -172,7 +172,7 @@ static void arcOfEachPhase() {
   r.wait(60);
   CHECK(arcWanted(screenOf(r.m)) == 0 && arcDrawn(screenOf(r.m)) == 0 && !arcOnScreen);
 
-  // Cut in the middle of a phase, by the hand or without the basket; the next programme starts from an empty ring, a flush has its own circle
+  // Cut in the middle of a phase, by the hand or without the basket; the next programme starts from an empty ring
   for (int how = 0; how < 3; how++) {
     r.push();
     r.wait(how == 1 ? 14000 : 4000);
@@ -182,11 +182,6 @@ static void arcOfEachPhase() {
     CHECK(arcWanted(screenOf(r.m)) == 0 && arcDrawn(screenOf(r.m)) == 0 && !arcOnScreen);
     r.wait(3000);
   }
-  pushSelect(r.m, PUSH_SHORT);
-  int before = 0;
-  for (r.pass(); r.runs(); r.pass()) { const int shown = arcDrawn(screenOf(r.m)); CHECK(shown >= before || shown == 0); before = shown; }
-  r.wait(60);
-  CHECK(before > 200 && !arcOnScreen);
   printf("arc of each phase: ok\n");
 }
 
@@ -394,76 +389,6 @@ static void settingsAndConsole() {
   printf("settings and console: ok\n");
 }
 
-// The select button through its pin: the flush as ever, but whatever the push it stays a flush
-static void flushOnly() {
-  Machine r;
-  r.chooseClean();
-  r.basket = FORGOTTEN;   // (the water runs)
-  auto flushing = [&]() { return PUMPON && r.m.snapshot().state == EXTRACTION_FLUSHING; };
-  auto select = [&](unsigned long ms) { pins[PIN_SELECT_BUTTON] = 0; r.wait(ms); pins[PIN_SELECT_BUTTON] = 1; r.wait(100); };
-
-  // to its end
-  const unsigned long start = t;
-  select(100);
-  CHECK(flushing());
-  r.toItsEnd();
-  CHECK(labs((long)(t - start) - inForce(r.m).flush * 1000L) < 200 && !r.m.snapshot().noWaterError);
-
-  // a second push, later: it stops
-  r.wait(1000);
-  select(100); r.wait(DOUBLE_PUSH_MS);
-  CHECK(flushing());
-  select(100);
-  CHECK(!PUMPON && !r.runs());
-
-  // a double push: the second one leaves it alone, a third one stops it, soon or late
-  for (unsigned long later : {0UL, 1000UL}) {
-    r.wait(1000);
-    select(100); select(100);
-    CHECK(flushing());
-    r.wait(later);
-    CHECK(flushing());
-    select(100);
-    CHECK(!PUMPON && !r.runs());
-  }
-
-  // a long push: a flush, to its end; released, the next push stops it
-  r.wait(1000);
-  select(LONG_PUSH_MS + 500);
-  CHECK(flushing());
-  select(100);
-  CHECK(!PUMPON && !r.runs());
-
-  // the console: refused at rest and over a flush, which goes on
-  r.wait(1000);
-  Serial.out.clear(); Serial.in = "g warm\n"; r.pass();
-  SAYS_LINE(said(), "ERR no warm up with a cleaning program\n");
-  CHECK(!PUMPON && !r.runs());
-  Serial.in = "g flush\n"; r.pass(); r.wait(500);
-  Serial.out.clear(); Serial.in = "g warm\n"; r.pass();
-  SAYS_LINE(said(), "ERR no warm up with a cleaning program\n");
-  CHECK(flushing());
-  r.toItsEnd();
-
-  // the basket was left in place: the flush stops well before the overpressure lock
-  r.basket = BLIND;
-  r.wait(1000);
-  const unsigned long pushed = t;
-  float highest = 0.0f;
-  pins[PIN_SELECT_BUTTON] = 0; r.wait(100); pins[PIN_SELECT_BUTTON] = 1;
-  CHECK(flushing());
-  while (r.runs()) { r.pass(); highest = max(highest, r.bar); }
-  CHECK(t - pushed < 2000 && highest < UTILITY_PRESSURE_BAR + 2.0f && !PUMPON && !r.m.snapshot().pressureLocked && !r.m.snapshot().noWaterError);
-  r.basket = FORGOTTEN;
-  r.wait(1000);
-
-  // the coffee is back: so is the warm up
-  turnActive(r.m, 1); turnActive(r.m, 1); r.wait(5000);
-  select(LONG_PUSH_MS + 500);
-  CHECK(PUMPON && r.m.snapshot().state == EXTRACTION_WARMING);
-  printf("flush only: ok\n");
-}
-
 // ----- The steps in place of the volume (decided by the user 2026-12-28) -----
 
 // What the volume field holds: the step, how many there are, its tag. Whatever the scale says.
@@ -519,9 +444,9 @@ static void steps(bool scale) {
   CHECK(has("steps(3,5,14,1)") && has("steps(3,5,15,1)") && has("steps(0,5,13,1)"));
   CHECK(PHASE_TAG_STEPS == 13 && PHASE_TAG_STEPS_PUMP == 14 && PHASE_TAG_STEPS_WAIT == 15);
 
-  // A flush shows its water in whole ml with its tag, never the weight; then the steps are back
+  // A flush, should one run with Clean (none starts: the backstop), shows its water in whole ml with its tag, never the weight; then the steps are back
   r.basket = FORGOTTEN;
-  pushSelect(r.m, PUSH_SHORT);
+  extractionOf(r.m).startFlush(t, inForce(r.m).flush);
   r.wait(2000);
   CHECK(r.m.snapshot().state == EXTRACTION_FLUSHING && noStep(r.m.snapshot()));
   CHECK(volumeTagShown(screenOf(r.m)) == PHASE_TAG_FLUSH && volumeShown(screenOf(r.m)) == (r.m.snapshot().flushTenths + 5) / 10);
@@ -841,6 +766,65 @@ static void faultsInThePause() {
   printf("faults in the pause: ok\n");
 }
 
+// The select button through its pin and the console: no flush nor warm up, however it is pushed (decided by the owner 2026-12-29)
+static void noWaterFromSelect() {
+  Machine r;
+  r.chooseClean();
+  r.basket = FORGOTTEN;   // (the water would run)
+  auto select = [&](unsigned long ms) { pins[PIN_SELECT_BUTTON] = 0; r.wait(ms); pins[PIN_SELECT_BUTTON] = 1; r.wait(100); };
+
+  // at rest: a short push, a double one, a long one; the screen does not change
+  r.wait(5000);
+  calls.clear();   // (what draws the screen)
+  auto nothing = [&]() { return allOff() && !r.runs() && calls.empty(); };
+  select(100); CHECK(nothing()); r.wait(DOUBLE_PUSH_MS); CHECK(nothing());
+  select(100); select(100); CHECK(nothing()); r.wait(2000); CHECK(nothing());
+  select(LONG_PUSH_MS + 500); CHECK(nothing()); r.wait(2000); CHECK(nothing());
+
+  // the console
+  SAYS_LINE(gesture(r, "g flush\n"), "ERR no flush with a cleaning program\n");
+  CHECK(nothing());
+  SAYS_LINE(gesture(r, "g warm\n"), "ERR no warm up with a cleaning program\n");
+  CHECK(nothing());
+
+  // the push that ends a paused programme: what follows it, soon (a double push) or held, starts nothing
+  for (unsigned long held : {100UL, (unsigned long)LONG_PUSH_MS + 500}) {
+    r.wait(1000);
+    r.push(); r.wait(3000); r.push(); r.wait(1000);
+    CHECK(r.m.snapshot().programmePaused);
+    select(held);
+    CHECK(allOff() && !r.runs() && extractionOf(r.m).endReason() == END_USER);
+    select(100);
+    CHECK(allOff() && !r.runs());
+    r.wait(2000);
+    CHECK(allOff() && !r.runs());
+  }
+
+  // should a flush run all the same, with the basket left in place: it stops well before the overpressure lock
+  r.basket = BLIND;
+  r.wait(1000);
+  const unsigned long started = t;
+  float highest = 0.0f;
+  extractionOf(r.m).startFlush(t, inForce(r.m).flush);
+  CHECK(r.m.snapshot().utility);
+  r.pass();
+  CHECK(PUMPON);
+  while (r.runs()) { r.pass(); highest = max(highest, r.bar); }
+  CHECK(t - started < 2000 && highest < UTILITY_PRESSURE_BAR + 2.0f && !PUMPON && !r.m.snapshot().pressureLocked && !r.m.snapshot().noWaterError);
+  r.basket = FORGOTTEN;
+  r.wait(1000);
+
+  // the coffee is back: so are the flush and the warm up
+  turnActive(r.m, 1); turnActive(r.m, 1); r.wait(5000);
+  select(100);
+  CHECK(PUMPON && r.m.snapshot().state == EXTRACTION_FLUSHING);
+  r.toItsEnd();
+  r.wait(1000);
+  select(LONG_PUSH_MS + 500);
+  CHECK(PUMPON && r.m.snapshot().state == EXTRACTION_WARMING);
+  printf("no water from the select button: ok\n");
+}
+
 static void pauseOnTheConsole() {
   Machine r;
   r.chooseClean();
@@ -987,7 +971,7 @@ static void otherProfileInThePause() {
   printf("another profile in the pause: ok\n");
 }
 
-// The start button ends all the rest, as ever: "Manual", "Time", a coffee, a flush with the utility chosen
+// The start button ends all the rest, as ever: "Manual", "Time", a coffee
 static void othersEndAsEver() {
   for (const char *name : {"Manual", "Time", "Ascaso"}) {
     Machine r;
@@ -1001,13 +985,6 @@ static void othersEndAsEver() {
     r.push();
     CHECK(allOff() && !extractionOf(r.m).isActive() && extractionOf(r.m).endReason() == END_USER);
   }
-  Machine r;
-  r.chooseClean();
-  r.basket = FORGOTTEN;
-  pushSelect(r.m, PUSH_SHORT); r.wait(1000);
-  CHECK(PUMPON);
-  r.push(); r.pass();
-  CHECK(allOff() && !r.runs());
   printf("the others end as ever: ok\n");
 }
 
@@ -1024,7 +1001,7 @@ int main() {
   safeties();
   coffeeComesBack();
   settingsAndConsole();
-  flushOnly();
+  noWaterFromSelect();
   pausedAndResumed();
   pausedAgain();
   basketAfterAPause();

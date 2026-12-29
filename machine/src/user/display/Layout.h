@@ -252,7 +252,7 @@ inline int16_t profileDotX(uint8_t index, uint8_t count) { return 120 + (int16_t
 #define UTILITY_SLASH_BASELINE        90    // the slash of FontLarge, 33 px high, around the middle of the digits
 #define UTILITY_SLASH_DX              3     // on each side of the slash
 #define UTILITY_COUNTER_END           184   // the end of the counter, a digit on each side of the slash
-#define UTILITY_ML_BASELINE           99    // the water of a flush, "38 ml", in place of the counter
+#define UTILITY_ML_BASELINE           99    // the water of a flush, "38 ml", in place of the counter (none starts: a backstop)
 #define UTILITY_TAG_BASELINE          130   // PUMP, WAIT, FLUSH: under the middle of the counter, whatever is over it
 #define UTILITY_TIME_BASELINE         188   // the number and its "s": ink y 147 -> 188
 #define UTILITY_ZONE_X                96    // zones erased before a row: from there to the ring (the icons are not touched)

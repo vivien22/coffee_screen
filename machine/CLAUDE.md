@@ -166,8 +166,8 @@ Gestures
   closed; decided by the user 2026-12-28); no-water error = clear it; standby =
   wake only. Held longer: nothing more. While the water after the stop is counted, a push starts nothing.
 - Select button: the flush starts at the push; long push or double push = warm up of the cup; a push stops either.
-  With a `"utility"` profile ("Clean") every push of it is a flush (no warm up: `MachineControl::startWarm()`), and the long push of the encoder does nothing (no settings).
-  In its pause this button ends it, without a flush, and so does another profile: a turn to the right opens the profile screen, whose choice is validated when it closes (`checkProfileChoice()`), a turn to the left does nothing.
+  With a `"utility"` profile ("Clean") it starts nothing, no flush nor warm up, however it is pushed (`MachineControl::startFlush()`, `startWarm()`), and the long push of the encoder does nothing (no settings).
+  In its pause this button ends it, with no water after it, and so does another profile: a turn to the right opens the profile screen, whose choice is validated when it closes (`checkProfileChoice()`), a turn to the left does nothing.
 - Encoder: a turn to the RIGHT at rest (also over the result) opens the profile screen, the first turn without changing the profile
   (both directions choose there); a short push there validates, a long one does nothing. A turn to the LEFT at rest (also over the
   result) recalls the last coffee that went to its end as its result looked, further left the ones before it, right back towards the
@@ -221,7 +221,7 @@ Extraction
 Screen
 - With a `"utility"` profile the main screen has a layout of its own (`UTILITY_*` in `Layout.h`, decided by the user 2026-12-28): NO temperature nor heater dot, its steps over its time, both in
   large digits, the tag between them. "3/5", both numbers from the phases of the profile, with the tag PUMP, or WAIT in the pause after the step; "0/5" at rest and as soon as the programme
-  ends. Never a volume nor what the scale says; only the water of a flush takes the place of the steps (whole ml, FLUSH). A past coffee over it has the layout of a coffee: the two layouts replace
+  ends. Never a volume nor what the scale says. A past coffee over it has the layout of a coffee: the two layouts replace
   each other in the dark, never row by row. The steaming screen and its cooldown are those of every profile, with the temperature.
   A probe fault is not said there, on purpose (decided by the user 2026-12-28); "ERR" comes with anything else that is shown.
 - The numbers never change colour; the tags (PRE, WAIT, FLUSH, CAL...) use the icon orange. A tag keeps its place and is not redrawn

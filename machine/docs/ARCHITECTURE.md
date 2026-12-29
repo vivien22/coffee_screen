@@ -246,7 +246,7 @@ the sensors started under it (ending with the first snapshot), the first screen.
 The list with one line for each, and who carries it out, is the header of `control/SafetyRules.h`: start there. In short:
 
 - **`control/SafetyRules`** (pure functions, one per rule, tested alone by `test_safety_rules`): the overpressure and the transducer over its range
-  while the pump runs, a utility on a pressure that cannot be trusted (running, or refused at its start), a flush against the blind basket, the empty
+  while the pump runs, a utility on a pressure that cannot be trusted (running, or refused at its start), a flush against the blind basket (a backstop: none starts with a utility), the empty
   tank, the dimmer that is silent, the probe that is not read any more. `MachineControl` gives the measures at the place of each in the pass and carries the verdict out: `checkPressure()` and
   `checkUtilityPressure()` in step 3 (every mode), `checkDimmerFault()` in step 4, the two others where something starts.
 - **Left where they are**, because each has a state or a time of its own, or is a step of a sequence: `NoFlowWatch` and the steps of

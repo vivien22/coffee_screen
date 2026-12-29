@@ -85,7 +85,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void wake() override;
     void startPushed() override;   // extraction running: handleExtractionPush(); nothing running: the start, at once (and the tare if needed)
     void stopAsked() override;     // the console: what runs is ended, on the real state; nothing else can come of it
-    void selectPushed(bool warm) override;   // short (flush, or its stop), double or long (warm up)
+    void selectPushed(bool warm) override;   // short (flush, or its stop), double or long (warm up); no water with a utility
     void tareAsked() override;     // short push of the encoder: a tare, when nothing runs and the scale is there
     void pastCoffeesTurned(int16_t older, bool overResult) override { pastCoffees_.turn(older, overResult, millis()); }
     void pastCoffeesClosed() override { pastCoffees_.close(); }
