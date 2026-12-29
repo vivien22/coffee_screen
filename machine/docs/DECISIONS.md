@@ -1572,6 +1572,18 @@ entries: add the new one and mark the old one superseded.
   - *The sizes:* 12.3 KB for 90 s, more than the 7.5 KB first thought: a value takes two bytes where one would lose what the sensor gives (0.01 bar, 0.025 ml, 0.01 C). The whole coffee is kept,
     130 s, 17.8 KB: 50 of them are 1 MB of 9.8.
   - *Chosen while coding, easy to change:* three places in RAM; a curve refused five times by the flash is given up; an app may take all the room but 1.4 MB, kept for the machine even when it is still empty.
+- **2026-12-29, decided by the owner, for the ESP32: the water level sensor is read by Trig / Echo or by I2C, and the machine finds which by itself** (`DistanceSearch.h`).
+  - *Not a constant of the build nor a setting:* the mode is a resistor soldered on the module, and each mode has its connector. A value to set could contradict the wiring. The two connectors share no
+    pin, so one mode is tried without disturbing the other.
+  - *Speed is not the reason to have both:* the sound takes the same time. Trig / Echo costs the loop about 20 µs of pulse and two short interrupts; I2C two short transactions on the shared bus, every 2 s.
+  - *What I2C brings:* an acknowledge, which tells an absent sensor at once, and no level of Echo to worry about (about 2.6 V calculated for 2.5 V needed).
+    *What it costs:* one more device on the bus of the buttons, of the dimmer and of the pressure, which it can hold.
+  - *Choices of the assistant:* 10 failures in a row before the search starts again (20 s: well over the 3 that make the level unknown, so a few bad echoes change nothing); an I2C sensor that answers
+    with a distance out of range is found all the same, its answer proves the mode; the search never ends, for a sensor plugged later (on the R4 it still ends after 3 tries).
+  - *Without a sensor* the bus carries an order that nothing acknowledges every 4 s. It counts in no fault and starts no recovery of `I2cPort`. The driver of the ESP-IDF resets its own peripheral
+    at every tenth (read in its binary, 2026-12-29), so every 40 s: to look at on the board, by the lost windows of the pressure.
+  - *The code* (asked: elegant): two transports with the same two functions, the I2C one shared with the R4, and a small selector above them.
+  - *The pulse on Trig is 20 µs*, no longer 10: the RCWL-9610 datasheet V3.0 asks for more than 10.
 
 ## 14. Tried and dropped
 

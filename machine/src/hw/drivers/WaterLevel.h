@@ -1,14 +1,14 @@
 /*
-  WaterLevel: the water in the tank, from an ultrasonic sensor above it: a Joy-IT SEN-US01 (HC-SR04P) in its I2C mode, address 0x57, on
-  the bus of the pump dimmer (platform/I2cBus.h). See "The water level of the tank" in docs/DOCUMENTATION.md.
+  WaterLevel: the water in the tank, from an ultrasonic sensor above it (HC-SR04P). How it is spoken to, I2C or Trig / Echo, is not
+  known here: platform/DistanceSensor.h. See "The water level of the tank" in docs/DOCUMENTATION.md.
 
-  A measurement: the byte 0x01 written, 200 ms, then 3 bytes read, the distance in micrometres (the high byte first). Two transactions
-  in two passes: update() makes ONE at most and never waits. The machine calls it only at rest, in a pass where the dimmer left the bus
+  A measurement: asked in one pass, its distance taken in another, 200 ms later. In I2C each is a transaction on the bus of the pump dimmer:
+  update() makes ONE at most and never waits for the sound. The machine calls it only at rest, in a pass where the dimmer left the bus
   free (MachineControl::updateDimmer()): a sensor that hangs the bus can not delay a pump that runs.
 
-  The sensor is DETECTED at the start: it is there if it acknowledges one of the first WATER_LEVEL_DETECT_TRIES measurements, for the
-  whole run. One that was not detected is never asked again. One that was and gives no good distance WATER_LEVEL_LOST times in a row has
-  no level any more (unknown), and is still asked: a loose wire that holds again brings it back.
+  The sensor is DETECTED at the start: it is there if it answers one of the first WATER_LEVEL_DETECT_TRIES measurements, for the
+  whole run. One that was not detected is never asked again (on the ESP32 it is still looked for, DISTANCE_SEARCH_ENDS). One that was and gives
+  no good distance WATER_LEVEL_LOST times in a row has no level any more (unknown), and is still asked: a loose wire that holds again brings it back.
 
   The level is the median of the last WATER_LEVEL_MEDIAN distances, and is not known before that many were measured, at the start as
   after a loss: a bad echo is never the level, even the first one.

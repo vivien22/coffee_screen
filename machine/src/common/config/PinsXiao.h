@@ -47,4 +47,5 @@
 // ---------- The I2C bus, 100 kHz (the dimmer takes no more) ----------
 #define I2C_ADDRESS_ADC       0x48   // ADS1115: A0 = pressure, A1 = the 5 V rail, the same divider on both
 #define I2C_ADDRESS_DIMMER    0x50
+#define I2C_ADDRESS_WATER_LEVEL 0x57   // on J10, or on the pins of J11 (PIN_LEVEL_TRIG): platform/xiao_s3/DistanceSearch.h finds it
 #define I2C_ADDRESS_EXPANDER  0x58   // AW9523

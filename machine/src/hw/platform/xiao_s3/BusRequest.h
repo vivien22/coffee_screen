@@ -16,7 +16,7 @@
 
 class BusRequest {
   public:
-    static const uint8_t LENGTH_MAX = 8;   // the dimmer writes 2 bytes, reads 1
+    static const uint8_t LENGTH_MAX = 8;   // the dimmer writes 2 bytes, reads 1; the level sensor (DistanceI2c.h) writes 1, reads 3
 
     struct Job {
       uint32_t number;

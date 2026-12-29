@@ -19,7 +19,7 @@
         only notes the letter (dimmerAsked()), the machine prints it
 
     l   prints one line of the water level of the tank (drivers/WaterLevel.h), e.g. "WATER sensor 1 | level 72 % | distance 106 mm, last
-        107 mm | readings 310 lost 0" (-1: not known; sensor 0: none was detected at the start); the console only notes the letter
+        107 mm | readings 310 lost 0" (-1: not known; sensor 0: none was detected), and on the ESP32 how it is read; the console only notes the letter
         (waterAsked()), the machine prints it
 
     h   prints "HEAT <degrees C at the grouphead> <boiler 0/1>" ("-" without a valid temperature), for the button of the home page
