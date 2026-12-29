@@ -474,6 +474,9 @@ const char *ConsoleCommands::refusal(RemoteGesture gesture, Doing now) const {
   if (gesture == REMOTE_WARM && m_.host.interfaceState().draft.utility) {
     return "no warm up with a cleaning program";   // (MachineControl::startWarm())
   }
+  if (gesture == REMOTE_FLUSH && m_.host.interfaceState().draft.utility) {
+    return "no flush with a cleaning program";   // (MachineControl::startFlush())
+  }
   if (gesture == REMOTE_START && m_.host.interfaceState().draft.utility && !m_.snapshot.pressureValid) {
     return "no pressure to trust for a cleaning program";   // (MachineControl::startExtraction())
   }

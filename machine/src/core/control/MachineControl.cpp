@@ -320,7 +320,7 @@ void MachineControl::checkPressure(uint32_t now) {
   }
 }
 
-// A utility without a pressure to trust ends in error, a flush against the blind basket just ends (SafetyRules::utilityFault())
+// A utility without a pressure to trust ends in error, a flush against the blind basket (none should run) just ends (SafetyRules::utilityFault())
 void MachineControl::checkUtilityPressure() {
   const UtilityFault fault =
     SafetyRules::utilityFault(settings_.utility, extraction_.state(), pressure_.valid(), pressure_.bar(), pressure_.rate());
@@ -571,7 +571,7 @@ void MachineControl::lossReset() {
 
 // A push of the select button outside the settings mode (a double or a long one: warm). Short = flush (or stops the flush / warm up, or ends the programme of
 // a utility that is paused: the start button would resume it), warm =
-// warm up of the cup. Nothing in the steaming mode and its cooldown.
+// warm up of the cup. Nothing in the steaming mode and its cooldown; with a utility chosen, nothing but the end of its paused programme.
 void MachineControl::selectPushed(bool warm) {
   if (stopCalibration("button")) {
     return;   // the push stops the calibration, nothing else
@@ -606,8 +606,10 @@ bool MachineControl::readyForWater() {
   return true;
 }
 
+// No flush with a utility (decided by the owner 2026-12-29), the blind basket may be in place. Refused here, the one way into it, so for the hand and
+// for the console; the select button still ends a paused programme (selectPushed()).
 void MachineControl::startFlush() {
-  if (!readyForWater()) {
+  if (settings_.utility || !readyForWater()) {
     return;
   }
   extraction_.startFlush(millis(), settings_.flush);   // (the screen sees it in the snapshot: ScreenFeed::showStart())
@@ -617,7 +619,7 @@ void MachineControl::startFlush() {
 // water and clears the reason of the last end: not while the water of the last stop is still being counted (2 s), nor before the line of
 // the last extraction is made for the journal (a dimmer fault stops it after its step of the pass: the line comes in the next one).
 // No warm up with a utility (decided by the user 2026-12-27): there is no cup to warm, and the blind basket may be in place. Refused here, the one
-// way into it, so for the hand and for the console: a flush that runs goes on as a flush.
+// way into it, so for the hand and for the console.
 void MachineControl::startWarm() {
   if (settings_.utility) {
     return;

@@ -507,7 +507,7 @@
 // 5 bar is about half way between the two cases: 9 bar held by a blind basket, and under 2 bar for water that goes out freely (what the
 // pre-infusions show before the puck is full, PREINFUSION_AUTO_PRESSURE_BAR). Chosen by the assistant 2026-12-27, not measured yet.
 #define UTILITY_PRESSURE_BAR         5.0f
-// A flush with a utility chosen stops when the pressure climbs this fast over UTILITY_PRESSURE_BAR: the blind basket is still in place, and the pump
+// A flush with a utility chosen (none starts then: a backstop, SafetyRules::utilityFault()) stops when the pressure climbs this fast over UTILITY_PRESSURE_BAR: the blind basket is still in place, and the pump
 // at full power would go up to the overpressure lock. The climb and not the pressure alone: the boiler side keeps the one of the programme
 // that has just ended, and lets it go when the valve opens.
 #define UTILITY_FLUSH_RISE_BAR_S     1.0f

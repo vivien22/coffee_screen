@@ -7,7 +7,7 @@
 
     rule                 asked by                                     what is done
     overpressure()       checkPressure(), every pass, every mode      everything stops, locked until a reboot, journalled
-    utilityFault()       checkUtilityPressure(), every pass           the programme or the flush stops
+    utilityFault()       checkUtilityPressure(), every pass           the programme stops (a flush too, should one run)
     utilityRefused()     startExtraction()                            the programme does not start
     tankIsEmpty()        whatever starts with water (tankEmpty())     it does not start; what runs is never stopped by it
     dimmerFault()        checkDimmerFault(), after the dimmer         the pump stops, the extraction ends in error
@@ -24,7 +24,8 @@
                                    a pause nobody ends, that one or the one of a utility by the hand: ExtractionController::pauseExpired()
     an extraction too long         ExtractionController::tooLong() (DURATION_MAX)
     the blind basket forgotten     ExtractionController::nextPhaseOrEnd() (END_NO_BASKET)
-    no warm up with a utility      MachineControl::startWarm()
+    no flush, no warm up with a    MachineControl::startFlush(), startWarm(). What could still start a flush under a utility: a choice of the
+    utility                        utility that crosses its start (the screen one pass behind); utilityFault() then keeps the basket safe
     nothing starts after a fault   ExtractionController (the no-water error, until the start button), PumpController::lock() (the overpressure,
                                    until a reboot: its latch)
     the transducer                 drivers/PressureSensor: the windows in a row that make an overpressure (overLimit()), a reading over the
@@ -52,11 +53,11 @@
 #include "../../common/config/Config.h"
 #include "../../common/model/ExtractionState.h"
 
-// What a utility programme ("Clean"), or a flush while one is chosen, must stop for
+// What a utility programme ("Clean"), or a flush under one, must stop for
 enum UtilityFault : uint8_t {
   UTILITY_OK,
   UTILITY_BLIND,        // the programme runs on a pressure that cannot be trusted
-  UTILITY_BASKET_IN     // a flush runs against the blind basket
+  UTILITY_BASKET_IN     // a flush runs against the blind basket (none starts with a utility chosen: a backstop)
 };
 
 class SafetyRules {
@@ -73,7 +74,8 @@ class SafetyRules {
     // With a utility chosen the blind basket may be in place, and nothing but the regulation then keeps the pressure under the overpressure lock:
     // - its programme does not run on a transducer that cannot be trusted (the pump of a regulated phase would go to full power, which a coffee
     //   accepts); utilityRefused() does not let it start either;
-    // - a flush, which nothing regulates, stops when the pressure shows that the basket is still there.
+    // - no flush starts with a utility chosen (MachineControl::startFlush()); one that runs all the same, which nothing regulates, stops when the
+    //   pressure shows that the basket is still there.
     static UtilityFault utilityFault(bool utility, ExtractionState state, bool pressureValid, float bar, float rateBarPerS) {
       if (!utility) {
         return UTILITY_OK;

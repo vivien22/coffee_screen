@@ -420,6 +420,11 @@ entries: add the new one and mark the old one superseded.
   - a forgotten pause ends after the 5 min of the pause for lack of water, without an error: nothing is wrong with the machine;
   - `g start` resumes but never pauses: sent twice it must not undo itself.
 
+- **2026-12-29, decided by the user: no flush with a cleaning program chosen, as for the warm up** (before: the select button made a flush only, 2026-12-27). A double push that ends
+  a paused "Clean" started a flush with its second push, with the blind basket maybe in place. Refused in one place, `MachineControl::startFlush()`, so `g flush` too
+  (`ERR no flush with a cleaning program`); the select button still ends a paused program. Choices of the assistant: the stop of a flush against the blind basket
+  (`SafetyRules::utilityFault()`) and its screen stay, as a backstop: a choice of "Clean" that crosses the start of a flush (the screen one pass behind: a knob turned in the pass of a
+  `g flush`, or the two tasks of the ESP32) is not refused by this rule.
 - **2026-12-27, decided by the user: the profile "Const Flow" is removed, its pump mode is KEPT.** `"constant-flow"` (`PROFILE_PUMP_CONSTANT_FLOW`, its constants, the
   rules of the converter and of the editor, its tests) has no user in the menu, on purpose: it may serve a profile to come. Do not clean it up as dead code. Its tests run on
   a profile of their own, `test/stubs/ConstantFlowProfile.h`.
