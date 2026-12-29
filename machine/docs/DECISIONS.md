@@ -1624,6 +1624,11 @@ entries: add the new one and mark the old one superseded.
     restarts the board one day, from another task, passes there too.
   - *The three pins stop being outputs,* the pull-downs of the board hold the SSRs. The level alone would not be enough for a restart asked by another task: the loop runs on until the two
     CPUs are stopped, and would switch the heater on again. A crash keeps the level only: the other core is already stopped.
+- **2026-12-29, for the ESP32: the loop wakes the I2C task out of a transaction that does not end** (`xiao_s3/BusWatch.h`). The driver of ESP-IDF 4.4.7 waits 1 s at least for an interrupt that
+  does not come. The safeties were right (pump and heater off after 0.5 s without the buttons), but ONE lost interrupt then cost the coffee, and the start button for that half second.
+  - *`xTaskAbortDelay()` and not a driver of our own,* nor a newer ESP-IDF, which would change the whole core (Espressif corrected this wait in April 2024, a few weeks after that version): the
+    driver goes through its own timeout, reset of the peripheral included. If it did nothing, the machine would be as before.
+  - *A trial line, `x bus`,* in the build that crashes on demand: it masks the interrupts of one transaction. The rescue counts in the `bus recoveries` of the line `d`.
 
 ## 14. Tried and dropped
 

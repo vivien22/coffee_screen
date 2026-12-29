@@ -54,6 +54,7 @@ static void crashTrialWords() {
   CHECK(typed(line, "x crash\n", left) == CrashTrialLine::CRASH && left.empty());
   CHECK(typed(line, "x block\r\n", left) == CrashTrialLine::BLOCK && left == "\n");
   left.clear();
+  CHECK(typed(line, "x bus\n", left) == CrashTrialLine::BUS && left.empty());
   for (const char *wrong : {"x\n", "x cras\n", "x crash now\n", "x blockblockblock\n", "xcrash\n"}) {
     CHECK(typed(line, wrong, left) == CrashTrialLine::UNKNOWN && left.empty());
   }

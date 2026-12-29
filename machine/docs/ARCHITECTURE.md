@@ -532,6 +532,10 @@ decided on 2026-12-28 (end of this section).
   those levels are dropped if it is not the one written; a button must then be seen open before a push counts.
 - *A crash does not release the pins* on this chip: the three SSRs are put off at the start of the panic, at the start of a restart and before `setup()` (`xiao_s3/SsrPins.h`).
   A restart also stops them being outputs until `setup()`: `esp_restart()` is wrapped at the link, so it is so whoever calls it, from any task, and nothing the loop still writes reaches an SSR.
+- *A transaction that never ends* (the peripheral gives no interrupt: a disturbance) holds the I2C task for 1 s in the driver of ESP-IDF 4.4.7, whatever time it is given. The loop sees it in
+  its passes and wakes the task (`BusWatch.h`, `xTaskAbortDelay()`), after 22 ms, 45 when it was itself waiting for the dimmer: the driver resets the peripheral, and a few readings are lost,
+  no safety acts. Without that, or if the bus stays dead: the level of the pump does not move; the pressure is a fault after 120 ms (the coffee goes on, at the last level the dimmer
+  got); the contacts are lost after 0.5 s, and the pump and the heater go off, by their own pins. The start button stops nothing during that half second.
 - *Traps of this board:* no `attachInterrupt()` (`GpioInterruptsXiao.h`), no `SPI.end()` nor `Wire`, no internal pull-up on the flow inputs.
 - *Not in step 1:* the storage and the use of the ON/OFF contact (steps 2 and 3, below).
 - **OPEN 8, decided by the owner 2026-12-28, coded:** the buttons are lost while the pump runs (`platformContactsLost()`, 500 ms without the expander):
@@ -621,7 +625,7 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
   | Task | Core | Priority | Woken by | Stack | Task watchdog | May block on |
   |---|---|---|---|---|---|---|
   | `loopTask` | 1 | 1 | never sleeps | 16 KB | 6 s | the I2C task 20 ms, the console 100 ms per pass (1 s at rest), the flash |
-  | `i2c` | 1 | 20 | the timer (2.5 ms), a request, else 10 ms | 4 KB | 6 s | one transaction: 3.3 ms with SCL stuck, 1 s if the peripheral gives no interrupt |
+  | `i2c` | 1 | 20 | the timer (2.5 ms), a request, else 10 ms | 4 KB | 6 s | one transaction: 3.3 ms with SCL stuck, some 45 ms if the peripheral gives no interrupt (1 s if the loop does not run) |
   | `scale` | 0 | 3 | a tare, else 10 ms | 8 KB | no | a connection, seconds |
   | `webwatch` | 0 | 2 | 1 s | 3 KB | no | nothing |
   | `web` | 0 | 1 | 2 ms after each turn | 12 KB | no, `webwatch` (60 s) | the browser, 60 s per answer; a silent upload without a limit |

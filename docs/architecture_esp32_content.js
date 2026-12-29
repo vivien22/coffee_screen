@@ -427,7 +427,7 @@ const SECTIONS = [
     ["fig", "tasksnow"],
     ["table", ["Tâche", "Cœur", "Priorité", "Ce qui la réveille", "Pile", "Chien de garde", "Ce qu'elle peut attendre"], [
       ["pc", "<code>loopTask</code>, la boucle", "1", "1", "Rien : elle ne dort jamais", "16 Ko", "Oui, 6 s", "Le bus I2C : 20 ms. La console : 100 ms par passage si la pompe tourne, 1 s sinon. La flash : le temps du bloc"],
-      ["pc", "<code>i2c</code>", "1", "20", "Le top de 2,5 ms, ou une demande de la boucle. Sinon 10 ms", "4 Ko", "Oui, 6 s", "Une transaction : 3,3 ms si l'horloge du bus se fige. 1 s si le périphérique ne donne plus d'interruption"],
+      ["pc", "<code>i2c</code>", "1", "20", "Le top de 2,5 ms, ou une demande de la boucle. Sinon 10 ms", "4 Ko", "Oui, 6 s", "Une transaction : 3,3 ms si l'horloge du bus se fige. Environ 45 ms si le périphérique ne donne plus d'interruption"],
       ["pc", "<code>scale</code>, la balance", "0", "3", "Une tare, sinon 10 ms", "8 Ko", "Non", "Une connexion : quelques secondes"],
       ["pc", "<code>webwatch</code>", "0", "2", "1 s", "3 Ko", "Non", "Rien"],
       ["pc", "<code>web</code>, le serveur", "0", "1", "2 ms de pause par tour", "12 Ko", "Non : <code>webwatch</code>, 60 s", "Le navigateur : 60 s par réponse. Un envoi muet : sans limite, d'où <code>webwatch</code>"],
@@ -455,7 +455,7 @@ si une demande attend et que l'expandeur a moins de 10 ms de retard :
     sert la demande                                      // le dimmer, 0,3 ms
 sinon si l'expandeur est dû (borne INT basse, ou 10 ms écoulées) :
     lit les contacts                                     // 0,96 ms`],
-    `<p>Le pilote d'ESP-IDF fait dormir la tâche pendant l'échange : la boucle continue. Après la pression, le créneau n'a de place que pour un seul autre échange. Le retard de 10 ms qui change l'ordre empêche le dimmer d'affamer les boutons, et l'inverse.</p><p>Le bus est pris un peu moins de la moitié du temps. Un créneau manqué est compté comme une lecture ratée ; cinq fenêtres mauvaises de suite (100 ms) font un défaut de pression.</p>`,
+    `<p>Le pilote d'ESP-IDF fait dormir la tâche pendant l'échange : la boucle continue. Après la pression, le créneau n'a de place que pour un seul autre échange. Le retard de 10 ms qui change l'ordre empêche le dimmer d'affamer les boutons, et l'inverse.</p><p>Le bus est pris un peu moins de la moitié du temps. Un créneau manqué est compté comme une lecture ratée ; cinq fenêtres mauvaises de suite (100 ms) font un défaut de pression.</p><p>Si le périphérique I2C perd une interruption, le pilote laisse la tâche dormir 1 s, quel que soit le délai demandé. La boucle le voit et la réveille (<code>xTaskAbortDelay()</code>) : le pilote remet le périphérique à zéro, quelques lectures sont perdues, le café continue. Si le bus reste mort, le dimmer garde son niveau, et la pompe s'arrête au bout de 0,5 s sans boutons. Pendant cette demi-seconde le bouton marche n'arrête rien.</p>`,
     ["code", "pc", "La boucle donne un ordre au dimmer", `portENTER_CRITICAL : dépose la demande (8 octets au plus) et prend un numéro
 xTaskNotify(i2c, DEMANDE)                      // réveille la tâche tout de suite
 répète :

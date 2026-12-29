@@ -1,6 +1,7 @@
 // The task of the I2C bus of the XIAO: who has the bus when (BusSchedule), and the request of the loop and its answer (BusRequest)
 #include "src/hw/platform/xiao_s3/BusRequest.h"
 #include "src/hw/platform/xiao_s3/BusSchedule.h"
+#include "src/hw/platform/xiao_s3/BusWatch.h"
 #include "src/hw/platform/xiao_s3/SlotClock.h"
 #include "TestSupport.h"
 
@@ -45,6 +46,51 @@ static void services() {
     if (what == BusSchedule::SERVE_EXPANDER) { expander++; late = 0; }
   }
   CHECK(requests + expander == 400 && expander >= 75 && requests >= 250);
+}
+
+// A look of the loop in every ms, from..to; the time of the first one that says stuck, 0 for none
+static uint32_t firstStuck(BusWatch &w, uint32_t from, uint32_t to) {
+  for (uint32_t now = from; now <= to; now++) {
+    if (w.stuck(now)) {
+      return now;
+    }
+  }
+  return 0;
+}
+
+static void stuckTransaction() {
+  // Between two transactions, and through the longest healthy ones, one after the other: nothing
+  BusWatch w;
+  CHECK(firstStuck(w, 1, 5000) == 0);
+  for (uint32_t now = 5001; now < 9000; now += 5) {
+    w.begins();
+    CHECK(firstStuck(w, now, now + 4) == 0);
+    w.ends();
+  }
+
+  // One that does not end: before the pressure is a fault (100 ms), once, then again if nothing has changed
+  w.begins();
+  CHECK(firstStuck(w, 9000, 9100) == 9022);
+  CHECK(firstStuck(w, 9023, 9100) == 9044);
+  w.ends();
+  CHECK(firstStuck(w, 9045, 9200) == 0);
+
+  // A write of the flash in the middle of one stops the loop too: the transaction ends just after, it is not cut
+  w.begins();
+  CHECK(!w.stuck(10000) && !w.stuck(10050) && !w.stuck(10051));
+  w.ends();
+  CHECK(!w.stuck(10052));
+  // ...and a loop that never looks between two transactions does not take them for one
+  w.begins();
+  CHECK(!w.stuck(10060));
+  w.ends();
+  w.begins();
+  CHECK(!w.stuck(10090) && firstStuck(w, 10091, 10200) == 10112);
+
+  // Across the wrap of millis(), and after a long silence of the loop
+  BusWatch v;
+  v.begins();
+  CHECK(!v.stuck(0xFFFFFFF5UL) && !v.stuck(9) && v.stuck(11));
 }
 
 static void requests() {
@@ -135,6 +181,7 @@ static void clockOfTheSlots() {
 
 int main() {
   slots();
+  stuckTransaction();
   clockOfTheSlots();
   services();
   requests();

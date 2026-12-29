@@ -8,6 +8,7 @@
 #include <esp_rom_gpio.h>
 #include <soc/gpio_sig_map.h>
 #include "../../../common/config/Config.h"
+#include "BusWatch.h"
 
 static const uint8_t PORT = 0;
 static const gpio_num_t SDA_GPIO = (gpio_num_t)PIN_I2C_SDA;
@@ -21,7 +22,8 @@ static const uint32_t RETRY_MS = 100;              // between two recoveries, or
 static bool opened = false;
 static uint32_t triedAt = 0;
 static bool tried = false;
-static volatile uint16_t recoveries = 0;
+static std::atomic<uint16_t> recoveries{0};   // (by the task and by the loop)
+static BusWatch watch;
 
 static bool isHigh(gpio_num_t pin) { return gpio_get_level(pin) != 0; }
 
@@ -112,17 +114,43 @@ static bool busIsFree() {
 }
 
 bool i2cPortWrite(uint8_t address, const uint8_t *data, uint8_t length) {
-  return busIsFree() && i2cWrite(PORT, address, data, length, DRIVER_TIMEOUT_MS) == ESP_OK;
+  if (!busIsFree()) {
+    return false;
+  }
+  watch.begins();
+  const bool ok = i2cWrite(PORT, address, data, length, DRIVER_TIMEOUT_MS) == ESP_OK;
+  watch.ends();
+  return ok;
 }
 
 bool i2cPortRead(uint8_t address, uint8_t *data, uint8_t length) {
+  if (!busIsFree()) {
+    return false;
+  }
   size_t count = 0;
-  return busIsFree() && i2cRead(PORT, address, data, length, DRIVER_TIMEOUT_MS, &count) == ESP_OK && count == length;
+  watch.begins();
+  const bool ok = i2cRead(PORT, address, data, length, DRIVER_TIMEOUT_MS, &count) == ESP_OK;
+  watch.ends();
+  return ok && count == length;
 }
 
 bool i2cPortReadRegister(uint8_t address, uint8_t reg, uint8_t *data, uint8_t length) {
+  if (!busIsFree()) {
+    return false;
+  }
   size_t count = 0;
-  return busIsFree() && i2cWriteReadNonStop(PORT, address, &reg, 1, data, length, DRIVER_TIMEOUT_MS, &count) == ESP_OK && count == length;
+  watch.begins();
+  const bool ok = i2cWriteReadNonStop(PORT, address, &reg, 1, data, length, DRIVER_TIMEOUT_MS, &count) == ESP_OK;
+  watch.ends();
+  return ok && count == length;
 }
 
-uint16_t i2cPortRecoveries() { return recoveries; }
+bool i2cPortStuck(uint32_t now) {
+  const bool stuck = watch.stuck(now);
+  if (stuck) {
+    recoveries++;
+  }
+  return stuck;
+}
+
+uint16_t i2cPortRecoveries() { return recoveries.load(); }

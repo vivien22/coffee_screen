@@ -6,7 +6,8 @@
 // PressureWindows.h, ExpanderInputs.h. NEVER RUN ON A BOARD: every time given here is calculated.
 //
 // The loop never waits for the task without a limit, and what it reads tells by its age that the task is stuck: the pressure becomes a fault
-// (WindowSilence), the contacts are lost (platformContactsLost()), the dimmer is silent. A task that hangs for good restarts the chip (task watchdog).
+// (WindowSilence), the contacts are lost (platformContactsLost()), the dimmer is silent. Asleep in a transaction that will not end, it is woken by the loop
+// (wakeStuckTask()). A task that hangs for good restarts the chip (task watchdog).
 
 #include <Arduino.h>
 #include <driver/timer.h>
@@ -331,10 +332,21 @@ bool platformContactClosed(uint8_t pin) {
   return pin < 16 && (inputs.closed() >> pin & 1);
 }
 
+// xTaskAbortDelay() ends the sleep of a task as if its time were over: the driver then goes through its own timeout. The transaction may end just before it: the
+// task is then woken in its own wait, looks at what there is to do and sleeps again; at worst a next transaction is refused, one reading in all.
+// (Not in an interrupt nor in a critical section.)
+static void wakeStuckTask() {
+  if (i2cPortStuck(millis())) {
+    xTaskAbortDelay(task);
+  }
+}
+
+// (Asked in every pass, whatever runs: the task is looked at here)
 bool platformContactsLost() {
   if (task == nullptr) {
     return true;
   }
+  wakeStuckTask();
   Lock locked;
   return inputs.lost(millis());
 }
