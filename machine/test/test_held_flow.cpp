@@ -68,7 +68,7 @@ struct Coffee {
 int main() {
   // ---- a fine grind whose puck gives way: In - Out stays what it was at the end of the hold, the pressure and In fall
   {
-    Coffee c(12.0f);
+    Coffee c(8.0f);
     c.erosionPerS = 0.03f;
     c.start();
     c.runToPhase(LAST);
@@ -99,6 +99,20 @@ int main() {
     CHECK(c.e.pumpSetpoint(t) == held && c.e.heldFlowCount() == 1);
     c.run(10000);
     CHECK(c.e.pumpSetpoint(t) == held && fabsf(c.in - c.out - held) < 0.2f);
+  }
+
+  // ---- a puck measured before it opens (0.45 ml/s at 9 bar, as the coffee #9 of 2026-12-29): the 9 bar stay until it lets the lowest flow through, then this flow is held
+  {
+    Coffee c(20.0f);
+    c.erosionPerS = 0.06f;
+    c.start();
+    c.runToPhase(LAST);
+    CHECK(c.e.previousHold().held() && c.in - c.out < 0.6f && c.e.pumpSetpoint(t) == HELD_FLOW_MIN_ML_PER_S);
+    c.run(5000);
+    CHECK(c.bar > 8.0f && c.bar < 9.8f && c.in - c.out < 0.9f * HELD_FLOW_MIN_ML_PER_S);
+    c.run(25000);
+    printf("puck that opens: In - Out %.2f at %.1f bar\n", c.in - c.out, c.bar);
+    CHECK(c.bar < 6.0f && fabsf(c.in - c.out - HELD_FLOW_MIN_ML_PER_S) < 0.25f);
   }
 
   // ---- a choked puck: the lowest flow, and the pressure limit of the phase holds

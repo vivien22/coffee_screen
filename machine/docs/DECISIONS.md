@@ -307,7 +307,7 @@ entries: add the new one and mark the old one superseded.
   "maintain flow" of GaggiMate), in place of a fixed 2.2 ml/s of the pump. What is held is the flow **through the puck**, In - Out (on a
   GaggiMate it is the flow of the pump, given by a model): at 9 bar 1.2 to 2.5 ml/s of In go back through the OPV. The guard rails, all in
   `Tuning.h` (`HELD_FLOW_*`):
-  - 0.5 ml/s at least (a choked puck);
+  - 0.5 ml/s at least (a choked puck) (superseded: 1.0 since 2026-12-29, below);
   - "if the 9 bar are not held, a constant flow by default": the phase before ended more than 0.5 bar under its setpoint, or was paused, or
     its pressure cannot be trusted: 2.2 ml/s of the PUMP, as before this change. It also covers the pucks that let everything through, so there is
     no upper limit;
@@ -329,6 +329,11 @@ entries: add the new one and mark the old one superseded.
   - Not after a pause: the pressure climbs back from about 0, and the term would add 3 % per bar to the level the pump restarts at.
   - Not for the 2.2 ml/s by default, "Constant Flow" (same structure, not simulated) nor any other mode.
   - A positive feedback: the simulation hunts at 5 %/bar.
+- **2026-12-29, decided by the owner: the flow held is at least 1.0 ml/s** (`HELD_FLOW_MIN_ML_PER_S`, 0.5 before).
+  - *Seen on coffee #9 of 2026-12-29*, found too slow (50 g in 78 s): In - Out was 0.45 ml/s at the end of the hold at 9 bar, as the first drops came, so 0.5 was held. The puck
+    then opened, and the pump gave way to stay at 0.5: 3.1 bar 10 s later, 0.6 bar at the end. #4 (0.60 ml/s, 65 s) went the same way; #3 (0.90 ml/s) lasted 43 s.
+  - A puck that cannot pass 1.0 ml/s stays at the pressure limit of the phase, 9 bar, until it opens.
+  - Untried on a coffee.
 - **2026-12-29, decided by the owner: a negative flow through the puck counts as 0** (`FlowLimit::tick()`), so that the pump climbs back.
   - *Seen on coffee #8 of 2026-12-29*, ground far too fine: in the last phase of "Adaptive" the pressure fell from 9.0 to 5.0 bar in 11 s and the pump
     went down with it, 63 to 51 %, until the no-flow safety paused it. In - Out was negative in every window, a window under 0 corrected nothing, and the

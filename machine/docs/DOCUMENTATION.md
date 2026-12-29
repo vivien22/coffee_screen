@@ -1557,7 +1557,7 @@ reaches it), output on **A7**.
   its pressure and In - Out go through a low-pass filter of 1 s (`pump/HoldMeasure.h`), which says the same as a mean over 2 s. Then
   (`PumpController::takeMeasuredFlow()`):
   - **the pressure was held** (at most `HELD_FLOW_PRESSURE_MARGIN_BAR`, 0.5 bar, under its setpoint: 8.5 bar for 9): In - Out is held by the
-    loop of the flow limit, from the level the pump has but 85 % at most (`HELD_FLOW_START_LEVEL`). 0.5 ml/s at least
+    loop of the flow limit, from the level the pump has but 85 % at most (`HELD_FLOW_START_LEVEL`). 1.0 ml/s at least
     (`HELD_FLOW_MIN_ML_PER_S`), no upper limit. As the puck erodes the pressure falls and the flow stays (a little over the value held while the
     puck gives way: the loop follows). When In - Out goes down (nothing goes through the puck and the OPV lets back more than the pump gives) the
     flow counts as 0 and the level climbs, 2.5 % a second for 0.5 ml/s, up to the pressure limit (2026-12-29).

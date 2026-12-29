@@ -309,7 +309,7 @@
 #define HELD_FLOW_TAU_S                   1.0f   // the filter of what the phase before held: as a mean over 2 s
 #define HELD_FLOW_PRESSURE_MARGIN_BAR     0.5f   // that phase held its pressure if it ended at most this much under its setpoint...
 #define HELD_FLOW_DEFAULT_ML_PER_S        2.2f   // ...else this flow of the pump (In) is held, whatever the puck lets through
-#define HELD_FLOW_MIN_ML_PER_S            0.5f   // a choked puck: the lowest flow held (the no-flow safety needs 0.4 ml/s)
+#define HELD_FLOW_MIN_ML_PER_S            1.0f   // the lowest flow held: a puck measured before it opens (coffee #9 of 2026-12-29, 0.45 ml/s) would be held there to the end
 #define HELD_FLOW_START_LEVEL             85     // %, the most the phase starts with (the reason of CONSTANT_FLOW_START_LEVEL)
 // The level of the pump follows the measured pressure (% per bar), for the flow held In - Out only (decided by the user 2026-12-25): the
 // puck opens, the pressure falls, the same level gives more water and the OPV takes less back, faster than the flow is corrected.
