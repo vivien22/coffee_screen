@@ -4,7 +4,7 @@ Since 2026-12-09 the repository holds the parts of the coffee machine side by si
 drift apart):
 - `machine/`: the firmware of the coffee machine (Arduino Nano R4, PlatformIO), its tests and its tools. Its own rules:
   `machine/CLAUDE.md`; its structure: `machine/docs/ARCHITECTURE.md`; why it is so: `machine/docs/DECISIONS.md`.
-- `app/`: the Android app (Gradle), which shows the journal page on a phone, by USB to the R4 or by the Wi-Fi to the bridge. Its rules
+- `app/`: the Android app (Gradle), which shows the journal page on a phone, by the Wi-Fi through the bridge. Its rules
   are in `machine/CLAUDE.md` (section "The console"). R8 shrinks the APK that is shipped: a new library, or code reached by its name only (reflection, a method
   called by the page), needs a rule in `app/app/proguard-rules.pro`, and a trial on a phone.
 - `web/`: the journal page (`journal_viewer.html`, and `read_journal.bat` to open it), one copy for the browser, the app and the bridge.

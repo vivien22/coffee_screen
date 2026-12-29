@@ -701,7 +701,7 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-05.** The USB write of the R4 waits without limit for the host (reading from a phone rebooted the board): console text
   goes through `platform/ConsoleOut`, never more than the USB buffer takes. Do not use `Serial.print` for the console.
 - **2026-12-05, asked by the user; tried on their S26+.** Android app (`app/`): a WebView of the one journal page, tabs Journal /
-  Settings (in the browser too). Plugging the board in opens the app and connects (it replaced the "no automatic connection" asked
+  Settings (in the browser too). (Superseded on 2026-12-29, below.) Plugging the board in opens the app and connects (it replaced the "no automatic connection" asked
   earlier that day).
 - **2026-12-05, asked by the user.** Settings from the phone: the line `s` / `s <name> <value>`, refused while anything runs,
   written at once: the settings of the menu, temperature offset, loss, standby, steaming timeout, pump level of the pre-infusion.
@@ -782,9 +782,16 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-28, decided by the owner.** The Android app never connects to the scale: only the bridge holds the Timemore Dot.
   The Dot talks to one device at a time, and the app, which looked for it as soon as it opened, could take it from the bridge; the
   Bluetooth decoding existed twice, and that of the app had no test. `ScaleLink`, `TimemoreProtocol` and the Bluetooth and
-  location permissions of the app are removed. Through the bridge the app shows the weight and tares as before; by the USB to
+  location permissions of the app are removed. Through the bridge the app shows the weight and tares as before; (superseded on 2026-12-29, below) by the USB to
   the R4 no weight reaches the machine, which counts with its flow sensors. The line `w` stays: the bridge sends it. The firmware
   comments that still name the phone app are left as they are, to make no new version to flash for a comment.
+- **2026-12-29, decided by the owner.** The Android app no longer reads the R4 by USB: it only uses the Wi-Fi, through the bridge today and the ESP32
+  machine later. The USB port of the R4 is taken by the bridge, and the ESP32 will not be read by USB either: it has another vendor id, and its curves are
+  files read over the Wi-Fi. `MachineLink`, the USB library (the only thing taken from jitpack), its R8 rule and the opening of the app by the board
+  plugged in are removed. It replaces "plugging the board in opens the app and connects" (2026-12-05) and the USB part of the entry above. The app installs over
+  the one before and keeps the address of the bridge and the last journal; its APK goes from 135,993 to 99,108 bytes. Without a bridge, the R4 is read
+  by a PC over its USB: the page in a browser (`web/read_journal.bat`). The journal page and the comments of the firmwares that name the USB of the phone are not touched, for
+  the same reason as above.
 
 ## 8. Boiler regulation
 

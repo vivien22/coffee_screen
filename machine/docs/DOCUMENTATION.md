@@ -773,8 +773,7 @@ cup went from 2.4 to 1.8 g (standard deviation, each coffee judged with the valu
 
 #### The journal on a phone
 
-The Android app "Ascaso connect" shows the same page on a phone, by USB to the board or through the bridge: [app/README.md](../../app/README.md).
-Plug the phone with the machine **off and unplugged from the mains** (why: the warning at the top of that file).
+The Android app "Ascaso connect" shows the same page on a phone, over the Wi-Fi through the bridge: [app/README.md](../../app/README.md).
 
 #### Profile editor
 
@@ -1181,11 +1180,10 @@ the update.**
 
 The bridge (`bridge/`) alone holds the Timemore Dot: it looks for it, connects to it and sends the machine every weight of
 the scale on the serial line: `w 36.4` (grams), about 10 a second. The machine never answers these lines. The Android app
-(`app/`) never connects to the scale (decided 2026-12-28): connected to the machine through the bridge, it shows the weight of
+(`app/`) never connects to the scale (decided 2026-12-28): it shows the weight of
 the bridge's scale in large digits at the top in the middle while the scale is connected (with "the machine is not connected"
 if the R4 is not there), and under it a **Tare** button that tares through the bridge (during a weighed extraction a tare makes
-the machine go on with the flow sensors: tare before). The screen of the phone stays on meanwhile. Plugged into the board by
-USB, the app shows no scale and the machine counts with its flow sensors.
+the machine go on with the flow sensors: tare before). The screen of the phone stays on meanwhile.
 
 An AUTO extraction started while weights arrive (one less than `SCALE_TIMEOUT_MS` ago) is **stopped on the weight in the cup**
 (`volume/ScaleVolume.h`): the weight at the start is the zero (the cup can be on the scale, tared or not; the bridge never tares by

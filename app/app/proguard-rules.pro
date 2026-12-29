@@ -9,7 +9,3 @@
 -keepclassmembers class fr.coffee.journal.** {
     @android.webkit.JavascriptInterface <methods>;
 }
-
-# usb-serial-for-android: its prober calls getSupportedDevices() (and probe()) and the constructor of each driver by reflection. The
-# library brings the same rule in its .aar; written here too, so that a new version without it does not lose the USB in silence
--keep class com.hoho.android.usbserial.driver.* { *; }

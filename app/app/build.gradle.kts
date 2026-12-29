@@ -15,7 +15,7 @@ android {
     }
 
     // The variant that is shipped is debug (same key as always: it installs over the app on the phone), shrunk by R8 so that it
-    // travels fast through the bridge. What only a name reaches (the page, a library by reflection) is kept in proguard-rules.pro
+    // travels fast through the bridge. What only a name reaches (the methods called by the page) is kept in proguard-rules.pro
     buildTypes {
         debug {
             isMinifyEnabled = true
@@ -26,7 +26,7 @@ android {
 
     packaging {
         dex.useLegacyPackaging = true   // the code is compressed in the APK
-        resources.excludes += listOf("kotlin/**", "META-INF/androidx/**")   // nothing reads them: no Kotlin runs here
+        resources.excludes += "kotlin/**"   // nothing reads it: no Kotlin runs here
     }
 
     compileOptions {
@@ -60,8 +60,4 @@ androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(copyViewer, CopyViewer::assets)
     }
-}
-
-dependencies {
-    implementation("com.github.mik3y:usb-serial-for-android:3.12.0")
 }

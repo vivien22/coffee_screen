@@ -29,7 +29,7 @@
 |---|---|---|
 | [`machine/`](machine/) | The firmware of the machine on an **Arduino Nano R4**: boiler, pump, valve, flow sensors, round screen and knob, profiles, journal of the extractions. | [README](machine/README.md) · [Documentation](machine/docs/DOCUMENTATION.md) · [Architecture](machine/docs/ARCHITECTURE.md) · [Decisions](machine/docs/DECISIONS.md) |
 | [`bridge/`](bridge/) | The **ESP32-S3** plugged into the Nano R4 by USB: the Timemore Dot scale, the journal page over the Wi-Fi (http://coffee-screen.local), the update of the Nano R4 over the Wi-Fi. | [README](bridge/README.md) |
-| [`app/`](app/) | The **Android app** "Ascaso connect": the journal page on a phone, by USB to the Nano R4 or through the bridge (then with the weight of the bridge's scale). | [README](app/README.md) |
+| [`app/`](app/) | The **Android app** "Ascaso connect": the journal page on a phone, over the Wi-Fi through the bridge, with the weight of the bridge's scale. | [README](app/README.md) |
 | [`web/`](web/) | The **journal page** (`journal_viewer.html`, and `read_journal.bat` to open it): the same one in a browser, in the app and in the bridge. In a browser it is also the **profile editor**. | [The journal](machine/docs/DOCUMENTATION.md#the-journal-of-the-last-extractions) · [Profile editor](machine/docs/DOCUMENTATION.md#profile-editor) |
 | [`hardware/`](hardware/) | The mechanical parts: the 3D printed support of the screen. | [Display mount](hardware/display_mount/README.md) |
 | [`docs/`](docs/) | What concerns all the parts together: the **block diagrams of the software** (machine, bridge, app, scale), a simple one and a detailed one. A page to download and open in a browser, in French. | [Block diagrams](docs/architecture_fr.html) |
