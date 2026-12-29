@@ -464,7 +464,8 @@ def save(folder):
 def show(folder):
     if folder:
         backup, wrong = load(folder)
-        print(summary(backup) + ("\n".join("WRONG: " + line for line in wrong) or "The backup is whole"))
+        verdict = "The files are whole, but the backup is not complete: see MISSING" if backup.info["missing"] else "The backup is whole"
+        print(summary(backup) + ("\n".join("WRONG: " + line for line in wrong) or verdict))
         return
     place = logs()
     for name in sorted(os.listdir(place)) if os.path.isdir(place) else []:
@@ -647,11 +648,13 @@ def restore(folder, yes, partial):
     for line in left:
         print(line)
     print("%d values, %d set, %d refused, %d different after the restore" % (len(wanted), len(changes), refused, len(different)))
+    for line in backup.info["missing"]:
+        print("MISSING from the backup itself: " + line)
     lost = [line for line in say if line.startswith("NOT RESTORED")]
     if different or remove or send or left or lost or not_sent or wrong or refused:
         print("The backup is NOT restored whole: see above")
         return 1
-    print("The machine has what is in the backup")
+    print("The machine has what is in the backup" + (", which is not complete: see MISSING" if backup.info["missing"] else ""))
     return 0
 
 

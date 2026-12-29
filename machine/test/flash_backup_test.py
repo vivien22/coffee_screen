@@ -395,6 +395,14 @@ def test_esp32(folder):
     usb = os.path.join(folder, "by_usb")
     code, text = run(used, "save", usb, *USB)
     assert code == 0 and "MISSING: the profiles" in text
+    code, text = run(used, "list", usb)
+    assert code == 0 and "The backup is whole" not in text and "not complete" in text, text
+    code, text = run(Machine(), "restore", usb, "--yes", *USB)
+    assert "MISSING from the backup itself: the profiles" in text, (code, text)
+    whole = Machine()
+    whole.places = dict(used.places)   # (the same profiles in the same slots: all the values can go back, the backup still lacks the profiles)
+    code, text = run(whole, "restore", usb, "--yes", *USB)
+    assert code == 0 and "MISSING from the backup itself" in text and "not complete" in text, (code, text)
     board = Machine()
     code, text = run(board, "restore", backup, "--yes", *USB)
     assert code == 1 and "the USB cannot write them" in text and "the values of the slot 6: Mine in the backup, Flat on" in text and board.values[(6, "temp")] == "92"
@@ -426,6 +434,9 @@ def test_damaged(folder):
         else:
             os.remove(path)
         stopped("damaged" if damage else "is not there", Machine(), "restore", backup, "--yes", *WIFI)
+        if name != "backup.json":
+            code, text = run(Machine(), "list", backup)
+            assert "WRONG: " in text and "is whole" not in text, text
         if number == 0:
             code, text = run(Machine(), "restore", backup, "--yes", "--partial", *WIFI)
             assert code == 1 and "88" not in text, "the values of a damaged file are not used"
