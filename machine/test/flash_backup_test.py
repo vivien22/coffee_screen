@@ -6,14 +6,18 @@ import io
 import json
 import os
 import re
+import struct
 import sys
 import tempfile
 import threading
 import types
 import urllib.parse
+import zlib
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "mapping"))
 import flash_backup
+
+CURVE = b"CRV1" + struct.pack("<I", zlib.crc32(b"the rest")) + b"the rest"
 
 flash_backup.QUIET_S = 0.02
 flash_backup.FIRST_ANSWER_S = 0.1
@@ -43,6 +47,7 @@ class Machine:
             self.blank(slot)
         self.refused = set()      # the names of the values it does not take
         self.asleep = 0           # the lines it misses at the start
+        self.damaged = None       # the path of a curve that comes damaged
         self.cut = None           # the command, or the path, whose answer loses its end
         self.busy = False
         self.busy_after = None    # it begins to work after as many changes
@@ -100,7 +105,7 @@ class Machine:
         else:
             text = {"b": "PRESSURE 0.00 bar | zero %s | OPV stored %s\r\n" % (self.zero, self.opv + " bar" if self.opv else "none"),
                     "v": "VERSION abcdef0 2026-12-29 10:00\r\nUPTIME 1\r\n", "p": "PERF\r\nBOOT power-on\r\n",
-                    "j": "JOURNAL\r\n#1 USER\r\nCURVE #1 500 ms\r\nEND\r\n"}.get(line, "")
+                    "j": "JOURNAL\r\n#1 USER\r\n#0 USER\r\nCURVE #1 500 ms\r\nEND\r\n"}.get(line, "")
         return text[:-8] if line == self.cut else text
 
     # ----- The web server
@@ -113,10 +118,12 @@ class Machine:
         if path == "/state":
             state = {"r4": True, "usb": "none, the machine is this board" if self.esp32 else "connected", "bridgeVersion": "x"}
             return 200, json.dumps(dict(state, machineOff=False) if self.esp32 else state).encode()
-        if path == "/fast":
+        if not self.esp32 and path == "/fast":
             return 200, b"12 1767000000 9\n11 0 9\n"
-        if path.startswith("/fast?n="):
+        if not self.esp32 and path.startswith("/fast?n="):
             return 200, b"S 0 0 0 0"
+        if self.esp32 and path in ("/curve?n=1", "/curve?n=0"):
+            return 200, CURVE[:-1] + b"x" if path == self.damaged else CURVE
         if self.esp32 and path == "/profiles":
             return 200, json.dumps(self.listed()).encode()
         if self.esp32 and path.startswith("/profiles?id="):
@@ -337,10 +344,12 @@ def test_esp32(folder):
     assert code == 0 and "MISSING" not in text and "6 profiles" in text, (code, text)
     with open(os.path.join(backup, "summary.txt"), encoding="utf-8") as file:
         text = file.read()
-    for words in ("mine", "removed from the machine: flat", "0.1012", "Slot 6, Mine: temp 88", "1 lines of journal and 1 curves", "2 fast curves", "abcdef0"):
+    for words in ("mine", "removed from the machine: flat", "0.1012", "Slot 6, Mine: temp 88", "2 lines of journal and 1 curves", "2 whole curves (curves/<n>.bin)", "abcdef0"):
         assert words in text, (words, text)
     with open(os.path.join(backup, "profiles", "mine.json"), "rb") as file:
         assert file.read() == used.places["mine"][2]
+    with open(os.path.join(backup, "curves", "1.bin"), "rb") as file:
+        assert file.read() == CURVE
     code, text = run(used, "list", backup)
     assert code == 0 and "The backup is whole" in text
     code, text = run(used, "list")
@@ -461,9 +470,14 @@ def test_cut(folder):
                 board.cut = name
                 stopped("", board, "restore", good, "--yes", *where)
     used = esp32_used()
-    used.cut = "/fast?n=11"   # only to be read: the backup goes on without it
+    used.cut = "/curve?n=1"   # only to be read: the backup goes on without it
     code, text = run(used, "save", other, *WIFI)
-    assert code == 0 and "MISSING: fast curves" in text
+    assert code == 0 and "MISSING: whole curves" in text
+
+    used = esp32_used()
+    used.damaged = "/curve?n=0"
+    code, text = run(used, "save", other + "2", *WIFI)
+    assert code == 0 and "MISSING: the curve of the coffee 0" in text and "coffee 1" not in text
 
     # the first command is lost, a wrong port, a machine that says nothing, no pyserial
     used = esp32_used()

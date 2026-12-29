@@ -19,7 +19,7 @@ other way. The machine must be at rest, for both.
 What is carried: every line SET of "s" and of "s @<slot>" for each profile (the settings, the stop delays, the losses, the first drop), the pressure of the
 OPV shown by "b", the profiles kept in files and the removal of those of the firmware. The settings of the water tank (tankfull, tankempty, waterlook) are listed, so
 carried, only when their sensor is detected: keep it plugged for both steps. The values of a slot are set only if it has the same profile on both sides.
-What is only kept as text: the journal and its curves (j), the fast curves (/fast), the log of the restarts (p), the version (v), the profiles of the firmware.
+What is only kept as text: the journal and its curves (j), the fast curves of the bridge (/fast), the whole curves of the ESP32 (/curve, tools/journal/curve_file.py reads them), the log of the restarts (p), the version (v), the profiles of the firmware.
 Not carried: the profile chosen on the machine (turn the encoder), the zero of the pressure (c zero: the console cannot set it, and another board has another
 converter), and the values a profile does not list (it does not use them). The values are those the console prints (two decimals for the delays).
 Standard library only, and pyserial for --port (pip install pyserial, or the python of PlatformIO, which has it). Tests: test/flash_backup_test.py.
@@ -30,12 +30,14 @@ import http.client
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 
 try:
     import serial   # pyserial, for --port only
@@ -188,6 +190,7 @@ def check_at_rest():
 class Backup:
     def __init__(self):
         self.texts = {}       # the answers of the console by name: s, s_<slot>, b, p, v, j; and fast_<number>
+        self.curves = {}      # the files of the curves of the ESP32, by number
         self.profiles = None  # the list of the web server ([{"id", "slot", "from"...}]); None: not known (the R4, or by the USB)
         self.jsons = {}       # the text of each, by id
         self.info = {}        # backup.json
@@ -302,7 +305,7 @@ def removed_from(version, entries):
 
 
 def read_fast_curves(backup, missing):
-    """The curves at 100 ms, to be read only: one that does not come does not stop the backup"""
+    """The curves at 100 ms that the bridge keeps, to be read only: one that does not come does not stop the backup"""
     try:
         status, answer = request("/fast")
         if status != 200:
@@ -315,6 +318,19 @@ def read_fast_curves(backup, missing):
                 missing.append("the fast curve of the coffee " + number)
     except Stopped as why:
         missing.append("fast curves (%s)" % why)
+
+
+def read_curve_files(backup, missing):
+    """The whole curve of each line of the journal, to be read only: one that does not come does not stop the backup"""
+    try:
+        for number in re.findall(r"^#(\d+) ", backup.texts["j"], re.M):
+            status, curve = request("/curve?n=" + number)
+            if status == 200 and curve[:4] == b"CRV1" and struct.unpack("<I", curve[4:8])[0] == zlib.crc32(curve[8:]):
+                backup.curves[number] = curve
+            else:
+                missing.append("the curve of the coffee " + number)
+    except Stopped as why:
+        missing.append("whole curves (%s)" % why)
 
 
 def read_all():
@@ -335,9 +351,9 @@ def read_all():
         if removed is None:
             missing.append("the profiles of the firmware that were removed, if any (its version is not a commit of this repository)")
     elif kind == "esp32":
-        missing.append("the profiles and the fast curves (the USB console does not give them: --esp32, by the Wi-Fi)")
+        missing.append("the profiles and the whole curves (the USB console does not give them: --esp32, by the Wi-Fi)")
     if usb is None:
-        read_fast_curves(backup, missing)
+        (read_curve_files if kind == "esp32" else read_fast_curves)(backup, missing)
     backup.info = {"kind": kind, "by": "usb" if usb is not None else "wifi", "date": time.strftime("%Y-%m-%d %H:%M:%S"), "version": version, "removed": removed,
                    "missing": missing}
     return backup
@@ -346,6 +362,7 @@ def read_all():
 def files_of(backup):
     """{path in the folder: bytes}"""
     files = {name + ".txt": text.encode("utf-8") for name, text in backup.texts.items()}
+    files.update({"curves/%s.bin" % number: curve for number, curve in backup.curves.items()})
     if backup.profiles is not None:
         files[PROFILE_LIST] = json.dumps(backup.profiles, indent=1).encode()
         files.update({"profiles/%s.json" % name: text for name, text in backup.jsons.items()})
@@ -382,6 +399,7 @@ def load(folder):
     for name, data in found.items():
         if name.endswith(".txt") and name != SUMMARY and "/" not in name:
             backup.texts[name[:-4]] = data.decode("utf-8", "replace")
+    backup.curves = {name[7:-4]: data for name, data in found.items() if re.match(r"curves/\d+\.bin$", name)}
     if PROFILE_LIST in found:
         backup.profiles = json.loads(found[PROFILE_LIST].decode("utf-8"))
         backup.jsons = {name[9:-5]: data for name, data in found.items() if re.match(r"profiles/\w+\.json$", name)}
@@ -411,8 +429,8 @@ def summary(backup):
         title = "Machine" if where == "machine" else "Slot %d, %s" % (where, names.get(where, "?"))
         lines.append("%s: %s" % (title, "  ".join("%s %s" % (name, value) for (place, name), value in values.items() if place == where)))
     journal = texts.get("j", "")
-    lines += ["", "To be read, not restored: %d lines of journal and %d curves (j.txt), %d fast curves (fast_<n>.txt)" % (
-        len(re.findall(r"^#\d+ ", journal, re.M)), len(re.findall(r"^CURVE ", journal, re.M)), sum(1 for name in texts if name.startswith("fast_"))),
+    lines += ["", "To be read, not restored: %d lines of journal and %d curves (j.txt), %d fast curves (fast_<n>.txt), %d whole curves (curves/<n>.bin)" % (
+        len(re.findall(r"^#\d+ ", journal, re.M)), len(re.findall(r"^CURVE ", journal, re.M)), sum(1 for name in texts if name.startswith("fast_")), len(backup.curves)),
               "Not restored: the zero of the pressure (%s of the 5 V; take it again: c zero), the profile chosen (%s)" % (
                   zero_of(texts.get("b", "")) or "unknown", chosen_of(texts) or "unknown")]
     lines += ["MISSING: " + line for line in info["missing"]]
