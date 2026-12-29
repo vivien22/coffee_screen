@@ -7,8 +7,8 @@
   free (MachineControl::updateDimmer()): a sensor that hangs the bus can not delay a pump that runs.
 
   The sensor is DETECTED at the start: it is there if it answers one of the first WATER_LEVEL_DETECT_TRIES measurements, for the
-  whole run. One that was not detected is never asked again. One that was and gives no good distance WATER_LEVEL_LOST times in a row has
-  no level any more (unknown), and is still asked: a loose wire that holds again brings it back.
+  whole run. One that was not detected is never asked again (on the ESP32 it is still looked for, DISTANCE_SEARCH_ENDS). One that was and gives
+  no good distance WATER_LEVEL_LOST times in a row has no level any more (unknown), and is still asked: a loose wire that holds again brings it back.
 
   The level is the median of the last WATER_LEVEL_MEDIAN distances, and is not known before that many were measured, at the start as
   after a loss: a bad echo is never the level, even the first one.

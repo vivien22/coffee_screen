@@ -177,7 +177,7 @@ for t in test/test_*.cpp; do
     test_flow_sensor) C="$d/src/hw/platform/PinInterrupts.cpp";;   # (it includes the driver itself, not its mock)
     test_encoder) C="$d/src/hw/drivers/CJMCU111.cpp $d/src/hw/platform/PinInterrupts.cpp";;
     test_water_level) C="$d/src/hw/drivers/WaterLevel.cpp";;
-    test_xiao_platform|test_xiao_pulses|test_xiao_encoder|test_xiao_distance|test_xiao_distance_i2c) C="";;   # (the decisions of the ESP32-S3: headers only, or the source included)
+    test_xiao_platform|test_xiao_pulses|test_xiao_encoder|test_xiao_distance) C="";;   # (the decisions of the ESP32-S3: headers only, or the source included)
     test_xiao_pressure) C="$d/src/hw/drivers/PressureSensor.cpp $d/src/hw/drivers/PressureFilter.cpp";;   # (the windows of the XIAO, then the driver they go to)
     test_xiao_bus|test_xiao_expander) C="";;   # (headers only)
     test_link_console) C="$d/src/hw/platform/ConsoleOut.cpp";;

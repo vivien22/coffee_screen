@@ -406,8 +406,8 @@ returns at once (accepted / refused, saved / not saved, the zero of the transduc
   - **OPEN 4, answered 2026-12-24, for now, to be seen on the board:** the order of priority on the bus is probably the pressure sensor,
     then the pump (dimmer), then the I/O expander (start / stop button), which is possibly read on its interrupt. An exchange is about
     1 ms at 100 kHz (estimate, to measure).
-- **The water level sensor leaves the bus** for Trig / Echo (GPIO 1 / 2), by default: `WaterLevel` keeps its median and its percentage, and does not know how the sensor
-  is spoken to. `LEVEL_SENSOR_I2C` chooses the transport in `platform/DistanceSensor.h`: `DistanceTrigEcho`, or `DistanceI2c`, shared with the R4.
+- **The water level sensor by Trig / Echo** (GPIO 1 / 2) **or on the bus, found by itself**: `WaterLevel` keeps its median and its percentage, and does not know which. `DistanceSearch`
+  tries two transports of the same shape in turn, `DistanceI2c` (the one of the R4) and `DistanceTrigEcho`, and keeps the one that gives a distance.
 - **Flow pulses: the hardware counter (PCNT)**, no interrupt per pulse. The spec keeps the encoder on interrupts (its push comes on
   the line GA, which the counter cannot tell from a turn): it is the one whose edges a write of the flash could lose. The Echo pulse, if it is timed by an
   interrupt and not by the RMT receiver, would only give a wrong distance.

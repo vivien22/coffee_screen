@@ -1,10 +1,9 @@
 // DistanceTrigEchoXiao.cpp: see DistanceTrigEcho.h. NOT TRIED ON A BOARD YET.
 //
 // What "true" means for ask() here: an echo has been seen once. Before that it returns false, the measurement being made all the same,
-// and its echo is looked at by the next call. drivers/WaterLevel.cpp asks WATER_LEVEL_DETECT_TRIES times (3) at the start: two measurements
-// can prove the sensor, one good echo is enough. Without one the sensor is absent for the whole run: no level, which refuses nothing.
+// and its echo is looked at by the next call: two measurements prove the sensor, one good echo is enough.
 #include "../../../common/config/Config.h"
-#include "../DistanceTrigEcho.h"
+#include "DistanceTrigEcho.h"
 #include "EchoMeter.h"
 #include <driver/gpio.h>
 #include <esp_timer.h>

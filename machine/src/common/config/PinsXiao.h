@@ -38,14 +38,6 @@
 #define TFT_SPI_HZ        20000000UL
 #endif
 
-// ---------- How the water level sensor is wired ----------
-// 0: Trig / Echo, on J11 "LEVEL" (the module as it is sold). 1: I2C, on J10 "I2C", with 10 k soldered on the pin 7 of its RCWL-9610.
-// Not detected: a module left in Trig / Echo on J10 holds SDA at 0, and the buttons, the dimmer and the pressure are lost with the bus.
-// A trial without touching this value: PLATFORMIO_BUILD_FLAGS=-DLEVEL_SENSOR_I2C=1.
-#ifndef LEVEL_SENSOR_I2C
-#define LEVEL_SENSOR_I2C  0
-#endif
-
 // ---------- Contacts on the AW9523 expander: bit numbers (P0_0 = 0), read by platform/Contacts.h only. Closed = low ----------
 #define PIN_START_BUTTON  0
 #define PIN_SELECT_BUTTON 1
@@ -55,5 +47,5 @@
 // ---------- The I2C bus, 100 kHz (the dimmer takes no more) ----------
 #define I2C_ADDRESS_ADC       0x48   // ADS1115: A0 = pressure, A1 = the 5 V rail, the same divider on both
 #define I2C_ADDRESS_DIMMER    0x50
-#define I2C_ADDRESS_WATER_LEVEL 0x57 // with LEVEL_SENSOR_I2C only
+#define I2C_ADDRESS_WATER_LEVEL 0x57   // on J10, or on the pins of J11 (PIN_LEVEL_TRIG): platform/xiao_s3/DistanceSearch.h finds it
 #define I2C_ADDRESS_EXPANDER  0x58   // AW9523

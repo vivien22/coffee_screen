@@ -1,17 +1,18 @@
-// The ESP32-S3, the ultrasonic sensor in its Trig / Echo mode: the source of the firmware (DistanceTrigEchoXiao.cpp) over a false input
-// (stubs/FakeEspGpio.h), with drivers/WaterLevel.cpp above it as in the machine. A sensor that is not there stays absent, whatever its input picks up, and
-// never gives a level. The I2C mode: test_xiao_distance_i2c.cpp.
+// The ESP32-S3, the ultrasonic sensor of the tank: which of its two modes is there (DistanceSearch.h), and its Trig / Echo mode. The sources of the
+// firmware, over a false input (stubs/FakeEspGpio.h) and the false I2C sensor of ArduinoStubs.cpp, with drivers/WaterLevel.cpp above them as in the
+// machine. A sensor that is not there stays absent, whatever the input picks up, and never gives a level.
 #include <deque>   // (before Arduino.h, whose min and max are macros)
 #define BOARD_XIAO_S3
 #include "src/hw/drivers/WaterLevel.cpp"
 #include "src/hw/platform/xiao_s3/DistanceTrigEchoXiao.cpp"
+#include "src/hw/platform/xiao_s3/DistanceSensorXiao.cpp"
+#include "src/hw/platform/xiao_s3/BusRequest.h"
+#include "src/hw/platform/xiao_s3/BusSchedule.h"
 #include "TestSupport.h"
-
-static_assert(std::is_same<DistanceTransport, DistanceTrigEcho>::value, "Trig / Echo is the default");
 
 static const int16_t FULL = 50, EMPTY = 250;
 
-// What is on the input
+// What is on the input Echo (J11). The sensor in I2C (J10) is stubWaterSensor.
 enum Input { NOTHING, SENSOR, SENSOR_WITHOUT_ECHO, HUM_50_HZ, SPIKES, HELD_HIGH };
 static Input input;
 static uint32_t distanceMm, pings;
@@ -55,6 +56,9 @@ struct Tank {
   WaterLevel level;
 
   Tank() {
+    sensor = DistanceSearch<DistanceI2c, DistanceTrigEcho>();
+    stubWaterSensor = StubWaterSensor();
+    input = NOTHING;
     meter = EchoMeter();
     begun = false;
     coming.clear();
@@ -70,9 +74,10 @@ struct Tank {
       if (input == HELD_HIGH && !fakeLevel) { fakeEdge(PIN_LEVEL_ECHO, true); }
       if (input != HELD_HIGH && fakeLevel && coming.empty()) { fakeEdge(PIN_LEVEL_ECHO, false); }
       t = fakeUs / 1000;
-      const unsigned interruptsBefore = fakeInterrupts;
+      const unsigned interruptsBefore = fakeInterrupts, transactionsBefore = stubWaterSensor.transactions, pingsBefore = pings;
       level.update(t);
       CHECK(fakeInterrupts == interruptsBefore);   // nothing comes while the pulse is sent
+      CHECK((stubWaterSensor.transactions - transactionsBefore) + (pings - pingsBefore) <= 1);   // one thing per pass, on one transport
 
       const int64_t next = fakeUs + 10000;
       while (!coming.empty() && coming.front().us <= next) {
@@ -82,6 +87,14 @@ struct Tank {
       }
       fakeUs = next;
     }
+  }
+
+  void measurements(uint32_t count) { run(count * WATER_LEVEL_PERIOD_MS); }
+
+  bool says(const char *mode) {
+    char line[140];
+    level.takeStatus(line, sizeof(line));
+    return strstr(line, mode) != nullptr;
   }
 
   int8_t percent() { return level.percent(FULL, EMPTY); }
@@ -122,42 +135,182 @@ static void notAPulse() {
   CHECK(!echo.ask(true) && !echo.proven() && !echo.distance(mm));                                         // Echo is high: no Trig
 }
 
+// No sensor on either connector: the two are tried in turn for ever, and that is all it costs
 static void absent() {
   const Input INPUTS[] = {NOTHING, SENSOR_WITHOUT_ECHO, HUM_50_HZ, SPIKES, HELD_HIGH};
   for (Input i : INPUTS) {
     Tank tank;
     input = i;
     const unsigned interruptsBefore = fakeInterrupts;
-    tank.run(60000);
-    CHECK(!tank.level.present() && tank.percent() == -1);
-    CHECK(pings == (i == HELD_HIGH ? 0u : (uint32_t)WATER_LEVEL_DETECT_TRIES));   // asked at the start only
-    CHECK(fakeInterrupts - interruptsBefore <= 3 * WATER_LEVEL_DETECT_TRIES + 1);                 // a line that never stops is not listened to
+    tank.measurements(30);
+    CHECK(!tank.level.present() && tank.percent() == -1 && tank.says("sensor 0") && tank.says("searching"));
+    CHECK(stubWaterSensor.transactions == 15);              // an order each, never a read
+    CHECK(pings == (i == HELD_HIGH ? 0u : 15u));
+    CHECK(fakeInterrupts - interruptsBefore <= 3 * 15 + 1);   // a line that never stops is not listened to
   }
 }
 
-static void present() {
+static void byTrigEcho() {
   Tank tank;
   input = SENSOR;
   distanceMm = 150;
-  tank.run(WATER_LEVEL_PERIOD_MS + 10);        // the first echo is seen by the second measurement
-  CHECK(tank.level.present() && tank.percent() == -1);
-  tank.run(5 * WATER_LEVEL_PERIOD_MS);
+  tank.measurements(3);
+  CHECK(!tank.level.present());
+  tank.run(WATER_LEVEL_MEASURE_MS + 10);       // I2C, Trig, I2C, Trig: the first echo is seen by the second pulse
+  CHECK(tank.level.present() && tank.percent() == -1 && tank.says("by Trig / Echo"));
+  tank.measurements(4);
   CHECK(tank.level.distanceMm() == 150 && tank.percent() == 50);
+  CHECK(stubWaterSensor.transactions == 2);    // the bus is left alone from then on
 
-  // unplugged: no level (-1 refuses nothing), and never 0 %; then it comes back
+  // no more echo: no level (-1 refuses nothing), and never 0 %; then it comes back
   const Input LOST[] = {NOTHING, HUM_50_HZ, SPIKES, HELD_HIGH, SENSOR_WITHOUT_ECHO};
   for (Input i : LOST) {
     input = i;
     for (int n = 0; n < 100; n++) { tank.run(100); CHECK(tank.percent() != 0); }
-    CHECK(tank.level.present() && tank.percent() == -1);
+    CHECK(tank.level.present() && tank.percent() == -1 && tank.says("by Trig / Echo"));
     input = SENSOR;
-    tank.run(6 * WATER_LEVEL_PERIOD_MS);
+    tank.measurements(6);
     CHECK(tank.percent() == 50);
   }
 
   distanceMm = 260;
-  tank.run(6 * WATER_LEVEL_PERIOD_MS);
+  tank.measurements(6);
   CHECK(tank.percent() == 0);                  // really empty
+  CHECK(stubWaterSensor.transactions == 2);
+}
+
+static void byI2c() {
+  Tank tank;
+  stubWaterSensor.present = true;
+  tank.run(10);
+  CHECK(tank.level.present());                 // the first order is acknowledged
+  tank.run(WATER_LEVEL_MEASURE_MS);
+  CHECK(tank.says("by I2C"));
+  tank.measurements(5);
+  CHECK(tank.level.distanceMm() == 150 && tank.percent() == 50);
+  CHECK(pings == 0);
+
+  // a tank out of range is an answer: neither a level nor a reason to look elsewhere
+  stubWaterSensor.micrometres = 0;
+  tank.measurements(3 * sensor.SILENT_MAX);
+  CHECK(tank.percent() == -1 && tank.says("by I2C") && pings == 0);
+}
+
+// Plugged after the start, on either connector; or there, and slow to answer
+static void later() {
+  Tank tank;
+  tank.measurements(20);
+  stubWaterSensor.present = true;
+  tank.measurements(8);
+  CHECK(tank.says("by I2C") && tank.percent() == 50);
+
+  Tank other;
+  other.measurements(21);
+  input = SENSOR;
+  distanceMm = 100;
+  other.measurements(10);
+  CHECK(other.says("by Trig / Echo") && other.percent() == 75);
+
+  Tank slow;   // it misses the first order only
+  slow.run(10);
+  stubWaterSensor.present = true;
+  slow.measurements(8);
+  CHECK(slow.says("by I2C") && slow.percent() == 50);
+}
+
+// One failure, or nearly SILENT_MAX of them, changes nothing; a distance starts the count again
+static void missed() {
+  Tank tank;
+  input = SENSOR;
+  distanceMm = 150;
+  tank.measurements(10);
+  const unsigned transactions = stubWaterSensor.transactions;
+  const uint32_t SILENCES[] = {1, 1, sensor.SILENT_MAX - 1, sensor.SILENT_MAX - 1};
+  for (uint32_t silence : SILENCES) {
+    input = NOTHING;
+    tank.measurements(silence);
+    CHECK(tank.says("by Trig / Echo"));
+    input = SENSOR;
+    tank.measurements(1);
+  }
+  CHECK(stubWaterSensor.transactions == transactions);
+
+  // one more: the search starts again, and finds the same sensor again
+  input = NOTHING;
+  tank.measurements(sensor.SILENT_MAX);
+  CHECK(tank.says("searching") && stubWaterSensor.transactions == transactions);
+  tank.measurements(1);
+  CHECK(stubWaterSensor.transactions == transactions + 1);   // the other one first
+  input = SENSOR;
+  tank.measurements(8);
+  CHECK(tank.says("by Trig / Echo") && tank.percent() == 50);
+}
+
+// From one connector to the other, both ways, the machine left on
+static void moved() {
+  Tank tank;
+  input = SENSOR;
+  distanceMm = 100;
+  tank.measurements(10);
+  CHECK(tank.says("by Trig / Echo") && tank.percent() == 75);
+
+  input = NOTHING;
+  stubWaterSensor.present = true;
+  tank.measurements(sensor.SILENT_MAX + 7);
+  CHECK(tank.says("by I2C") && tank.percent() == 50);
+
+  input = SENSOR;
+  stubWaterSensor.present = false;
+  tank.measurements(sensor.SILENT_MAX + 10);
+  CHECK(tank.says("by Trig / Echo") && tank.percent() == 75);
+}
+
+// A distance is read from the transport that was asked, never from the other one: here both are plugged, and say different things
+template <int N> struct Fake {
+  static bool answers;
+  static int asked, taken;
+  static bool ask() { asked++; return answers; }
+  static bool take(uint32_t &mm) { taken++; mm = N; return answers; }
+};
+template <int N> bool Fake<N>::answers = false;
+template <int N> int Fake<N>::asked = 0;
+template <int N> int Fake<N>::taken = 0;
+
+static void neverTheOther() {
+  typedef Fake<111> A;
+  typedef Fake<222> B;
+  DistanceSearch<A, B> search;
+  uint32_t mm = 0;
+  A::answers = B::answers = true;
+  CHECK(search.ask() && A::asked == 1 && B::asked == 0);
+  CHECK(search.take(mm) && mm == 111 && B::taken == 0 && search.mode() == search.FIRST);
+
+  A::answers = false;
+  for (int i = 0; i < search.SILENT_MAX; i++) { CHECK(!search.ask()); }
+  CHECK(search.mode() == search.SEARCHING && B::asked == 0);
+  CHECK(search.ask() && B::asked == 1);
+  CHECK(search.take(mm) && mm == 222 && A::taken == 1 && search.mode() == search.SECOND);
+
+  // distances left there while water ran are neither answers nor failures
+  A::answers = true;
+  for (int i = 0; i < 100; i++) { CHECK(search.ask()); }
+  CHECK(search.mode() == search.SECOND && A::asked == 1 + search.SILENT_MAX);
+}
+
+// The task of the bus takes the transactions of the sensor as it takes those of the dimmer: one request, inside the time the schedule keeps for it
+static void onTheBus() {
+  const uint8_t order = 0x01;
+  uint8_t bytes[3];
+  BusRequest request;
+  CHECK(request.post(I2C_ADDRESS_WATER_LEVEL, false, &order, 1) != 0);
+  request.giveUp();
+  CHECK(request.post(I2C_ADDRESS_WATER_LEVEL, true, bytes, sizeof(bytes)) != 0);
+
+  const uint32_t readUs = ((1 + sizeof(bytes)) * 9 + 2) * 10;   // the address and the bytes, 9 bits each, the start and the stop, at 100 kHz
+  CHECK(readUs < BusSchedule::REQUEST_US);
+
+  const uint8_t OTHERS[] = {I2C_ADDRESS_ADC, I2C_ADDRESS_DIMMER, I2C_ADDRESS_EXPANDER};
+  for (uint8_t other : OTHERS) { CHECK(other != I2C_ADDRESS_WATER_LEVEL); }
 }
 
 // When Echo rises after Trig does not count, only how long it stays high: at once (an HC-SR04), 20 ms after (RCWL-9610 datasheet V3.0), or so late that
@@ -169,32 +322,26 @@ static void riseAfterTrig() {
     Tank tank;
     input = SENSOR;
     distanceMm = 4400;
-    tank.run(7 * WATER_LEVEL_PERIOD_MS);
+    tank.measurements(9);
     CHECK(tank.level.distanceMm() == 4400);
     distanceMm = 150;
-    tank.run(6 * WATER_LEVEL_PERIOD_MS);
+    tank.measurements(6);
     CHECK(tank.level.distanceMm() == 150 && tank.percent() == 50);
   }
   riseUs = 20000;
-}
-
-// The first measurement alone fails: the second one is enough
-static void lateEcho() {
-  Tank tank;
-  input = NOTHING;
-  tank.run(10);
-  input = SENSOR;
-  distanceMm = 100;
-  tank.run(2 * WATER_LEVEL_PERIOD_MS + 10);
-  CHECK(tank.level.present());
 }
 
 int main() {
   onePulse();
   notAPulse();
   absent();
-  present();
-  lateEcho();
+  byTrigEcho();
+  byI2c();
+  later();
+  missed();
+  moved();
+  neverTheOther();
+  onTheBus();
   riseAfterTrig();
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
   return fails != 0;

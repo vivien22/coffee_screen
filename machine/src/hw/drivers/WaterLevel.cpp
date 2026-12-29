@@ -26,7 +26,7 @@ void WaterLevel::update(uint32_t now) {
     return;
   }
 
-  if ((asked_ && since < WATER_LEVEL_PERIOD_MS) || (!present_ && tries_ >= WATER_LEVEL_DETECT_TRIES)) {
+  if ((asked_ && since < WATER_LEVEL_PERIOD_MS) || (DISTANCE_SEARCH_ENDS && !present_ && tries_ >= WATER_LEVEL_DETECT_TRIES)) {
     return;
   }
   asked_ = true;
@@ -88,6 +88,9 @@ int8_t WaterLevel::percent(int16_t fullMm, int16_t emptyMm) {
 }
 
 void WaterLevel::takeStatus(char *line, uint16_t size) const {
-  snprintf(line, size, "sensor %d | level %d %% | distance %d mm, last %d mm | readings %lu lost %lu", (int)present_, (int)percent_,
+  const int length = snprintf(line, size, "sensor %d | level %d %% | distance %d mm, last %d mm | readings %lu lost %lu", (int)present_, (int)percent_,
            (int)distanceMm_, (int)lastMm_, (unsigned long)readings_, (unsigned long)lost_);
+  if (length > 0 && length < size) {
+    platformDistanceStatus(line + length, size - length);
+  }
 }
