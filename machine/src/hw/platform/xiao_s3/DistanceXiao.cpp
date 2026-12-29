@@ -11,7 +11,7 @@
 #include <soc/gpio_reg.h>
 #include <soc/gpio_struct.h>
 
-static const uint32_t TRIG_US = 10;
+static const uint32_t TRIG_US = 20;       // the sensor wants MORE than 10 us (RCWL-9610 datasheet V3.0): 10 would be the limit itself
 static const uint32_t TRIG_OVER_US = 2;   // the wires of Trig and Echo run side by side: the edge of Trig must be over before Echo is heard
 
 static const gpio_num_t ECHO_GPIO = (gpio_num_t)PIN_LEVEL_ECHO;
