@@ -42,7 +42,7 @@ struct PumpMeasures {
   float inMl;            // water that entered the boiler
   float netMl;           // In - Out
   float netMlPerS;       // the flow In - Out now
-  uint32_t volumeAgeMs;  // how old inMl and netMl are: the flow sensor counts them every FLOW_UPDATE_MS only
+  uint32_t volumeAt;     // the time of inMl and netMl: the flow sensor counts them every FLOW_UPDATE_MS only
 };
 
 class PumpController {

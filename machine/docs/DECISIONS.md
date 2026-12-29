@@ -329,6 +329,12 @@ entries: add the new one and mark the old one superseded.
   - Not after a pause: the pressure climbs back from about 0, and the term would add 3 % per bar to the level the pump restarts at.
   - Not for the 2.2 ml/s by default, "Constant Flow" (same structure, not simulated) nor any other mode.
   - A positive feedback: the simulation hunts at 5 %/bar.
+- **2026-12-29, decided by the owner: the flow sensor gives the time of its volumes, not their age** (`FlowSensor::volumeAt()`, `volumeAgeMs()` before).
+  - *Seen on coffee #10 of 2026-12-29*: two jumps of the pump in the last phase of "Adaptive", 67 to 78 % and 59 to 70 %, each 0.3 bar on the curve.
+    The age was read later in the pass than the `now` it was taken off: when 1 ms went by between the two, the time of the volumes went back by 1 ms, right
+    after a window began. The time elapsed wrapped round, the flow was read as 0 and the level climbed by 5 x 2.2 = 11 %. There since 2026-12-24.
+  - *Refused: to ignore a time that goes back in `FlowLimit::tick()`.* It hides the cause, and leaves the windows that seem to last 999 ms and
+    wait for one count more (1.25 s).
 - **2026-12-29, decided by the owner: the flow held is at least 1.0 ml/s** (`HELD_FLOW_MIN_ML_PER_S`, 0.5 before).
   - *Seen on coffee #9 of 2026-12-29*, found too slow (50 g in 78 s): In - Out was 0.45 ml/s at the end of the hold at 9 bar, as the first drops came, so 0.5 was held. The puck
     then opened, and the pump gave way to stay at 0.5: 3.1 bar 10 s later, 0.6 bar at the end. #4 (0.60 ml/s, 65 s) went the same way; #3 (0.90 ml/s) lasted 43 s.

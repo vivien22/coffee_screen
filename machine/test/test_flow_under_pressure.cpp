@@ -20,7 +20,7 @@ struct Water {
 
   explicit Water(float resistance) : barPerMlS(resistance) { pump.begin(); pump.newExtraction(); }
 
-  PumpMeasures measures() const { return {bar, 0.0f, true, inMl, netMl, in - out}; }
+  PumpMeasures measures() const { return {bar, 0.0f, true, inMl, netMl, in - out, now}; }
   void begin(PumpCommand command) { phaseAt = now; pump.newPhase(); pump.beginRegulation(true, command, measures(), now); }
 
   void run(PumpCommand command, uint32_t ms, float opensPerS = 0.0f) {

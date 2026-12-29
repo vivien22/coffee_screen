@@ -68,6 +68,16 @@ Adaptive, weighed, other beans: 50.0 g for 50 g asked, in 78 s, found too slow.
 | Negative In - Out counted as 0 | not tried: it never went negative |
 | OPV | still leaks after the attempt of the owner: 0.4 ml/s through Out at 0.5 to 1 bar, 1.8 at 9 bar |
 
+## A third one (coffee #10, 2026-12-29, `5de4492`)
+
+Adaptive, weighed: 50.2 g for 50 g asked, in 38 s, found good.
+
+| Trial | Result |
+|---|---|
+| Pressure | no overshoot (8.8 bar at most); 8.3 bar at the end of the hold, the pump at 98 % |
+| Last phase | two jumps of the pump of 11 % (0.3 bar): the time of the volumes went back by 1 ms, corrected since (`FlowSensor::volumeAt()`), not tried yet |
+| OPV | still leaks: 1.4 ml/s through Out at 8.7 bar, 0.8 at 2.8 bar |
+
 ## On the simulator
 
 The 33 scripted trials pass (`--trials`). Tried besides, by hand:

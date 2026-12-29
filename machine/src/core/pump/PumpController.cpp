@@ -79,7 +79,7 @@ void PumpController::beginRegulation(bool valveOpen, const PumpCommand &command,
   const uint8_t levelNow = level_;   // the pump of the previous phase (0 at the start of the extraction)
   const float startLevel = levelNow > 0 ? (float)levelNow : -1.0f;
   const float flowStart = command.mode == PUMP_HOLD_FLOW ? command.setpoint : command.flowLimit;
-  const uint32_t volumeAt = now - measures.volumeAgeMs;   // the time of the volumes: see step()
+  const uint32_t volumeAt = measures.volumeAt;   // the time of the volumes: see step()
   flowLimit_.begin(flowStart > 0.0f ? flowStart : 1.0f, volumeAt, measures.inMl, startLevel);
 
   if (command.mode == PUMP_HOLD_MEASURED_FLOW) {
@@ -150,7 +150,7 @@ void PumpController::step(const PumpCommand &command, const PumpMeasures &measur
   // A flow is measured between two counts of the flow sensor (every FLOW_UPDATE_MS), so its clock is the time of the volumes, not the
   // time of this step: a window of the flow limit then always holds a whole number of counts. With the time of the step it held 3, 4
   // or 5 of them, and the flow read was up to 25 % off for a window.
-  const uint32_t volumeAt = now - measures.volumeAgeMs;
+  const uint32_t volumeAt = measures.volumeAt;
   uint8_t level;
   if (command.mode != PUMP_HOLD_PRESSURE) {
     // The lower of the level that holds the pressure limit and the one that holds the flow. While the first is the lower, the second does not

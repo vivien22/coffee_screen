@@ -22,8 +22,17 @@ static PumpCommand command(PumpMode mode, float setpoint, float pressureLimit = 
   return c;
 }
 
+// The volumes of measures() were counted in the pass that gives them to the pump, unless a test sets their time
+static const uint32_t COUNTED_NOW = 0xFFFFFFFFUL;
+struct Pump : PumpController {
+  using PumpController::PumpController;
+  static PumpMeasures timed(PumpMeasures m, uint32_t now) { if (m.volumeAt == COUNTED_NOW) m.volumeAt = now; return m; }
+  void beginRegulation(bool valveOpen, const PumpCommand &c, const PumpMeasures &m, uint32_t now) { PumpController::beginRegulation(valveOpen, c, timed(m, now), now); }
+  void step(const PumpCommand &c, const PumpMeasures &m, uint32_t now) { PumpController::step(c, timed(m, now), now); }
+};
+
 static PumpMeasures measures(float bar, bool valid = true, float inMl = 0.0f, float netMl = 0.0f) {
-  PumpMeasures m = { bar, 0.0f, valid, inMl, netMl };
+  PumpMeasures m = { bar, 0.0f, valid, inMl, netMl, 0.0f, COUNTED_NOW };
   return m;
 }
 
@@ -32,7 +41,7 @@ int main() {
 
   // ---- the order: valve then pump at the start, pump then valve at the stop; a pause leaves the valve
   {
-    PumpController p(PUMP, VALVE);
+    Pump p(PUMP, VALVE);
     p.begin();
     CHECK(p.level() == 0 && pins[PUMP] == 0 && pins[VALVE] == 0);
     writes = ""; p.run(true, 60);  CHECK(writes == "VP" && p.level() == 60);
@@ -48,7 +57,7 @@ int main() {
 
   // ---- the lock: everything off, and nothing starts the pump any more
   {
-    PumpController p(PUMP, VALVE);
+    Pump p(PUMP, VALVE);
     p.begin();
     p.run(true, 100);
     CHECK(!p.locked());
@@ -68,7 +77,7 @@ int main() {
     const uint32_t T = PRESSURE_CONTROL_PERIOD_MS;
     const PumpCommand c = command(PUMP_HOLD_PRESSURE, 6.0f);
     const PumpMeasures m = measures(6.0f);
-    PumpController p(PUMP, VALVE);
+    Pump p(PUMP, VALVE);
     p.begin();
     const uint32_t t0 = 0xFFFFFFF0UL;   // millis() wraps on the way
     p.beginRegulation(true, c, m, t0);
@@ -83,7 +92,7 @@ int main() {
 
   // ---- the setpoints are kept by the steps that ran only
   {
-    PumpController p(PUMP, VALVE);
+    Pump p(PUMP, VALVE);
     p.begin();
     p.beginRegulation(true, command(PUMP_HOLD_PRESSURE, 4.0f), measures(0.0f), 0);
     CHECK(p.lastPressureSetpoint() == 0.0f);
@@ -97,7 +106,7 @@ int main() {
 
   // ---- the level goes on between two phases; without a valid pressure: full pump, and no pressure limit
   {
-    PumpController p(PUMP, VALVE);
+    Pump p(PUMP, VALVE);
     p.begin();
     p.run(true, 70);
     p.beginRegulation(true, command(PUMP_HOLD_PRESSURE, 9.0f), measures(9.0f), 0);
@@ -116,13 +125,13 @@ int main() {
   // ---- the lower of the two levels: far over the pressure limit the pressure wins, under it the flow
   {
     const PumpCommand c = command(PUMP_HOLD_FLOW, 3.0f, 6.0f);
-    PumpController p(PUMP, VALVE);
+    Pump p(PUMP, VALVE);
     p.begin();
     p.beginRegulation(true, c, measures(1.0f), 0);
     for (uint32_t now = 50; now <= 500; now += 50) p.step(c, measures(1.0f), now);
     CHECK(p.level() == FLOW_LIMIT_START_LEVEL);
     // A level is held PUMP_LEVEL_HOLD_MS, except 0, which is given at once
-    PumpController q(PUMP, VALVE);
+    Pump q(PUMP, VALVE);
     q.begin();
     const PumpCommand limited = command(PUMP_HOLD_PRESSURE, 9.0f, 0.0f, 2.0f);
     q.run(true, 100);
@@ -151,7 +160,7 @@ int main() {
   // ---- the constant flow: full pump, the measure, then held; a late pause keeps it, a new phase measures again
   {
     const PumpMode mode = PUMP_HOLD_CONSTANT_FLOW;
-    PumpController p(PUMP, VALVE);
+    Pump p(PUMP, VALVE);
     p.begin();
     p.newPhase();
     p.beginRegulation(true, command(mode, 0.0f), measures(0.0f), 0);
@@ -185,7 +194,7 @@ int main() {
   // ---- the measured flow: capped by the flow limit, never under the lowest limit of the menu
   for (int slow = 0; slow < 2; slow++) {
     const float rate = slow ? 0.0001f : 0.004f;   // ml/ms
-    PumpController p(PUMP, VALVE);
+    Pump p(PUMP, VALVE);
     p.begin();
     p.beginRegulation(true, command(PUMP_HOLD_CONSTANT_FLOW, 0.0f, 0.0f, 1.5f), measures(0.0f), 0);
     for (uint32_t now = 50; now <= 6000; now += 50) {
@@ -210,7 +219,7 @@ int main() {
       const PumpCommand hold = command(PUMP_HOLD_PRESSURE, 9.0f), last = command(PUMP_HOLD_MEASURED_FLOW, 0.0f, 9.0f);
       PumpMeasures m = measures(c.bar, c.valid);
       m.netMlPerS = c.net;
-      PumpController p(PUMP, VALVE);
+      Pump p(PUMP, VALVE);
       p.begin();
       p.newExtraction();
       p.newPhase();
@@ -257,7 +266,7 @@ int main() {
     // is not over it when the limit lets go. Without a pressure there is no limit: it climbs. The same for the default flow, a FLOW pump
     for (bool ofPuck : {true, false}) {
       for (float bar : {9.3f, 14.0f, 0.0f}) {   // 0: a pressure that cannot be trusted
-        PumpController p(PUMP, VALVE);
+        Pump p(PUMP, VALVE);
         p.begin();
         p.newPhase();
         const PumpCommand hold = command(PUMP_HOLD_PRESSURE, 9.0f), last = command(PUMP_HOLD_MEASURED_FLOW, 0.0f, 9.0f);
@@ -285,7 +294,7 @@ int main() {
     }
 
     // The end of the hold counts, not its beginning: the pressure that falls, the puck that opens
-    PumpController p(PUMP, VALVE);
+    Pump p(PUMP, VALVE);
     p.begin();
     p.newPhase();
     const PumpCommand hold = command(PUMP_HOLD_PRESSURE, 9.0f);
@@ -304,7 +313,7 @@ int main() {
     const PumpCommand hold = command(PUMP_HOLD_PRESSURE, 9.0f), last = command(PUMP_HOLD_MEASURED_FLOW, 0.0f);
     PumpMeasures m = measures(9.0f);
     m.netMlPerS = 1.0f;
-    PumpController p(PUMP, VALVE);
+    Pump p(PUMP, VALVE);
     p.begin();
     p.newPhase();
     p.beginRegulation(true, hold, m, 0);
@@ -339,7 +348,7 @@ int main() {
     };
     const int rows = sizeof(COFFEE_8) / sizeof(COFFEE_8[0]);
     const PumpCommand hold = command(PUMP_HOLD_PRESSURE, 9.0f), last = command(PUMP_HOLD_MEASURED_FLOW, 0.0f, 9.0f);
-    PumpController p(PUMP, VALVE);
+    Pump p(PUMP, VALVE);
     p.begin();
     p.newPhase();
     const PumpMeasures start = measures(COFFEE_8[0].bar / 100.0f, true, COFFEE_8[0].in / 100.0f, (COFFEE_8[0].in - COFFEE_8[0].out) / 100.0f);
@@ -371,9 +380,9 @@ int main() {
     for (int k = HELD_RUNNING; k <= CONSTANT; k++) {
       const PumpMode mode = k == FLOW_MODE ? PUMP_HOLD_FLOW : k == CONSTANT ? PUMP_HOLD_CONSTANT_FLOW : PUMP_HOLD_MEASURED_FLOW;
       const PumpCommand hold = command(PUMP_HOLD_PRESSURE, 9.0f);
-      PumpController moving(PUMP, VALVE), still(PUMP, VALVE);
+      Pump moving(PUMP, VALVE), still(PUMP, VALVE);
       int differences = 0;
-      for (PumpController *p : {&moving, &still}) {
+      for (Pump *p : {&moving, &still}) {
         PumpMeasures m = measures(k == DEFAULT_FLOW ? 6.0f : 9.0f);
         m.netMlPerS = 1.0f;
         p->begin();
@@ -404,7 +413,7 @@ int main() {
   // steady flow just as asked must read as that flow in every window of the limit, so the level never moves (with the time of the
   // step, a window held 3 or 5 counts now and then, and the level moved by 2 to 3 %).
   {
-    PumpController p{4, 16};
+    Pump p(PUMP, VALVE);
     p.begin(); p.newExtraction(); p.newPhase();
     const PumpCommand flow = command(PUMP_HOLD_FLOW, 2.0f);
     uint32_t countedAt = 0;
@@ -414,7 +423,7 @@ int main() {
     for (uint32_t now = 50; now <= 120000; now += 50) {
       while (now - countedAt >= 251) countedAt += 251;                           // a sensor clock of 251 ms, not on the 50 ms grid
       PumpMeasures m = measures(5.0f, true, countedAt * 0.002f, 0.0f);            // 2 ml/s, as counted then
-      m.volumeAgeMs = now - countedAt;
+      m.volumeAt = countedAt;
       p.step(flow, m, now);
       if (p.level() != start) moved++;
     }

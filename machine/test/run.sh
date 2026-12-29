@@ -176,7 +176,7 @@ for t in test/test_*.cpp; do
     test_flash|test_flash_image) C="$d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp";;
     test_journal|test_journal_migration) C="$d/src/core/storage/Journal.cpp $d/src/core/storage/Flash.cpp $d/src/hw/platform/Perf.cpp";;
     test_temperature) C="$d/src/hw/drivers/TemperatureSensor.cpp";;
-    test_flow_sensor) C="$d/src/hw/platform/PinInterrupts.cpp";;   # (it includes the driver itself, not its mock)
+    test_flow_sensor) C="$d/src/hw/platform/PinInterrupts.cpp $d/src/core/pump/FlowLimit.cpp";;   # (it includes the driver itself, not its mock)
     test_encoder) C="$d/src/hw/drivers/CJMCU111.cpp $d/src/hw/platform/PinInterrupts.cpp";;
     test_water_level) C="$d/src/hw/drivers/WaterLevel.cpp";;
     test_xiao_platform|test_xiao_pulses|test_xiao_encoder|test_xiao_distance) C="";;   # (the decisions of the ESP32-S3: headers only, or the source included)

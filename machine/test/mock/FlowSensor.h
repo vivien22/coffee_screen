@@ -36,8 +36,7 @@ class FlowSensor {
     float getNetVolumeLive() { return in - out; }
     float getVolumeIn() { return in; }
     float getVolumeOut() { return out; }
-    uint32_t age = 0;                 // how old the volumes are (ms), set by the tests
-    uint32_t volumeAgeMs() { return age; }
+    uint32_t volumeAt() const { return stubNow; }   // the volumes set by the tests are always those of now
 
     // The mock sensor that lies in the `size` bytes at `owner`. A test that asks for the sensor of an object that has none is wrong:
     // it stops there.
