@@ -120,9 +120,10 @@ def paths(value, start=()):
 
 
 def changed(profile, path, value=None, remove=False):
-    result = copy.deepcopy(profile)
+    result = copy.copy(profile)   # (only what is on the path is copied: 19000 cases, each written as text at once)
     place = result
     for key in path[:-1]:
+        place[key] = copy.copy(place[key])
         place = place[key]
     if remove:
         del place[path[-1]]
@@ -259,12 +260,16 @@ def main(program, folder):
     with open(path, "wb") as handle:
         for _, text in cases:
             handle.write(b"%d\n" % len(text) + text)
-    run = subprocess.run([program, "--answers", path], capture_output=True, encoding="ascii")
-    answers = run.stdout.splitlines()
+    # the reader answers them all while the converter does the same
+    with open(os.path.join(folder, "answers"), "w+", encoding="ascii") as said:
+        run = subprocess.Popen([program, "--answers", path], stdout=said, stderr=subprocess.DEVNULL)
+        rows = [converted(text) for _, text in cases]
+        run.wait()
+        said.seek(0)
+        answers = said.read().splitlines()
     problems = [] if run.returncode == 0 and len(answers) == len(cases) else [f"the reader stopped: exit {run.returncode}, {len(answers)} answers of {len(cases)}"]
     count = {"taken": 0, "refused": 0, "stricter": 0}
-    for number, ((what, text), answer) in enumerate(zip(cases, answers)):
-        row, message = converted(text)
+    for number, ((what, text), answer, (row, message)) in enumerate(zip(cases, answers, rows)):
         if number in known and known[number] != (row is not None):
             problems.append(f"{what}: {message or 'taken'} by the converter")
         if row is None:
