@@ -37,7 +37,6 @@
 #include <esp_heap_caps.h>
 #include <esp_system.h>
 #include <esp_timer.h>
-#include <lwip/sockets.h>
 #include <time.h>
 
 #include <EventLog.h>
@@ -48,7 +47,7 @@
 #include "ConsolePage.h"
 #include "FastCurve.h"
 #include "FastFiles.h"
-#include "HeaderWait.h"
+#include "HeaderWaitServer.h"
 #include "HostName.h"
 #include "JournalReads.h"
 #include "ListAnswer.h"
@@ -207,9 +206,9 @@ static LoopWatch loopWatch;                     // restarts the bridge when loop
 // is given up by the core.
 // Every route goes through its on(), which hides the one of the core: nothing is answered, nor kept of an upload, when the bridge is asked
 // by a name that is not its own (HostName.h).
-class PieceWebServer : public WebServer {
+class PieceWebServer : public HeaderWaitServer {
   public:
-    using WebServer::WebServer;
+    using HeaderWaitServer::HeaderWaitServer;
     typedef void (*Handler)();
 
     void on(const char *path, Handler handler) { on(path, HTTP_ANY, handler); }
@@ -254,51 +253,12 @@ class PieceWebServer : public WebServer {
     }
 
   public:
-    // As the one of the core, but a request goes to it only once its headers are all there (HeaderWait.h)
-    void handleClient() override {
-      if (_currentStatus == HC_NONE) {
-        _currentClient = _server.available();
-        if (!_currentClient) {
-          if (_nullDelay) {
-            delay(1);
-          }
-          return;
-        }
-        _currentStatus = HC_WAIT_READ;
-        _statusChange = millis();
-        headers_.reset();
-      }
-      if (_currentStatus == HC_WAIT_READ) {
-        static char seen[1024];
-        const int received = _currentClient.available();
-        const int length = received > 0 ? recv(_currentClient.fd(), seen, sizeof(seen), MSG_PEEK | MSG_DONTWAIT) : 0;
-        if (length > 0) {
-          const HeaderWait::Verdict verdict = headers_.look(seen, length, sizeof(seen), received, millis());
-          if (verdict == HeaderWait::WAIT) {
-            return;
-          }
-          if (verdict == HeaderWait::DROP) {
-            _currentClient = WiFiClient();
-            _currentStatus = HC_NONE;
-            return;
-          }
-        } else if (received <= 0 && HeaderWait::silentTooLong(_statusChange, millis(), _server.hasClient())) {
-          _currentClient = WiFiClient();
-          _currentStatus = HC_NONE;
-          return;
-        }
-      }
-      WebServer::handleClient();
-    }
-
     // The number given with the last 401 is good for ONE request: an answer caught on the network cannot be sent again
     void spendNonce() {
       _snonce = "";
     }
 
   private:
-    HeaderWait headers_;
-
     bool hostKnown() { return hostIsBridge(header("Host").c_str(), HOST_NAME); }
 
     // Answers itself when it says no; the name received is not repeated

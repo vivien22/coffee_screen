@@ -8,6 +8,7 @@
 #include <esp_heap_caps.h>
 #include "../../../bridge/src/bridge/ActionRequest.h"
 #include "../../../bridge/src/bridge/ConsolePage.h"
+#include "../../../bridge/src/bridge/HeaderWaitServer.h"
 #include "../../../bridge/src/bridge/HostName.h"
 #include "../../../bridge/src/bridge/LoopWatch.h"
 #include "../Version.h"
@@ -34,11 +35,11 @@ static const uint32_t SEND_MAX_MS = 60000;      // one answer: a client that tak
 static LoopWatch webWatch;   // the server advances
 static HeldServer held;      // ...and how long a request may have waited
 
-// As the one of the bridge: every route wants a name of the machine in the header Host, and an answer is sent by pieces, each a sign of life (the core gives up a
-// browser that takes nothing for 10 s)
-class PieceWebServer : public WebServer {
+// As the one of the bridge: every route wants a name of the machine in the header Host, an answer is sent by pieces, each a sign of life (the core gives up a
+// browser that takes nothing for 10 s), and a request is read once its headers are all there (HeaderWaitServer.h)
+class PieceWebServer : public HeaderWaitServer {
   public:
-    using WebServer::WebServer;
+    using HeaderWaitServer::HeaderWaitServer;
     typedef void (*Handler)();
 
     void on(const char *path, Handler handler) { on(path, HTTP_ANY, handler); }

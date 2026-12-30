@@ -433,7 +433,8 @@ returns at once (accepted / refused, saved / not saved, the zero of the transduc
     and never waits for a lock or a bus that the network holds;
   - *a restart the firmware decides* (`LoopWatch`): it waits for the end of the extraction, as said above. Better, remove its cause: a web server
     in its own task that gives up a silent sender after a few seconds. `esp_http_server` of ESP-IDF has such a delay (5 s by default,
-    to check in the version used), but the routes of the bridge must be rewritten for it. `LoopWatch` is then the last resort. Never
+    to check in the version used), but the routes of the bridge must be rewritten for it. For the headers and the silent connections this is
+    done without it (`HeaderWaitServer.h`, below); a silent sender of a body still holds the server. `LoopWatch` is then the last resort. Never
     delete the blocked task alone: its memory, sockets and locks may stay taken;
   - *a crash* (memory overwritten, watchdog of the chip): nothing can delay it, the coffee is lost. **To check on the board:** the pump, valve
     and heater outputs stay off during the whole restart. How often the bridge crashes by itself is not known yet: read
@@ -637,6 +638,9 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
   taken back: a "g start" cannot act late.
 - *A line that waited is refused:* the server answers one request at a time, so a `g start` behind a slow download would act when its sender has given up. If the server was not idle in the
   last 2 s (`HeldServer.h`), what may start the pump or open the valve (`console/LateLine.h`) and the tare get 503; what stops never does. One answer lasts 60 s at most.
+- *A request cut in its headers, a silent connection:* the server is that of the bridge (`bridge/src/bridge/HeaderWaitServer.h`): a request goes to the core once its
+  headers are all there, 2 s without a new byte drop it, and a client that has sent nothing leaves its place after 1 s if another waits. Tested on the PC only
+  (`bridge/test/test_header_wait.cpp`, the timing rules): never run on a board on the machine side.
 - *A limit of this core:* the body of a POST is read whole in memory before any handler is called, for every route but the uploads, whatever its `Content-Length`. No early refusal is possible
   without changing the core. A huge one ends in a failed allocation (in the PSRAM) and a closed connection: to try on the board.
 - *What the console says* goes to the USB port and to the ring (`ConsoleTee`). A USB reader that stalls is waited for 50 ms, then left behind.
