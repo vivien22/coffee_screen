@@ -501,8 +501,8 @@ flow, the start 15 s before the water at the probe temperature and in balance, `
 - Computed again with `q` 0.75: the flush does not change, the coffee #12 comes back 1 to 2 s later with 0.1 C less overshoot and 0.1 C more drop, the ripple before the flush goes from 44 to 37 W. The recommendation stays: no change.
 
 ### Steps of the setpoint, without water (`trace_steps.py`)
-Same day, 12:57 to 13:24, `trace_2026-12-30_132300`: 95 to 98 and back to 95 C at the probe, twice, 6 min each. Measured: overshoot 0.88, 0.28, 0.49, 0.18 C (up, down, up, down), within 0.3 C
-after 74 to 120 s. The two steps up differ: 15.0 and 10.3 kJ in the first 60 s for the same step.
+Same day, 12:57 to 13:24, `trace_2026-12-30_132300`: 95 to 98 and back to 95 C at the probe, twice, 6 min each. Measured: overshoot 0.88, 0.28, 0.49, 0.18 C (up, down, up, down). The steps down are within 0.3 C for good
+after 118 and 119 s; the steps up reach 98 C after 83 s but leave the 0.3 C again, for good only after 348 and 253 s. The two steps up differ: 15.0 and 10.3 kJ in the first 60 s for the same step.
 
 | Boiler, dynamics not fitted again (start fitted) | rms C, mean of the four |
 |---|---|
