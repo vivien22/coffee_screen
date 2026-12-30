@@ -1,6 +1,7 @@
 // A false Timemore Dot (see platformio.ini). It advertises the name and the service of the scale, streams weights to the bridge, then
 // goes away in one of several ways, and comes back, for as long as the PC sends the line `k` on the serial line. Without it for
 // KEEP_MS, or at once with the line `d`, it disappears: the bridge must find the real scale in the morning.
+// The line `m` makes it mute, its link kept: the bridge must leave after 10 s.
 // It checks how the bridge lives with links that come and go; it does not prove anything about the timing or the pairing of a real Dot.
 #include <Arduino.h>
 #include <NimBLEDevice.h>
@@ -36,6 +37,7 @@ static bool neverFoundSaid = false;
 static bool inSession = false;
 static uint32_t sessionSinceMs = 0, sessionMs = 0, samples = 0, sessions = 0;
 static End sessionEnd = DISCONNECT;
+static bool mute = false;             // for the rest of this link
 static float grams = 0, tareGrams = 0, flow = 0;
 static bool ounces = false;
 
@@ -147,6 +149,9 @@ static void readPc() {
     const int asked = Serial.read();
     if (asked == 'd') {
       go("GONE the PC asked for it");
+    } else if (asked == 'm' && inSession) {
+      mute = true;
+      Serial.println("MUTE");
     } else if (asked == 'k') {
       if (!kept) {
         Serial.println("KEPT the scale is there");
@@ -166,6 +171,7 @@ static void startSession() {
   advertising = false;
   sessionSinceMs = millis();
   samples = 0;
+  mute = false;
   sessions++;
   grams = tareGrams = flow = 0;
   ounces = false;
@@ -187,6 +193,9 @@ static void runSession() {
   if (!linked) {
     endSession(samples == 0 ? "left by the bridge BEFORE ANY SAMPLE" : "left by the bridge");
     leaveFor(1000);
+    return;
+  }
+  if (mute) {
     return;
   }
   if (age >= sessionMs) {
