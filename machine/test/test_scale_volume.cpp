@@ -22,6 +22,7 @@ struct Shot {
   float cup = 0;                 // the real weight in the cup
   float drip = 0;                // left to drip after the stop
   float dripG = 2.0f;
+  float coffeeGPerS = COFFEE_G_PER_S;
   bool scaleOn = true;           // the app sends the weights
   float history[400];            // the real weight every 10 ms, for the lag of the scale
   int steps = 0;
@@ -52,7 +53,7 @@ struct Shot {
       f.in += 5.0f * 0.010f;
       f.rate = 300;
       pumpedMs += 10;
-      if (pumpedMs > firstDropMs) cup += COFFEE_G_PER_S * 0.010f;
+      if (pumpedMs > firstDropMs) cup += coffeeGPerS * 0.010f;
       drip = pumpedMs > firstDropMs ? dripG : 0.0f;
     } else {
       f.rate = 0;
@@ -241,6 +242,46 @@ int main() {
   {
     StopDelay d(2.5f, SCALE_STOP_DELAY_MAX_S, SCALE_SETTLE_MS, SCALE_ANTICIPATION_MAX_G);
     CHECK(std::fabs(d.anticipationMl(5.5f) - 13.75f) < 0.01f);
+  }
+
+  // ---- the water after the stop grows less than the flow: the delay of the scale is the one at 2 g/s, shorter at a faster flow
+  {
+    StopDelay d(1.2f, SCALE_STOP_DELAY_MAX_S, SCALE_SETTLE_MS, SCALE_ANTICIPATION_MAX_G, SCALE_STOP_FLOW_REF_G_PER_S);
+    CHECK(std::fabs(d.anticipationMl(2.0f) - 2.4f) < 0.01f);
+    CHECK(std::fabs(d.anticipationMl(0.7f) - 1.28f) < 0.02f);   // (0.84 g with the same delay at any flow)
+    CHECK(std::fabs(d.anticipationMl(4.3f) - 3.80f) < 0.02f);   // (5.16 g)
+    CHECK(d.anticipationMl(0.0f) == 0.0f && d.anticipationMl(-1.0f) == 0.0f);
+
+    // learned at the same reference: a fast coffee that ends as foreseen moves nothing, one with half a gram more moves it a little
+    d.setGain(0.5f);
+    const float foreseen = d.anticipationMl(4.3f);
+    d.beginSettle(1000, 46.0f, 4.3f, true);
+    CHECK(d.settle(1000 + SCALE_SETTLE_MS, 46.0f + foreseen) && !d.takeChanged() && d.seconds() == 1.2f);
+    d.beginSettle(1000, 46.0f, 4.3f, true);
+    CHECK(d.settle(1000 + SCALE_SETTLE_MS, 46.0f + foreseen + 0.5f) && d.takeChanged());
+    CHECK(std::fabs(d.seconds() - (1.2f + 0.5f * 0.5f / (foreseen / 1.2f))) < 0.005f);
+  }
+
+  // ---- cups at the usual flow, then a fast one and a very slow one (the water after the stop follows the measured law): both end near
+  // the target at once. With the same delay at any flow the fast one ends more than 1 g short
+  {
+    const float flows[] = {4.3f, 0.7f};
+    for (float flow : flows) {
+      Shot s;
+      const auto coffee = [&s](float gPerS) {
+        s.coffeeGPerS = gPerS;
+        // the whole of it is the water late in the scale, and the drips
+        s.dripG = 1.25f * 2.0f * powf(gPerS / 2.0f, 0.6f) - gPerS * SCALE_LAG_MS / 1000.0f;
+        s.run(36);
+        return s.cup;
+      };
+      for (int i = 0; i < 8; i++) coffee(2.0f);
+      const float usual = coffee(2.0f), delay = s.c.scaleStopDelaySeconds();
+      const float cup = coffee(flow);
+      printf("after cups at 2 g/s (%.2f g, delay %.2f s), one at %.1f g/s: %.2f g for 36, delay %.2f s\n", usual, delay, flow, cup, s.c.scaleStopDelaySeconds());
+      CHECK(std::fabs(usual - 36.0f) < 0.5f && std::fabs(cup - 36.0f) < 0.5f);
+      CHECK(std::fabs(s.c.scaleStopDelaySeconds() - delay) < 0.1f);   // the usual coffees do not pay for it
+    }
   }
 
   // ---- the warm up of the cup counts the water, not the weight

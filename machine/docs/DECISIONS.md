@@ -600,6 +600,12 @@ entries: add the new one and mark the old one superseded.
   by the weight (no CAL offered).
 - **2026-12-05, measured.** Water tests (journal #107 to #111, no coffee, about 5 g/s) ran 6 g over the target every time: the cap
   of the anticipation went from 8 g (as GaggiMate) to 20 g.
+- **2026-12-30, asked by the user: the stop on the weight adapts to the flow.** Coffee #11 (4.3 g/s) ended at 47.9 g for 50, as #5 (48.1 g) before it: the
+  rest was `delay x flow`, with a delay learned on slower coffees. On 19 weighed coffees (0.6 to 4.3 g/s) what falls after the stop follows
+  `flow^0.6` (0.60 to 0.64 when any one is left out). The delay keeps its place in the flash and its setting `scalestop`, but is now the one at 2 g/s. Simulated on
+  these coffees: error 0.84 -> 0.36 g (rms), above 2.5 g/s 1.55 -> 0.53 g; only 5 are that fast. The flow sensors keep `delay x flow` (not studied).
+  - *Not done:* the slope of the weight by a regression over 1.5 s instead of two weights 1 s apart. Steadier, but it changed nothing more on
+    the three coffees that could be replayed (#9 to #11).
 - **2026-12-05, asked by the user ("a scale display").** While weights arrive the screen shows the weight as it is, tenths and
   negative included, except while the target is set.
 - **2026-12-05, asked by the user.** Arc of a weighed extraction: its own circle for the pre-infusion in ml and for the wait, none

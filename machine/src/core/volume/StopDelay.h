@@ -11,6 +11,8 @@
 
   The scale (ScaleVolume.h) learns its own delay the same way, on the weight in the cup, with its own limits (SCALE_STOP_* in Config.h):
   the second constructor gives them. The words "water" and "ml" below are then grams in the cup.
+  What still falls into the cup after the stop grows less than the flow (SCALE_STOP_FLOW_EXPONENT, from 19 weighed coffees), so the
+  scale gives a reference flow: its delay is the one at that flow, and is shorter at a faster one, longer at a slower one.
 
   Pure logic (no Arduino): the time, the volumes and the flows are given by the caller (FlowVolume and ScaleVolume, which each hold one; test/test_anticipation.cpp).
 */
@@ -25,8 +27,8 @@ class StopDelay {
     StopDelay();
 
     // Another source with its own limits: the first delay, the highest one, how long the water after the stop is measured, and the
-    // most that is ever anticipated
-    StopDelay(float defaultSeconds, float maxSeconds, uint32_t settleMs, float maxAnticipation);
+    // most that is ever anticipated. referenceRate: the flow at which the delay is the learned one (see above); 0 = the same at any flow
+    StopDelay(float defaultSeconds, float maxSeconds, uint32_t settleMs, float maxAnticipation, float referenceRate = 0.0f);
 
     // How far each learning moves the delay (STOP_DELAY_GAIN unless set)
     void setGain(float gain) { gain_ = gain; }
@@ -59,10 +61,14 @@ class StopDelay {
     }
 
   private:
+    // The water still to come for one second of delay, at that flow: the flow itself, or what it counts for (referenceRate_)
+    float waterPerSecond(float rate) const;
+
     float seconds_;
     float maxSeconds_;
     uint32_t settleMs_;
     float maxAnticipation_;
+    float referenceRate_;
     float gain_;
     bool pending_ = false;
     bool learning_ = false;

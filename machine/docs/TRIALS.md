@@ -100,6 +100,8 @@ The 33 scripted trials pass (`--trials`). Tried besides, by hand:
 - The trace of the boiler with the boiler on, then during a coffee (with the samples `S`): lines lost, gap while the journal is read after it. Then the records for a new
   identification, hood closed: full cold start and 30 min of rest, steps of the setpoint without water (90, 93, 90 C), a blank shot, a coffee.
 - The warm up to its end, and a flush stopped by hand, with water in the tank. The number of the flush: is its water right against a weighed glass, does it move well.
+- The stop on the weight that adapts to the flow (2026-12-30, on the PC only): set `scalestop` to 1.2 first (0.99 after coffee #11), then the final weight of weighed
+  coffees, a fast one above all: within 1 g of the target.
 - A weighed Adaptive coffee with the held flow of 1.0 ml/s at least: its duration, the pressure at its end (after a dip it may pass 9 bar for 3 to 4 s, 10.4 bar at most on the
   simulator), and by eye the arc that closes. In the same coffee: no more jump of the pump in the last phase (coffee #10).
 - If the OPV is replaced: `c opv 10 save`, nothing through Out at 2 to 3 bar during a coffee, then the loss without the scale (`barloss`) again.

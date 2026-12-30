@@ -1221,8 +1221,10 @@ itself; the tare the machine asks at the start button moves the zero to the tare
 the target volume of the screen is then grams. The flow sensors keep counting beside it: the pre-infusion (in ml or Auto), the
 heater and the arc use In - Out as before.
 
-- **The stop before the target** works as above, on the weight: `weight + delay x flow into the cup >= target`, the flow being
-  the slope of the weight over the last second. The weight comes late (the filter of the scale, Bluetooth, the bridge: a few
+- **The stop before the target** works as above, on the weight: `weight + rest >= target`, with
+  `rest = delay x flow x (2 / flow)^0.4`, the flow into the cup being the slope of the weight over the last second. What still falls after the stop
+  grows less than the flow, so the delay is the one of a coffee at 2 g/s (`SCALE_STOP_FLOW_REF_G_PER_S`, `SCALE_STOP_FLOW_EXPONENT`): with 1.2 s, 1.3 g at
+  0.7 g/s, 2.4 g at 2 g/s, 3.8 g at 4.3 g/s. The weight comes late (the filter of the scale, Bluetooth, the bridge: a few
   hundred ms) and the puck drips after the stop: the delay takes both and is **learned** the same way, with its own value
   (`SCALE_STOP_DELAY_*`, first 1.0 s, saved in the EEPROM), measured `SCALE_SETTLE_MS` (5 s) after the stop.
 - **The progress arc** of a weighed extraction: the water first, then the weight from the first drops, in one circle

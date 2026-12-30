@@ -453,6 +453,10 @@
 #define SCALE_DISTURB_MAX_MS         10000UL   // the cup off the scale, or no weight, this long: the flow sensors take over
 #define SCALE_STOP_DELAY_DEFAULT_S   1.00f     // the first delay (the drops after the stop + the lag of the scale), then learned
 #define SCALE_STOP_DELAY_MAX_S       4.0f
+// What falls into the cup after the stop grows less than the flow: delay x REF x (flow / REF)^EXPONENT, so the delay is the one at REF. Fitted on 19
+// weighed coffees of 0.6 to 4.3 g/s (exponent 0.60 to 0.64 when any one is left out): a delay the same at any flow ended the fast ones 2 g short
+#define SCALE_STOP_FLOW_REF_G_PER_S  2.0f
+#define SCALE_STOP_FLOW_EXPONENT     0.6f
 // How far each weighed extraction moves the delay toward the one that would have been right (STOP_DELAY_GAIN_TENTHS for the flow sensors),
 // in tenths; a setting of the phone ("scalegain"), 0 = the delay is not learned any more
 #define SCALE_STOP_GAIN_TENTHS       5

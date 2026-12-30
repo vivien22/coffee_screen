@@ -7,7 +7,7 @@
 ScaleVolume::ScaleVolume(FlowVolume &flow, Scale &scale) :
   flow_(flow),
   scale_(scale),
-  stopDelay_(SCALE_STOP_DELAY_DEFAULT_S, SCALE_STOP_DELAY_MAX_S, SCALE_SETTLE_MS, SCALE_ANTICIPATION_MAX_G) {
+  stopDelay_(SCALE_STOP_DELAY_DEFAULT_S, SCALE_STOP_DELAY_MAX_S, SCALE_SETTLE_MS, SCALE_ANTICIPATION_MAX_G, SCALE_STOP_FLOW_REF_G_PER_S) {
   stopDelay_.setGain(SCALE_STOP_GAIN_TENTHS / 10.0f);
 }
 
