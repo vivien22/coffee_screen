@@ -40,6 +40,18 @@ int main() {
     assert(look(wait, CUT, 6, 4899) == HeaderWait::WAIT);
     assert(look(wait, CUT, 6, 4900) == HeaderWait::DROP);
   }
+  {   // bytes that come one by one: dropped 5 s after the first, but read if the headers are whole by then; a new client has its own 5 s
+    HeaderWait wait;
+    for (uint32_t i = 0; i < 5; i++) {
+      assert(look(wait, CUT, 5 + i, 1000 + i * 1000) == HeaderWait::WAIT);
+    }
+    assert(look(wait, CUT, 10, 5999) == HeaderWait::WAIT);
+    assert(look(wait, WHOLE, strlen(WHOLE), 6000) == HeaderWait::READ);
+    assert(look(wait, CUT, 11, 6000) == HeaderWait::DROP);
+    wait.reset();
+    assert(look(wait, CUT, 5, 6001) == HeaderWait::WAIT);
+    assert(look(wait, CUT, 6, 7900) == HeaderWait::WAIT);
+  }
   {   // a new client with as many bytes as the one before starts its own wait
     HeaderWait wait;
     assert(look(wait, CUT, strlen(CUT), 1000) == HeaderWait::WAIT);

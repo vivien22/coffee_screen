@@ -11,6 +11,7 @@ class HeaderWait {
     enum Verdict { WAIT, READ, DROP };
 
     static const uint32_t IDLE_MS = 2000;   // nothing more came for this long: the client is gone
+    static const uint32_t TOTAL_MS = 5000;  // the headers are not whole this long after their first bytes: dropped, even if bytes still come
     static const uint32_t SILENT_MS = 1000; // a client that has said nothing yet leaves its place after this long, if another one waits
 
     // A client that has sent nothing. Browsers open such connections in advance: harmless alone (the core closes them after 5 s), but
@@ -30,14 +31,18 @@ class HeaderWait {
         return READ;
       }
       if (seenLength != length_) {
+        if (length_ == 0) {
+          startedMs_ = nowMs;
+        }
         length_ = seenLength;
         grownMs_ = nowMs;
       }
-      return nowMs - grownMs_ >= IDLE_MS ? DROP : WAIT;
+      return nowMs - grownMs_ >= IDLE_MS || nowMs - startedMs_ >= TOTAL_MS ? DROP : WAIT;
     }
 
   private:
     size_t length_ = 0;
+    uint32_t startedMs_ = 0;   // the first bytes, and the last ones that came
     uint32_t grownMs_ = 0;
 
     static bool complete(const char *text, size_t length) {

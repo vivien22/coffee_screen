@@ -296,7 +296,7 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
   60 s the bridge restarts, with a line in `/log` (`src/bridge/LoopWatch.h`, `test/test_loop_watch.cpp`). Never while the R4 is
   written, the bridge updated, or the bytes of an upload, of the APK download or of any answer (page, journal, log) still pass.
 - **Cut request:** a request is given to the web server of the core only once its headers are all there, and a client that sends
-  nothing more for 2 s is dropped, so a phone that leaves the Wi-Fi does not hold the others (`src/bridge/HeaderWait.h`,
+  nothing more for 2 s, or whose headers are not whole after 5 s, is dropped, so a phone that leaves the Wi-Fi does not hold the others (`src/bridge/HeaderWait.h`,
   `test/test_header_wait.cpp`; the server of the two firmwares: `src/bridge/HeaderWaitServer.h`).
 - **Silent connection:** the server answers one client at a time. A connection that has sent nothing (browsers open some in advance)
   leaves its place after 1 s when another client waits; alone, it keeps the 5 s of the core. Known and left: a POST whose body does not
