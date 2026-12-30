@@ -78,11 +78,26 @@ Adaptive, weighed: 50.2 g for 50 g asked, in 38 s, found good.
 | Last phase | two jumps of the pump of 11 % (0.3 bar): the time of the volumes went back by 1 ms, corrected since (`FlowSensor::volumeAt()`, `a62f91d`, on the R4 since that day), not tried on a coffee yet |
 | OPV | still leaks: 1.4 ml/s through Out at 8.7 bar, 0.8 at 2.8 bar. It had been opened, cleaned and set again that morning; `c opv` then gave 10.71 bar, stored |
 
+## Coffees #12 and #13 (2026-12-30, `fe503cf`)
+
+Adaptive, weighed, 50 g asked.
+
+| Trial | #12 | #13 |
+|---|---|---|
+| Stop on the weight that adapts to the flow | ok: 50.1 g | ok: 50.0 g |
+| Rest after the stop, at 1.1 to 1.2 g/s | 1.9 g, 1.64 foreseen (1.27 with the old formula) | 1.9 g, 1.69 foreseen (1.31) |
+| Duration | 52 s | 60 s |
+| Held flow, on its floor of 1.0 ml/s | ok: 9.28 bar at most | ok: 9.23 bar at most, over 8.5 bar for 24 s (a tighter puck) |
+| Jump of the pump in the last phase | none | none |
+
 ## The trace of the boiler (2026-12-30, R4 and bridge `6d7e643`)
 
 At rest, boiler off, no water. `t 1`, some 23 s, `t 0`: 3168 bytes at `/temp`, none of the lines in `/console`, one every 250 ms but for a gap of 2.25 s. Tried again: none in 30 s, then 2 s when
 the journal (25 KB) is read, as designed: do not open the journal page during a record; `h` and `t` answered as usual meanwhile. The
 bridge has 5.2 MB of PSRAM left. The journal was still there after the update.
+
+Then with the boiler on, hood open, coffees #11 and #12 included: five records, in `tools/mpc/records/trace_2026-12-30_*`: cold start, 27 min of rest, warm up, flush, coffees, steps of the setpoint
+without water (95 to 98 C and back, twice). The first has two gaps of 7 steps. What they say: `tools/mpc/README.md`; the gains stay.
 
 ## On the simulator
 
@@ -97,13 +112,10 @@ The 33 scripted trials pass (`--trials`). Tried besides, by hand:
 
 ## Left
 
-- The trace of the boiler with the boiler on, then during a coffee (with the samples `S`): lines lost, gap while the journal is read after it. Then the records for a new
-  identification, hood closed: full cold start and 30 min of rest, steps of the setpoint without water (90, 93, 90 C), a blank shot, a coffee.
+- The trace of the boiler with the hood closed, the temperature of the room noted: full cold start and 30 min of rest, steps of the setpoint without water (95, 98, 95 C), a blank shot, a coffee.
 - The warm up to its end, and a flush stopped by hand, with water in the tank. The number of the flush: is its water right against a weighed glass, does it move well.
-- The stop on the weight that adapts to the flow (2026-12-30, on the PC only): set `scalestop` to 1.2 first (0.99 after coffee #11), then the final weight of weighed
-  coffees, a fast one above all: within 1 g of the target.
-- A weighed Adaptive coffee with the held flow of 1.0 ml/s at least: its duration, the pressure at its end (after a dip it may pass 9 bar for 3 to 4 s, 10.4 bar at most on the
-  simulator), and by eye the arc that closes. In the same coffee: no more jump of the pump in the last phase (coffee #10).
+- The stop on the weight that adapts to the flow, on a fast coffee (above 2.5 g/s, as #11): within 1 g of the target.
+- By eye, on a weighed Adaptive coffee: the arc that closes.
 - If the OPV is replaced: `c opv 10 save`, nothing through Out at 2 to 3 bar during a coffee, then the loss without the scale (`barloss`) again.
 - If a coffee ends by its time: the tag TIME, the arc that stands still while the drops are counted (5 s with the scale, 2 s without), then the verdict.
 - Flat turned during a real coffee, and at 1 bar; Bloom, the Auto pre-infusion and the first drop on a real puck; steam.
