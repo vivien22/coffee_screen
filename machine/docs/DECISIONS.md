@@ -993,6 +993,10 @@ entries: add the new one and mark the old one superseded.
   was looked at and NOT kept: 2.6 g alone, nothing more once In is corrected (most of it was the error of In). The dissolved
   coffee does not explain what is left (it would need 18 %). `barloss` and the learned loss were set with the old In: the scale
   corrects the loss by itself, `barloss` is to be looked at again on new coffees.
+- **2026-12-30, asked by the user.** At a slow flow of In (under 0.34 ml/s read) the updates without a pulse get the offset of that line
+  too, at the next pulse, when they lasted 1 s at most (`FlowInGap`): weighed that day, In gave 0.17 ml/s for 0.42. The no-flow safety
+  does NOT get it (`getVolumeInPulsed()`): with it 9 pulses in 5 s would do instead of 14, and a pump that draws air would be found
+  later. Lowering the pressure term at these flows was looked at and refused: it would move every coffee on five points of one day.
 - **2026-12-22, asked by the user.** The valve is OPEN during the rest between two measurements of `c opv [count]` (closed at
   first, the pressure going back through the leak of the OPV, down to 2 bar). Reason: in the first series on the machine the first
   measurement read lower than the nine others (10.8 then 11.0 to 11.2 bar, mean 11.07); the user thinks the OPV does not close again

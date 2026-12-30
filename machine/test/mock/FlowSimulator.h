@@ -51,6 +51,7 @@ class FlowSimulator {
     float getInflowRate() { return lastInRate_; }
     float getOutflowRate() { return lastOutRate_; }
     float getVolumeIn() { return volumeIn_; }
+    float getVolumeInPulsed() { return volumeIn_; }   // no pulses here: the same
     float getVolumeOut() { return volumeOut_; }
     float getNetVolume() { return volumeIn_ - volumeOut_; }
     uint32_t volumeAt() const { return lastUpdateAt_; }   // as the real sensor

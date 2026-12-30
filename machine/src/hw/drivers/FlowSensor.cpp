@@ -10,6 +10,7 @@ FlowSensor::FlowSensor() :
     lastUpdateAt_(0),
     bar_(0.0f),
     volumeIn_(0.0f),
+    volumeInPulsed_(0.0f),
     volumeOut_(0.0f),
     lastInRate_(0.0f),
     lastOutRate_(0.0f)
@@ -37,7 +38,10 @@ void FlowSensor::update()
     const FlowPulses pulses = platformPulsesTake();
 
     const float minutes = durationMs / 60000.0f;
-    const float volumeIn = flowInCorrectedMl(pulses.in, durationMs, bar_);
+    const float volumeInPulsed = flowInCorrectedMl(pulses.in, durationMs, bar_);
+    const float volumeIn = volumeInPulsed + gap_.ml(pulses.in);
+    gap_.counted(pulses.in, durationMs);
+    volumeInPulsed_ += volumeInPulsed;
     const float volumeOut = pulses.out / FLOW_K_FACTOR_OUT;
     volumeIn_ += volumeIn;
     volumeOut_ += volumeOut;
@@ -50,7 +54,7 @@ float FlowSensor::getNetVolumeLive()
 {
     const FlowPulses pulses = platformPulsesWaiting();
 
-    const float in = flowInCorrectedMl(pulses.in, millis() - lastUpdateAt_, bar_);   // corrected as update() will
+    const float in = flowInCorrectedMl(pulses.in, millis() - lastUpdateAt_, bar_) + gap_.ml(pulses.in);   // corrected as update() will
     const float out = pulses.out / FLOW_K_FACTOR_OUT;
     return (volumeIn_ + in) - (volumeOut_ + out);
 }
@@ -75,6 +79,8 @@ void FlowSensor::resetVolume()
 
     lastUpdateAt_ = millis();
     volumeIn_ = 0.0f;
+    volumeInPulsed_ = 0.0f;
+    gap_.reset();
     volumeOut_ = 0.0f;
     lastInRate_ = 0.0f;
     lastOutRate_ = 0.0f;

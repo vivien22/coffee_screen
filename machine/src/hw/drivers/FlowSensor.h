@@ -2,6 +2,7 @@
 #define FLOWSENSOR_H
 
 #include <Arduino.h>
+#include "FlowInCorrection.h"
 
 // Two pulse flow sensors. The pulses are counted by the board (platform/Platform.h: one external interrupt per input on the
 // Nano R4) and taken here.
@@ -35,6 +36,8 @@ public:
     // Accumulated volumes are returned in mL.
     float getVolumeIn() { return volumeIn_; }
     float getVolumeOut() { return volumeOut_; }
+    // In without what FlowInGap adds: for the no-flow safety, which must not take a few pulses of a sensor that draws air for a flow.
+    float getVolumeInPulsed() { return volumeInPulsed_; }
     float getNetVolume() { return volumeIn_ - volumeOut_; }   // inflow minus outflow
     // The time of these volumes: when update() last converted the pulses. A flow is a volume over the time between two such moments, not
     // over the time between two readings. (The time itself, not an age: taken off a `now` read earlier in the pass, an age went back by 1 ms.)
@@ -49,6 +52,8 @@ private:
     float bar_;   // the pressure given by setPressureBar()
 
     float volumeIn_;
+    float volumeInPulsed_;
+    FlowInGap gap_;
     float volumeOut_;
     float lastInRate_;
     float lastOutRate_;

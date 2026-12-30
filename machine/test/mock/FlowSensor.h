@@ -35,6 +35,8 @@ class FlowSensor {
     float getNetVolume() { return in - out; }
     float getNetVolumeLive() { return in - out; }
     float getVolumeIn() { return in; }
+    float credited = 0;               // the part of In that the no-flow safety must not see, set by the tests
+    float getVolumeInPulsed() { return in - credited; }
     float getVolumeOut() { return out; }
     uint32_t volumeAt() const { return stubNow; }   // the volumes set by the tests are always those of now
 

@@ -478,7 +478,7 @@ bool ExtractionController::waterMissing(uint32_t now) {
   // flow check, and MANUAL, the warm up and the levels of a profile never give 0 while they run. Nor is a blind basket that holds the
   // pressure: hardly any water has to flow for that.
   const bool pumpHeld = pumpRegulated() && (pump_.level() == 0 || basketHolds());
-  if (!noFlow_.missing(flow_.getVolumeIn(), now, pumpHeld)) {
+  if (!noFlow_.missing(flow_.getVolumeInPulsed(), now, pumpHeld)) {
     return false;
   }
 
@@ -729,7 +729,7 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
 
   // The no-flow safety watches the pump phases: its reference restarts each time the pump starts
   if (flags & PHASE_FLOW_CHECK) {
-    noFlow_.restart(flow_.getVolumeIn(), now);
+    noFlow_.restart(flow_.getVolumeInPulsed(), now);
   }
 
   if (flags & PHASE_PUMP) {
@@ -804,7 +804,7 @@ uint32_t ExtractionController::resume(uint32_t now) {
   startedAt_ += pausedMs;
   phaseStartedAt_ += pausedMs;
   lastVolumeAt_ = now;
-  noFlow_.restart(flow_.getVolumeIn(), now);
+  noFlow_.restart(flow_.getVolumeInPulsed(), now);
   if (state_ == EXTRACTION_PREINFUSION) {
     puck_.begin(now);   // "Auto": the pump starts again, the puck is judged afresh
   }

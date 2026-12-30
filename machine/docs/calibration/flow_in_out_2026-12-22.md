@@ -114,6 +114,23 @@ Least squares on the 21 weighed points (`tools/flow/flow_in_correction.py`, whic
 
 ![The error of In before and after the correction](flow_in_2026-12-22.png)
 
+### Slow flows, 2026-12-30
+
+`c flow [level] scale` after coffee #16, valve closed. In is here what the machine gave, WITH the correction above:
+
+| Pump | Pressure | In (ml/s) | Out (ml/s) | Scale (g/s) |
+|---|---|---|---|---|
+| 55 % | 3.8 to 4.4 bar | 0.17 | 0.41 | 0.42 |
+| 58 % | 4.5 to 4.9 bar | 0.25 | 0.41 | 0.44 |
+| 63 % | 6.3 to 6.6 bar | 0.51 | 0.54 | 0.55 |
+| 68 % | 8.1 to 8.2 bar | 0.69 | 0.65 | 0.66 |
+| 73 % | 9.7 to 10.0 bar | 0.82 | 0.75 | 0.73 |
+| 58 % again | 4.2 to 5.0 bar | 0.27 | 0.42 | 0.47 |
+
+Under about 0.34 ml/s read, some updates of 250 ms have no pulse, and they lost the offset. Since that day they get it at the next pulse,
+if they lasted 1 s at most (`FlowInGap`, `FLOW_IN_GAP_MAX_MS`): worked out again from these volumes, 0.36 ml/s at 55 % and 0.40 at 58 %.
+Not weighed again with the new firmware yet. The pressure term, a little too high at these flows, was left as it is.
+
 ## What it changes for the cup without the scale
 
 Seven coffees weighed by the scale were in the journal (#231 to #237, profile Adaptive). Each was predicted from the six others.

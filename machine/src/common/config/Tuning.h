@@ -224,6 +224,7 @@
 #define FLOW_IN_OFFSET_ML_S             0.266f   // ...+ this (only while the sensor gives pulses)...
 #define FLOW_IN_PRESSURE_ML_S_PER_BAR   0.0159f  // ...+ this per bar...
 #define FLOW_IN_PRESSURE_FROM_BAR       5.0f     // ...over this pressure (no effect seen under it)
+#define FLOW_IN_GAP_MAX_MS              1000UL   // counts without a pulse this long at most, between two that have some, get the offset too (a slow flow)
 #define FLOW_UPDATE_MS               250UL     // period of the volume / flow rate computation
 // The curve of the flow In and Out of each AUTO extraction, kept in the journal (see storage/Journal.h, control/FlowRecorder.h): one sample
 // every CURVE_SAMPLE_MS (twice the period of the sensors: the pulses of In are 0.08 ml each, so a sample is good to 0.2 ml/s), up to

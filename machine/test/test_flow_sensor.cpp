@@ -68,6 +68,28 @@ int main() {
     CHECK(moved == 0 && back == 0 && std::fabs(limit.measuredFlow() - asked) < 0.02f);
   }
 
+  // A slow flow, a pulse every 800 ms: the live volume never goes back and joins the counted one, In has the offset of the counts without
+  // a pulse, and the volume of the no-flow safety has not
+  {
+    flow.startExtraction();
+    const uint32_t from = t;
+    float lastLive = 0.0f;
+    int back = 0, apart = 0, pulsed = 0;
+    for (int pass = 1; pass <= 5000; pass++) {
+      t = from + pass * 5;
+      if (pass % 160 == 0) { pulses(PIN_FLOW_IN, 1); pulsed++; }
+      const float before = flow.getNetVolumeLive();
+      flow.update();
+      const float now = flow.getNetVolumeLive();
+      if (before < lastLive - 1e-4f || now < before - 1e-4f) back++;
+      if (flow.volumeAt() == t && !near(before, now)) apart++;
+      lastLive = now;
+    }
+    const float seen = pulsed * flowInCorrectedMl(1, FLOW_UPDATE_MS, 0.0f);
+    CHECK(back == 0 && apart == 0 && near(flow.getVolumeInPulsed(), seen));
+    CHECK(flow.getVolumeIn() > seen + 24.0f * FLOW_IN_OFFSET_ML_S * 0.6f && flow.getVolumeIn() < 25.0f * (FLOW_IN_GAIN / FLOW_K_FACTOR_IN / 0.8f + FLOW_IN_OFFSET_ML_S));
+  }
+
   // a new extraction: the pulses that wait do not count in it
   pulses(PIN_FLOW_IN, 40); pulses(PIN_FLOW_OUT, 40);
   flow.startExtraction();

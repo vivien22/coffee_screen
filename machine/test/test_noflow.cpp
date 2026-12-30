@@ -61,6 +61,10 @@ int main(){
   { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0, menu(0, 0));
     for(t=250;t<=NO_FLOW_TIMEOUT_MS;t+=250){ f.out=t*0.003f; e.update(t,40); }
     CHECK(e.paused()); }
+  // ---- a few pulses now and then (a pump that draws air): what the correction of In adds between them does not hide the error
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0, menu(0, 0));
+    for(t=250;t<=NO_FLOW_TIMEOUT_MS;t+=250){ f.in=t*0.0006f; f.credited=t*0.0003f; e.update(t,40); }
+    CHECK(f.in>NO_FLOW_MIN_ML && e.paused()); }
   // ---- PREINFUSION without flow too (before the 30 s timeout): paused in the pre-infusion, its timeout does not run
   { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0, menu(10, 3));
     for(t=250;t<=NO_FLOW_TIMEOUT_MS;t+=250) e.update(t,40);

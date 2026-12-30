@@ -1387,6 +1387,8 @@ Valve open, no pressure (In -> scale): 1.17 -> 1.33, 1.30 -> 1.48, 1.60 -> 1.70,
   `real = 0.906 x read + 0.266 ml/s + 0.0159 ml/s per bar over 5 bar`, applied only while the sensor gives pulses. It leaves
   0.01 ml/s (valve closed) and 0.04 ml/s (valve open) of error on these points, 0.18 and 0.13 before. Nothing was measured under
   0.6 ml/s nor over 5.3 ml/s, nor at a high flow against a high pressure (the pump cannot give it with the valve closed).
+  Since 2026-12-30 the updates without a pulse of a slow flow get the offset too, at the next pulse, when they lasted `FLOW_IN_GAP_MAX_MS`
+  at most; the no-flow safety does not count that part.
 - The whole report of that day (every point, the effect of the pressure, the OPV, what it changes for the cup without the scale,
   what is left open) is [`calibration/flow_in_out_2026-12-22.md`](calibration/flow_in_out_2026-12-22.md), with its raw points
   (`.csv`) and the journal of the coffees; `tools/flow/flow_in_correction.py` fits the correction again from the points and draws its chart.
@@ -1974,6 +1976,7 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `PIN_START_BUTTON` | A0 | The start / stop button (between the pin and GND); `PUSH_BUTTON_DEBOUNCE_MS` 30 (also the select button) |
 | `FLOW_K_FACTOR_IN` / `FLOW_K_FACTOR_OUT` | 11.81 / 30.68 | Pulses per ml of the two flow sensors (both weighed on 2026-12-02; Out is the Digmesa) |
 | `FLOW_IN_GAIN` / `FLOW_IN_OFFSET_ML_S` | 0.906 / 0.266 | The correction of In: real flow = gain x flow read + offset (ml/s), only while In gives pulses (weighed 2026-12-22) |
+| `FLOW_IN_GAP_MAX_MS` | 1000 | The longest time without a pulse, between two pulses of a slow flow, that gets the offset too (2026-12-30) |
 | `FLOW_IN_PRESSURE_ML_S_PER_BAR` / `FLOW_IN_PRESSURE_FROM_BAR` | 0.0159 / 5 | ...plus this per bar over that pressure (nothing when the pressure cannot be trusted) |
 | `STOP_DELAY_DEFAULT_S` / `STOP_DELAY_MAX_S` / `STOP_DELAY_GAIN_TENTHS` | 0.40 / 1.5 / 3 | Stop before the target: first delay, its limit, and how fast it is learned (default of `flowgain`; seconds of flow, see "Cup volume") |
 | `STOP_SETTLE_MS` / `STOP_ANTICIPATION_MAX_ML` | 2000 / 6 | How long after the stop the water that still comes is measured, and the most the pump stops before the target |
