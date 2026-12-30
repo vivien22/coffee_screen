@@ -330,6 +330,9 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
     } else if (command == 'o' || command == 'O') {
       collecting_ = 'o';   // the valve by hand (" 1" open, " 0" close), taken by takeValveLine()
       length_ = 0;
+    } else if (command == 't' || command == 'T') {
+      collecting_ = 't';   // the trace of the boiler, taken by takeTraceLine()
+      length_ = 0;
     } else if (command == 'g' || command == 'G') {
       collecting_ = 'g';   // a gesture, taken by takeGestureLine()
       droppedAt_ = millis();

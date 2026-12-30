@@ -1,6 +1,6 @@
 /*
   ConsoleCommands: the answers to the commands of the USB serial line that need the machine (SerialConsole only reads the letters
-  and the lines): s (the settings), c (the calibration of the pressure), o (the valve), g (the gestures of the user), b, p, e, h and d
+  and the lines): s (the settings), c (the calibration of the pressure), o (the valve), t (the trace of the boiler), g (the gestures of the user), b, p, e, h and d
   (status lines).
 
   It sees the machine through the snapshot (model/MachineSnapshot.h, taken at the end of the pass before: the console is the first
@@ -60,6 +60,7 @@ class ConsoleCommands {
     void handleSettingsLine(const char *line);   // the command s: list, or change one setting
     void handleCalibrationLine(const char *line, uint32_t now);   // the command c: the calibration of the pressure
     void handleValveLine(const char *line);   // the command o: the valve opened / closed by hand
+    void handleTraceLine(const char *line);   // the command t: the trace of the boiler on / off
     void handleGestureLine(const char *line);   // the command g: the gesture is asked of the interface, or refused at once
     void answerGesture();                // end of the pass: what came of it, once it is made
     void answerPressure();               // b, if it was asked

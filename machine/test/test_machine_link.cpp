@@ -26,6 +26,7 @@ struct FakeLink : MachineLink {
   bool restartAsked() const override { return restart; }
   void tareScale(bool) override { tares++; blocksAtTare = EEPROM.blockOps; pumpAtTare = PUMPON; }
   void sample(const LiveSample &) override { samples++; if (quiet) closedLate++; }
+  bool boilerStep(const BoilerStep &) override { return false; }
   void samplesOver(bool kept, uint8_t, bool) override { (kept ? ends : drops)++; }
   void journalChanged() override { journals++; }
 };
@@ -301,7 +302,7 @@ static void lateLines() {
   int starts = 0;
   for (const char *line : {"g start", "G start", "g stop", "g flush", "g warm", "g defaults", "g push", "g long", "g turn 1", "g turn -1", "g steam 1", "g steam 0", "g",
                            "o 1", "o1", "O open", "o 0", "o0", "o close", "O  C", "c opv", "c flow", "C filter", "c zero", "c stop", "c", "j", "p", "v", "d", "l", "b", "e",
-                           "h", "s", "s volume 30", "s flush 5", "w 12.5", "a 80", "jg start", "hhg flush", "jo 1", "vc flow", "xg start", "start", "s g start", "w g start",
+                           "h", "s", "s volume 30", "s flush 5", "w 12.5", "a 80", "t 1", "t g start", "to 1", "jg start", "hhg flush", "jo 1", "vc flow", "xg start", "start", "s g start", "w g start",
                            "a o 1", "g stop ", " g start", " g stop"}) {
     Rig r;
     pressureWindows(r.m, 0.0f, 5);
@@ -313,7 +314,7 @@ static void lateLines() {
   CHECK(starts >= 10);
   // the pump after the steam: the cooldown
   CHECK(lateLineMayStart("g steam 0"));
-  for (const char *line : {"g stop", "G stop", "c stop", "o 0", "o close", "s", "s volume 30", "j", "h", "v", "p", "w 12", "a 80"}) CHECK(!lateLineMayStart(line));
+  for (const char *line : {"g stop", "G stop", "c stop", "o 0", "o close", "s", "s volume 30", "j", "h", "v", "p", "w 12", "a 80", "t 1", "t g start"}) CHECK(!lateLineMayStart(line));
   printf("late lines: ok (%d start something)\n", starts);
 }
 

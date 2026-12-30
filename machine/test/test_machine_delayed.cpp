@@ -139,7 +139,7 @@ struct TwoSides : Bench {
     control_.updateDimmer(now); control_.checkDimmerFault(); control_.checkSteamTimeout(now);
     const bool hasRead = control_.readPastCoffee(now);
     control_.updateStorage(now, !hasRead && !ui_.animating() && !control_.snapshotStale());
-    control_.updateProbe(now); control_.updateStandby(now); control_.updateHeater(now);
+    control_.updateProbe(now); control_.updateStandby(now); control_.updateHeater(now, true);
     control_.takeSnapshot(now); publish();
 
     ui_.showMachine();

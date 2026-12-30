@@ -1,7 +1,7 @@
 /*
   ConsoleRequests: what the serial console asks of the control.
 
-      ConsoleCommands (the lines s, c, o, b, p, d) ──> ConsoleRequests ──> the control (starts, stops, safeties, learned values)
+      ConsoleCommands (the lines s, c, o, t, b, p, d) ──> ConsoleRequests ──> the control (starts, stops, safeties, learned values)
 
   The console knows of the machine what the snapshot says (model/MachineSnapshot.h), the settings in force and the values the
   machine learned (model/LearnedValues.h), all read only. Whatever changes the state of the machine, and whatever only the modules
@@ -58,6 +58,11 @@ class ConsoleRequests {
     virtual bool probeOutOfRangeLine(uint8_t index, char *text, size_t size) = 0;   // false: no more line
     virtual void dimmerStatus(uint32_t now, char *text, uint16_t size) = 0;
     virtual void waterStatus(char *text, uint16_t size) = 0;   // l: starts nothing again
+
+    // ----- The trace of the regulator of the boiler (t): each of its steps is told to the outside (MachineEvents::boilerStep()). Off at the start,
+    // not kept. It only reads: at any time, a coffee included -----
+    virtual void traceBoiler(bool on) = 0;
+    virtual bool boilerTraced() const = 0;
 
   protected:
     ~ConsoleRequests() {}

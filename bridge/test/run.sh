@@ -56,6 +56,7 @@ test_roam_repeats   src/bridge
 test_list_answer    src/bridge
 test_sample_split   src/bridge
 test_fast_curve     src/bridge
+test_trace_ring     src/bridge
 test_fast_files     src/bridge
 LIST
 wait

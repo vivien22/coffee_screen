@@ -102,7 +102,7 @@ machine. It holds six references and no module: the console, the settings in for
 (`model/LearnedValues.h`, read only), `ConsoleRequests`
 (the control) and `ConsoleHost` (the application). `RemoteSettings` is the table of the names and limits of the line `s`. The
 commands `b`, `p`, `d`, `l` print status lines the control hands over; `e` reads the static counters of the encoder driver.
-`ConsoleEvents` makes the lines `TARE`, `S ...`, `S END` / `S DROP` and `NEWSHOT` of what the control tells by itself.
+`ConsoleEvents` makes the lines `TARE`, `S ...`, `S END` / `S DROP`, `NEWSHOT` and `T ...` of what the control tells by itself.
 
 **`app/CoffeeMachine`** owns `events_` (given to the control), `control_`, `console_`, `ui_`, `commands_` and nothing else but `oddPass_` and `pumpWasOn_`.
 `begin()` and `update()` are the ORDER of the steps of the three (section 4). It answers `ConsoleHost`, the one thing that needs
@@ -159,8 +159,9 @@ asks the control nothing for a list; `setLearnedValue()` publishes before it ret
 
 **What the control tells by itself** (`model/MachineEvents.h`, answered by `console/ConsoleEvents` on the R4): an order to the scale,
 `tareScale()` (the line `TARE`), and events for whoever keeps the coffees: `sample()` (`S ...`), `samplesOver()` (`S END` / `S DROP`) and
-`journalChanged()` (`NEWSHOT`). The control decides WHAT and WHEN, the implementation how it travels; `idle` tells it how long it may wait
-(invariant 4), and a sample never waits. The lines for a person who reads the console are not events and are still printed by their owner through
+`journalChanged()` (`NEWSHOT`). `boilerStep()` (`T ...`) is the trace of the boiler, only after the console line `t 1`: `HeaterController` keeps its last
+step whether it is on or not, so the regulation cannot depend on it. The control decides WHAT and WHEN, the implementation how it travels; `idle` tells it how long it may wait
+(invariant 4), and a sample or a step never waits. The lines for a person who reads the console are not events and are still printed by their owner through
 `platform/ConsoleOut`: `HELD FLOW`, those of a calibration, `CAL OPV stored`. `test_machine_events` checks the text, the order and the
 moment of the lines.
 

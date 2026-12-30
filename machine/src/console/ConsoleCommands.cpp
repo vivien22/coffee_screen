@@ -287,6 +287,19 @@ void ConsoleCommands::handleValveLine(const char *line) {
   consolePrintln(open ? "VALVE open" : "VALVE closed");
 }
 
+void ConsoleCommands::handleTraceLine(const char *line) {
+  while (*line == ' ') {
+    line++;
+  }
+  if (strcmp(line, "1") == 0 || strcmp(line, "0") == 0) {
+    m_.control.traceBoiler(*line == '1');
+  } else if (*line != '\0') {
+    consolePrintln("ERR syntax: t 1|0 (the trace of the boiler)");
+    return;
+  }
+  consolePrintln(m_.control.boilerTraced() ? "TRACE on" : "TRACE off");
+}
+
 // ------------------------------------------------------------
 // The gestures of the user from the console (line g, asked by the user 2026-12-27), so that the machine can be driven from afar. The gesture
 // goes to the interface, which makes it as the hand does: what it may do is decided there and in the control. Only what a gesture must do

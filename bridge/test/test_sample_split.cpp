@@ -1,4 +1,4 @@
-// The sample lines taken out of the text of the R4 (src/bridge/SampleSplit.h)
+// The sample lines, and those of the trace of the boiler, taken out of the text of the R4 (src/bridge/SampleSplit.h)
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -21,10 +21,11 @@ static void feed(SampleSplit &split, const std::string &chunk) {
 }
 
 int main() {
-  const std::string text = "SET temp 93\r\nS 0 0 0 5 - 60 - 900 30\r\nSETTINGS\r\nS\r\n\r\nxS 1\nS 12300 4520 810 902 214 78 90 885 35\r\n"
-                           "S END 6\r\nNEWSHOT\r\nS DROP\r\nSS 2\r\nTARE\r\n";
-  const std::string other = "SET temp 93\r\nSETTINGS\r\nS\r\n\r\nxS 1\nNEWSHOT\r\nSS 2\r\nTARE\r\n";
-  const std::string lines = "S 0 0 0 5 - 60 - 900 30|S 12300 4520 810 902 214 78 90 885 35|S END 6|S DROP|";
+  const std::string text = "TRACE on\r\nT 812300 1 9693 9800 412 385 1840 6 -231 87\r\nSET temp 93\r\nS 0 0 0 5 - 60 - 900 30\r\nSETTINGS\r\nS\r\n\r\nxS 1\nS 12300 4520 810 902 214 78 90 885 35\r\n"
+                           "S END 6\r\nNEWSHOT\r\nS DROP\r\nSS 2\r\nTARE\r\nT\r\nTIME 30\r\nT 812550 1 9693 9800 0 385 0 7 -231 87\n"
+                           "TS 1\r\nST 1\r\nxT 1\r\nTASKS max\r\n";
+  const std::string other = "TRACE on\r\nSET temp 93\r\nSETTINGS\r\nS\r\n\r\nxS 1\nNEWSHOT\r\nSS 2\r\nTARE\r\nT\r\nTIME 30\r\nTS 1\r\nST 1\r\nxT 1\r\nTASKS max\r\n";
+  const std::string lines = "T 812300 1 9693 9800 412 385 1840 6 -231 87|S 0 0 0 5 - 60 - 900 30|S 12300 4520 810 902 214 78 90 885 35|S END 6|S DROP|T 812550 1 9693 9800 0 385 0 7 -231 87|";
 
   // whole, cut anywhere in two, and byte by byte
   for (size_t cut = 0; cut <= text.size(); cut++) {
@@ -54,8 +55,8 @@ int main() {
   feed(split, "ET\n");
   CHECK(passed == "JOURNAL\nSET\n");
 
-  // a connection lost in a sample, or just after the 'S': the next one starts clean
-  for (const char *cut : {"S 100 20", "S"}) {
+  // a connection lost in a sample, or just after its letter: the next one starts clean
+  for (const char *cut : {"S 100 20", "S", "T 812300 1 96", "T"}) {
     passed.clear();
     samples.clear();
     feed(split, cut);

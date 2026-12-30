@@ -38,6 +38,7 @@ void HeaterController::runModel(uint32_t now, float temperature, float inflowMlP
 
   uint32_t steps = 1;
   float applied = 0.0f;
+  const bool restarted = !running_;
   if (!running_) {
     running_ = true;
     control_.restart();
@@ -51,14 +52,19 @@ void HeaterController::runModel(uint32_t now, float temperature, float inflowMlP
   }
   steppedAt_ = now;
   onMs_ = 0;
-  while (steps-- > 0) {
+  for (uint32_t i = 0; i < steps; i++) {
     duty_ = control_.step(temperature, inflowMlPerSec, applied, !waterEnding, cooldown, !probeSilent);
   }
+
+  step_ = {now, (uint8_t)steps, temperature, setpoint_, applied, duty_, inflowMlPerSec, restarted, false, !waterEnding, cooldown, probeSilent, false,
+           control_.unknownW(), control_.shareW()};   // (what the relay does of it: update())
+  stepped_ = true;
 }
 
 // One pass. The relay is on for part of each window (time-proportional control), or off whatever the model asks.
 void HeaterController::update(uint32_t now, bool probeValid, bool heatAllowed, float temperature, float inflowMlPerSec, bool waterEnding, bool cooldown,
                               bool probeSilent) {
+  stepped_ = false;
   if (!probeValid) {
     running_ = false;
     dutyPercent_ = 0;
@@ -73,12 +79,15 @@ void HeaterController::update(uint32_t now, bool probeValid, bool heatAllowed, f
   }
 
   float duty = duty_;
-  if (fullPowerBelow_ > 0.0f && setpoint_ - temperature > fullPowerBelow_) {
+  const bool fullPower = fullPowerBelow_ > 0.0f && setpoint_ - temperature > fullPowerBelow_;
+  if (fullPower) {
     duty = 1.0f;
   }
   if (!heatAllowed || probeSilent || !(temperature <= setpoint_ + HEATER_OVERHEAT_C)) {
     duty = 0.0f;
   }
+  step_.heatAllowed = heatAllowed;
+  step_.fullPower = fullPower && duty > 0.0f;
   const uint32_t onTimeMs = (uint32_t)(duty * HEATER_WINDOW_MS + 0.5f);
   dutyPercent_ = (uint8_t)(duty * 100.0f + 0.5f);
   setRelay((uint32_t)(now - windowStart_) < onTimeMs);

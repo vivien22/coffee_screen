@@ -36,6 +36,10 @@ class BoilerControl {
     // would learn a loss that does not exist, and ask for a wrong power once the probe is back. Nothing starts on such a temperature either (0).
     float step(float probeC, float flowMlPerSec, float applied, bool heatWater, bool cooldown = false, bool probeKnown = true);
 
+    // What the observer has learned, read by the trace of the boiler (HeaterController::lastStep())
+    float unknownW() const { return unknownW_; }   // d, W
+    float shareW() const { return shareW_; }       // m, W per ml/s
+
   private:
     friend struct BoilerControlTestAccess;   // the host tests (test/stubs/BoilerControlTestAccess.h)
 

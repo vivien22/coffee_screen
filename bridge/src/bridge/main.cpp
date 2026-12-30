@@ -54,6 +54,7 @@
 #include "LoopWatch.h"
 #include "RoamRepeats.h"
 #include "SampleSplit.h"
+#include "TraceRing.h"
 #include "page.h"      // the journal page, generated at the build (tools/embed_page.py)
 #include "version.h"   // BRIDGE_VERSION, generated at the build (tools/version.py)
 
@@ -291,6 +292,12 @@ static uint32_t askVersionAtMs = 0;
 
 // ---------------------------------------------------------------- R4
 
+// The time set by NTP, or 0 before it is
+static uint32_t clockSeconds() {
+  const time_t now = time(nullptr);
+  return now > 1700000000 ? (uint32_t)now : 0;
+}
+
 // The line of the R4 being read by onR4Text()
 static char r4Line[8 + VERSION_SIZE];
 static size_t r4LineLength = 0;
@@ -318,7 +325,25 @@ static void onSample(const char *line, size_t length) {
   }
 }
 
-// The text of the R4 without its samples. It is kept while an answer is awaited; every line is looked at for TARE, an answer or not.
+// The trace of the regulator of the boiler (TraceRing.h), about 3 h of it: 4 lines a second of about 45 bytes. In the PSRAM only
+static const size_t TRACE_SIZE = 2 * 1024 * 1024;
+static const size_t TRACE_PIECE = 16 * 1024;   // one answer of /temp
+static TraceRing trace;
+static char *tracePiece = nullptr;
+static SemaphoreHandle_t traceLock = nullptr;   // not the one of the console: each is held for the copy of a line (USB task) or of a piece (the web)
+
+// A line taken out of the text of the R4, in the USB task: a sample or a step of the boiler
+static void onTakenLine(const char *line, size_t length) {
+  if (line[0] != 'T') {
+    onSample(line, length);
+    return;
+  }
+  xSemaphoreTake(traceLock, portMAX_DELAY);
+  trace.add(line, length);
+  xSemaphoreGive(traceLock);
+}
+
+// The text of the R4 without its samples nor the trace. It is kept while an answer is awaited; every line is looked at for TARE, an answer or not.
 static void onR4Text(const uint8_t *data, size_t length) {
   // Under the lock that askR4() and endAnswer() take: an answer never grows after its end, and no byte is lost or shown twice
   xSemaphoreTake(consoleLock, portMAX_DELAY);
@@ -364,13 +389,16 @@ static void onR4Data(const uint8_t *data, size_t length) {
     lineConnection = r4.connections();
     r4LineLength = 0;
     samples.reset();
+    xSemaphoreTake(traceLock, portMAX_DELAY);
+    trace.connected(clockSeconds());
+    xSemaphoreGive(traceLock);
     fastCurve.clear();   // nor the samples of a coffee cut in the middle to those of the next one, whose "S 0" may be missing
   }
 
   while (length > 0) {
     const size_t piece = min(length, sizeof(text) - 1);
-    const size_t passed = samples.split(reinterpret_cast<const char *>(data), piece, text, onSample);
-    if (passed > 0) {   // a sample is no sign that an answer goes on (lastDataMs)
+    const size_t passed = samples.split(reinterpret_cast<const char *>(data), piece, text, onTakenLine);
+    if (passed > 0) {   // a sample or a step is no sign that an answer goes on (lastDataMs)
       onR4Text(reinterpret_cast<const uint8_t *>(text), passed);
     }
     data += piece;
@@ -803,12 +831,6 @@ static char *journalCopy = nullptr;
 static size_t journalCopyLength = 0;
 static uint32_t journalCopyTime = 0;
 
-// The time set by NTP, or 0 before it is
-static uint32_t clockSeconds() {
-  const time_t now = time(nullptr);
-  return now > 1700000000 ? (uint32_t)now : 0;
-}
-
 static void keepJournal(const char *text, size_t length) {
   if (journalCopy == nullptr) {
     return;
@@ -1062,6 +1084,29 @@ static void handleConsole() {
   web.sendHeader("X-Lost", lost ? "1" : "0");
   web.sendHeader("Cache-Control", "no-store");
   web.send(200, "text/plain; charset=utf-8", text);
+}
+
+// GET /temp?from=N : the trace of the boiler from the byte N on (0, the default: the oldest there is), TRACE_PIECE at most and whole lines only.
+// X-Next is the position to ask next, X-Total all that was ever written: up to date when they are equal. X-Lost is 1 when some of the text between
+// N and the start of this answer is not there any more. Empty without PSRAM, or when no trace was asked of the R4 (its line t 1).
+static void handleTemp() {
+  uint32_t next = (uint32_t)strtoul(web.arg("from").c_str(), nullptr, 10);
+  uint32_t total = 0;
+  size_t length = 0;
+  bool lost = false;
+  if (tracePiece != nullptr) {
+    xSemaphoreTake(traceLock, portMAX_DELAY);
+    length = trace.read(next, tracePiece, TRACE_PIECE, lost);
+    total = trace.total();
+    xSemaphoreGive(traceLock);
+  } else {
+    next = 0;
+  }
+  web.sendHeader("X-Next", String((unsigned long)next));
+  web.sendHeader("X-Total", String((unsigned long)total));
+  web.sendHeader("X-Lost", lost ? "1" : "0");
+  web.sendHeader("Cache-Control", "no-store");
+  web.send_P(200, "text/plain", tracePiece != nullptr ? tracePiece : "", length);
 }
 
 // GET /fast : the fast curves kept, newest first, one line each: number of the coffee, its time (seconds since 1970, 0 if the clock was
@@ -2041,6 +2086,7 @@ void setup() {
   r4WriteLock = xSemaphoreCreateMutex();
   eventLock = xSemaphoreCreateMutex();
   consoleLock = xSemaphoreCreateMutex();
+  traceLock = xSemaphoreCreateMutex();
   consoleRing = static_cast<char *>(psramFound() ? ps_malloc(CONSOLE_SIZE) : malloc(CONSOLE_SIZE));
   const bool kept = events.begin(eventStorage, sizeof(eventStorage));
   logEvent("Boot %u: %s%s", (unsigned)events.boot(), resetReasonName(esp_reset_reason()), kept ? "" : " (log was empty)");
@@ -2058,6 +2104,10 @@ void setup() {
   loadJournalCopy();
   if (psramFound()) {   // no PSRAM: no fast curves
     fastCurve.begin(static_cast<char *>(ps_malloc(FAST_SIZE)), static_cast<char *>(ps_malloc(FAST_SIZE)), FAST_SIZE);
+    tracePiece = static_cast<char *>(ps_malloc(TRACE_PIECE));   // no PSRAM: no trace either
+    if (tracePiece != nullptr) {
+      trace.begin(static_cast<char *>(ps_malloc(TRACE_SIZE)), TRACE_SIZE);
+    }
   }
   logEvent("Bridge version " BRIDGE_VERSION);
 
@@ -2123,6 +2173,7 @@ void setup() {
   web.on("/send", handleSend);
   web.on("/console", handleConsole);
   web.on("/fast", HTTP_GET, handleFast);
+  web.on("/temp", HTTP_GET, handleTemp);
   web.on("/state", handleState);
   web.on("/log", handleLog);
   web.on("/memory", handleMemory);

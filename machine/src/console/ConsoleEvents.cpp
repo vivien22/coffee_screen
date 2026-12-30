@@ -60,3 +60,25 @@ void ConsoleEvents::journalChanged() {
   consoleStart(true);
   consolePrintln("NEWSHOT");
 }
+
+void boilerLine(char (&line)[SAMPLE_LINE_SIZE], const BoilerStep &step) {
+  const unsigned flags = (step.restarted ? 1 : 0) | (step.heatAllowed ? 2 : 0) | (step.heatWater ? 4 : 0) | (step.cooldown ? 8 : 0) |
+                         (step.probeSilent ? 16 : 0) | (step.fullPower ? 32 : 0);
+  snprintf(line, sizeof(line), "T %lu %u", (unsigned long)step.ms, (unsigned)step.steps);
+  add(line, &step.probeC, 100.0f);
+  add(line, &step.setpointC, 100.0f);
+  add(line, &step.applied, 1000.0f);
+  add(line, &step.asked, 1000.0f);
+  add(line, &step.inflowMlPerSec, 1000.0f);
+  const size_t used = strlen(line);
+  snprintf(line + used, sizeof(line) - used, " %u", flags);
+  add(line, &step.unknownW, 10.0f);
+  add(line, &step.shareW, 10.0f);
+}
+
+// (as a sample: the room there is, or nothing)
+bool ConsoleEvents::boilerStep(const BoilerStep &step) {
+  char line[LINE_SIZE];
+  boilerLine(line, step);
+  return consoleWriteLineNow(line);
+}

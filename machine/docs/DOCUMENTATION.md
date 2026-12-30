@@ -732,6 +732,22 @@ None is sent while the journal is (the first one, `S 0`, can be lost like any ot
 `S END <n>` (`n`: the number of the coffee in the journal) if it went to its end (`TARGET` or `TIMER`), `S DROP` for any other. When the next
 extraction starts before that, the line comes at the start, before its `S 0`. These two may wait, on the budget of the pass, and go out whole or not at all.
 
+**The trace of the boiler regulator** (2026-12-30). The line `t 1` turns it on, `t 0` off, `t` alone says which (`TRACE on` / `TRACE off`, `ERR ...` for anything
+else). It is off after a restart, writes nothing and only reads: accepted at any time. While it is on, the machine prints a line for each step of
+the [LQG](#the-regulation-of-the-boiler) (every 250 ms), also at rest, in standby and during a cooldown, for its observer to be run again on a PC (`tools/mpc/fetch_trace.py`):
+
+```
+T <ms> <steps> <probe> <setpoint> <applied> <asked> <flow> <flags> <d> <m>
+T 812300 1 9693 9800 412 385 1840 6 -231 87
+```
+
+`ms`: the clock of the machine; `steps`: 1, more after a late pass; `probe` and `setpoint`: hundredths of a degree, at the probe; `applied`: the part of the time the relay
+was on since the last step, `asked`: the power the model asks, per mille; `flow`: thousandths of ml/s; `flags`: a sum of 1 the model restarted, 2 heat allowed,
+4 the water is heated for, 8 cooldown, 16 probe silent, 32 full power of the steaming mode; `d`, `m`: what the observer has learned, tenths of W and of W per ml/s.
+As a sample, a line never waits and none is sent while the journal is: it is lost and `ms` jumps. A restart of the model that was lost is said by the next line. Without a
+valid probe there is no line. The bridge takes these lines out of the console and keeps them (`GET /temp`, `bridge/README.md`). The regulation is the same, bit for bit, on or off
+(`test_machine_boiler_trace`).
+
 ![the journal page](images/journal-page-example.png)
 
 *A coffee with "Adaptive", made by the firmware on the simulator, not a real one. Dashed: the setpoint of the pressure.*
@@ -2169,7 +2185,8 @@ src/
       RemoteGesture          a gesture made from the console, and where the user is in the menus, for its answer
       LearnedValues          what the machine learned (stop delays, barloss, first drop of each profile), published by the control for the list of the console
       ConsoleRequests        what the console asks of the control (a learned value set, calibration of the pressure, valve, status lines of its drivers)
-      MachineEvents          what the control tells by itself: the tare asked of the scale, the samples of an extraction and their end, the journal changed
+      BoilerStep             a step of the regulator of the boiler, for its trace (console line t)
+      MachineEvents          what the control tells by itself: the tare asked of the scale, the samples of an extraction and their end, the journal changed, the trace of the boiler
       PressureCalibrationStep.h  the names of the steps of the calibration of the pressure
 test/                      host tests (run.sh, stubs, mocks)
 tools/                     size and RAM budget (check_flash.sh), layers (check_layers.sh), profiles (profile_to_header.py), the firmware put on the ESP32 (esp32_deploy.py)

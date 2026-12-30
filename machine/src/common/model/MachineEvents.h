@@ -11,11 +11,13 @@
   model/MachineSnapshot.h), nor the lines meant for a person who reads the console (the calibration, HELD FLOW, CAL OPV stored).
 
   Called in the middle of a pass, some of them while the pump runs or just before it starts: an implementation never waits longer than
-  what `idle` allows (platform/ConsoleOut.h), and must not call the control back. Nothing comes back: an event nobody takes is lost.
+  what `idle` allows (platform/ConsoleOut.h), and must not call the control back. Nothing comes back: an event nobody takes is lost
+  (boilerStep() alone says whether it was taken).
 */
 
 #pragma once
 #include <stdint.h>
+#include "BoilerStep.h"
 
 // The measures of an extraction at one moment (control/LiveSamples.h). A null pointer: that value does not exist now. The pointers are
 // only good during the call: whoever keeps the sample copies the values.
@@ -47,6 +49,10 @@ class MachineEvents {
     // The journal has changed (a new coffee, or the weight of the last one) and all of it is in the data flash: whoever keeps a copy reads
     // it now. Always at rest; after samplesOver() when both come in the same pass.
     virtual void journalChanged() = 0;
+
+    // A step of the regulator of the boiler, while its trace is on (console line t), whatever the machine does. As a sample, it never waits.
+    // false: it was not taken. The control then tells with the next one that the model had restarted meanwhile, if it had.
+    virtual bool boilerStep(const BoilerStep &step) = 0;
 
   protected:
     ~MachineEvents() {}

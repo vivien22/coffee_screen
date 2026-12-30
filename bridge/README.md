@@ -275,6 +275,13 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
     free for the pending R4 image and the copy of the journal, and give way (oldest first) to these and to an APK sent.
   - The journal page served by the bridge draws the coffee selected with its fast curve when there is one (not the page of the phone
     app, nor the one opened from a file).
+- **Trace of the boiler:** after its console line `t 1` the R4 prints a line `T ...` for each step of the boiler regulator, 4 per second
+  (`machine/docs/DOCUMENTATION.md`; off after its restart). The lines that start with `T ` are taken out as the samples are, and kept in a
+  ring of 2 MB in the PSRAM: about 3 h, the oldest go first, nothing after a restart of the bridge (`src/bridge/TraceRing.h`, `test/test_trace_ring.cpp`).
+  When the R4 connects again a line `# <seconds since 1970, 0 if unknown>` is added, its clock may have started again.
+  - `GET /temp?from=<N>`: the whole lines from the byte `N` on (0: the oldest), 16 KB at most. `X-Next`: the position to ask next, `X-Total`: up to
+    date when `X-Next` is equal to it, `X-Lost: 1`: some of the text between `N` and this answer is gone.
+  - `machine/tools/mpc/fetch_trace.py` makes a CSV of it.
 - **Last starts:** at the top of `GET /log`, the last 20 starts, oldest first, one line each: a start number that goes on counting, the
   reset reason (a restart of the bridge because its loop was frozen is told apart from an update), how long the run before lasted
   (`unknown` after a power cut), the date if the clock was still set (after a software restart or a crash), the bridge version. Kept in

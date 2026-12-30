@@ -107,6 +107,8 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     bool probeOutOfRangeLine(uint8_t index, char *text, size_t size) override { return temperature_.outOfRangeLine(index, text, size); }
     void dimmerStatus(uint32_t now, char *text, uint16_t size) override { dimmer_.takeStatus(now, text, size); }
     void waterStatus(char *text, uint16_t size) override { waterLevel_.takeStatus(text, size); }
+    void traceBoiler(bool on) override;
+    bool boilerTraced() const override { return boilerTraced_; }
 
     // The settings changed from the phone replace those in force: applied and WRITTEN at once (the entry of the journal that waits
     // first). Asked by the application, which replaces the draft of the interface too: not a request of the console alone.
@@ -151,7 +153,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
 
     void updateProbe(uint32_t now) { temperature_.update(now); }
     void updateStandby(uint32_t now) { modes_.updateStandby(now); }   // before the heater: an extraction wakes the machine
-    void updateHeater(uint32_t now);     // with what the modes allow
+    void updateHeater(uint32_t now, bool consoleFree);   // with what the modes allow. consoleFree: as updateWater(), for the trace of the boiler
 
     void takeSnapshot(uint32_t now);     // what the machine is now: snapshot_ from the modules, once per pass (again if the steaming mode starts)
 
@@ -178,6 +180,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void checkPressure(uint32_t now);   // the overpressure safety: stops everything for good, journalled
     void checkUtilityPressure();        // what a utility ("Clean") needs of the pressure
     void calibrateByWeight();     // the scale weighed the cup: the loss (or barloss: learning_) is corrected with the weight, no CAL offered
+    void tellBoilerStep(bool consoleFree);      // the trace of the boiler, when it is on: the step this pass made
     void takePressureCurve(bool justStopped);   // (in takeSnapshot())
     void updateExtraction(uint32_t now, bool consoleFree);   // (in updateWater(), not in the steaming mode)
     void saveSettings();       // the settings in force are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
@@ -203,6 +206,8 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     HeaterController heater_;
     bool probeSilent_ = false;        // SafetyRules::probeSilentHeaterOff() in the last pass
     uint16_t probeCuts_ = 0;          // how many times it began since the start (command p)
+    bool boilerTraced_ = false;       // the trace of the boiler is on (console line t)
+    bool boilerRestartUntold_ = false;   // the model restarted at a step that was not taken: said with the next one
     CupCounter cup_{flow_};   // the sources of the volume (flow sensors, scale) and what is learned on them (before extraction_ and learning_)
     ExtractionController extraction_;
     PressureSensor pressure_;   // the pressure transducer (read by a timer interrupt, filtered here)

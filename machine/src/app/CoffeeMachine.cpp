@@ -114,6 +114,10 @@ void CoffeeMachine::updateConsole() {
       consoleStart(control_.flashQuiet());
       commands_.handleValveLine(line);
     }
+    if (const char *line = turning ? nullptr : console_.takeTraceLine()) {
+      consoleStart(control_.flashQuiet());
+      commands_.handleTraceLine(line);
+    }
     if (const char *line = turning ? nullptr : console_.takeGestureLine()) {
       consoleStart(control_.flashQuiet());
       commands_.handleGestureLine(line);   // made in section 1 of this pass, answered at its end
@@ -265,7 +269,7 @@ void CoffeeMachine::updateBoiler(uint32_t now) {
   TaskScope heaterTask(TASK_HEATER);
   control_.updateStandby(now);
   platformTrace(TRACE_HEATER);
-  control_.updateHeater(now);
+  control_.updateHeater(now, !console_.sendingJournal());
 }
 
 // Section 4 of update(): what the screen shows, from the snapshot, then the drawing of what changed.

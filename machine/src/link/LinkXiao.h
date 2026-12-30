@@ -34,4 +34,6 @@ class LinkXiao : public MachineLink {
     void sample(const LiveSample &) override {}
     void samplesOver(bool, uint8_t, bool) override {}
     void journalChanged() override {}
+    // The trace of the boiler goes nowhere yet: "t 1" answers TRACE on, and nothing is kept. To be written with the web server (a ring, as bridge/src/bridge/TraceRing.h)
+    bool boilerStep(const BoilerStep &) override { return false; }
 };

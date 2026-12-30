@@ -1,7 +1,8 @@
 /*
   SerialConsole: a few one-letter commands on the USB serial line of the machine (115200 baud), so that what is inside the
   machine can be read without flashing another program. It answers a command; by itself the machine only says TARE, NEWSHOT, HELD FLOW,
-  the "CAL ..." of a calibration that runs and, during an extraction, its samples "S ..." (ConsoleEvents.h), never inside another answer.
+  the "CAL ..." of a calibration that runs and, during an extraction, its samples "S ...", and with t 1 the steps of the boiler "T ..."
+  (ConsoleEvents.h), never inside another answer.
 
     j   prints the journal of the last extractions (the text that tools/journal/journal_view.py and web/journal_viewer.html read: "JOURNAL",
         one line per extraction, the last one first, then one "CURVE" line per extraction that has its flow curve, "END")
@@ -13,6 +14,10 @@
         the machine connects, then the time since the R4 started, e.g. "UPTIME 0 d 3 h 12 min 5 s (11525 s)"
 
     o   the valve by hand: "o 1" opens it, "o 0" closes it (only at rest, the pump off); the machine answers "VALVE open|closed|refused"
+
+    t   the trace of the regulator of the boiler, a LINE: "t 1" turns it on, "t 0" off, "t" alone says what it is; the machine answers "TRACE on|off", or
+        "ERR ..." for anything else. On: a line "T ..." for each step of the regulator, 4 per second, whatever the machine does (ConsoleEvents.h).
+        Off after a restart, never written. It only reads: accepted at any time, during an extraction too
 
     d   prints one line of the state of the pump dimmer (drivers/PumpDimmer.h), e.g. "DIMMER I2C ready 1 | 50 Hz 420 ms ago | level
         100 % asked 100 % | last answer 120 ms ago | operations 5310 lost 0 | bus recoveries 0 | resets 0 | silences 0"; the console
@@ -124,6 +129,13 @@ class SerialConsole {
       return line_;
     }
 
+    // The same for a line that started with t: the trace of the boiler (" 1", " 0", "")
+    const char *takeTraceLine() {
+      if (!lineReady_ || lineKind_ != 't') return 0;
+      lineReady_ = false;
+      return line_;
+    }
+
     // The same for a line that started with g: a gesture (" start", " turn -3"). One that did not begin at the start of a line (noise before
     // it) starts with '?' instead of its space: it is answered as an error, never made
     const char *takeGestureLine() {
@@ -170,12 +182,12 @@ class SerialConsole {
 
     char line_[32] = {};
     uint8_t length_ = 0;
-    char collecting_ = 0;       // the letter of a line (s, c, o, g, w, a) was received: what follows is its line, not commands (0: commands;
+    char collecting_ = 0;       // the letter of a line (s, c, o, t, g, w, a) was received: what follows is its line, not commands (0: commands;
                                 // LINE_DROPPED: a line far too long, ignored up to its newline)
     uint32_t droppedAt_ = 0;    // the last character of a dropped line, or of a gesture (their end is not waited for ever)
     bool noiseBefore_ = false;  // characters that are no command were read since the last newline: no gesture may follow them
     bool lineReady_ = false;
-    char lineKind_ = 0;         // the letter that started the line ready (s, c, o or g)
+    char lineKind_ = 0;         // the letter that started the line ready (s, c, o, t or g)
 
     float weight_ = 0.0f;       // the last weight line (see takeWeight())
     bool weightReady_ = false;

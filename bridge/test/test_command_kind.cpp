@@ -32,6 +32,7 @@ int main() {
   assert(knownCommandKind("s temp 1234567") == 0);
   assert(knownCommandKind("s temp ") == 0);
   assert(knownCommandKind("c filter") == 0);
+  assert(knownCommandKind("t 1") == 0);
   printf("command kinds: OK\n");
   return 0;
 }

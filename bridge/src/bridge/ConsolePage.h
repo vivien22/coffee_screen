@@ -59,6 +59,8 @@
   "<tr><td><code>s temp 94</code><td>change a setting (<code>s @N name value</code> for a profile), refused during an extraction" \
   "<tr><td><code>s @3 defaults 1</code><td>all the settings of profile 3 back to their defaults (the button Reset of the journal page)" \
   "<tr><td><td>names and ranges: not listed here, the answer of <code>s</code> gives them (SET name value min max default lowest)" \
+  "<tr><td><code>t 1</code><td>trace of the boiler regulator on: 4 lines a second, not shown here, kept by the bridge (<a href=/temp>/temp</a>)" \
+  "<tr><td><code>t 0</code><td>trace of the boiler off (<code>t</code>: what it is)" \
   "<tr><td><code>v</code><td>version of the R4" \
   "<tr><td><code>w 36.5</code><td>a weight of the scale (the bridge sends them itself: not by hand)" \
   "</table></details></section>"

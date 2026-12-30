@@ -14,8 +14,8 @@
 inline bool lateLineMayStart(const char *line) {
   for (; *line != '\0'; line++) {
     switch (*line) {
-      case 's': case 'S': case 'w': case 'W': case 'a': case 'A':
-        return false;   // a setting, a weight, the battery of the scale
+      case 's': case 'S': case 'w': case 'W': case 'a': case 'A': case 't': case 'T':
+        return false;   // a setting, a weight, the battery of the scale, the trace of the boiler
       case 'g': case 'G':
         return strcmp(line + 1, " stop") != 0;
       case 'c': case 'C':

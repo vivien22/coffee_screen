@@ -137,9 +137,18 @@ int main() {
   ask(handleSend, "g stop");
   assert(sentOnce("g stop") && web.status == 200 && clockMs == from);
 
+  // The trace of the boiler, as any other line
+  r4.says = {{clockMs + 20, "TRACE on\r\n"}};
+  ask(handleCommand, "t 1");
+  assert(sentOnce("t 1") && web.status == 200 && web.body == "TRACE on\r\n");
+  ask(handleSend, "t 0");
+  assert(sentOnce("t 0") && web.status == 200);
+
   // Neither without POST nor without the header
   web.asked = HTTP_GET;
   ask(handleCommand, "g start");
+  assert(r4.sent.empty() && web.status == 405);
+  ask(handleCommand, "t 1");
   assert(r4.sent.empty() && web.status == 405);
   web.asked = HTTP_POST;
   web.mark = "";

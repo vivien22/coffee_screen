@@ -10,6 +10,7 @@
 #pragma once
 #include <Arduino.h>
 #include "BoilerControl.h"
+#include "../../common/model/BoilerStep.h"
 #include "../../hw/drivers/DigitalOutput.h"
 
 class HeaterController {
@@ -41,6 +42,10 @@ class HeaterController {
     // The power asked by the last update(), in % of the window (0 when the relay must stay off): the journal keeps it
     uint8_t dutyPercent() const { return dutyPercent_; }
 
+    // The step the last update() made of the model; nullptr if it made none (one is due every SENSOR_PERIOD_MS). Kept whether somebody reads it
+    // or not: nothing here knows that a trace exists.
+    const BoilerStep *lastStep() const { return stepped_ ? &step_ : nullptr; }
+
   private:
     friend struct HeaterControllerTestAccess;   // the host tests (test/stubs/HeaterControllerTestAccess.h)
 
@@ -62,4 +67,7 @@ class HeaterController {
     uint32_t steppedAt_ = 0;
     uint32_t passAt_ = 0;
     uint32_t onMs_ = 0;
+
+    BoilerStep step_ = {};        // for lastStep() only: nothing is computed from it
+    bool stepped_ = false;
 };

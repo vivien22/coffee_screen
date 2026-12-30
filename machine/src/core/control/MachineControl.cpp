@@ -221,7 +221,7 @@ bool MachineControl::readPastCoffee(uint32_t now) {
 
 // The heater, with what the modes allow: after the probe and the standby. Off while the buttons are lost (SafetyRules::contactsHeaterOff()), or while
 // the probe is not read (SafetyRules::probeSilentHeaterOff()).
-void MachineControl::updateHeater(uint32_t now) {
+void MachineControl::updateHeater(uint32_t now, bool consoleFree) {
   const bool silent = SafetyRules::probeSilentHeaterOff(temperature_.isValid(), temperature_.sinceReading(now));
   if (silent && !probeSilent_ && probeCuts_ < 0xFFFF) {
     probeCuts_++;
@@ -230,6 +230,23 @@ void MachineControl::updateHeater(uint32_t now) {
 
   heater_.update(now, temperature_.isValid(), modes_.heating() && !SafetyRules::contactsHeaterOff(platformContactsLost()), temperature_.celsius(), modes_.inflowMlPerSec(), extraction_.waterEnding(),
                  modes_.cooldown(), probeSilent_);
+  tellBoilerStep(consoleFree);
+}
+
+void MachineControl::traceBoiler(bool on) {
+  boilerTraced_ = on;
+  boilerRestartUntold_ = false;
+}
+
+// After the heater, whose pass is over: nothing of the regulation depends on it. Lost while the journal is sent (consoleFree false) or if nobody takes it.
+void MachineControl::tellBoilerStep(bool consoleFree) {
+  const BoilerStep *made = boilerTraced_ ? heater_.lastStep() : nullptr;
+  if (made == nullptr) {
+    return;
+  }
+  BoilerStep step = *made;
+  step.restarted = step.restarted || boilerRestartUntold_;
+  boilerRestartUntold_ = !(consoleFree && events_.boilerStep(step)) && step.restarted;
 }
 
 void MachineControl::probeDiagnosis(char *text, size_t size) {

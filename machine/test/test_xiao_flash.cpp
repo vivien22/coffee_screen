@@ -406,6 +406,7 @@ static void ownersAskAgain() {
   struct NoEvents : MachineEvents {
     void tareScale(bool) override {}
     void sample(const LiveSample &) override {}
+    bool boilerStep(const BoilerStep &) override { return false; }
     void samplesOver(bool, uint8_t, bool) override {}
     void journalChanged() override {}
   } noEvents;
