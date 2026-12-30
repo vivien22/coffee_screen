@@ -282,6 +282,10 @@ class PieceWebServer : public WebServer {
             _currentStatus = HC_NONE;
             return;
           }
+        } else if (received <= 0 && HeaderWait::silentTooLong(_statusChange, millis(), _server.hasClient())) {
+          _currentClient = WiFiClient();
+          _currentStatus = HC_NONE;
+          return;
         }
       }
       WebServer::handleClient();

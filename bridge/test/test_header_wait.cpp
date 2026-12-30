@@ -54,7 +54,14 @@ int main() {
     HeaderWait wait;
     assert(wait.look(CUT, strlen(CUT), 1024, strlen(CUT) + 1, 1000) == HeaderWait::READ);
   }
-  {   // nothing seen: the wait of the core, however long
+  {   // silent: it leaves its place after 1 s, only to another client, also when millis() goes back to 0
+    assert(!HeaderWait::silentTooLong(1000, 1999, true));
+    assert(HeaderWait::silentTooLong(1000, 2000, true));
+    assert(!HeaderWait::silentTooLong(1000, 5000, false));
+    assert(!HeaderWait::silentTooLong(0xFFFFFF00u, 100, true));
+    assert(HeaderWait::silentTooLong(0xFFFFFF00u, 0xFFFFFF00u + 1000, true));
+  }
+  {   // nothing seen: never dropped by look(), however long
     HeaderWait wait;
     assert(look(wait, CUT, 0, 1000) == HeaderWait::WAIT);
     assert(look(wait, CUT, 0, 100000) == HeaderWait::WAIT);

@@ -11,6 +11,11 @@ class HeaderWait {
     enum Verdict { WAIT, READ, DROP };
 
     static const uint32_t IDLE_MS = 2000;   // nothing more came for this long: the client is gone
+    static const uint32_t SILENT_MS = 1000; // a client that has said nothing yet leaves its place after this long, if another one waits
+
+    // A client that has sent nothing. Browsers open such connections in advance: harmless alone (the core closes them after 5 s), but
+    // they held the others meanwhile.
+    static bool silentTooLong(uint32_t sinceMs, uint32_t nowMs, bool otherWaits) { return otherWaits && nowMs - sinceMs >= SILENT_MS; }
 
     // A new client
     void reset() { length_ = 0; }
@@ -19,7 +24,7 @@ class HeaderWait {
     // look shows one packet only: when more has come than what is seen, the core reads it as it always did.
     Verdict look(const char *seen, size_t seenLength, size_t seenSize, size_t received, uint32_t nowMs) {
       if (seenLength == 0) {
-        return WAIT;   // nothing yet: the time a silent client may take is the one of the core
+        return WAIT;   // nothing yet: see silentTooLong()
       }
       if (seenLength >= seenSize || received > seenLength || complete(seen, seenLength)) {
         return READ;
