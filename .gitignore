@@ -2,3 +2,5 @@
 tools/check.local.sh
 # Whole copies of the flash of a board (machine/tools/esp32_deploy.py save): they hold the password of the Wi-Fi
 /logs/private/
+# The compiled files of Python
+__pycache__/
