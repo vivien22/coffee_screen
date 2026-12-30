@@ -22,6 +22,9 @@ Needs Python with numpy, scipy and matplotlib. Every record used is in `records/
 | `water_share.py` | before and now, after a lot of water: results of "Less overshoot after a lot of water" |
 | `share_memory.py` | `m` kept from one coffee to the next: the records replayed and the simulated loop, "Keeping `m` from one coffee to the next" |
 | `fetch_trace.py` | a record of the regulator itself, step by step, from the bridge: "The trace" |
+| `identify_trace.py`, `identify_rest.py` | the boiler near the setpoint, from the trace of 2026-12-30: open loop with water, rest with its disturbances |
+| `trace_loop.py`, `trace_figures.py` | the closed loop on these boilers (`plants_trace.py`), other gains: "Identified again on a trace" |
+| `trace_unseen.py` | the same boilers on the two records made after the fit |
 | `export_firmware.py` | writes `src/core/boiler/BoilerModel.h` and the traces of `test/reference` |
 
 **After a new identification**: put the values in `plants.py`, run `export_firmware.py`, then `test/run.sh`.
@@ -55,6 +58,9 @@ shown (probe - 5 C, steps of 0.5 C, clipped at the bottom); `heat_pct` the duty 
 | `curve_213`, `curve_214` | LQG `7f26d2d`: heat-up from 31.5 C shown, two curves end to end (224 s) | open |
 | `curve_210`, `curve_211` | LQG `7f26d2d`: two blank shots 2 to 3 min apart, tank at 25 C | open |
 | `curve_223` to `curve_226` | coffees on the scale, Adaptive, between 2026-12-14 and 2026-12-19 (imported for `../first_drop`) | unknown |
+| `trace_2026-12-30_121239` | LQG `6d7e643`, 4 Hz: cold start from 32.3 C (probe), 27 min of rest, warm up, coffee #11 | open |
+| `trace_2026-12-30_122739` | the same day: rest, flush (48 ml), rest, warm up cut 29 s after its water by a restart | open |
+| `trace_2026-12-30_123356` | after that restart: coffee #12 (85 ml in) | open |
 | `2026-11-17_ff_series`, `2026-11-17_pid_series` | 7 pump runs each at 1 Hz and 0.01 C, setpoint 97 C at the probe; `_results.txt` has the settings of each run | unknown |
 
 ### The trace
@@ -393,6 +399,126 @@ The blank shot #207 x 12 boilers given the memory of the coffees: unchanged at 1
 - It pays only with a warm tank: at 35 C the worst overshoot goes from 1.4 to 0.5 C, for 0.2 C more drop. From 15 to 28 C nothing changes:
   the cut 6 s before the end of the water already holds the overshoot. A tank that warms slowly gets part of it (0.9 C learned at 22 C).
 - Not coded: the gain is too small for an EEPROM value and its rules. To come back to it if a coffee overshoots with a warm tank.
+
+
+## Identified again on a trace (2026-12-30: a study, NOTHING changed in the firmware)
+Record `trace_2026-12-30_121239`, hood open, tank at 20.4 C. **Conclusion: the model in use is wrong in its values, its gains are not worth changing.**
+Temperatures are those of the probe (setpoint 95 C), times count from the first heat.
+
+The loader (`trace_record()` in `data.py`) is checked by the replay of the observer (`trace_loop.py replay`): power asked within 0.05 % rms, `d` within 0.1 W rms after 30 s
+(the start is not a restart: 2.8 W rms before). In the two gaps of 7 steps the power applied is taken as the last one asked; `d` is then off by 0.7 W rms for 3 min.
+
+### What the record says (measured)
+- **Losses**: 62.6 W +- 3 W from 900 to 1640 s, for 1100 W of heater; heat given back by the boiler under 1 W. That is 0.85 W/K for a room at 21 C (not measured),
+  against 0.62 in the model. The 46 W of #199 come from 2 min: 53 W over the whole curve, 62 then 46 W by halves of its first 100 s, so the two do not contradict each other.
+- **Rest**: power 37 W sd (means of 1 s), probe 0.13 C sd, three quarters of the variance of the power between 20 and 60 s, mean period 27 s.
+- **Cold start**: top 96.3 C at 153 s, dip 94.0 C, within 1 C for good at 212 s.
+
+### The boiler
+Fitted in open loop on the pieces with water only: this trace, 2026-11-17, 2026-12-14. At rest the power answers to the disturbances and an open loop fit is biased
+(it gives 3000 J/K, the limit). Training: warm up, `ff` series, #196, #199, #204, #206, #208, #210. Unseen: coffee #11, `pid` series, #197, #198, #207, #209, #211 (only
+the temperature and the slow mass at the start and `eff` fitted).
+
+| | in use | no dead time | with a dead time | first 80 s of the cold start alone |
+|---|---|---|---|---|
+| C (J/K) | 1001 | 1428 (1290 to 1540) | 1750 (1600 to 1880) | 1113 |
+| element share | 0.49 | 0.16 (0.03 to 0.26) | 0.03 (limit), up to 0.4 | 0.38 |
+| element to block (s) | 12.7 | 14.9 (12.7 to 16.0) | 6.3 (4.4 to 7.7) | 15.9 |
+| block to probe (s) | 18 | 8.9 (8.5 to 9.5) | 9.5 (8.6 to 11.4) | 9.7 |
+| dead time, heat (s) | 0 | 0 | 8.5 (7.2 to 9.9) | 8.3 |
+| dead time, water (s) | 4.1 | 2.9 (2.5 to 3.3) | 3.1 (2.5 to 3.5) | |
+| slow mass (J/K), W/K | 609, 2.4 | 2170 (1190 to 4480), 3.9 | 2260 (1370 to 4990), 8.7 | none |
+| cost, training runs | 1662 | 1287 | 1004 (without slow mass: 1867) | |
+| rms, unseen: coffee #11 | 0.25 C | 0.22 C | 0.30 C | |
+| rms, unseen: 2026-11-17 | 0.38 C | 0.30 C | 0.24 C | |
+| rms, unseen: 2026-12-14 | 0.51 C | 0.47 C | 0.43 C | |
+
+Values: every run. In brackets, 10 to 90 % of 30 fits on pieces drawn again; it is the spread for ONE structure, the distance between the columns is the larger doubt.
+
+![fits](trace_fit.png)
+
+- **Dead time of the heat: seen when cold, not settled near the setpoint.** The first 80 s of the cold start ask for 8 s (rms 0.60 to 0.25 C). With water the old records ask
+  for it too (cost 2335 to 1876 on every run), but this trace does not (68 to 62, and coffee #11 gets worse). At rest the likelihood hardly moves from 0 to 6 s (2 units) and
+  prefers less than 8 s (6 units).
+- **No linear model gives the whole record**: over the cold start and the rest together 1.2 C rms at best (up to order 6), while each part alone is far better. The boiler acts as
+  about 1000 to 1100 J/K in the cold start and 1400 to 1750 near the setpoint; the boilers fitted hot are 11 and 22 C too cold in the cold start. Convection and
+  layers of cold water would do that; nothing here proves it. The boiler in use was fitted on both at once: a compromise.
+- Element share: not settled (0.05 to 0.4: cost +3 %). Slow mass: needed, over 600 J/K, no upper limit (1200 to 5000: under 1 %).
+- The errors are not white: autocorrelation 0.7 to 0.8 at 5 s, 0.3 to 0.5 at 10 s. The blank shots keep their old defect (the probe falls 1.5 C lower than the model).
+
+### Why the power ripples at rest
+Not a limit cycle, not the noise of the probe: **real movements of the temperature at the probe, which the regulator follows.**
+
+- A Kalman filter with fitted disturbances (`identify_rest.py`) leaves innovations of 0.005 C, nearly white (autocorrelation 0.07 at one step). The noise of the measure is
+  0.003 C, its 0.01 C steps. What moves the probe is 0.12 to 0.16 C sd with two time constants
+  of about 4 s, plus a power on the block (about 45 W/sqrt(Hz), or a slow drift: the boilers do not agree).
+- Simulated with these disturbances and the gains in use: 35 to 42 W sd on the 10 boilers, 53 to 75 % of the variance between 20 and 60 s, mean period 31 to 38 s. Without them: under 1 W.
+- The disturbances were fitted on the same rest: this shows that they are enough, not where they come from (eddies, steam, draughts with the hood open). The loop shapes them
+  (highest sensitivity 1.7 to 2.8 on most boilers), it does not create them.
+
+![rest](trace_rest.png)
+
+### Other gains (simulated)
+Two ways. *Computed again*: the trace + what a boiler says of the difference of power; with the gains in use it gives the trace back (36.5 W, drops 5.8 and 4.2 C).
+*Simulated*: the loop from the start with the disturbances; with the gains in use the drops (5.4 to 6.4 and 3.5 to 4.6 C, but 7.2 and 4.8 for the boiler fitted on the rest) and the
+rest are right, the **overshoot is too low** (0.2 to 0.4 C on most of the new boilers for 0.6 measured) and the old boilers of
+`plants.py` move the probe twice too much at rest (0.27 C).
+**The simulated cold start is wrong** (no overshoot, 116 s; measured 1.3 C, 212 s): for it only the measure computed again is used.
+
+240 sets were tried (5 models x `r` x `q` x `q_power`) on 8 boilers. A few, mean of the 8:
+
+| Model, r, q (q_power 15) | Power sd | Probe sd | Warm up: drop, over, back | Coffee: drop, over, back | Cold start: over, within 1 C | Worst gain margin, delay margin |
+|---|---|---|---|---|---|---|
+| **in use, 2.4e-5, 1.3** | 36 W | 0.13 C | 5.8, 0.6 C, 32 s | 4.2, 0.5 C, 30 s | 1.3 C, 212 s | 1.40, 6.8 s |
+| in use, 2.4e-5, 0.75 | 30 W | 0.14 C | 5.8, 0.7 C, 32 s | 4.3, 0.4 C, 31 s | 1.3 C, 218 s | 1.58, 10.6 s |
+| in use, 2.4e-5, 0.4 | 25 W | 0.16 C | 5.9, 0.7 C, 32 s | 4.3, 0.3 C, 32 s | 1.0 C, 262 s | 1.80, 14.6 s |
+| in use, 7e-5, 0.75 | 23 W | 0.15 C | 6.0, 0.3 C, 42 s | 4.8, 0.3 C, 37 s | 1.4 C, 259 s | 1.72, 12.7 s |
+| no dead time, 7e-5, 0.4 | 18 W | 0.16 C | 6.0, 0.4 C, 38 s | 4.5, 0.5 C, 33 s | 0.7 C, 283 s | 1.68, 11.6 s |
+
+- Less ripple does not hold the temperature better: the probe moves as much or a little more, and the block in the simulated loop as much (0.21 to 0.23 C sd for all).
+- The gains computed from the new models are not better: with `r` and `q` unchanged they overshoot more (up to 1.2 C after the warm up, 1.4 C after the coffee) with thinner margins (1.17, 1.35 and 1.28); softened, they come
+  back later and overshoot more on the 7 coffees of `machine_loop.py` (0.6 to 0.7 C against 0.2).
+- Gain margin of the gains in use: 1.6 to 2.7, and 1.40 on the boiler that fits worst ("light, dead time"). Checked in time on three boilers: stable at 0.9 times the margin, oscillates at 1.12.
+
+**Recommendation: no change.** If a trial is wanted, `q` 0.75 instead of 1.3 with the rest unchanged: 7 W less ripple and a little more margin, for nothing seen on the coffee; the
+difference of temperature would be too small to measure. Its risk: a slow change (tank, room) is followed about 1.7 times more slowly.
+
+### Two records made after the fit (`trace_unseen.py`)
+Same day, same hood and tank: a flush, a warm up (its end is not recorded), the coffee #12. The dynamics are those above, not fitted again. *Predicted*: the measured power and
+flow, the start 15 s before the water at the probe temperature and in balance, `eff` of the first warm up (flush, warm up) or of the coffee #11. *Fitted*: start and `eff`. C.
+
+| | Measured: drop, over | in use: rms predicted, fitted (`eff`) | no dead time | dead time 8.5 s |
+|---|---|---|---|---|
+| flush | 3.1, 1.2 | 1.84, 0.12 (0.91, 0.85) | 2.69, 0.12 (0.90, 0.82) | 2.41, 0.14 (0.98, 0.87) |
+| warm up | 7.4, not recorded | 1.53, 0.18 (0.91, 1.07) | 1.08, 0.18 (0.90, 1.01) | 0.78, 0.14 (0.98, 1.15) |
+| coffee #12 | 3.9, 0.6 | 1.32, 0.31 (0.99, 1.08) | 0.58, 0.41 (1.00, 1.08) | 0.93, 0.40 (1.10, 1.20) |
+
+- **The true predictions are poor** (worst error 1.2 to 4.1 C) and rank the boilers differently each time; with the start and `eff` fitted the three are as good, the one in use included. These
+  records do not choose between the two new boilers and do not show them better than the one in use. `eff` moved by 0.1 to 0.2 in one day: it and the start state make the error, more than the dynamics.
+- **The losses are not confirmed everywhere**: 66 +- 5 W in the 6 min before the flush, but 45 +- 5 W from 2 to 7 min after it, with no heat stored in the block. The fits put the slow mass
+  6 to 9 C hotter than the block there, which nothing explains. 62.6 W is the value of a long rest, not a constant.
+- The ripple is confirmed: 44 and 36 W sd, probe 0.15 and 0.16 C sd, 86 and 58 % of the variance of the power between 20 and 60 s (before the flush, from 2 min after it).
+- Computed again with `q` 0.75: the flush does not change, the coffee #12 comes back 1 to 2 s later with 0.1 C less overshoot and 0.1 C more drop, the ripple before the flush goes from 44 to 37 W. The recommendation stays: no change.
+
+### Steps of the setpoint, without water (`trace_steps.py`)
+Same day, 12:57 to 13:24, `trace_2026-12-30_132300`: 95 to 98 and back to 95 C at the probe, twice, 6 min each. Measured: overshoot 0.88, 0.28, 0.49, 0.18 C (up, down, up, down), within 0.3 C
+after 74 to 120 s. The two steps up differ: 15.0 and 10.3 kJ in the first 60 s for the same step.
+
+| Boiler, dynamics not fitted again (start fitted) | rms C, mean of the four |
+|---|---|
+| in use | 0.73, and only with a slow mass 30 C colder than the block before the steps up, which cannot be at rest |
+| old ones of `plants.py` | 0.68 to 0.87 |
+| no dead time / 4 s / 8.5 s | 0.57 / 0.50 / 0.42 |
+
+- **Here the new boilers are better than the one in use**, with heat alone: the inertia near the setpoint is above the 1001 J/K in use. Fitted on the four steps, C is 1440 to 1470 J/K whatever the dead time.
+- **The rest stays open.** Dead time: 6 s is the best, 2 to 8 s nearly as good (cost 536 to 565, 610 at 0 s). The element share goes to its limit. A fit on one half of the steps moves C from 1150 to 1670 and
+  can miss the other half by 0.5 to 0.7 C.
+- **Gains, computed again on the steps** (the present ones give the record back: 0.87, 0.30, 0.48, 0.20 C): those of the new boilers take at most 0.2 C off the first overshoot, nothing off the second.
+  With less ripple (`q` 0.4: 44 to 50 W for 60) they are the softened gains that came back later after water. No change.
+
+### What these records cannot tell
+- One day, one coffee, one warm up, hood open, room not measured. Heat and water come together in each water event: the dead time of the heat, C and `eff` share the same errors.
+- Left: the same with the hood closed (losses, and whether the ripple falls: draughts or not), with the temperature of the room noted.
 
 
 ## Limits
