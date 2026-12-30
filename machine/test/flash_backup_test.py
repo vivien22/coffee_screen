@@ -498,7 +498,7 @@ def test_git():
     """The profiles that were removed are told by the version: here the commit of this tree, if it is one"""
     here = flash_backup.subprocess.run(["git", "rev-parse", "--short=7", "HEAD"], cwd=flash_backup.MACHINE, stdout=-1, stderr=-3).stdout.decode().strip()
     if here:
-        with_flat = [{"id": name} for name in ("adaptive", "bloom", "clean", "current_auto", "manual", "time")]
+        with_flat = [{"id": name} for name in ("adaptive", "bloom", "clean", "current_auto", "descale", "manual", "time")]
         assert flash_backup.removed_from(here + " 2026-12-29 10:00", with_flat) == ["flat"]
         assert flash_backup.removed_from(here + "+dirty 2026-12-29 10:00", with_flat) is None
         assert flash_backup.removed_from("0123456789 2026-12-29 10:00", with_flat) is None
