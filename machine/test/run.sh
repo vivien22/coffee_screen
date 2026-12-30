@@ -42,11 +42,11 @@ PYTHON=yes; python3 -c "import sys" >/dev/null 2>&1 || PYTHON=no
 tools=""
 if [ $# -gt 0 ]; then :
 elif [ $PYTHON = yes ]; then
-  tools="flash_backup esp32_deploy"
+  tools="flash_backup esp32_deploy fetch_trace"
   for tool in $tools; do
     { rc=0; python3 "test/${tool}_test.py" || rc=$?; echo $rc >"$B/$tool.rc"; } >"$B/$tool.out" 2>&1 </dev/null &
   done
-else echo "skip flash_backup, esp32_deploy: no python3"
+else echo "skip flash_backup, esp32_deploy, fetch_trace: no python3"
 fi
 cp -r src "$B/mock/src" & mock=$!
 cp -r src "$B/real/src" & real=$!

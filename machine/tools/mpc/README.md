@@ -21,6 +21,7 @@ Needs Python with numpy, scipy and matplotlib. Every record used is in `records/
 | `check_mpc.py` | the records made with the LQG, each with the regulator the machine had: tables and figures of "Measured with the LQG" |
 | `water_share.py` | before and now, after a lot of water: results of "Less overshoot after a lot of water" |
 | `share_memory.py` | `m` kept from one coffee to the next: the records replayed and the simulated loop, "Keeping `m` from one coffee to the next" |
+| `fetch_trace.py` | a record of the regulator itself, step by step, from the bridge: "The trace" |
 | `export_firmware.py` | writes `src/core/boiler/BoilerModel.h` and the traces of `test/reference` |
 
 **After a new identification**: put the values in `plants.py`, run `export_firmware.py`, then `test/run.sh`.
@@ -55,6 +56,17 @@ shown (probe - 5 C, steps of 0.5 C, clipped at the bottom); `heat_pct` the duty 
 | `curve_210`, `curve_211` | LQG `7f26d2d`: two blank shots 2 to 3 min apart, tank at 25 C | open |
 | `curve_223` to `curve_226` | coffees on the scale, Adaptive, between 2026-12-14 and 2026-12-19 (imported for `../first_drop`) | unknown |
 | `2026-11-17_ff_series`, `2026-11-17_pid_series` | 7 pump runs each at 1 Hz and 0.01 C, setpoint 97 C at the probe; `_results.txt` has the settings of each run | unknown |
+
+### The trace
+The console line `t 1` makes the R4 say each step of the LQG (4 per second, off after a restart; `machine/docs/DOCUMENTATION.md`), and the bridge keeps the last 3 h.
+`python fetch_trace.py --hood closed --tank 21.5 --note "..."` writes `records/trace_<date>_<time>.csv`: what the observer was given (probe at 0.01 C, power
+really applied, flow, flags), the power it asked, and its `d` and `m` after the step. Its header says what each column is.
+
+- To replay it: for each line, `restart()` if `restarted`, the setpoint, then `steps` times the step. In simulation this finds the power within 0.2 % and `d` within
+  0.3 W (`test/test_machine_boiler_trace.cpp`).
+- **The start of the trace is not exact.** The observer already runs when `t 1` comes, and its state (block, element, water on its way) is not in the lines: a
+  replay started from the probe was off by 1.3 % of the power, by nothing after 30 s, in one simulated case. Turn it on some minutes before what is to be studied, at rest.
+- A gap (counted by the tool) breaks the replay in the same way. There is one each time the journal is sent, so just after each coffee: the bridge reads it then.
 
 A new record: `python import_journal.py journal.txt 205 --date 2026-12-20 --hood closed --tank 21.5 --note "blank shot, 20 min at rest"`, then add
 its number in `identify_boiler.py`. To compare the hood closed, make the same records again: full cold start, rest, blank shot, coffee.
