@@ -567,7 +567,7 @@ def flat_turned(sim, images):
 
 # With the encoder, as the user does, until the console says that this profile is the one in use
 def choose(sim, name):
-    for _ in range(7):   # as many as the menu has
+    for _ in range(12):   # as many as a menu may have (PROFILE_PLACES of ShotProfile.h)
         if re.search(r"^PROFILE \d+ 1 %s\s*$" % name, sim.ask("s"), re.M):
             sim.go(4000)
             return
