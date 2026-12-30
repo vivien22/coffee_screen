@@ -108,10 +108,11 @@ def spectrum(T, U):
 NAMES = ("power sd W", "probe sd C", "warm: drop", "over", "back s", "coffee: drop", "over", "back s", "relay /min", "power % >60 s", "60-20", "20-10", "<10", "mean period s", "block sd C")
 
 
-def again(p, gains):
+def again(p, gains, r=None):
     """The measure computed again with other gains: the trace + what the boiler p says of the difference of power. The disturbances and the
-    defects of the model stay those of the machine. Returns the probe and the power asked (no relay window) from -9 s to the end."""
-    r = trace_record()
+    defects of the model stay those of the machine. Returns the probe and the power asked (no relay window) from -9 s to the end.
+    r: another record, already running: the observer starts from its probe and its d."""
+    running, r = r is not None, r or trace_record()
     x = r.extra
     n = len(r.duty)
     y0 = np.interp(np.arange(n), r.t_obs, r.y)
@@ -125,10 +126,13 @@ def again(p, gains):
     queue = [0.0] * (int(round(p["du"] / DT)) + 1)
     c = regulator(gains)
     T, U, u, sent = np.empty(n), np.empty(n), 0.0, [0.0] * 4
+    if running:
+        c.start(y0[0], 0.0)
+        c.d = x["d_w"][0]
     for i in range(n):
         y = y0[i] + Tf
         u = c.go(y, r.flow[i], sent[-1], bool(x["heat_water"][i]))
-        if x["t"][i] < 0:                                                  # the heat was not allowed yet
+        if not running and x["t"][i] < 0:                                                  # the heat was not allowed yet
             u = 0.0
         T[i], U[i] = y, u
         sent = sent[1:] + [u]

@@ -24,6 +24,7 @@ Needs Python with numpy, scipy and matplotlib. Every record used is in `records/
 | `fetch_trace.py` | a record of the regulator itself, step by step, from the bridge: "The trace" |
 | `identify_trace.py`, `identify_rest.py` | the boiler near the setpoint, from the trace of 2026-12-30: open loop with water, rest with its disturbances |
 | `trace_loop.py`, `trace_figures.py` | the closed loop on these boilers (`plants_trace.py`), other gains: "Identified again on a trace" |
+| `trace_unseen.py` | the same boilers on the two records made after the fit |
 | `export_firmware.py` | writes `src/core/boiler/BoilerModel.h` and the traces of `test/reference` |
 
 **After a new identification**: put the values in `plants.py`, run `export_firmware.py`, then `test/run.sh`.
@@ -58,6 +59,8 @@ shown (probe - 5 C, steps of 0.5 C, clipped at the bottom); `heat_pct` the duty 
 | `curve_210`, `curve_211` | LQG `7f26d2d`: two blank shots 2 to 3 min apart, tank at 25 C | open |
 | `curve_223` to `curve_226` | coffees on the scale, Adaptive, between 2026-12-14 and 2026-12-19 (imported for `../first_drop`) | unknown |
 | `trace_2026-12-30_121239` | LQG `6d7e643`, 4 Hz: cold start from 32.3 C (probe), 27 min of rest, warm up, coffee #11 | open |
+| `trace_2026-12-30_122739` | the same day: rest, flush (48 ml), rest, warm up cut 29 s after its water by a restart | open |
+| `trace_2026-12-30_123356` | after that restart: coffee #12 (85 ml in) | open |
 | `2026-11-17_ff_series`, `2026-11-17_pid_series` | 7 pump runs each at 1 Hz and 0.01 C, setpoint 97 C at the probe; `_results.txt` has the settings of each run | unknown |
 
 ### The trace
@@ -479,6 +482,23 @@ rest are right, the **overshoot is too low** (0.2 to 0.4 C on most of the new bo
 
 **Recommendation: no change.** If a trial is wanted, `q` 0.75 instead of 1.3 with the rest unchanged: 7 W less ripple and a little more margin, for nothing seen on the coffee; the
 difference of temperature would be too small to measure. Its risk: a slow change (tank, room) is followed about 1.7 times more slowly.
+
+### Two records made after the fit (`trace_unseen.py`)
+Same day, same hood and tank: a flush, a warm up (its end is not recorded), the coffee #12. The dynamics are those above, not fitted again. *Predicted*: the measured power and
+flow, the start 15 s before the water at the probe temperature and in balance, `eff` of the first warm up (flush, warm up) or of the coffee #11. *Fitted*: start and `eff`. C.
+
+| | Measured: drop, over | in use: rms predicted, fitted (`eff`) | no dead time | dead time 8.5 s |
+|---|---|---|---|---|
+| flush | 3.1, 1.2 | 1.84, 0.12 (0.91, 0.85) | 2.69, 0.12 (0.90, 0.82) | 2.41, 0.14 (0.98, 0.87) |
+| warm up | 7.4, not recorded | 1.53, 0.18 (0.91, 1.07) | 1.08, 0.18 (0.90, 1.01) | 0.78, 0.14 (0.98, 1.15) |
+| coffee #12 | 3.9, 0.6 | 1.32, 0.31 (0.99, 1.08) | 0.58, 0.41 (1.00, 1.08) | 0.93, 0.40 (1.10, 1.20) |
+
+- **The true predictions are poor** (worst error 1.2 to 4.1 C) and rank the boilers differently each time; with the start and `eff` fitted the three are as good, the one in use included. These
+  records do not choose between the two new boilers and do not show them better than the one in use. `eff` moved by 0.1 to 0.2 in one day: it and the start state make the error, more than the dynamics.
+- **The losses are not confirmed everywhere**: 66 +- 5 W in the 6 min before the flush, but 45 +- 5 W from 2 to 7 min after it, with no heat stored in the block. The fits put the slow mass
+  6 to 9 C hotter than the block there, which nothing explains. 62.6 W is the value of a long rest, not a constant.
+- The ripple is confirmed: 44 and 36 W sd, probe 0.15 and 0.16 C sd, 86 and 58 % of the variance of the power between 20 and 60 s (before the flush, from 2 min after it).
+- Computed again with `q` 0.75: the flush does not change, the coffee #12 comes back 1 to 2 s later with 0.1 C less overshoot and 0.1 C more drop, the ripple before the flush goes from 44 to 37 W. The recommendation stays: no change.
 
 ### What this record cannot tell
 - One day, one coffee, one warm up, hood open, room not measured. Heat and water come together in each water event: the dead time of the heat, C and `eff` share the same errors.
