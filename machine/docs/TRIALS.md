@@ -80,7 +80,8 @@ Adaptive, weighed: 50.2 g for 50 g asked, in 38 s, found good.
 
 ## The trace of the boiler (2026-12-30, R4 and bridge `6d7e643`)
 
-At rest, boiler off, no water. `t 1`, some 23 s, `t 0`: 3168 bytes at `/temp`, one line every 250 ms, none of them in `/console`; `h` and `t` answered as usual meanwhile. The
+At rest, boiler off, no water. `t 1`, some 23 s, `t 0`: 3168 bytes at `/temp`, none of the lines in `/console`, one every 250 ms but for a gap of 2.25 s. Tried again: none in 30 s, then 2 s when
+the journal (25 KB) is read, as designed: do not open the journal page during a record; `h` and `t` answered as usual meanwhile. The
 bridge has 5.2 MB of PSRAM left. The journal was still there after the update.
 
 ## On the simulator
