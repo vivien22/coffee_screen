@@ -7,3 +7,5 @@ __pycache__/
 # The knowledge graph (graphify) and the local settings of Claude Code
 graphify-out/
 .claude/
+# The journals, plans and studies kept on the PC only
+/logs/
