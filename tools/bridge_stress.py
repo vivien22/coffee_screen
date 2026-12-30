@@ -462,7 +462,7 @@ class Sleeper(threading.Thread):
             asleep = self.push()
             over.wait(10)
             awake = self.push()
-            good = asleep is not None and awake is not None and self.PUSHES[0] in asleep and self.PUSHES[0] not in awake and awake.startswith(("OK", "ERR"))
+            good = asleep is not None and awake is not None and self.PUSHES[0] in asleep and self.PUSHES[0] not in awake and re.search(r"^(OK|ERR) ", awake, re.M) is not None
             what = f"R4 standby {cycle}: {minutes} min, {'with' if weights else 'without'} weights: " + (
                 "woken, as it should" if good else f"NOT AS EXPECTED: {asleep!r} then {awake!r}")
             self.results.append(what)
