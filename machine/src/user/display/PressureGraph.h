@@ -44,9 +44,11 @@ class PressureGraph {
     // The same for an extraction that runs, over a graph or an erased place: the columns of the new samples, or the next part of a graph
     // to draw whole. Call it in every pass while pending().
     void drawPart();
+    // The frame alone, once, over an erased place: before the first curve of an extraction that runs. Nothing over a graph, or a part of one.
+    void drawFrame();
     void drawAgain() { drawn_ = false; }   // what is around the graph changes: it is to be drawn once more, even if its curve is the same
     bool leftOver() const { return !wanted() && (drawnTotal_ > 0 || partEnd_ > 0); }   // no graph is wanted, one is on the screen
-    void erased() { drawn_ = false; drawnCount_ = drawnTotal_ = 0; partEnd_ = 0; }   // the place was erased, or drawn as something else
+    void erased() { drawn_ = false; drawnCount_ = drawnTotal_ = 0; partEnd_ = 0; framed_ = false; }   // the place was erased, or drawn as something else
     uint32_t takeDrawMicros();   // the time of the last draw() or drawPart(), once: 0 until the next one
 
   private:
@@ -67,4 +69,5 @@ class PressureGraph {
     int16_t partEnd_ = 0;
     uint16_t partCount_ = 0, partTotal_ = 0, partRecording_ = 0;
     uint32_t drawMicros_ = 0;
+    bool framed_ = false;             // drawFrame() is on the screen, or was before the graph drawn over it
 };

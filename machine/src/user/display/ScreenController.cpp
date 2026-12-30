@@ -176,6 +176,14 @@ void ScreenController::redrawScreen() {
   render(lastNow_);
   if (!steam) {
     stepRing(255);
+    frameWithArc();
+  }
+}
+
+// The frame of the graph in live comes with the arc, empty or not, without waiting for the two samples that make its first curve
+void ScreenController::frameWithArc() {
+  if (topShown_ == TOP_LIVE && ring_.hasArc()) {
+    graph_.drawFrame();
   }
 }
 
@@ -282,7 +290,8 @@ void ScreenController::update(uint32_t now) {
     drawDropNow();
   }
 
-  bool rowDrawn = false;
+  bool rowDrawn = liveTopDrawn_;   // by setLive(), before this update(): the whole ring of a coffee that starts waits for the next pass
+  liveTopDrawn_ = false;
   if (navPending_ && (uint32_t)(now - navAt_) >= NAVIGATION_SETTLE_MS) {
     rowDrawn = true;
     settleNavigation();   // the turning paused: the parameter reached is drawn
@@ -306,6 +315,7 @@ void ScreenController::update(uint32_t now) {
   stepRolls(now);
   if (!rowDrawn) {   // (a row and a frame of the ring: not in the same pass)
     stepRing(ARC_SEGMENTS_PER_UPDATE);
+    frameWithArc();
   }
 }
 
@@ -325,6 +335,12 @@ void ScreenController::showWaterSent(float netMl, float lossMl) {
   const float needed = settings().volume + (lossMl < 0.0f ? settings().loss : lossMl);
   if (!draft_->manualLike() && needed >= 1.0f) {
     ring_.fill(ProgressRing::BY_WATER, netMl, needed);
+  }
+}
+
+void ScreenController::showEmptyArc() {
+  if (!draft_->manualLike() && settings().volume + settings().loss >= 1.0f) {   // (as showWaterSent() at the start)
+    ring_.showEmpty();
   }
 }
 
@@ -1065,6 +1081,7 @@ void ScreenController::setLive(bool live) {
   // (the end of an extraction: updateTop() draws the graph of the result over the one in live)
   if (canDraw() && !steamScreen() && !isGraph(wanted)) {
     showTop(wanted);
+    liveTopDrawn_ = wanted == TOP_LIVE;
   }
 }
 

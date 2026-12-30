@@ -47,6 +47,16 @@ void PressureGraph::draw(bool eraseAround) {
   keepDrawn(curve_.count);
 }
 
+void PressureGraph::drawFrame() {
+  if (framed_ || drawnTotal_ > 0 || partEnd_ > 0) {
+    return;
+  }
+  const uint32_t start = micros();
+  drawPressureGraphFrame();
+  framed_ = true;
+  drawMicros_ = micros() - start;
+}
+
 // The screen holds the curve wanted, with that many samples
 void PressureGraph::keepDrawn(uint16_t count) {
   drawnCount_ = count;

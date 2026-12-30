@@ -202,6 +202,8 @@ void drawPressureGraph(const PressureCurve &curve, bool eraseAround, uint16_t dr
 // Some columns of the whole graph, from 'first' up to 'end' (not included): the whole graph in several goes gives the same picture. The
 // rows under 0 bar are drawn too, whatever dot was there.
 void drawPressureGraphColumns(const PressureCurve &curve, int16_t first, int16_t end);
+// The dotted line of 9 bar alone, over an erased place: the frame of a graph in live that has no curve yet.
+void drawPressureGraphFrame();
 // The part of that dot that may be under the graph: to erase before ANOTHER graph (or the same in another width) is drawn over it.
 void eraseUnderGraph();
 // The two lines over the graph of a past coffee, small and dim: its number in the journal ("#245"), the short name of the profile it ran

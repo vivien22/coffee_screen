@@ -28,7 +28,7 @@ void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHAS
 void drawProfileName(const char*n,bool){calls.push_back(std::string("name(")+n+")");}
 void drawProfileTitle(){calls.push_back("profileTitle");}
 void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,uint8_t,int8_t,uint8_t){}
-void eraseUnderGraph(){} void drawPressureGraph(const PressureCurve&,bool,uint16_t){} void drawPastCoffeeLines(uint8_t,const char*){}
+void eraseUnderGraph(){} void drawPressureGraphFrame(){} void drawPressureGraph(const PressureCurve&,bool,uint16_t){} void drawPastCoffeeLines(uint8_t,const char*){}
 void drawLiveTop(){} void drawLivePressure(float,bool){} void drawLiveTemperature(double,bool){} void eraseLiveRow(){} void drawPressureGraphColumns(const PressureCurve&,int16_t,int16_t){}
 void drawTemperatureTop(){calls.push_back("temptop");}
 void drawSteamPressure(float b,bool v){char s[40];snprintf(s,sizeof s,"spres(%.1f,%d)",b,v);calls.push_back(s);}

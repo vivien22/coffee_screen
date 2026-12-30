@@ -156,6 +156,10 @@ class ScreenController {
 
     // The arc of a flush or of a warm up: done goes from 0 to 1, call it on every pass.
     void showArcProgress(float done);
+    // The arc of a coffee that starts is there at once, empty, without waiting for its first water; none for a profile whose arc never
+    // fills ("Manual", no target). dropEmptyArc(): the coffee stopped, a circle that nothing has filled goes.
+    void showEmptyArc();
+    void dropEmptyArc() { ring_.dropEmpty(); }
     void showStepProgress(float done);   // of a utility: a circle for each phase (ProgressRing::showStep())
     void clearArc() { ring_.clear(); }   // the end of an extraction, a flush or a warm up
 
@@ -367,6 +371,7 @@ class ScreenController {
     void setLive(bool live);
 
     PressureGraph graph_;
+    bool liveTopDrawn_ = false;   // setLive() has just drawn the top of the graph in live
 
     // The top of the main screen: ONE place, for one of these at a time. topWanted() says which one it should hold, topShown_ which one its
     // pixels are, showTop() goes from one to the other: a new occupant is a value here and a case in these two.
@@ -388,6 +393,7 @@ class ScreenController {
     Top topShown_ = TOP_TEMPERATURE;
     void showTop(Top top);
     void updateTop();                // the top becomes what is wanted, if it can now
+    void frameWithArc();
 
     uint16_t dirty_ = DIRTY_NONE;
 

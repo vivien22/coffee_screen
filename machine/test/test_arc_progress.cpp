@@ -1,5 +1,6 @@
 // The progress arc of the screen: one circle for a coffee, filled by the water (showWaterSent(): the whole of it is the target and the loss),
 // then by the weight (showCupWeight()), then by the time of the last drops (closeArc()), without going back nor jumping. The real ScreenController and Display.cpp draw into the frame buffer of the GFX stub.
+#include <algorithm>
 #include <cstdio>
 #include <cmath>
 #include <vector>
@@ -306,6 +307,61 @@ static void testDot() {
   pixelSent() = before;
 }
 
+// The pixels of the ring that are not the background: the faint circle too
+static int circlePixels() {
+  int n = 0;
+  for (int y = 0; y < 240; y++) {
+    for (int x = 0; x < 240; x++) {
+      const double r = hypot(x + 0.5 - 120.0, y + 0.5 - 120.0);
+      if (r > ARC_OUTER_RADIUS - ARC_WIDTH + 0.5 && r < ARC_OUTER_RADIUS - 0.5 && frameBuffer[y * 240 + x] != COLOR_BG) n++;
+    }
+  }
+  return n;
+}
+
+static int iconPixels = 0;   // those of the icons of the screen, the same all along
+
+// The pixels in the full color of the arc: none on a faint circle
+static int litPixels() { return (int)std::count(frameBuffer, frameBuffer + 240 * 240, (uint16_t)COLOR_ICON) - iconPixels; }
+
+// A coffee that starts has its circle at once, empty, with the dot at 12 o'clock
+static void testEmptyArc() {
+  std::fill(frameBuffer, frameBuffer + 240 * 240, COLOR_BG);
+  ScreenRig sc;
+  sc.begin(settings(40, 5));
+  sc.finishWelcome();
+  now_ += 2000;
+  settle(sc);
+  sc.showExtractionStarted();
+  settle(sc);
+  iconPixels = 0;
+  iconPixels = litPixels();
+  sc.showEmptyArc();
+  settle(sc);
+  CHECK(circlePixels() > 2000 && litPixels() < 60);   // the faint circle, nothing lit but the contour of the dot at most
+  const int dotRow = (int)(120.0f - ARC_OUTER_RADIUS + ARC_WIDTH / 2);
+  CHECK(frameBuffer[dotRow * 240 + 120] == COLOR_TEXT);
+  pixelSent() = countPixel;
+  pixelsSent = 0;
+  sc.showWaterSent(0.0f);                              // no water: nothing is drawn again
+  settle(sc);
+  CHECK(pixelsSent == 0);
+  pixelSent() = nullptr;
+  sc.showWaterSent(45.0f);                             // the water fills it, the dot leaves 12 o'clock
+  settle(sc);
+  CHECK(litPixels() > 100 && frameBuffer[dotRow * 240 + 120] != COLOR_TEXT);
+  sc.dropEmptyArc();                                   // (filled: it stays)
+  settle(sc);
+  CHECK(litPixels() > 100);
+  sc.showExtractionStarted();                          // a start over it: the old arc goes, an empty one comes
+  sc.showEmptyArc();
+  settle(sc);
+  CHECK(circlePixels() > 2000 && litPixels() < 60 && frameBuffer[dotRow * 240 + 120] == COLOR_TEXT);
+  sc.dropEmptyArc();                                   // stopped before any water
+  settle(sc);
+  CHECK(circlePixels() == 0);
+}
+
 int main() {
   // the water alone, target 40 and loss 50: the circle is 90 ml
   ScreenRig sc;
@@ -409,6 +465,7 @@ int main() {
   CHECK(ringPixels() == full);                       // the ring was redrawn with the screen, at the water of that moment
 
   testDot();
+  testEmptyArc();
   CHECK(unfinishedWindows() == 0);
 
   if (fails == 0) printf("test_arc_progress: ALL OK\n");

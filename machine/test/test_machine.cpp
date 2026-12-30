@@ -1842,9 +1842,9 @@ static void settingsRing(){
   encTurn(m,-1); encTurn(m,-1); encRun(m,200); CHECK(activeParameter(m)==PARAMETER_TEMPERATURE && ringParts(m,6,5));
   push(); CHECK(ringGauge(m,93-85,15));
   encTurn(m,1); encRun(m,300); CHECK(settings(m).temperature==94 && ringGauge(m,94-85,15));
-  // the start button leaves the mode, the pump starts at once: the ring is erased at once
+  // the start button leaves the mode, the pump starts at once: the ring is erased at once, and the empty circle of the coffee comes
   arcsErased=0; pins[PIN_START_BUTTON]=0; encRun(m,60); pins[PIN_START_BUTTON]=1; CHECK(!inSettingsMode(m) && PUMPON);
-  CHECK(ringSlices(m)==0 && arcsErased==1);
+  CHECK(arcsErased==1 && ringSlices(m)==ARC_SEGMENTS && ringLook(screenOf(m),0)==ARC_FAINT);
   while(extractionOf(m).isActive()){ t+=100; flowOf(m).in=flowOf(m).in+0.3f; m.update(); }
   encRun(m,(int)STOP_SETTLE_MS+500); CHECK(editor(m).calibrationAvailable());
   // after it CAL is one more parameter, the second one; its gauge is the one of the volume

@@ -15,6 +15,7 @@ static const int16_t SUBCOLUMNS = 4;       // in a pixel
 static const int16_t HEIGHT_UNIT = 16;     // the heights are in 1/16 of a pixel, over the bottom of the graph
 static const int16_t FULL_COVER = SUBCOLUMNS * HEIGHT_UNIT;   // a pixel wholly under the pen
 static const int16_t NO_HEIGHT = -1;       // out of the curve: before its start, or in the room of its tail
+static const int16_t DOTTED_ROW = GRAPH_DOTTED_BAR * GRAPH_PIXELS_PER_BAR - 1;   // the row whose top is at that pressure
 
 // The pen, a disc of 1 px of radius: half its height (1/16 px) at 0, 1/4, 1/2, 3/4 and 1 px from its middle
 static const int16_t PEN_REACH = SUBCOLUMNS;
@@ -181,7 +182,6 @@ static void drawColumns(const PressureCurve &curve, int16_t start, int16_t end, 
     areaColors[level] = mixColors(COLOR_BG, areaColor, level);
   }
   const uint16_t dotColor = mixColors(COLOR_BG, COLOR_TEXT, GRAPH_DOTS_LEVEL);
-  const int16_t dottedRow = GRAPH_DOTTED_BAR * GRAPH_PIXELS_PER_BAR - 1;   // the row whose top is at that pressure
 
   // The rows under 0 bar are drawn only where there is a dot, or where there was one
   const TipDot tip = tipDot(curve);
@@ -226,7 +226,7 @@ static void drawColumns(const PressureCurve &curve, int16_t start, int16_t end, 
       for (int16_t x = first; x <= last; x++) {
         // From the bottom to the top: the area, the dotted line (2 px on, 2 px off), the line, the dot at its tip
         const uint8_t filled = row < 0 ? 0 : (uint8_t)((areaCover(area[x], row) * LEVELS + FULL_COVER / 2) / FULL_COVER);
-        const bool dot = row == dottedRow && ((left + x) & 2) == 0;
+        const bool dot = row == DOTTED_ROW && ((left + x) & 2) == 0;
         const uint8_t level = row < 0 ? 0 : (uint8_t)((cover[row][x] * LEVELS + FULL_COVER / 2) / FULL_COVER);
         if (!dot && filled == 0) {
           line[x] = lineColors[level];
@@ -244,6 +244,20 @@ static void drawColumns(const PressureCurve &curve, int16_t start, int16_t end, 
     }
   }
   screen().endWrite();
+}
+
+// The same dots as drawColumns() puts there (2 px on, 2 px off), which draws over them without a change
+void drawPressureGraphFrame() {
+  const int16_t y = GRAPH_Y + GRAPH_HEIGHT - 1 - DOTTED_ROW;
+  const int16_t cut = cutByCircle(y);
+  const uint16_t dotColor = mixColors(COLOR_BG, COLOR_TEXT, GRAPH_DOTS_LEVEL);
+  for (int16_t x = 0; x < GRAPH_WIDTH; x += 4) {
+    const int16_t first = max(x, cut);
+    const int16_t end = min((int16_t)(x + 2), (int16_t)(GRAPH_WIDTH - cut));
+    if (first < end) {
+      screen().fillRect(GRAPH_X + first, y, end - first, 1, dotColor);
+    }
+  }
 }
 
 void drawPressureGraph(const PressureCurve &curve, bool eraseAround, uint16_t drawn) {

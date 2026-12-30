@@ -13,9 +13,9 @@ void ScreenFeed::targetTurned(uint32_t now) {
   targetShownUntil_ = now + WEIGHT_TARGET_SHOW_MS;   // the target is seen, then the weight of the scale comes back
 }
 
-// The arc of a coffee: ONE circle, with or without the scale (decided by the user 2026-12-27). It follows the water until the first drops of the
-// main phase are in the cup, then the weight fills what is left of it, full at the target. During the wait of the pre-infusion no water
-// comes: the arc stands still. The weight is the volume of the extraction, not what the scale says: a cup touched or lifted does not
+// The arc of a coffee: ONE circle, with or without the scale (decided by the user 2026-12-27), there and empty from the start (2026-12-30).
+// It follows the water until the first drops of the main phase are in the cup, then the weight fills what is left of it, full at the
+// target. During the wait of the pre-infusion no water comes: the arc stands still. The weight is the volume of the extraction, not what the scale says: a cup touched or lifted does not
 // move it. A scale that is lost gives the arc back to the water.
 void ScreenFeed::showShotArc(const MachineSnapshot &s) {
   dropsWeighed_ = s.weighed && (dropsWeighed_ || (s.state == EXTRACTION_RUNNING && s.volumeTenths >= ARC_FIRST_DROPS_TENTHS));
@@ -77,6 +77,9 @@ void ScreenFeed::showStart(const MachineSnapshot &s) {
   } else {
     // The values start again at 0. A warm up that goes on from a flush keeps its arc
     screen_.showExtractionStarted(before == RUN_FLUSH && run == RUN_WARM);
+    if (run == RUN_SHOT) {
+      screen_.showEmptyArc();
+    }
   }
 }
 
@@ -270,6 +273,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   if (justStopped) {
     arcEnds_ = s.settlePending;
     stoppedAt_ = s.at;
+    screen_.dropEmptyArc();   // stopped before any water: the empty circle does not wait for the last drops
     if (!arcEnds_) {
       screen_.clearArc();
     }

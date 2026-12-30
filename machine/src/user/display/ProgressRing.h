@@ -41,6 +41,11 @@ class ProgressRing {
     // The same for circles that follow one another ("Clean", one per phase): it goes back to a smaller part by a few segments a pass, over the faint
     // circle that stays, instead of the ring erased then drawn whole: two long passes, here with the pump on. Until clear().
     void showStep(float done);
+    // The circle of a coffee that starts, before anything fills it: faint, its dot at 12 o'clock, drawn whole by the next step() that has nothing
+    // to erase (the fade of leaveSettings() ends first). Until clear(), or dropEmpty() while nothing has filled it: it then goes.
+    void showEmpty() { empty_ = true; }
+    void dropEmpty() { empty_ = false; }
+    bool hasArc() const { return onScreen_ == ARC && shown_[0] != ARC_OFF; }   // the progress arc is on the screen, empty or not
     // No arc wanted: the end of what ran, or the ring emptied for what starts. Erased by the next step(), the fade of leaveSettings() too.
     void clear();
 
@@ -99,7 +104,7 @@ class ProgressRing {
       DIM_FIRST    // a click: the next step() dims the part that is left, the one after lights the new part
     };
 
-    bool scaleWanted() const { return scale_.speed != Verdict::NONE && arcTarget_ == 0; }
+    bool scaleWanted() const { return scale_.speed != Verdict::NONE && arcTarget_ == 0 && !empty_; }
     ArcLook scaleLook(uint8_t slice) const;
     uint8_t scaleDot() const;                      // the place of its dot
     bool stepScale();                              // one of its parts; false: nothing was left to draw
@@ -124,6 +129,7 @@ class ProgressRing {
     float amountShown_ = 0.0f;  // ...up to this amount...
     FilledBy filledBy_ = BY_WATER;   // ...of this measure
     bool circles_ = false;      // showStep(): a smaller target unwinds the arc, it does not erase the ring
+    bool empty_ = false;        // showEmpty()
     bool holdArc_ = false;      // the arc wanted is the hold of the encoder (see showHold()): a mark for clearHold(), nothing else looks at it
 
     Verdict scale_;             // of the coffee shown (see showScale())

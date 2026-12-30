@@ -15,7 +15,7 @@ bool ProgressRing::changesAtOnce(bool settingsMode) const {
     case SCALE:    return false;  // (by parts)
     case LEAVING:  return left_.level == 255 || arcTarget_ > 0;   // ...or the first step of its fade, where the faint circle goes
     // (no arc wanted over a faint circle that has none left: showStep() went back to 0, then the end came)
-    default:       return !circles_ && (arcTarget_ < arcShown_ || (arcTarget_ == 0 && shown_[0] != ARC_OFF));
+    default:       return !circles_ && (arcTarget_ < arcShown_ || (arcTarget_ == 0 && !empty_ && shown_[0] != ARC_OFF));
   }
 }
 
@@ -64,6 +64,8 @@ void ProgressRing::step(uint8_t most, bool settingsMode) {
   } else if (arcTarget_ > arcShown_) {   // the arc grows over the faint full circle, which comes with its first segments
     arcShown_ = (arcTarget_ - arcShown_ > most) ? arcShown_ + most : arcTarget_;
     drawChanges();
+  } else if (empty_ && shown_[0] == ARC_OFF) {
+    drawChanges();   // the empty circle, whole: nothing is on the ring yet
   }
 }
 
@@ -125,10 +127,10 @@ bool ProgressRing::stepScale() {
 }
 
 // At the tip of whatever fills the ring from 12 o'clock: the progress arc (the hold of the encoder too), the gauge of an edit. None while
-// nothing is filled, nor on the parts of the navigation.
+// nothing is filled (but at 12 o'clock on the circle of showEmpty()), nor on the parts of the navigation.
 uint8_t ProgressRing::dotWanted() const {
   const uint8_t tip = onScreen_ != SETTINGS ? arcShown_ : gaugeWanted_ ? gauge_.slices : 0;
-  return ARC_DOT_SIZE == 0 || tip == 0 ? ARC_NO_DOT : tip;
+  return ARC_DOT_SIZE == 0 || (tip == 0 && !(empty_ && onScreen_ == ARC)) ? ARC_NO_DOT : tip;
 }
 
 // The gauge goes to its value in SETTINGS_RING_GLIDE_MS, from where it was when the value changed
@@ -293,6 +295,7 @@ void ProgressRing::fill(FilledBy by, float amount, float needed) {
 void ProgressRing::clear() {
   arcTarget_ = 0;
   circles_ = false;
+  empty_ = false;
   if (onScreen_ == LEAVING) {
     onScreen_ = SETTINGS;   // no fade any more: erased by the next step()
   }

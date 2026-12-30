@@ -74,7 +74,7 @@ void drawLiveTop(){liveTop=true; calls.push_back("livetop");} void eraseLiveRow(
 void drawLivePressure(float b,bool v){char s[32];snprintf(s,sizeof s,"lpres(%.1f,%d)",b,v);calls.push_back(s);}
 void drawLiveTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ltemp(%.0f,%d)",c,e);calls.push_back(s);}
 void drawPressureGraphColumns(const PressureCurve&c,int16_t first,int16_t end){logLive(c,first,end);}
-void eraseUnderGraph(){} void drawPressureGraph(const PressureCurve&c,bool,uint16_t drawn){if(liveTop){logLive(c,-1,-1); return;} graphKept=drawn; if(arcOnScreen && !scaleOnScreen())graphsOverArc++; stubNow+=graphMs; char s[64];
+void eraseUnderGraph(){} void drawPressureGraphFrame(){} void drawPressureGraph(const PressureCurve&c,bool,uint16_t drawn){if(liveTop){logLive(c,-1,-1); return;} graphKept=drawn; if(arcOnScreen && !scaleOnScreen())graphsOverArc++; stubNow+=graphMs; char s[64];
   int top=0; for(int i=0;c.setpoints && i<c.count;i++) top=max(top,(int)c.setpoints[i]);
   if(top) snprintf(s,sizeof s,"graph(%d,%d,%d) asked(%d)",c.count,c.total,c.tenths[c.count-1],top); else snprintf(s,sizeof s,"graph(%d,%d,%d)",c.count,c.total,c.tenths[c.count-1]);
   calls.push_back(s);}
