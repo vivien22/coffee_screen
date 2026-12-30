@@ -11,6 +11,7 @@
 #include "ScreenControllerTestAccess.h"
 #include "src/user/display/Layout.h"
 #include "TestSupport.h"
+#include "PlaceOf.h"
 
 uint16_t frameBuffer[240 * 240];
 
@@ -370,7 +371,7 @@ static void settingsOverPastCoffee() {
 
 static Settings clean() {
   Settings s = settings();
-  s.utility = profileCount() - 1;
+  s.utility = profilePlace("clean");
   CHECK(profileAt((uint8_t)s.utility).utility);
   return s;
 }
@@ -923,6 +924,7 @@ static void pauseOfClean() {
     m.run(1000);
     UserInterfaceTestAccess::adjustActiveParameter(m.ui, 1);
     UserInterfaceTestAccess::adjustActiveParameter(m.ui, 1);
+    UserInterfaceTestAccess::adjustActiveParameter(m.ui, 1);   // (past "Descale")
     m.run(PROFILE_NAME_SHOW_MS + 200);
     stops(m.s);
     m.s.phaseProgress = -1.0f;

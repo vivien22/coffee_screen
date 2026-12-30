@@ -66,6 +66,8 @@ class UserInterface : private UserInputHost {
     // What the snapshot cannot say, told by the application: the settings in force were replaced from the phone. The draft is replaced
     // too, what was going on here is over
     void settingsReplaced(const Settings &settings);
+    // Locked in "Descale": the draft is the settings in force again if a turn handled in the pass of the start has left it on another profile
+    void keepLockedProfile(const Settings &inForce);
     void profilesReplaced(const Settings &settings);   // the same, with other profiles (the ESP32)
 
     bool animating() const { return screen_.animating(); }   // a block of the data flash written now would be seen: the application waits

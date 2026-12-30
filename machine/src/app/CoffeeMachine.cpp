@@ -277,6 +277,7 @@ void CoffeeMachine::updateScreen(uint32_t now) {
   platformTrace(TRACE_SCREEN);
   {
     TaskScope showTask(TASK_SHOW);
+    ui_.keepLockedProfile(control_.settings());
     ui_.showMachine();
     if (control_.enterSteamingWhenFree(now)) {   // here: what ended in this pass has been shown and journalled
       control_.takeSnapshot(now);   // the steaming mode starts: the settings mode is left, and the status shows it in this very pass

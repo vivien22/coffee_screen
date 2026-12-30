@@ -207,7 +207,7 @@ the sensors started under it (ending with the first snapshot), the first screen.
 `test_machine` checks most of them; a change that breaks one is a change of behaviour.
 
 1. **The order of the steps** above, and inside `ExtractionController::update()`: `pauseExpired()`, the pump regulation,
-   `waterMissing()`, `phaseOver()`, `puckTimedOut()`, `nextPhaseOrEnd()`, `updateCountdowns()`, `targetVolumeReached()`, the volume
+   `waterMissing()`, `phaseOver()`, `puckTimedOut()`, `waterTooSlow()`, `nextPhaseOrEnd()`, `updateCountdowns()`, `targetVolumeReached()`, the volume
    period, `tooLong()`. A step that may end the extraction returns true and `update()` returns. Three points with it: `flags` is
    read again after each change of phase; `puck_.tick()` is called on every pass of an "Auto" pre-infusion, even when the phase is
    already over; the volume target is compared on every pass.
@@ -251,7 +251,7 @@ The list with one line for each, and who carries it out, is the header of `contr
   tank, the dimmer that is silent, the probe that is not read any more. `MachineControl` gives the measures at the place of each in the pass and carries the verdict out: `checkPressure()` and
   `checkUtilityPressure()` in step 3 (every mode), `checkDimmerFault()` in step 4, the two others where something starts.
 - **Left where they are**, because each has a state or a time of its own, or is a step of a sequence: `NoFlowWatch` and the steps of
-  `ExtractionController` (no water, pause, `DURATION_MAX`, basket forgotten), the lock of `PumpController`, `PressureSensor` (how many windows make an
+  `ExtractionController` (no water, pause, `DURATION_MAX`, basket forgotten, steam wand closed), the lock of `PumpController`, `PressureSensor` (how many windows make an
   overpressure or a fault), `PumpDimmer::silent()`, `PressureCalibration`, `BoilerCooldown`, `TemperatureSensor::fail()`, `HeaterController`, the standby and the
   steaming timeout of `MachineModes`, the watchdog.
 

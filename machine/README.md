@@ -52,6 +52,8 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
   journal page, phase by phase, with a chart of the setpoints.
 - **Cleaning program**: "Clean", the last profile of the list, does a backflush with a blind basket, five times 10 s at 9 bar
   ([how to use it](docs/DOCUMENTATION.md#the-cleaning-program)).
+- **Descaling program**: "Descale", after "Clean", passes the descaler and then clear water through the boiler and out by the steam wand
+  ([how to use it](docs/DOCUMENTATION.md#the-descaling-program)). Once started, the machine is locked in it until the end of the rinse, or until it is switched off and on.
 - **The pressure of "Flat" changed while it brews**: a turn of the knob moves it by 0.5 bar, for that coffee only.
 
 ### Temperature
@@ -102,7 +104,7 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 | Hold or double push the select button | warms the cup with water (a push stops it) |
 | Hold the knob | opens the settings mode (an arc fills while you hold): turn to pick a setting, push the select button to edit it and again to validate; the ring around the screen shows where you are in the list, then the value between its limits while you edit it; push the knob or double push the select button (or wait 5 s) to leave |
 | Hold the select button 3 s in the settings mode, while picking | puts the settings of the chosen profile back to their defaults (the ring fills while you hold; let go before the end to change nothing) |
-| Press the start button | starts the extraction; during it, ends it (the cleaning program "Clean": pauses it, the next press resumes it); clears the "no water" error |
+| Press the start button | starts the extraction; during it, ends it (the programs "Clean" and "Descale": pauses it, the next press resumes it); clears the "no water" error |
 | Close / open the steam switch | enters / leaves the steaming mode |
 
 <table>
@@ -131,7 +133,7 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 | **Input** | CJMCU-111 rotary encoder, a select push button (A5) and a push button to start / stop |
 | **Temperature** | MAX31865 amplifier + PT100 probe |
 | **Water** | pump relay, 3-way valve relay, two flow sensors (In, and Out on the return of the OPV valve) |
-| **Pressure** | transducer 0-12 bar, 0.5-4.5 V (optional: without it no graph, and no "Adaptive", "Flat" nor "Clean") |
+| **Pressure** | transducer 0-12 bar, 0.5-4.5 V (optional: without it no graph, and no "Adaptive", "Flat", "Clean" nor "Descale") |
 | **Heating** | boiler relay, driven by a model of the boiler |
 | **Power** | everything is powered by the external 5 V 2 A supply (the Nano, the screen, the sensors, the probe board) |
 

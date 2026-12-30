@@ -24,6 +24,9 @@ void MachineModes::steamSwitched(bool closed) {
 // that comes after the stop counted (in the steaming mode the extraction is not updated any more). Its end is shown because the machine
 // asks this after ScreenFeed::showExtraction() (CoffeeMachine::updateScreen()). True: it has started.
 bool MachineModes::enterSteamingWhenFree(uint32_t now) {
+  if (m_.extraction.descaling()) {
+    steamAsked_ = false;   // dropped, not kept for the end of "Descale": the switch has to be moved again
+  }
   if (!steamAsked_ || m_.extraction.isActive() || m_.extraction.settlePending() || m_.calibration.active()) {
     return false;   // a pressure calibration runs the pump, which the steaming mode would leave without its extraction step: it ends first
   }
@@ -126,7 +129,7 @@ void MachineModes::updateStandby(uint32_t now) {
   }
   const Settings &settings = m_.settings;
   const int32_t standbyAfter = (int32_t)settings.standbyMinutes * 60000L;
-  if (m_.extraction.isActive()) {
+  if (m_.extraction.isActive() || m_.extraction.descaling()) {   // (the standby would give the coffee back)
     noteActivity(now);
     wakeUp();
   } else if (!standby_ && standbyAfter > 0 && (int32_t)(now - lastActivityAt_) >= standbyAfter) {

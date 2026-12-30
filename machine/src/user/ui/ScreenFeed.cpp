@@ -4,6 +4,16 @@
 #include "../../common/config/Config.h"
 #include "../../common/model/ShotProfile.h"   // the name of the profile of a past coffee
 
+// What the programme of a utility waits for, said in place of its name
+static ScreenController::UtilityAlert alertOfPause(PauseReason reason) {
+  switch (reason) {
+    case PAUSE_WAND_CLOSED: return ScreenController::UTILITY_OPEN_WAND;
+    case PAUSE_LOW_FLOW:    return ScreenController::UTILITY_LOW_FLOW;
+    case PAUSE_FILL_TANK:   return ScreenController::UTILITY_FILL_TANK;
+    default:                return reason >= PAUSE_NO_SENSOR ? ScreenController::UTILITY_ERROR : ScreenController::UTILITY_READY;
+  }
+}
+
 void ScreenFeed::scaleBatteryArrived(uint32_t now) {
   scaleBatteryShown_ = true;   // the scale has just connected: see showExtraction()
   scaleBatteryUntil_ = now + SCALE_BATTERY_SHOW_MS;
@@ -192,12 +202,15 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   wasSettling_ = s.settlePending;
 
   screen_.showWaterLevel(s.waterPercent);
-  screen_.showNoWater(s.noWaterError || s.tankEmpty);   // the drop blinks until the error is cleared, and while the tank is empty
+  // the drop blinks until the error is cleared, while the tank is empty, and while a programme waits for it to be filled
+  screen_.showNoWater(s.noWaterError || s.tankEmpty || s.pauseReason == PAUSE_FILL_TANK);
 
-  screen_.showUtilityAlert(s.contactsLost ? ScreenController::ANY_BUTTONS_LOST :
+  // (the fault that pauses "Descale" is "Error", whichever it is: the console says it)
+  screen_.showUtilityAlert(s.pauseReason >= PAUSE_NO_SENSOR ? alertOfPause(s.pauseReason) :
+                           s.contactsLost ? ScreenController::ANY_BUTTONS_LOST :
                            s.pressureLost ? ScreenController::ANY_PRESSURE_LOST :
                            !s.pressureValid ? ScreenController::UTILITY_NO_SENSOR :
-                           s.basketMissing ? ScreenController::UTILITY_NO_BASKET : ScreenController::UTILITY_READY);
+                           s.basketMissing ? ScreenController::UTILITY_NO_BASKET : alertOfPause(s.pauseReason));
 
   // An extraction that ended: its values stay EXTRACTION_RESULT_DISPLAY_MS, those of before a flush too. The water of a warm up is not a
   // result to keep on the screen, nor is that of a utility.
@@ -253,8 +266,10 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
         screen_.showPreinfusionWait(s.volumeTenths, s.phaseSecondsLeft);
         break;
       case EXTRACTION_MANUAL:
-        // A utility: its steps, and the time left of the whole programme. "Manual" and "Time": the volume and the time that has passed
-        if (s.utility) {
+        // A utility: the water left of a phase that ends on it, else its steps and the time left. "Manual" and "Time": the volume and the time that has passed
+        if (s.utility && s.preinfusionTenths > 0) {
+          screen_.showStepWater(s.preinfusionTenths, s.programmePaused, s.phaseSecondsLeft);
+        } else if (s.utility) {
           screen_.showSteps(s.step, s.stepCount, s.stepPumps, s.programmePaused, s.phaseSecondsLeft);
         } else {
           screen_.showExtractionProgress(s.volumeTenths, s.durationSeconds);

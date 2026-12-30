@@ -61,9 +61,10 @@ class DraftView {
       const ShotProfile &profile = profileAt(settings().chosenProfile());
       return profile.utility ? profile.pumpPhasesBefore(profile.phaseCount) : 0;
     }
+    // (a utility that pumps volumes: how long it lasts is not known)
     uint16_t readyDuration() const {
       const ShotProfile &profile = profileAt(settings().chosenProfile());
-      return profile.utility ? profile.secondsBefore(profile.phaseCount) : timed() ? settings().timeSeconds : 0;
+      return profile.utility ? (profile.pumpsVolumes() ? 0 : profile.secondsBefore(profile.phaseCount)) : timed() ? settings().timeSeconds : 0;
     }
 
   protected:

@@ -26,6 +26,9 @@
     the blind basket forgotten     ExtractionController::nextPhaseOrEnd() (END_NO_BASKET)
     no flush, no warm up with a    MachineControl::startFlush(), startWarm(). What could still start a flush under a utility: a choice of the
     utility                        utility that crosses its start (the screen one pass behind); utilityFault() then keeps the basket safe
+    descaler in the boiler         ExtractionController::descaling(): locked in "Descale" until the end of its rinse. MachineControl::descaleFault(): the
+                                   transducer, the dimmer or the buttons pause it where it is, the pump off in the same pass; the overpressure ends it,
+                                   and the lock stays
     nothing starts after a fault   ExtractionController (the no-water error, until the start button), PumpController::lock() (the overpressure,
                                    until a reboot: its latch)
     the transducer                 drivers/PressureSensor: the windows in a row that make an overpressure (overLimit()), a reading over the

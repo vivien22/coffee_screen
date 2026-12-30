@@ -61,6 +61,11 @@ void ConsoleCommands::answerRequests(uint32_t now) {
   }
 }
 
+// Locked in "Descale" (ExtractionController::descaling()): why nothing but the start button does anything
+const char *ConsoleCommands::busyAnswer() const {
+  return m_.snapshot.descaling ? "ERR descaling: switch off and on to leave" : "ERR busy";
+}
+
 // The command s of the serial console (console/RemoteSettings.h). The list can always be read. A change is refused while
 // something runs (extraction, flush, warm up, steaming, cooldown): it is applied and WRITTEN at once, so that "OK" means saved
 // (the phone may be unplugged right after, and it is the only power of the board when the machine is off).
@@ -108,7 +113,7 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
     return;
   }
   if (busy()) {
-    consolePrintln("ERR busy");
+    consolePrintln(busyAnswer());
     return;
   }
 
@@ -219,7 +224,7 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
     return;
   }
   if (m_.snapshot.calibrating || busy() || m_.snapshot.state == EXTRACTION_ERROR_NO_WATER || m_.snapshot.standby) {
-    consolePrintln("ERR busy");
+    consolePrintln(busyAnswer());
     return;
   }
 
@@ -281,7 +286,7 @@ void ConsoleCommands::handleValveLine(const char *line) {
     return;
   }
   if (!m_.control.openValve(open)) {
-    consolePrintln("VALVE refused (busy)");
+    consolePrintln(m_.snapshot.descaling ? busyAnswer() : "VALVE refused (busy)");
     return;
   }
   consolePrintln(open ? "VALVE open" : "VALVE closed");
@@ -376,7 +381,11 @@ void ConsoleCommands::handleGestureLine(const char *line) {
   const bool runs = before_ >= DOING_PAUSED;
   const bool goesOn = (gesture == REMOTE_START && before_ == DOING_PAUSED) ||   // the coffee that waits for water is resumed
                       (gesture == REMOTE_WARM && before_ == DOING_FLUSH);       // the flush becomes a warm up, as under a long push
-  if (gesture == REMOTE_STOP && !runs) {
+  if (gesture == REMOTE_STOP && m_.snapshot.pauseReason >= PAUSE_NO_SENSOR) {
+    answer("OK ", textBefore_);   // which fault, also once it is over: the screen only says "Error"
+  } else if (m_.snapshot.descaling && gesture != REMOTE_START && !(gesture == REMOTE_STOP && before_ == DOING_EXTRACTION)) {
+    answer("", busyAnswer());
+  } else if (gesture == REMOTE_STOP && !runs) {
     answer("OK nothing to stop: ", textBefore_);
   } else if ((gesture == REMOTE_START || gesture == REMOTE_FLUSH || gesture == REMOTE_WARM) && runs && !goesOn) {
     answer("ERR busy: ", textBefore_);
@@ -412,7 +421,7 @@ void ConsoleCommands::sayGesture() {
   const bool inSettings = before_ == DOING_EDIT || before_ == DOING_SETTINGS;
   switch (gesture) {
     case REMOTE_STOP:
-      answer(now >= DOING_PAUSED ? "ERR not stopped: " : "OK stopped: ", text);
+      answer(m_.snapshot.descaling && now == DOING_PAUSED ? "OK " : now >= DOING_PAUSED ? "ERR not stopped: " : "OK stopped: ", text);
       return;
 
     case REMOTE_STEAM_ON:
@@ -464,6 +473,13 @@ void ConsoleCommands::sayGesture() {
   }
 }
 
+// What the programme of a utility waits for (from PAUSE_WAND_CLOSED on)
+static const char *pauseText(PauseReason reason) {
+  static const char *const WAITS[] = {"open the wand", "low flow", "fill the tank",   // in the order of PauseReason
+                                      "transducer fault", "pump dimmer fault", "buttons fault"};
+  return WAITS[reason - PAUSE_WAND_CLOSED];
+}
+
 // Why the gesture did not do what it is for. The control does not say it (its requests answer nothing): it is read on the state.
 const char *ConsoleCommands::refusal(RemoteGesture gesture, Doing now) const {
   if (before_ == DOING_STANDBY) {
@@ -489,6 +505,9 @@ const char *ConsoleCommands::refusal(RemoteGesture gesture, Doing now) const {
   }
   if (gesture == REMOTE_FLUSH && m_.host.interfaceState().draft.utility) {
     return "no flush with a cleaning program";   // (MachineControl::startFlush())
+  }
+  if (gesture == REMOTE_START && m_.snapshot.pauseReason >= PAUSE_NO_SENSOR) {
+    return pauseText(m_.snapshot.pauseReason);
   }
   if (gesture == REMOTE_START && m_.host.interfaceState().draft.utility && !m_.snapshot.pressureValid) {
     return "no pressure to trust for a cleaning program";   // (MachineControl::startExtraction())
@@ -575,18 +594,30 @@ void ConsoleCommands::describe(char (&text)[DOING_SIZE]) const {
         formatFixed(bar, sizeof(bar), m_.snapshot.pressureTargetBar, 1);
         snprintf(more, room, ", pressure %s bar", bar);
       } else if (m_.snapshot.utility) {   // not a coffee: said by its name
-        snprintf(text, DOING_SIZE, "%s, %u s left", profileAt(ui.draft.chosenProfile()).shortName, (unsigned)m_.snapshot.phaseSecondsLeft);
+        describeProgramme(text, "");
       }
       break;
     case DOING_PAUSED:
       if (m_.snapshot.programmePaused && ui.profileScreen) {
         snprintf(text, DOING_SIZE, "paused, choosing profile %s", profileAt(ui.draft.chosenProfile()).shortName);
-      } else if (m_.snapshot.programmePaused) {
-        snprintf(text, DOING_SIZE, "paused, %s, %u s left", profileAt(ui.draft.chosenProfile()).shortName, (unsigned)m_.snapshot.phaseSecondsLeft);
+      } else if (m_.snapshot.programmePaused && m_.snapshot.pauseReason != PAUSE_NO_WATER) {   // (no water: said already)
+        describeProgramme(text, "paused, ");
       }
       break;
     default:
       break;
+  }
+}
+
+// The programme of a utility: what it waits for, else the water or the time left (of the phase or of all of it, as on the screen)
+void ConsoleCommands::describeProgramme(char (&text)[DOING_SIZE], const char *before) const {
+  const MachineSnapshot &s = m_.snapshot;
+  const char *name = profileAt(m_.host.interfaceState().draft.chosenProfile()).shortName;
+  if (s.pauseReason >= PAUSE_WAND_CLOSED) {
+    snprintf(text, DOING_SIZE, "%s%s, %s", before, name, pauseText(s.pauseReason));
+  } else {
+    const bool water = s.preinfusionTenths > 0;
+    snprintf(text, DOING_SIZE, "%s%s, %u %s left", before, name, (unsigned)(water ? (s.preinfusionTenths + 9) / 10 : s.phaseSecondsLeft), water ? "ml" : "s");
   }
 }
 

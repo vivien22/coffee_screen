@@ -49,9 +49,9 @@ static ShotProfile ninePhases() {
 }
 
 int main() {
-  // ---- the list, alphabetical, every sensor fitted: Adaptive, Ascaso, Bloom, Flat, Manual, Time, then the utility Clean; an index out of range gives the AUTO profile
+  // ---- the list, alphabetical, every sensor fitted: Adaptive, Ascaso, Bloom, Flat, Manual, Time, then the utilities Clean and Descale; an index out of range gives the AUTO profile
   {
-    CHECK(profileCount() == 7);
+    CHECK(profileCount() == 8);
     CHECK(profileStyle(1) == PROFILE_STYLE_VOLUME && profileStyle(0) == PROFILE_STYLE_VOLUME);
     const ShotProfile &bloom = profileAt(2);
     CHECK(strcmp(bloom.id, "bloom") == 0 && bloom.menu == 1 && bloom.takesFlowLimit() && bloom.phaseCount == 3 && bloom.requiredSensors() == 0);
@@ -68,7 +68,18 @@ int main() {
     CHECK(adaptive.phases[4].pump.mode == PROFILE_PUMP_HELD_FLOW && adaptive.phases[4].durationSeconds == 80);
     CHECK(adaptive.phases[4].pump.pressureBar == 9.0f);   // the pressure limit
     CHECK(profileStyle(6) == PROFILE_STYLE_UTILITY && strcmp(profileAt(6).shortName, "Clean") == 0);
-    CHECK(strcmp(profileAt(7).id, "current_auto") == 0);
+    CHECK(!profileAt(6).unheated && !profileAt(6).pumpsVolumes() && profileAt(6).secondsBefore(9) == 90);
+    // "Descale": no heat, the valve closed throughout, 300 ml, 300 ml and 1 l, and a phase that waits for the start button before the last one
+    const ShotProfile &descale = profileAt(7);
+    CHECK(profileStyle(7) == PROFILE_STYLE_UTILITY && strcmp(descale.shortName, "Descale") == 0 && descale.unheated && descale.pumpsVolumes());
+    CHECK(descale.phaseCount == 6 && descale.pumpPhasesBefore(6) == 3 && descale.secondsBefore(6) == 1680);
+    for (uint8_t i = 0; i < 6; i++) {
+      const ProfileTarget *pumped = descale.phases[i].find(PROFILE_TARGET_PUMPED);
+      CHECK(!descale.phases[i].valve && descale.phases[i].pumpRuns() == (pumped != 0) && (descale.phases[i].durationSeconds == 0) == (i == 4));
+      if (pumped) CHECK(pumped->value == (i == 5 ? 1000.0f : 300.0f));
+    }
+    for (uint8_t i = 0; i < 6; i++) CHECK(!profileAt(i).unheated);
+    CHECK(strcmp(profileAt(8).id, "current_auto") == 0);
 
     // "Flat" (slot 6, flat.json): the pump holds 6 bar until the volume; the pre-infusion and the wait are those of the menu, none by default
     const ShotProfile &flat = profileAt(3);

@@ -31,6 +31,7 @@
 #include "ScreenControllerTestAccess.h"
 #include "src/user/display/Layout.h"
 #include "TestSupport.h"
+#include "PlaceOf.h"
 
 uint16_t frameBuffer[240 * 240];
 
@@ -502,7 +503,7 @@ struct Walk {
     control.transducer = below(5) > 0;
     control.begin();
     Settings chosen = settings();
-    if (number % 4 == 3) chosen.utility = profileCount() - 1;
+    if (number % 4 == 3) chosen.utility = profilePlace("clean");
     ui.begin(chosen);
     control.editor = &UserInterfaceTestAccess::editor(ui);
     ui.showFirstScreen();

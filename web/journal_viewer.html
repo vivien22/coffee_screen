@@ -1400,14 +1400,16 @@ function checkProfile(p, known = []) {
     else if (!rampStarts(p.phases, i)) error(`phases.${i}.transition.target`, "it would start from 0: the pump gives no water, so the ramp never moves. Start from the measured value after a phase whose pump runs, or follow the time");
   });
   const longest = p.phases.reduce((sum, phase) => sum + (+phase.duration || 0), 0);
-  if (longest > EXTRACTION_MAX_S) warn("phases", `the phases last up to ${longest} s: the machine stops with an error after ${EXTRACTION_MAX_S} s`);
+  if (longest > EXTRACTION_MAX_S && !p.utility) warn("phases", `the phases last up to ${longest} s: the machine stops with an error after ${EXTRACTION_MAX_S} s`);
   if (p.menu) checkMenu();
-  // A utility runs on time alone: the arc and the time left are those of the whole programme, and nothing is counted in a cup
+  // A phase of a utility ends on its duration, or on the water pumped with the duration as the safety; the pump off and no duration, it waits for the
+  // start button. Nothing is counted in a cup
   if (p.utility) {
     if (p.menu) error("menu", "a utility has no settings");
     p.phases.forEach((phase, i) => {
-      if (!phase.duration) error(`phases.${i}.duration`, "a phase of a utility needs a duration");
-      if ((phase.targets || []).length) error(`phases.${i}.targets`, "a phase of a utility ends on its duration only");
+      const runs = phase.pump !== 0;
+      if (!phase.duration && (runs || i === p.phases.length - 1)) error(`phases.${i}.duration`, "needed in a utility, but to wait for the start button: the pump off, before another phase");
+      if ((phase.targets || []).some((target) => target.type !== "pumped" || !runs)) error(`phases.${i}.targets`, "the only condition of a utility is the water pumped, in a phase whose pump runs");
     });
   }
   return found;
@@ -1418,11 +1420,11 @@ function checkProfile(p, known = []) {
     if (typeof phase.name !== "string") error(`${at}.name`, "a name is needed");
     if (!Object.hasOwn(PHASE_KINDS, phase.phase)) error(`${at}.phase`, `"${phase.phase}" is not supported: preinfusion or brew`);
     if (phase.valve === undefined || phase.valve === null) error(`${at}.valve`, "open or closed?");
-    else if (!phase.valve && pumpRuns(phase)) warn(`${at}.valve`, "the pump runs against a closed valve: no water reaches the coffee");
+    else if (!phase.valve && pumpRuns(phase) && !p.utility) warn(`${at}.valve`, "the pump runs against a closed valve: no water reaches the coffee");
 
     const duration = phase.duration === undefined ? 0 : number(`${at}.duration`, phase.duration, 0, L.seconds);
     if (duration !== null && !Number.isInteger(duration)) error(`${at}.duration`, "whole seconds only");
-    if (duration === 0 && !targets.length) {
+    if (duration === 0 && !targets.length && !p.utility) {
       if (!last) warn(`${at}.duration`, "nothing ends this phase: the next ones never run");
       else if (p.id !== "manual") warn(`${at}.duration`, `only the button ends this phase (or an error, after ${EXTRACTION_MAX_S} s)`);
     }
@@ -1591,7 +1593,7 @@ function headFields(p) {
   return textField("label", "Name", p.label) + textField("shortName", "Name on the screen", p.shortName) + choiceField("slot", "Slot", p.slot, slots, "number");
 }
 function moreFields(p) {
-  return textField("id", "Id (name of the file)", p.id) + numberField("temperature", "Temperature (not read)", p.temperature)
+  return textField("id", "Id (name of the file)", p.id) + numberField("temperature", "Temperature (only read in a utility: 0 = no heat)", p.temperature)
     + checkField("menu", "Settings of the menu", p.menu) + checkField("utility", "Not a coffee (last in the list, nothing kept)", p.utility) + textField("description", "Description", p.description, true);
 }
 

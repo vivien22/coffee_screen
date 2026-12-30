@@ -71,8 +71,9 @@ class ConsoleCommands {
     // counts: a setting changed then would write the data flash at once, the pump running against the closed valve.
     bool busy() const {
       const MachineSnapshot &s = m_.snapshot;
-      return s.steaming || s.cooldown || s.active || s.settlePending || s.calibrating;
+      return s.descaling || s.steaming || s.cooldown || s.active || s.settlePending || s.calibrating;
     }
+    const char *busyAnswer() const;   // the refusal of a line while busy()
     void zeroPressure();   // "c zero": asked of the control, and what came of it is said
 
     // What the machine is doing, or where the user is in the menus: one word for all of it, to judge a gesture and to answer it
@@ -85,6 +86,7 @@ class ConsoleCommands {
     const char *offReason() const;   // why nothing is done with the machine off
     Doing doing() const;
     void describe(char (&text)[DOING_SIZE]) const;   // the same in words, with what a gesture may change (a value, a profile)
+    void describeProgramme(char (&text)[DOING_SIZE], const char *before) const;
     const char *refusal(RemoteGesture gesture, Doing now) const;   // why the water it asks for does not run
     void sayGesture();
     void answer(const char *head, const char *text = "");

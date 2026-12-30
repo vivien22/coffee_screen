@@ -1,0 +1,68 @@
+{
+  "id": "descale",
+  "label": "Descaling",
+  "shortName": "Descale",
+  "type": "pro",
+  "description": "Descale the boiler through the steam wand, opened by hand before the start; the grouphead stays closed and the boiler is not heated. Twice 300 ml of descaler and 10 min of soak; then the tank is rinsed and filled with clear water, and the start button rinses with 1 l. The duration of a phase that pumps is only its safety.",
+  "temperature": 0,
+  "utility": true,
+  "phases": [
+    {
+      "name": "Descaler",
+      "phase": "brew",
+      "valve": 0,
+      "duration": 90,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 100,
+      "targets": [ { "type": "pumped", "operator": "gte", "value": 300 } ]
+    },
+    {
+      "name": "Soak",
+      "phase": "brew",
+      "valve": 0,
+      "duration": 600,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 0
+    },
+    {
+      "name": "Descaler",
+      "phase": "brew",
+      "valve": 0,
+      "duration": 90,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 100,
+      "targets": [ { "type": "pumped", "operator": "gte", "value": 300 } ]
+    },
+    {
+      "name": "Soak",
+      "phase": "brew",
+      "valve": 0,
+      "duration": 600,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 0
+    },
+    {
+      "name": "Fill the tank",
+      "phase": "brew",
+      "valve": 0,
+      "duration": 0,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 0
+    },
+    {
+      "name": "Rinse",
+      "phase": "brew",
+      "valve": 0,
+      "duration": 300,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 100,
+      "targets": [ { "type": "pumped", "operator": "gte", "value": 1000 } ]
+    }
+  ]
+}

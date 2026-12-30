@@ -6,7 +6,7 @@
 
 // docs/profiles/current_auto.json
 static const ShotProfile PROFILE_CURRENT_AUTO = {
-  "current_auto", "Ascaso AUTO (firmware actuel)", "Ascaso", 1, 0, 0, 3, {
+  "current_auto", "Ascaso AUTO (firmware actuel)", "Ascaso", 1, 0, 0, 0, 3, {
     { "Pre-infusion", PROFILE_KIND_PREINFUSION, 1, 30, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 10.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Attente (trempage)", PROFILE_KIND_PREINFUSION, 1, 5, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Extraction", PROFILE_KIND_BREW, 1, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_VOLUMETRIC, PROFILE_OP_GTE, 40.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
@@ -21,7 +21,7 @@ static const ShotProfile PROFILE_CURRENT_AUTO = {
 
 // docs/profiles/adaptive.json
 static const ShotProfile PROFILE_ADAPTIVE = {
-  "adaptive", "Adaptive", "Adaptive", 0, 0, 1, 5, {
+  "adaptive", "Adaptive", "Adaptive", 0, 0, 0, 1, 5, {
     { "Fill 5ml/s", PROFILE_KIND_PREINFUSION, 1, 8, PROFILE_TRANSITION_INSTANT, 1, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_FLOW, 0, 5.0f, 0.0f }, 1, { { PROFILE_TARGET_PRESSURE, PROFILE_OP_GTE, 1.2f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Soak 2ml/s", PROFILE_KIND_PREINFUSION, 1, 15, PROFILE_TRANSITION_INSTANT, 1, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_FLOW, 0, 2.0f, 0.0f }, 1, { { PROFILE_TARGET_PRESSURE, PROFILE_OP_GTE, 3.5f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Ramp 9 bar", PROFILE_KIND_BREW, 1, 6, PROFILE_TRANSITION_LINEAR, 1, PROFILE_RAMP_TIME, 0, 3.0f, { PROFILE_PUMP_PRESSURE, 0, 0.0f, 9.0f }, 2, { { PROFILE_TARGET_PRESSURE, PROFILE_OP_GTE, 8.6f }, { PROFILE_TARGET_VOLUMETRIC, PROFILE_OP_GTE, 60.0f }, { 0, 0, 0.0f } } },
@@ -36,7 +36,7 @@ static const ShotProfile PROFILE_ADAPTIVE = {
 
 // docs/profiles/manual.json
 static const ShotProfile PROFILE_MANUAL = {
-  "manual", "Ascaso MANUAL", "Manual", 0, 0, 2, 1, {
+  "manual", "Ascaso MANUAL", "Manual", 0, 0, 0, 2, 1, {
     { "Manual", PROFILE_KIND_BREW, 1, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
@@ -51,7 +51,7 @@ static const ShotProfile PROFILE_MANUAL = {
 
 // docs/profiles/time.json
 static const ShotProfile PROFILE_TIME = {
-  "time", "Ascaso TIME", "Time", 0, 0, 3, 1, {
+  "time", "Ascaso TIME", "Time", 0, 0, 0, 3, 1, {
     { "Time", PROFILE_KIND_BREW, 1, 30, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
@@ -66,7 +66,7 @@ static const ShotProfile PROFILE_TIME = {
 
 // docs/profiles/bloom.json
 static const ShotProfile PROFILE_BLOOM = {
-  "bloom", "Bloom", "Bloom", 1, 0, 5, 3, {
+  "bloom", "Bloom", "Bloom", 1, 0, 0, 5, 3, {
     { "Pre-infusion douce", PROFILE_KIND_PREINFUSION, 1, 30, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 50, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 10.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Bloom", PROFILE_KIND_PREINFUSION, 1, 30, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Extraction", PROFILE_KIND_BREW, 1, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_VOLUMETRIC, PROFILE_OP_GTE, 40.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
@@ -81,7 +81,7 @@ static const ShotProfile PROFILE_BLOOM = {
 
 // docs/profiles/flat.json
 static const ShotProfile PROFILE_FLAT = {
-  "flat", "Flat", "Flat", 1, 0, 6, 3, {
+  "flat", "Flat", "Flat", 1, 0, 0, 6, 3, {
     { "Pre-infusion", PROFILE_KIND_PREINFUSION, 1, 30, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Attente (trempage)", PROFILE_KIND_PREINFUSION, 1, 5, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Extraction a pression constante", PROFILE_KIND_BREW, 1, 0, PROFILE_TRANSITION_LINEAR, 1, PROFILE_RAMP_TIME, 1, 3.0f, { PROFILE_PUMP_PRESSURE, 0, 0.0f, 6.0f }, 1, { { PROFILE_TARGET_VOLUMETRIC, PROFILE_OP_GTE, 40.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
@@ -96,7 +96,7 @@ static const ShotProfile PROFILE_FLAT = {
 
 // docs/profiles/clean.json
 static const ShotProfile PROFILE_CLEAN = {
-  "clean", "Backflush cleaning", "Clean", 0, 1, 0, 9, {
+  "clean", "Backflush cleaning", "Clean", 0, 1, 0, 0, 9, {
     { "Pressurise", PROFILE_KIND_BREW, 1, 10, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_PRESSURE, 0, 0.0f, 9.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Release", PROFILE_KIND_BREW, 0, 10, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Pressurise", PROFILE_KIND_BREW, 1, 10, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_PRESSURE, 0, 0.0f, 9.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
@@ -109,5 +109,20 @@ static const ShotProfile PROFILE_CLEAN = {
   }
 };
 
+// docs/profiles/descale.json
+static const ShotProfile PROFILE_DESCALE = {
+  "descale", "Descaling", "Descale", 0, 1, 1, 0, 6, {
+    { "Descaler", PROFILE_KIND_BREW, 0, 90, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 300.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { "Soak", PROFILE_KIND_BREW, 0, 600, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { "Descaler", PROFILE_KIND_BREW, 0, 90, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 300.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { "Soak", PROFILE_KIND_BREW, 0, 600, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { "Fill the tank", PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { "Rinse", PROFILE_KIND_BREW, 0, 300, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 1000.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }
+  }
+};
+
 // The profiles chosen with the encoder at rest, in alphabetical order of their short names, the utilities after the coffees
-static const ShotProfile *const PROFILE_LIST[] = { &PROFILE_ADAPTIVE, &PROFILE_CURRENT_AUTO, &PROFILE_BLOOM, &PROFILE_FLAT, &PROFILE_MANUAL, &PROFILE_TIME, &PROFILE_CLEAN };
+static const ShotProfile *const PROFILE_LIST[] = { &PROFILE_ADAPTIVE, &PROFILE_CURRENT_AUTO, &PROFILE_BLOOM, &PROFILE_FLAT, &PROFILE_MANUAL, &PROFILE_TIME, &PROFILE_CLEAN, &PROFILE_DESCALE };

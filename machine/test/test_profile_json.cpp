@@ -149,7 +149,7 @@ static bool sameText(const char *a, const char *b) {
 // Field by field: a field added to ShotProfile.h must be added here
 static void checkSame(const ShotProfile &a, const ShotProfile &b) {
   CHECK(sameText(a.id, b.id) && sameText(a.label, b.label) && sameText(a.shortName, b.shortName));
-  CHECK(a.menu == b.menu && a.utility == b.utility && a.slot == b.slot && a.phaseCount == b.phaseCount);
+  CHECK(a.menu == b.menu && a.utility == b.utility && a.unheated == b.unheated && a.slot == b.slot && a.phaseCount == b.phaseCount);
   for (uint8_t i = 0; i < PROFILE_MAX_PHASES; i++) {   // the empty ones too
     const ProfilePhase &p = a.phases[i], &q = b.phases[i];
     CHECK(sameText(p.name, q.name) && p.kind == q.kind && p.valve == q.valve && p.durationSeconds == q.durationSeconds);
@@ -373,7 +373,7 @@ static void printProfile(const ShotProfile &p) {
   static const char *const TRANSITION[] = { "INSTANT", "LINEAR", "EASE_IN", "EASE_OUT", "EASE_IN_OUT" };
   static const char *const PUMP[] = { "LEVEL", "FLOW", "PRESSURE", "CONSTANT_FLOW", "HELD_FLOW" };
   static const char *const TARGET[] = { "PUMPED", "VOLUMETRIC", "RESISTANCE", "PRESSURE", "FLOW" };
-  printf("TAKEN \"%s\", \"%s\", \"%s\", %u, %u, %u, %u, {", p.id, p.label, p.shortName, p.menu, p.utility, p.slot, p.phaseCount);
+  printf("TAKEN \"%s\", \"%s\", \"%s\", %u, %u, %u, %u, %u, {", p.id, p.label, p.shortName, p.menu, p.utility, p.unheated, p.slot, p.phaseCount);
   for (uint8_t i = 0; i < PROFILE_MAX_PHASES; i++) {
     const ProfilePhase &phase = p.phases[i];
     printf(phase.name ? "%s{ \"%s\"" : "%s{ 0", i ? "," : "", phase.name);

@@ -264,6 +264,9 @@ bool UserInterface::turnPastCoffees(int16_t delta) {
 // ends the display of the result, and CAL is set in the settings mode only). In the pause of a utility the profiles only (asked by the user 2026-12-28):
 // a past coffee would take the screen of the programme that waits. On the profile screen both directions choose. The target volume is set in the settings mode only.
 void UserInterface::adjustActiveParameter(int16_t delta) {
+  if (snapshot_.descaling) {
+    return;   // locked in it: no other profile, no past coffee
+  }
   if (snapshot_.pressureAdjustable) {
     requests_.pressureTurned(delta / ENCODER_STEP);   // in notches
     return;
@@ -395,6 +398,13 @@ void UserInterface::settingsReplaced(const Settings &settings) {
   requests_.pastCoffeesClosed();
   panel_.applySettings(settings);
   feed_.showTarget(snapshot_);
+}
+
+void UserInterface::keepLockedProfile(const Settings &inForce) {
+  if (snapshot_.descaling && editor_.settings().chosenProfile() != inForce.chosenProfile()) {
+    settingsReplaced(inForce);
+    screen_.leaveProfileScreen();
+  }
 }
 
 void UserInterface::profilesReplaced(const Settings &settings) {

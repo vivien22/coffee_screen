@@ -55,16 +55,18 @@ struct MachineSnapshot {
   uint8_t step = 0;                 // the step in progress, from 1; in a phase with the pump off, the one just done
   uint8_t stepCount = 0;            // how many the programme has
   bool stepPumps = false;           // the pump pushes in the phase in progress; false: a pause between two steps
-  bool programmePaused = false;     // stopped by the start button, which resumes it: the step, the time and the arc stand still
+  bool descaling = false;           // the machine is locked in "Descale" (ExtractionController::descaling()): only the start button does something
+  bool programmePaused = false;     // stopped, by the start button or by itself; the button resumes it: the step, the time and the arc stand still
+  PauseReason pauseReason = PAUSE_NONE;   // why, of an extraction too
   bool basketMissing = false;       // it ended because the blind basket is not there; until something else than a flush is started
   uint16_t volumeTenths = 0;        // in the cup, tenths of ml or of g
   uint16_t flushTenths = 0;         // the water of the flush that runs, tenths of ml: volumeTenths stays the one of the last extraction
   uint16_t durationSeconds = 0;
-  uint16_t phaseSecondsLeft = 0;    // the wait of the pre-infusion, the flush, the whole programme of a utility
-  uint16_t preinfusionTenths = 0;   // tenths of ml left to send in the pre-infusion; "Auto": sent so far
+  uint16_t phaseSecondsLeft = 0;    // the wait of the pre-infusion, the flush, the whole programme of a utility (ExtractionController::phaseSecondsLeft())
+  uint16_t preinfusionTenths = 0;   // tenths of ml left to send in the pre-infusion, or in a phase of a utility that ends on its water; "Auto": sent so far
   float netVolumeMl = 0.0f;         // In - Out: what the arc of an extraction follows until the first drops are weighed...
   float lossMl = 0.0f;              // ...against the target plus this loss
-  // The part done of the flush or of the warm up (ExtractionController::onDemandProgress), of the duration of "Time", or of the phase of a utility (timedProgress),
+  // The part done of the flush or of the warm up (ExtractionController::onDemandProgress), of the duration of "Time", or of the phase of a utility, its time or its water (timedProgress),
   // 0..1, for the arc; -1 for anything else (an extraction: see netVolumeMl and volumeTenths)
   float phaseProgress = -1.0f;
   // The pressure of the extraction in progress or of the last one, for the graph in live and the one of the result; "Manual"

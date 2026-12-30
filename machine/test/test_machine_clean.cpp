@@ -2,6 +2,7 @@
 // back after it.
 #include "MachineRig.h"
 #include "src/hw/platform/Contacts.h"
+#include "PlaceOf.h"
 
 extern int stubRestarts;
 
@@ -60,7 +61,7 @@ struct Machine {
   }
   void wait(unsigned long ms) { for (unsigned long i = 0; i < ms / 20; i++) pass(); }
 
-  // "Clean" chosen as the user does: to the last profile of the menu, one detent after the other
+  // "Clean" chosen as the user does: to the first utility of the menu, one detent after the other
   void chooseClean() {
     turnActive(m, 1);
     while (!settings(m).utility) turnActive(m, 1);
@@ -83,9 +84,9 @@ struct Machine {
 
 static void inTheMenu() {
   Machine r;
-  const uint8_t last = profileCount() - 1;
-  CHECK(strcmp(profileAt(last).shortName, "Clean") == 0 && profileAt(last).utility);
-  for (uint8_t i = 0; i < last; i++) CHECK(!profileAt(i).utility);
+  const uint8_t last = profilePlace("clean");   // the last ones are the utilities, "Descale" after it
+  CHECK(strcmp(profileAt(last).shortName, "Clean") == 0 && last == profileCount() - 2 && !profileAt(last).unheated);
+  for (uint8_t i = 0; i < profileCount(); i++) CHECK(profileAt(i).utility == (i >= last));
 
   // Chosen over the coffee in use, whatever the turns passed; its time is the target
   const int16_t coffee = inForce(r.m).profile;
@@ -97,7 +98,7 @@ static void inTheMenu() {
   CHECK(EEPROM.mem[MACHINE_SETTINGS_ADDRESS + MACHINE_PROFILE] == slotWritten && slotWritten == COFFEE_SLOT);
 
   // A coffee chosen after it takes its place
-  turnActive(r.m, 1); turnActive(r.m, 1);
+  for (int i = 0; i < 3; i++) turnActive(r.m, 1);   // (past "Descale")
   CHECK(inForce(r.m).utility == 0 && inForce(r.m).profile == 0);
   printf("in the menu: ok\n");
 }
@@ -143,7 +144,7 @@ static void arcOfEachPhase() {
   r.chooseClean();
   r.push();
   r.pass();
-  const ShotProfile &clean = profileAt(profileCount() - 1);
+  const ShotProfile &clean = profileAt(profilePlace("clean"));
   int circles = 0;
   while (r.runs() && circles < 20) {
     const uint8_t phase = extractionOf(r.m).phaseIndex();
@@ -341,7 +342,7 @@ static void settingsAndConsole() {
   CHECK(list.find("\nPROFILE 0 1 Ascaso\n") != std::string::npos && list.find("\nUTILITY Clean\nEDIT 0\n") != std::string::npos);
   int profiles = 0;
   for (size_t at = 0; (at = list.find("PROFILE ", at)) != std::string::npos; at++) profiles++;
-  CHECK(profiles == profileCount() - 1);
+  CHECK(profiles == profileCount() - 2);
 
   // a value changed from the phone: of the coffee, the utility stays chosen
   Serial.out.clear();
@@ -365,7 +366,8 @@ static void settingsAndConsole() {
   CHECK(!inSettingsMode(r.m) && inForce(r.m).utility != 0);
 
   // and it is there again with a coffee
-  turnActive(r.m, 1); turnActive(r.m, 1); r.wait(5000);
+  for (int i = 0; i < 3; i++) turnActive(r.m, 1);   // (past "Descale")
+  r.wait(5000);
   CHECK(inForce(r.m).utility == 0);
   encSet(0, 1);
   for (int i = 0; i < 100; i++) { r.pass(); arc = arc || holdArcShown(screenOf(r.m)); }
@@ -457,7 +459,8 @@ static void steps(bool scale) {
   r.basket = BLIND;
 
   // The coffee is back: its volume or the weight, and no step in the snapshot while it runs
-  turnActive(r.m, 1); turnActive(r.m, 1); r.wait(5000);
+  for (int i = 0; i < 3; i++) turnActive(r.m, 1);   // (past "Descale")
+  r.wait(5000);
   CHECK(inForce(r.m).utility == 0 && volumeTagShown(screenOf(r.m)) == (scale ? PHASE_TAG_WEIGHT : PHASE_TAG_NONE));
   r.basket = FORGOTTEN;
   r.push(); r.wait(2000);
@@ -566,7 +569,7 @@ static void pausedAndResumed() {
     CHECK(fabsf(r.m.snapshot().phaseProgress - was.phaseProgress) < 0.005f);
     const unsigned long lasted = t - paused;
     r.push();
-    const bool pumps = profileAt(profileCount() - 1).phases[phase].pumpRuns();
+    const bool pumps = profileAt(profilePlace("clean")).phases[phase].pumpRuns();
     CHECK(PUMPON == pumps && (pins[PIN_VALVE_RELAY] == 1) == pumps);
     r.pass();
     CHECK(!r.m.snapshot().programmePaused);
@@ -815,7 +818,8 @@ static void noWaterFromSelect() {
   r.wait(1000);
 
   // the coffee is back: so are the flush and the warm up
-  turnActive(r.m, 1); turnActive(r.m, 1); r.wait(5000);
+  for (int i = 0; i < 3; i++) turnActive(r.m, 1);   // (past "Descale")
+  r.wait(5000);
   select(100);
   CHECK(PUMPON && r.m.snapshot().state == EXTRACTION_FLUSHING);
   r.toItsEnd();
@@ -911,7 +915,7 @@ static void otherProfileInThePause() {
       for (bool byConsole : {false, true}) {
         Machine r;
         pausedAt(r, at);
-        turnActive(r.m, 1); turnActive(r.m, 1);
+        for (int i = 0; i < 3; i++) turnActive(r.m, 1);   // (past "Descale")
         CHECK(lookedAt(r, name));
         const bool same = strcmp(name, "Clean") == 0;
         if (!same) r.basket = FORGOTTEN;

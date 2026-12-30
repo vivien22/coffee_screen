@@ -160,6 +160,7 @@ def random_profile(pick):
     profile = {"id": "trial", "slot": 8, "label": "Trial", "menu": pick.random() < 0.15, "phases": phases}
     if pick.random() < 0.05:
         profile["utility"] = True
+        profile["temperature"] = pick.choice((0, 0.0, 93, "0", None))
     return profile
 
 

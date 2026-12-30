@@ -183,6 +183,8 @@ class ScreenController {
     // after it ("PAUSE" for both while the start button holds it); the duration counts down the seconds left. At rest the field shows "0/5"
     // (showReady()), and never what the scale says.
     void showSteps(uint8_t step, uint8_t count, bool pumping, bool paused, uint16_t secondsLeft);
+    // A phase that ends on its water: the ml left in place of the steps, and the time that has passed
+    void showStepWater(uint16_t tenthsLeft, bool paused, uint16_t seconds);
 
     // Pre-infusion: the volume field counts down the water left to send (tenths of ml), with the "PRE" tag;
     // the duration of the extraction runs as usual.
@@ -239,9 +241,11 @@ class ScreenController {
     static const int8_t NO_BATTERY = -1;
     void showScaleBattery(int8_t percent);
 
-    // Why a utility ended or cannot start, or why no profile can (the last two), said in place of its name. Call it on every pass: it only acts when
+    // Why a utility ended, waits or cannot start, or why no profile can (the last two), said in place of its name. Call it on every pass: it only acts when
     // it changes.
-    enum UtilityAlert : uint8_t { UTILITY_READY, UTILITY_NO_BASKET, UTILITY_NO_SENSOR, ANY_PRESSURE_LOST, ANY_BUTTONS_LOST };
+    enum UtilityAlert : uint8_t { UTILITY_READY, UTILITY_NO_BASKET, UTILITY_NO_SENSOR, UTILITY_OPEN_WAND, UTILITY_LOW_FLOW, UTILITY_FILL_TANK,
+                                  UTILITY_ERROR,
+                                  ANY_PRESSURE_LOST, ANY_BUTTONS_LOST };
     void showUtilityAlert(UtilityAlert alert);
 
   private:
@@ -253,7 +257,7 @@ class ScreenController {
       PhaseTag tag;
     };
     VolumeContent volumeContent(int16_t volume) const {
-      // Of a utility: its steps, or the water of a flush with the tag of what runs, never what the scale says
+      // Of a utility: its steps, or the water of a phase or of a flush with the tag of what runs, never what the scale says
       if (utilityLayout()) return {volume, stepsShown() ? volumeTagShown_ : durationTagShown_};
       if (volumeTagShown_ != PHASE_TAG_NONE) return {volume, volumeTagShown_};   // a phase keeps the field
       if (battery_ != NO_BATTERY) return {battery_, PHASE_TAG_BATTERY};

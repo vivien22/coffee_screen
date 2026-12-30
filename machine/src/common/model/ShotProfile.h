@@ -79,7 +79,7 @@ struct ProfilePhase {
   const char *name;
   uint8_t kind;               // ProfileKind
   uint8_t valve;              // 1 = open
-  uint16_t durationSeconds;   // 0 = no limit
+  uint16_t durationSeconds;   // 0 = no limit; in a utility, the wait for the start button (the pump off)
   uint8_t transition;         // ProfileTransition
   uint8_t adaptive;           // 1 = the transition starts from the measured value
   uint8_t rampOver;           // ProfileRamp
@@ -142,8 +142,9 @@ struct ShotProfile {
   const char *label;
   const char *shortName;   // shown on the screen when the profile is chosen (the "shortName" of the JSON, else the label)
   uint8_t menu;            // 1 = the pre-infusion and wait (and flow limit, see takesFlowLimit()) set by the user apply to it (makeMenuProfile())
-  uint8_t utility;         // 1 = not a coffee ("Clean"): last in the menu, no settings of its own, nothing of it is kept (no journal, nothing
+  uint8_t utility : 1;         // 1 = not a coffee ("Clean"): last in the menu, no settings of its own, nothing of it is kept (no journal, nothing
                            // learned, no result on the screen). Everything that differs is read from this one flag
+  uint8_t unheated : 1;        // 1 = a utility whose "temperature" is 0: no heat while it runs ("Descale", ExtractionController::descaling())
   uint8_t slot;            // its number in the data flash ("slot" of the JSON, 0 = AUTO): NOT its place in the menu, see profileIndexOfSlot()
   uint8_t phaseCount;
   ProfilePhase phases[PROFILE_MAX_PHASES];
@@ -215,6 +216,16 @@ struct ShotProfile {
     return seconds;
   }
 
+  // A phase ends on the water pumped: how long the programme of a utility lasts is not known, its durations are then only safeties
+  bool pumpsVolumes() const {
+    for (uint8_t i = 0; i < phaseCount; i++) {
+      if (phases[i].find(PROFILE_TARGET_PUMPED)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // The phases before this one in which the pump runs: phaseCount gives those of the whole programme. They are the steps of a utility
   // that the screen counts ("3/5")
   uint8_t pumpPhasesBefore(uint8_t phaseIndex) const {
@@ -225,9 +236,10 @@ struct ShotProfile {
     return count;
   }
 
-  // The sensors the profile needs (ProfileSensor bits), read from what its phases do: nothing to declare in the JSON
+  // The sensors the profile needs (ProfileSensor bits), read from what its phases do: nothing to declare in the JSON. A utility never starts
+  // without the transducer (SafetyRules::utilityRefused())
   uint8_t requiredSensors() const {
-    uint8_t sensors = 0;
+    uint8_t sensors = utility ? PROFILE_SENSOR_PRESSURE : 0;
     for (uint8_t i = 0; i < phaseCount; i++) {
       sensors |= phases[i].requiredSensors();
     }

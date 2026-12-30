@@ -297,8 +297,7 @@ static void cleaningAndWater() {
   calls.clear();
   c.wait(1000);
   CHECK(!has("temperr(0,0,0,0)"));   // "Clean" says nothing of it...
-  turnActive(c.m, 1);
-  turnActive(c.m, 1);
+  for (int i = 0; i < 3; i++) turnActive(c.m, 1);   // (past "Descale")
   CHECK(!inForce(c.m).utility);
   c.wait(5000);
   CHECK(has("temperr(0,0,0,0)"));    // ...the coffee profile does

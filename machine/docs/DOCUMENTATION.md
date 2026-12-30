@@ -217,6 +217,7 @@ clockwise. **One circle for the whole coffee**, with or without the scale, whate
 **"Clean"** makes one circle per phase, pump or pause (asked by the user 2026-12-28): the time of the phase, closed `ARC_CLOSED_MS` = 0.3 s before its end so that the full circle is
 seen. At the next phase it unwinds from its tip back to 12 o'clock, 12 segments at a time, over the faint circle, which stays (`ProgressRing::showStep()`), while the tag fades.
 The time in digits stays the one of the whole program.
+["Descale"](#the-descaling-program) makes a circle per phase too, over its water or its time, and none while it waits for the start button.
 
 The flush, the cup warming and "Time" use the same arc, over their time or their water; it is erased as soon as they end. There is none in "Manual"
 (no target), nor in the steaming mode or its cooldown.
@@ -316,8 +317,8 @@ draws only those that change.
 | **Turn to the right** at rest or over a result | Opens the [profile screen](#profiles-with-a-pressure-2026-12-06) |
 | **Turn to the left** at rest or over a result | Shows the [past coffees](#the-past-coffees), from the last one back |
 | **Push** of the select button | Flush of the grouphead, as soon as the button goes down; stops a flush or a warm up |
-| **Long push** (800 ms) or **double push** (second push within 350 ms of the release) of the select button | Warms the cup: the flush becomes a warm up, see [below](#flush-and-cup-warming). With ["Clean"](#the-cleaning-program) the select button starts nothing |
-| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs, and not with ["Clean"](#the-cleaning-program), which has no settings) in **navigation**, on the volume: its parameter is shown in large digits. While the encoder is held, the progress arc appears after 150 ms, empty, and is full at the 800 ms (gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. The filled ring then turns into the [ring of the settings mode](#the-ring-of-the-settings-mode), which says that the mode is on (the navigation otherwise looks like the ready screen) |
+| **Long push** (800 ms) or **double push** (second push within 350 ms of the release) of the select button | Warms the cup: the flush becomes a warm up, see [below](#flush-and-cup-warming). With ["Clean"](#the-cleaning-program) or ["Descale"](#the-descaling-program) the select button starts nothing |
+| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs, and not with ["Clean"](#the-cleaning-program) or ["Descale"](#the-descaling-program), which have no settings) in **navigation**, on the volume: its parameter is shown in large digits. While the encoder is held, the progress arc appears after 150 ms, empty, and is full at the 800 ms (gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. The filled ring then turns into the [ring of the settings mode](#the-ring-of-the-settings-mode), which says that the mode is on (the navigation otherwise looks like the ready screen) |
 | **Turn** in the settings mode (navigation) | Goes to the next / previous parameter, wrapping around (one notch back from the volume is the temperature); same list and availability as below (CAL only after an extraction, "Time" and "Manual" have their own lists). A quick turn selects at once but only the parameter finally reached is drawn: `NAVIGATION_SETTLE_MS` (70 ms) after the last notch the row that is left goes small, then the row reached fades in |
 | **Push** of the select button in the settings mode (navigation) | Starts the **edit** of the parameter shown, at the release: the ring becomes the gauge of its value, its row stays as it is, large and steady (it does not blink), and a turn changes the value; no flush, no warm up |
 | **Select button held 3 s** in the settings mode (navigation) | Puts **all the settings of the chosen profile back to their defaults**: temperature, volume, pre-infusion (volume, wait, pump, timeout), flow limit, pressure, loss, and the duration of "Time". After 400 ms the ring fills, with its dot, and is full at 3 s. Let go before: nothing changes, no edit starts, the ring of the navigation comes back. After it the mode stays open on the same parameter (on the first one if the profile no longer has it: the wait goes with the pre-infusion), CAL is withdrawn, and the release does nothing. Not touched: the other profiles, warm, flush, the settings of the machine, what is learned (stop delay, loss from 1 bar, first drop), the journal. The start button, the steam switch or the end of the mode cancels the hold. While the last drops of a coffee are counted it does nothing and shows nothing |
@@ -353,8 +354,8 @@ OK extraction
 |---|---|---|
 | `g start` | start / stop button | starts an extraction, or resumes one that is paused ("Clean" too); clears a no-water error (and starts nothing, as the button). Refused when something runs: sent twice, it never stops, and it never pauses "Clean" as the button does |
 | `g stop` | the same button | ends what runs: extraction, paused extraction or cleaning program (the button would resume it), flush, warm up, cooldown, calibration. It can start nothing: sent twice or just after the end, it does nothing |
-| `g flush` | select button, short push | starts a flush. Refused when something runs (`g stop` stops it) and with "Clean". In the settings mode: starts the edit of the parameter, or validates it |
-| `g warm` | select button, long push | starts a warm up; a flush that runs becomes one. Refused when anything else runs, in the settings mode, and with "Clean" |
+| `g flush` | select button, short push | starts a flush. Refused when something runs (`g stop` stops it) and with "Clean" or "Descale". In the settings mode: starts the edit of the parameter, or validates it |
+| `g warm` | select button, long push | starts a warm up; a flush that runs becomes one. Refused when anything else runs, in the settings mode, and with "Clean" or "Descale" |
 | `g defaults` | select button held 3 s in the settings mode | the settings of the chosen profile take their defaults, at once: `OK defaults: settings volume 40`. Only in the navigation of the settings mode (after `g long`); elsewhere nothing: `ERR nothing changed: ...` |
 | `g turn <n>` | encoder, 1 to 20 detents | to the right, `-` to the left; one detent per pass, so that each sees what the one before did, as by hand. The first one to the right at rest opens the profile screen without changing the profile |
 | `g push` | encoder, short push | tare, choice of the profile, end of the settings mode or of the past coffees |
@@ -367,9 +368,9 @@ read on the machine after it: `OK <what the machine does now>` or `ERR <why not>
 - What the machine does: `rest, profile Flat` (`rest, profile Clean, no basket`: the last cleaning ended on it), `Clean, 88 s left` (the cleaning program runs), `paused, Clean, 68 s left` (`paused, choosing profile Flat` on the profile screen), `choosing profile Flat`, `past coffee #12`, `settings temp 93` (the parameter reached), `edit temp 93` (its value being
   changed; the names are those of the line `s`, and `cal`), `extraction` (`extraction, pressure 6.5 bar` while it can be turned), `paused, no water` (a coffee), `flush`, `warm up`,
   `last drops counted`, `steaming, steamtemp 135`, `cooldown`, `calibration`, `no water error, volume 40`, `pressure lock, volume 40`, `standby`.
-- `g stop`: `OK stopped: <...>`, or `OK nothing to stop: <...>`.
+- `g stop`: `OK stopped: <...>`, or `OK nothing to stop: <...>`; `OK paused, Descale, <...>` for a phase of "Descale", which it only pauses.
 - Refusals: `ERR busy: <what runs>`, `ERR last drops counted` (start and warm up), `ERR tank empty`, `ERR steaming`, `ERR settings mode` (warm up), `ERR no warm up with a cleaning program`,
-  `ERR no flush with a cleaning program`, `ERR no warm up with a cleaning program`, `ERR no pressure to trust for a cleaning program` (start), `ERR no water error: g start clears it`, `ERR no water error cleared, nothing started`, `ERR pressure lock: restart the machine`,
+  `ERR no flush with a cleaning program`, `ERR no warm up with a cleaning program`, `ERR no pressure to trust for a cleaning program` (start), `ERR descaling: switch off and on to leave` ("Descale", from its start to the end of its rinse; also the lines `s`, `c` and `o`), `ERR no water error: g start clears it`, `ERR no water error cleared, nothing started`, `ERR pressure lock: restart the machine`,
   `ERR pressure lost: check the transducer` (start), `ERR probe fault: restart the machine` (start, but for a cleaning program),
   `ERR standby: woken, nothing else done`, `ERR nothing changed: <...>` (a turn at the limit of a value, a push with nothing to do),
   `ERR syntax: ...`, and `ERR not started` for anything else.
@@ -414,7 +415,7 @@ A second push button, between **A0 and GND** (no resistor: the internal pull-up 
   (the loss is corrected).
 - **Just after a stop** (2 s, 5 s weighed: the last drops are counted) it does nothing: push again a moment later.
 - **During an extraction**: it ends it. It also stops a flush or a warm up. A push held longer does nothing more.
-- **During the [cleaning program](#the-cleaning-program)**: it pauses it, and the next push resumes it.
+- **During the [cleaning](#the-cleaning-program) or [descaling program](#the-descaling-program)**: it pauses it, and the next push resumes it.
 - **An AUTO / profile extraction paused for lack of water** (the drop blinks): it goes on where it stopped, in the same phase.
 - **After a no-water error** (MANUAL, cup warming, cooldown) it clears the error and starts nothing (the only way to clear it); **in standby** the first push only wakes the
   machine, like any action.
@@ -619,6 +620,43 @@ pump holds 9 bar against the blind basket for 10 s, then the valve lets that wat
 - **Select button:** nothing, however it is pushed (short, long or double): no flush and no cup warming with Clean, the blind basket may be in place (decided by the user 2026-12-29). Its only work is to
   end a paused program. `g flush` answers `ERR no flush with a cleaning program`, `g warm` `ERR no warm up with a cleaning program`. Choose a coffee profile to flush.
   The line `s` has no profile Clean, but says `UTILITY Clean` while it is chosen.
+
+### The descaling program
+
+"Descale" comes after "Clean" at the end of the list: it descales the boiler. The water goes out by the **steam wand, opened by hand**; the valve of the grouphead stays
+closed and **the boiler is not heated** from the start to the end. Follow the notices of the machine and of the descaler: nothing here says that the maker of the machine approves
+this way of descaling. **Not tried on the machine yet** ([the trials to do](TRIALS.md#the-descaling-program-none-done)).
+
+1. Fill the tank with the descaler, turn the encoder to the right to the end of the list ("Descale") and push it.
+2. Put a large container under the steam wand, **open the wand**, and push the start button.
+3. The machine pumps 300 ml, lets them soak for 10 min, pumps 300 ml more and lets them soak for 10 min.
+4. **"Fill tank"**: it waits for you, without a time limit. Empty the tank, rinse it, fill it with clear water (the rinse takes 1 l), empty the container.
+5. Push the start button (not in the first 1.5 s of "Fill tank": that push is ignored): the machine rinses with 1 l, then stops by itself. Close the wand.
+
+> [!WARNING]
+> Once started, **the machine is locked in "Descale" until the rinse has passed its 1 l**: descaler is in the boiler. The only other way out is to switch the machine off and on, which
+> **leaves descaler in the boiler**: run the whole program again, or at least rinse well, before a coffee or steam.
+
+- **On the screen:** the layout of "Clean". While it pumps, **the ml left** with the tag **PUMP** and the time that has passed in the phase; during a soak, the steps ("1/3", then
+  "2/3") with **WAIT** and the time left of the soak. The arc makes a circle for each phase, after the water or the time. How long the whole program lasts is not shown.
+- **Pauses.** The pump stops and the program waits; a push of the start button makes it go on where it was, and the water already pumped counts.
+  - **"Open wand"**: the pressure has reached 5 bar (`UTILITY_PRESSURE_BAR`), the wand is closed. Open it, then push. Still closed, the program pauses again at once.
+  - **"Low flow"**: the time of a phase that pumps (90 s for 300 ml, 300 s for 1 l) is over before its water. A push gives a whole time again for what is left.
+  - **Empty tank**: the drop blinks, the name stays. Fill the tank, then push.
+  - **By hand**: the start button, at any time, as with "Clean".
+- **A pause waits as long as needed**, as "Fill tank": the 5 min of "Clean" do not apply, and the standby does not come.
+- **While it is locked, only the start button does something**: pause, resume, start of the rinse. No other profile, flush, warm up, steam, setting, calibration nor valve by hand; the steam
+  switch moved meanwhile is ignored (move it again after the end). The screen does not say why. The console does: `ERR descaling: switch off and on to leave`; `g stop` pauses a phase that runs.
+- **"Error"**: a fault (transducer lost, pump dimmer silent, buttons lost). In any phase, a soak too, the program is **paused where it was**: the pump stops, the water already pumped
+  counts. Nothing starts again by itself: once the fault is gone, push the start button; until then the push does nothing. "Error" stays until that push; in "Fill tank" it stays only as
+  long as the fault, then "Fill tank" is back. Which fault: `g stop` or `g start` on the console ("transducer fault").
+- **An overpressure** (12 bar) ends the program: nothing starts until the machine is switched off and on, as ever.
+- **Never update the Nano R4 during a descale**: it restarts, which releases the lock.
+- **Do not start it just after steaming**: let the boiler cool first.
+- **Released** at the end of the rinse: everything is as before, the heater too. The lock is in the RAM only: any restart releases it (the switch, a new firmware sent to the Nano R4, the
+  watchdog). On the ESP32 board a restart asked by the network waits for the end of the lock.
+- **As "Clean"** for the rest: it needs the pressure transducer ("No sensor"), it is not a coffee (nothing kept or learned, the scale unused), it has no settings, no flush and
+  no warm up. Before its first start, leave it as any profile.
 
 ### The journal of the last extractions
 
@@ -1113,7 +1151,7 @@ purpose: an extraction that stops on the time probably had a problem. The curve 
 the fall of the pressure. The screen says how it ended by [the tag TIME](#the-tag-time). "Manual", "Time" and "Clean" have no drops counted, nor has an end within the pre-infusion.
 
 A phase whose setting is 0 is skipped. The valve is opened **before** the pump starts and closed **after**
-it stops: the pump never pushes against a closed valve.
+it stops: the pump never pushes against a closed valve (but in ["Descale"](#the-descaling-program), where the water goes out by the steam wand).
 
 ---
 
@@ -1438,14 +1476,15 @@ Where each one is in the code: the header of `src/core/control/SafetyRules.h`.
 
 | Safety | What it does |
 |---|---|
-| **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the pump stops and the drop blinks. A pump that the regulation of a profile phase has stopped itself (the pressure over the setpoint or the limit of the phase: a choked puck) does not run: that time is not counted, the 5 s start again when the pump runs again (review 2026-12-21; `DURATION_MAX` still ends a shot that stays choked). **AUTO / profile extraction** (pre-infusion or main phase, asked 2026-12-06): it is only **paused**, the valve stays as it was and the phase is kept; after refilling the tank, a push of the start button makes it **go on where it stopped** (the pause counts neither in the duration nor in the curve, nor for `DURATION_MAX`), up to the target; a second push ends it as usual. Nobody comes back: after **5 min** (`NO_WATER_PAUSE_MAX_MS`) the extraction ends in the no-water error (the valve closes) and the standby can come. No CAL is offered after it and the scale does not correct the loss. **MANUAL, the cup warming and the [cleaning program](#the-cleaning-program)** stop (against its blind basket no flow is normal while the pressure is 5 bar or more: that time is not counted): a push of the start button clears the error (the only way) |
+| **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the pump stops and the drop blinks. A pump that the regulation of a profile phase has stopped itself (the pressure over the setpoint or the limit of the phase: a choked puck) does not run: that time is not counted, the 5 s start again when the pump runs again (review 2026-12-21; `DURATION_MAX` still ends a shot that stays choked). **AUTO / profile extraction** (pre-infusion or main phase, asked 2026-12-06): it is only **paused**, the valve stays as it was and the phase is kept; after refilling the tank, a push of the start button makes it **go on where it stopped** (the pause counts neither in the duration nor in the curve, nor for `DURATION_MAX`), up to the target; a second push ends it as usual. Nobody comes back: after **5 min** (`NO_WATER_PAUSE_MAX_MS`) the extraction ends in the no-water error (the valve closes) and the standby can come. No CAL is offered after it and the scale does not correct the loss. **["Descale"](#the-descaling-program)** is paused as a coffee is. **MANUAL, the cup warming and the [cleaning program](#the-cleaning-program)** stop (against its blind basket no flow is normal while the pressure is 5 bar or more: that time is not counted): a push of the start button clears the error (the only way) |
 | **Overpressure** (with `PRESSURE_SENSOR`) | 5 windows of 20 ms in a row (100 ms; 3 until 2026-12-23) at **12 bar** or more (`PRESSURE_MAX_BAR`, the top of the range of the transducer; 11 bar until 2026-12-11), or over the range (over 4.8 V, about 12.9 bar) **while the pump runs** (a pressure the transducer cannot read; pump off it is only a fault: a short to the 5 V), stop the pump **whatever runs**: extraction, MANUAL, flush, warm up, cooldown, or even nothing (the boiler under pressure). The drop blinks as for the no-flow error, but the start button does NOT clear it: **only a reboot** does. Written in the journal with the reason `OVERPRESSURE` and the phase it stopped (`RUN`, `FLUSH`, `WARM`, `MANUAL`, `IDLE` = nothing ran, or only the drops after a stop were counted: that extraction keeps its own line) |
 | **[Cleaning program](#the-cleaning-program)** | Without a pressure to trust it does not start, and stops if it runs ("No sensor"). No flush can be started while "Clean" is chosen. With another profile nothing but the overpressure safety stops a flush against the blind basket: take it out first |
+| **[Descaling program](#the-descaling-program)** | The same need of a pressure to trust and no flush. At 5 bar the pump stops: the steam wand is closed ("Open wand"). The machine is locked in it, the boiler not heated, until the end of its rinse, whatever stops the program before (`ExtractionController::descaling()`). A fault of the transducer, of the pump dimmer or of the buttons pauses it where it is ("Error"), an overpressure ends it |
 | **Pressure lost** (with `PRESSURE_SENSOR`) | The transducer worked since the start and is now out of range (5 windows, 100 ms: unplugged, cut wire). The extraction that runs goes on to its end; no other starts, and "No sensor" is in place of the name, until the pressure is back or the board restarts (the machine switched off and on). A flush and a warm up still start. A transducer that never answered since the start blocks nothing |
-| **Probe fault** | One faulty reading of the temperature probe: the heater is off and "ERR" is in place of the temperature (not with ["Clean"](#the-cleaning-program) chosen). The coffee in progress goes to its end, also after a pause for lack of water; no other starts, "Manual" and "Time" included, until the board restarts (the machine switched off and on). "Clean", a flush and a warm up still start, they need no heat (no flush nor warm up with "Clean" chosen) |
+| **Probe fault** | One faulty reading of the temperature probe: the heater is off and "ERR" is in place of the temperature (not with ["Clean"](#the-cleaning-program) chosen). The coffee in progress goes to its end, also after a pause for lack of water; no other starts, "Manual" and "Time" included, until the board restarts (the machine switched off and on). "Clean", "Descale", a flush and a warm up still start, they need no heat (no flush nor warm up with "Clean" or "Descale" chosen) |
 | **Buttons lost** (ESP32 board only) | The chip that reads the buttons has not answered for 0.5 s: the pump stops, the boiler does not heat, nothing that needs water starts, and "No button" is in place of the name, until it answers |
 | **Machine switched off** (ESP32 board only) | The ON/OFF switch open for 100 ms: what runs ends as if stopped by hand, the valve closes, no heat, no cooldown, the screen is dark, nothing starts; a value being set is kept. Switched on again, the board writes what waits (settings, journal, learned values, OPV; 5 s at most, `MACHINE_RESTART_WAIT_MS`), then restarts, which clears what lasts until a reboot (probe, overpressure, pressure lost). An unplugged or cut switch wire (TB5) reads the same. Buttons that do not answer are not an OFF |
-| **Maximum duration** | An extraction stops with an error after `DURATION_MAX` seconds (120 by default) |
+| **Maximum duration** | An extraction stops with an error after `DURATION_MAX` seconds (120 by default). A cleaning or descaling program has its own limit: the sum of the durations of its phases plus 10 s (`UTILITY_TIME_MARGIN_S`), pauses not counted |
 | **Pre-infusion timeout** | The pre-infusion ends after `pretimeout` (30 s by default, 5 to 120, set from the phone) even if its volume is not reached |
 | **Temperature sensor** | MAX31865 fault or implausible value, even a single reading: the heater is off and the screen shows **ERR** **until the next reboot** (power off and on), even if the next readings are good |
 | **Probe not read** | The probe is good but has given no reading for 1 s (`PROBE_SILENT_MS`): the heater is off, in every mode, until the next reading. A chip (MAX31865) that has lost its configuration and repeats its last value counts as not read: it is set again at each try. Not a fault: no "ERR", the coffee goes on, the next one starts. The command `p` counts it, `/log` of the ESP32 says it |
@@ -1550,13 +1589,13 @@ reaches it), output on **A7**.
   or a held flow. The Out sensor is always there; the transducer is fitted or not in `Config.h` (`PRESSURE_SENSOR`): without the transducer "Adaptive" is not in the
   menu, and comes back by itself with it. The scale never changes the menu (it comes and goes during the day). A chosen profile that
   leaves the menu gives way to "Ascaso"; the lines of the journal keep its name. Test `test_profile_menu`. The profiles that make no coffee
-  (`"utility": true`: ["Clean"](#the-cleaning-program)) come after the others, whatever their name.
+  (`"utility": true`: ["Clean"](#the-cleaning-program), ["Descale"](#the-descaling-program)) come after the others, whatever their name.
 - **Data flash** (2026-12-08): it never holds a place in the menu but the
   **slot** of the profile (`"slot"` of its JSON: Ascaso 0, Adaptive 1, Manual 2, Time 3, Bloom 5, Flat 6, and 4 is free; 8 at most, nine profiles): the chosen profile
   (in the settings of the machine), the learned stop delays and the profile of a journal line. The slot of a profile never changes. That of a removed one
   may be given again, but not in the same update as the removal: the values left in a slot without a profile are blanked at the first start without it. "Const Flow" (slot 4)
   was removed on 2026-12-27. A machine whose choice was that profile starts on "Ascaso", and its old coffees are named "Ascaso" in the text of the journal (a past coffee on the screen has no name).
-  Test `test_profile_slots`. "Clean" has no slot: it is never written there.
+  Test `test_profile_slots`. "Clean" and "Descale" have no slot: they are never written there.
 - **Flow of the pump by level** (measured 2026-12-08 with `tools/flow/pump_level.cpp`, env `pump_level`: valve open, no portafilter, so no
   pressure; `docs/calibration/pump_level_2026-12-08.txt`): nothing up to 40 %, 42 % 0.14 ml/s, 44 % 0.93, 46 % 1.21, 48 % 1.50, 50 % 1.81,
   60 % 3.19, 70 % 4.37, 80 % 5.14, 100 % 5.39. `FLOW_LIMIT_MIN_LEVEL` and `PREINFUSION_PUMP_MIN` were raised from 25 to 42 %; `PREINFUSION_PUMP_MIN` to 44 % on 2026-12-08 (at 42 % the no-flow safety, 2 ml in 5 s, paused every pre-infusion).
@@ -1994,6 +2033,7 @@ overpressure) and `test_machine_arc_bare` is the same without the pressure trans
 `test_machine_scale` follows the scale of a coffee on the ring over whole coffees (when it comes, each way it goes, the coffees without one, fast clicks in the past coffees; `test_machine_scale_files`: with the journal of the ESP32), `test_scale_ring` its drawing (the words clear of everything,
 the dot for every flow, a part a pass), and `test_verdict` its rule, with the one of the journal page on the same coffees;
 `test_machine_clean` runs the cleaning program on the whole machine (its five cycles, its steps on the screen with and without the scale, the select button and the console that start no water, what it must not keep, the basket forgotten, the tank empty, the transducer lost, the backstop on a flush with the basket still in place, the choice that goes);
+`test_machine_descale` runs the descaling program on the whole machine (no heat nor open valve, its volumes, its soaks, the wait for the start button, its pauses, the machine locked in it, its faults, the ON/OFF switch);
 `test_machine_probe` makes the probe fail in every phase of every coffee (it ends as without the fault, the next one is refused, the cleaning and the water are not), then leaves it without a reading (the heater alone waits for it);
 `test_machine_flush` follows the water of a flush on the screen (from rest, over a result, into a warm up, with the scale);
 `test_machine_reset` holds the select button in the settings mode (given up, to its end, cut by a start or by the steam; what goes back to the defaults and what stays);

@@ -135,6 +135,7 @@ void MachineControl::checkContactsFault() {
 void MachineControl::checkMachineSwitch(uint32_t now) {
   if (switch_.update(platformMachineOff(), now)) {
     if (!modes_.switchedOff()) {
+      extraction_.releaseDescaling();   // the one way out of "Descale" before its end: what runs is really ended
       stopAsked();
       openValve(false);
       modes_.switchOff(now);
@@ -220,7 +221,7 @@ bool MachineControl::readPastCoffee(uint32_t now) {
 }
 
 // The heater, with what the modes allow: after the probe and the standby. Off while the buttons are lost (SafetyRules::contactsHeaterOff()), or while
-// the probe is not read (SafetyRules::probeSilentHeaterOff()).
+// the probe is not read (SafetyRules::probeSilentHeaterOff()), or a programme without heat runs ("Descale").
 void MachineControl::updateHeater(uint32_t now, bool consoleFree) {
   const bool silent = SafetyRules::probeSilentHeaterOff(temperature_.isValid(), temperature_.sinceReading(now));
   if (silent && !probeSilent_ && probeCuts_ < 0xFFFF) {
@@ -228,7 +229,7 @@ void MachineControl::updateHeater(uint32_t now, bool consoleFree) {
   }
   probeSilent_ = silent;
 
-  heater_.update(now, temperature_.isValid(), modes_.heating() && !SafetyRules::contactsHeaterOff(platformContactsLost()), temperature_.celsius(), modes_.inflowMlPerSec(), extraction_.waterEnding(),
+  heater_.update(now, temperature_.isValid(), modes_.heating() && !extraction_.descaling() && !SafetyRules::contactsHeaterOff(platformContactsLost()), temperature_.celsius(), modes_.inflowMlPerSec(), extraction_.waterEnding(),
                  modes_.cooldown(), probeSilent_);
   tellBoilerStep(consoleFree);
 }
@@ -333,12 +334,26 @@ void MachineControl::checkPressure(uint32_t now) {
     const uint8_t temperature = (uint8_t)(int)shownCelsius();
     journal_.prepare();   // a line or a curve of the last extraction still waiting: written first (the pump is already off)
     journal_.start(now, temperature);
-    journal_.capture(overpressureLine(settings_, stopped, (uint8_t)extraction_.durationSeconds(), extraction_.loss(), temperature));
+    journal_.capture(overpressureLine(settings_, stopped, (uint8_t)min(extraction_.durationSeconds(), (uint16_t)255), extraction_.loss(), temperature));
   }
 }
 
-// A utility without a pressure to trust ends in error, a flush against the blind basket (none should run) just ends (SafetyRules::utilityFault())
+// What keeps "Descale" from going on, wherever it is, else PAUSE_NONE. It pauses the programme and refuses its resume (decided by the owner 2026-12-30: a
+// fault must not send it back to its first phase).
+PauseReason MachineControl::descaleFault() const {
+  if (!extraction_.descaling()) {
+    return PAUSE_NONE;
+  }
+  return platformContactsLost() ? PAUSE_NO_BUTTONS : !pressure_.valid() ? PAUSE_NO_SENSOR : dimmer_.silent() ? PAUSE_NO_DIMMER : PAUSE_NONE;
+}
+
+// "Descale" is paused by a fault. Another utility without a pressure to trust ends in error, a flush against the blind basket (none should run) just ends (SafetyRules::utilityFault())
 void MachineControl::checkUtilityPressure() {
+  const PauseReason descale = descaleFault();
+  if (descale != PAUSE_NONE) {
+    extraction_.pauseProgramme(millis(), descale);
+    return;
+  }
   const UtilityFault fault =
     SafetyRules::utilityFault(settings_.utility, extraction_.state(), pressure_.valid(), pressure_.bar(), pressure_.rate());
   if (fault != UTILITY_OK) {
@@ -495,7 +510,10 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.step = programme ? profile.pumpPhasesBefore((uint8_t)(phase + 1)) : 0;
   s.stepCount = programme ? profile.pumpPhasesBefore(profile.phaseCount) : 0;
   s.stepPumps = programme && profile.phases[phase].pumpRuns();
+  s.descaling = extraction_.descaling();
   s.programmePaused = extraction_.programmePaused();
+  const PauseReason fault = descaleFault();   // first, over what the programme waited for
+  s.pauseReason = fault != PAUSE_NONE && s.programmePaused ? fault : extraction_.pauseReason();
   s.basketMissing = extraction_.endReason() == END_NO_BASKET;
   s.phaseSecondsLeft = extraction_.phaseSecondsLeft();
   s.preinfusionTenths = extraction_.preinfusionTenths();
@@ -558,6 +576,9 @@ void MachineControl::steamSwitched(bool closed) {
 // The draft becomes the settings in force, here only. The losses stay those of the control, which corrects them with the weighings: the
 // draft gets them with the next snapshot, so it may still hold the old ones (the settings that follow a weight of CAL, always).
 void MachineControl::settingsValidated(const Settings &settings) {
+  if (extraction_.descaling() && settings.chosenProfile() != settings_.chosenProfile()) {
+    return;   // (the interface and the console let nothing choose it: a second guard)
+  }
   if (extraction_.programmePaused() && settings.chosenProfile() != settings_.chosenProfile()) {
     handleExtractionPush();   // the paused programme of a utility is given up for another profile (asked by the user 2026-12-28): nothing could resume it
   }
@@ -595,7 +616,7 @@ void MachineControl::selectPushed(bool warm) {
   if (stopCalibration("button")) {
     return;   // the push stops the calibration, nothing else
   }
-  if (modes_.steaming() || modes_.cooldown()) {
+  if (modes_.steaming() || modes_.cooldown() || extraction_.descaling()) {
     return;
   }
   if (warm) {
@@ -726,7 +747,7 @@ void MachineControl::startExtraction(uint32_t pressTime) {
 // The push of the start / stop button:
 //   an extraction waits for water (paused): it goes on;
 //   the programme of a utility: it is paused, the next push resumes it (asked by the user 2026-12-28); the select button ends it then, and so does
-//   another profile (settingsValidated());
+//   another profile (settingsValidated()), but for "Descale" (ExtractionController::descaling());
 //   something else is running: it is ended (extraction, MANUAL, flush, warm up);
 //   after a no-water error: the error is cleared, nothing is started;
 //   nothing is running and the tank is empty, the buttons are lost or the machine is off: nothing (waterRefused());
@@ -742,8 +763,8 @@ void MachineControl::startPushed() {
   }
   // An AUTO / profile extraction that waits for water (the tank was empty), or a programme paused below: it goes on where it stopped
   if (extraction_.paused()) {
-    if (platformContactsLost()) {
-      return;   // it stays paused: nothing could stop the pump (checkContactsFault() would end it at once)
+    if (platformContactsLost() || descaleFault() != PAUSE_NONE) {
+      return;   // it stays paused: nothing could stop the pump (checkContactsFault() would end it at once), or the fault of "Descale" is there
     }
     journal_.skipCurve(extraction_.resume(millis()));
     return;
@@ -803,6 +824,10 @@ void MachineControl::stopAsked() {
     return;
   }
   modes_.stopCooldown();    // (nothing when none runs)
+  if (extraction_.descaling()) {
+    extraction_.pauseProgramme(millis());   // nothing ends it: a phase that runs is paused
+    return;
+  }
   handleExtractionPush();   // (the same: it only knows how to end)
 }
 
@@ -838,7 +863,7 @@ void MachineControl::askTare(bool idle) {
 // its drops after the stop, must not jump) and with the scale there.
 void MachineControl::tareAsked() {
   const uint32_t now = millis();
-  const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() &&
+  const bool idle = !extraction_.isActive() && !extraction_.descaling() && !extraction_.hasNoWaterError() && !extraction_.settlePending() &&
                     !modes_.steaming() && !modes_.cooldown();
   if (idle && cup_.scaleReady(now)) {
     askTare(true);
@@ -849,9 +874,10 @@ void MachineControl::tareAsked() {
 // What the serial console asks of the control (model/ConsoleRequests.h), and the settings of the phone (replaceSettings()).
 
 // Something runs, or has just ended (it ran in the last snapshot: its end is not published yet, so not shown): the console may
-// start nothing.
+// start nothing. Nor while the machine is locked in "Descale", whatever has ended it: no calibration, no valve by hand, no change of the profiles, and no
+// restart asked by the network, which would release the lock without a word.
 bool MachineControl::busy() const {
-  return modes_.steaming() || modes_.cooldown() || extraction_.isActive() || snapshot_.active || extraction_.settlePending();
+  return extraction_.descaling() || modes_.steaming() || modes_.cooldown() || extraction_.isActive() || snapshot_.active || extraction_.settlePending();
 }
 
 // What the cup counter takes from the settings: the loss and the gains of the learned stop delays (tenths in the settings). Given at the

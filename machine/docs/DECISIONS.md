@@ -456,6 +456,18 @@ entries: add the new one and mark the old one superseded.
   profile that takes the number starts from its own defaults. So a number may be reused, but never in the same firmware update as the removal: the version without the
   old profile must have started once. No identifier of the profile is kept per slot (the simplest thing: the move to the ESP32 is near). "Without a profile" is said of the
   whole `PROFILE_LIST`: a profile out of the menu for want of its sensor keeps its values. A machine whose choice was slot 4 starts on "Ascaso" (`profileIndexOfSlot()`). No name is kept for the old lines of the journal: their text says "Ascaso".
+- **2026-12-30, chosen by the owner: the descaling program, "Descale", a second utility profile** (how to use it: [DOCUMENTATION.md](DOCUMENTATION.md#the-descaling-program)).
+  The heater off; phases that end on a volume instead of a time; a second soak; a wait for the start button before the rinse.
+- **2026-12-30, decided by the owner: once "Descale" has started, the machine is locked in it until its rinse has reached its volume**, so that no coffee nor steam is made with descaler in
+  the boiler. Only the start button works, no pause expires, the heater stays off. The way out is the ON/OFF switch: the lock is in RAM only.
+- **2026-12-30, decided by the owner:** nothing on the screen tells of the lock.
+- **2026-12-30, decided by the owner: a fault leaves "Descale" where it was** (transducer, pump dimmer, buttons): a pause with the pump off, the water already pumped kept, and only the
+  start button resumes, once the fault is gone. Before, it ended the program, which began again from its first phase. One rule for all the phases: a soak is paused too (choice of the
+  assistant). The overpressure still ends it, until a restart.
+- **2026-12-30, asked by the owner:** the screen says "Error" for all these faults, until the resume; which one is said by the console only.
+- **2026-12-30, refused by the owner:** a limit on the temperature of the boiler at the start of "Descale"; the refusal by the bridge of an update of the Nano R4 during a descale. The
+  documentation says not to do either.
+- **2026-12-30, asked by the owner:** a push in the first 1.5 s of the wait before the rinse is ignored (`FILL_TANK_PUSH_IGNORED_MS`): it was meant to pause the soak.
 
 ## 3. Extraction, pre-infusion, flush and warm up
 

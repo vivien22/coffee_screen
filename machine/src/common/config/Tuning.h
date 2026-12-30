@@ -511,13 +511,21 @@
 // 5 bar is about half way between the two cases: 9 bar held by a blind basket, and under 2 bar for water that goes out freely (what the
 // pre-infusions show before the puck is full, PREINFUSION_AUTO_PRESSURE_BAR). Chosen by the assistant 2026-12-27, not measured yet.
 #define UTILITY_PRESSURE_BAR         5.0f
+// Where the pump of a utility runs with the valve closed ("Descale"), the water goes out by the steam wand, opened by hand: the same pressure says that
+// it is closed, and the programme pauses long before the OPV and the overpressure lock.
+// The programme of a utility ends in error this long (s) after the sum of the durations of its phases, in place of DURATION_MAX
+#define UTILITY_TIME_MARGIN_S        10
+// "Descale" begins to wait for the start button ("Fill tank"): a push this soon was meant to pause the soak that has just ended, and it would start the
+// rinse with the descaler that is still in the tank. It does nothing.
+#define FILL_TANK_PUSH_IGNORED_MS    1500
 // A flush with a utility chosen (none starts then: a backstop, SafetyRules::utilityFault()) stops when the pressure climbs this fast over UTILITY_PRESSURE_BAR: the blind basket is still in place, and the pump
 // at full power would go up to the overpressure lock. The climb and not the pressure alone: the boiler side keeps the one of the programme
 // that has just ended, and lets it go when the valve opens.
 #define UTILITY_FLUSH_RISE_BAR_S     1.0f
 // A pause for lack of water that nobody ends (the start button) ends the extraction in ERROR_NO_WATER after this long: the pump stays
 // off, the valve closes, and the standby can come again (a paused extraction counts as activity and keeps the boiler hot). The same for the
-// pause of "Clean" by the hand: the programme is over, without an error.
+// pause of a utility: the programme is over, without an error. Not for its phase that waits for the start button, nor for any
+// pause of "Descale", which the machine is locked in (ExtractionController::descaling()).
 #define NO_WATER_PAUSE_MAX_MS        300000UL   // 5 min
 // After a no-flow error the drop icon blinks (DROP_BLINK_MS) until a push of the start button resets the error;
 // a short or double push does nothing meanwhile.

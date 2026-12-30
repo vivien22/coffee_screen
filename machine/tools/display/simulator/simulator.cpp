@@ -343,6 +343,10 @@ static bool obey(const std::string &words) {
     plantSetCup(value == "on");
     return true;
   }
+  if (what == "wand") {
+    plantSetWand(value == "open");
+    return true;
+  }
   if (what == "water") {
     plantSetWater(value == "on");
     return true;

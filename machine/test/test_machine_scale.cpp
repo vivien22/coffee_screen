@@ -4,6 +4,7 @@
 //
 // test_machine_scale_files.cpp is the same file with the journal of the ESP32, whose past coffees are read from files.
 #include "MachineRig.h"
+#include "PlaceOf.h"
 #ifdef JOURNAL_IN_FILES
 #include "FakeFlash.h"
 #include "src/core/storage/FlashXiao.cpp"   // (included: a new board empties its copy)
@@ -132,7 +133,7 @@ static void clicks(){
 static void notTheOneBefore(){
   for(bool clean:{false,true}){
     Bench b; b.brew(); b.result(); CHECK(b.shows(WORD_NORMAL)); b.run(RESULT_MS+500);
-    if(clean) setDraft(b.m,&Settings::utility,profileCount()-1); else editor(b.m).setProfile(profileIndexOfSlot(3));
+    if(clean) setDraft(b.m,&Settings::utility,profilePlace("clean")); else editor(b.m).setProfile(profileIndexOfSlot(3));
     saveDraft(b.m); b.run(400); b.brew(); CHECK(b.s().utility==clean); b.result(); b.run(400); CHECK(!b.s().active && b.s().verdict.speed==Verdict::NONE && b.none());
   }
 }

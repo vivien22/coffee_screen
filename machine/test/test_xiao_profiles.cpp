@@ -152,7 +152,7 @@ static void whateverIsInTheFiles() {
   CHECK(files->place(6).origin == ProfileFiles::FROM_FILE && whyOf(6)[0] == 0 && whyOf(8)[0] == 0);
   CHECK(menu().substr(0, 3) == "Aa " && menu().find("Mine") != std::string::npos && menu().find("Flat") == std::string::npos);
   CHECK(profileOfSlot(8).slot == 8 && settings.stored[8].volume == 33 && profileStyle(profileIndexOfSlot(8)) == PROFILE_STYLE_VOLUME);
-  CHECK(std::string(profileAt(profileCount() - 1).shortName) == "Clean");
+  CHECK(std::string(profileAt(profileCount() - 2).shortName) == "Clean" && std::string(profileAt(profileCount() - 1).shortName) == "Descale");
   printf("whatever is in the files: ok\n");
 }
 
@@ -160,7 +160,7 @@ static void whateverIsInTheFiles() {
 static void theFilesOfTheRepository() {
   newBoard();
   const std::string all = firmwareMenu();
-  for (const char *id : {"adaptive", "bloom", "clean", "current_auto", "flat", "manual", "time"}) {
+  for (const char *id : {"adaptive", "bloom", "clean", "current_auto", "descale", "flat", "manual", "time"}) {
     std::ifstream in(std::string("docs/profiles/") + id + ".json", std::ios::binary);
     std::stringstream text;
     text << in.rdbuf();
@@ -175,7 +175,7 @@ static void theFilesOfTheRepository() {
   const ShotProfile *const *list = builtInProfiles(count);
   for (uint8_t i = 0; i < count; i++) {
     const ShotProfile &a = *list[i], &b = profileAt(i);
-    CHECK(strcmp(a.id, b.id) == 0 && a.slot == b.slot && a.menu == b.menu && a.phaseCount == b.phaseCount && profileStyle(i) == (a.utility ? PROFILE_STYLE_UTILITY :
+    CHECK(strcmp(a.id, b.id) == 0 && a.slot == b.slot && a.menu == b.menu && a.unheated == b.unheated && a.phaseCount == b.phaseCount && profileStyle(i) == (a.utility ? PROFILE_STYLE_UTILITY :
           strcmp(a.id, "manual") == 0 ? PROFILE_STYLE_MANUAL : strcmp(a.id, "time") == 0 ? PROFILE_STYLE_TIME : PROFILE_STYLE_VOLUME));
     for (uint8_t p = 0; p < a.phaseCount; p++) {
       CHECK(memcmp(&a.phases[p].pump, &b.phases[p].pump, sizeof(ProfilePump)) == 0 && a.phases[p].durationSeconds == b.phases[p].durationSeconds);
@@ -238,12 +238,12 @@ static void checksOfTheBoard() {
         refused(one("time", 3, "30", second), "phases"));
   CHECK(fake.written.empty() || fake.files.empty());   // a refusal writes nothing
 
-  // places: the last slots, then no more; three utilities
+  // places: the last slots, then no more; three utilities, two of them in the firmware
   CHECK(send(profile("a7", "A7")) && send(profile("a8", "A8")));
   uint8_t slots = 0;
   while (send(profile(("b" + std::to_string(slots)).c_str(), "B"))) slots++;
   CHECK(slots <= PROFILE_SLOTS && strcmp(refusal.field, "slot") == 0 && strstr(refusal.why, "no slot is left") != nullptr);
-  CHECK(send(utility("u1", "U1")) && send(utility("u2", "U2")) && !send(utility("u3", "U3")) && strcmp(refusal.field, "utility") == 0);
+  CHECK(send(utility("u1", "U1")) && !send(utility("u3", "U3")) && strcmp(refusal.field, "utility") == 0);
   CHECK(send(utility("u1", "U1 new")) && profileCount() == PROFILE_PLACES);
   CHECK(!removeProfile("current_auto") && !removeProfile("nobody") && !removeProfile(""));
   CHECK(removeProfile("clean") && menu().find("Clean") == std::string::npos && send(utility("u3", "U3")));

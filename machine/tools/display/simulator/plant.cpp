@@ -18,6 +18,7 @@ extern int stubPressureCount;
 static const double STEP_S = 0.001;
 
 static bool waterThere = true;
+static bool wandOpen = false;
 
 // ---------- The water ----------
 
@@ -119,7 +120,7 @@ static void stepOwnWater() {
   inMlS = pumpMlS();
   outMlS = opvMlS();
   const double grouphead = groupheadMlS();
-  bar = fmax(0.0, bar + (inMlS - outMlS - grouphead) * STEP_S / STRETCH_ML_PER_BAR);
+  bar = fmax(0.0, bar + (inMlS - outMlS - grouphead - (wandOpen ? bar / NO_PUCK_BAR_PER_ML_S : 0)) * STEP_S / STRETCH_ML_PER_BAR);
 
   if (puckOn && puckWaterMl < PUCK_SOAK_ML) {
     puckWaterMl += grouphead * STEP_S;
@@ -299,6 +300,7 @@ void plantSetPuck(double factor, double erosion) {
   puckFactor = factor;
   puckErosion = erosion;
 }
+void plantSetWand(bool open) { wandOpen = open; }
 void plantSetWater(bool on) { waterThere = on; }
 bool plantWater() { return waterThere; }
 

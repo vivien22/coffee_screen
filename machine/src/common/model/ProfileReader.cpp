@@ -408,18 +408,25 @@ bool ProfileReader::checkRampStart(uint8_t index) {
                                                "or follow the time");
 }
 
-// A utility runs on time alone: nothing is counted in a cup, and it has no settings
+// Its phases end on their time or on the water pumped, the time being then the safety; with the pump off, a duration of 0 waits for the start button (not
+// the last one: nothing would follow). Nothing is counted in a cup, and it has no settings
 bool ProfileReader::checkUtility() {
   if (into.profile_.menu) {
     return refuse("menu", "a utility has no settings: it must be false");
   }
   for (uint8_t i = 0; i < into.profile_.phaseCount; i++) {
     const ProfilePhase &phase = into.profile_.phases[i];
-    if (phase.durationSeconds == 0 || phase.targetCount > 0) {
-      phaseIndex = (int8_t)i;
-      return refuse(phase.targetCount > 0 ? "targets" : "duration", "a phase of a utility has a duration and no targets");
+    phaseIndex = (int8_t)i;
+    if (phase.durationSeconds == 0 && (phase.pumpRuns() || i + 1 == into.profile_.phaseCount)) {
+      return refuse("duration", "needed in a utility, but to wait for the start button: the pump off, before another phase");
+    }
+    for (uint8_t j = 0; j < phase.targetCount; j++) {
+      if (phase.targets[j].type != PROFILE_TARGET_PUMPED || !phase.pumpRuns()) {
+        return refuse("targets", "the only one of a utility is pumped, in a phase whose pump runs");
+      }
     }
   }
+  phaseIndex = -1;
   return true;
 }
 
@@ -536,6 +543,8 @@ bool ProfileReader::readFile(const char *text, size_t length, const char *fileNa
   }
   profile.menu = json.member("menu").truthy() ? 1 : 0;
   profile.utility = json.member("utility").truthy() ? 1 : 0;
+  const JsonValue temperature = json.member("temperature");
+  profile.unheated = profile.utility && temperature.type() == JSON_NUMBER && temperature.number() == 0.0 ? 1 : 0;
   for (JsonValue phase = phases.first(); phase.exists(); phase = phase.next()) {
     phaseIndex = (int8_t)profile.phaseCount;
     ProfilePhase *to = &profile.phases[profile.phaseCount];

@@ -156,7 +156,9 @@ static const char *tagCodes(PhaseTag tag) {
     case PHASE_TAG_LIMIT:              return "85<56";
     case PHASE_TAG_WARM:               return "341<";
     case PHASE_TAG_TIME:               return "65<2";
+    case PHASE_TAG_WATER_PUMP:
     case PHASE_TAG_STEPS_PUMP:         return "09<0";
+    case PHASE_TAG_WATER_PAUSE:
     case PHASE_TAG_STEPS_PAUSE:        return "049:2";
     case PHASE_TAG_PREINFUSION:
     case PHASE_TAG_PREINFUSION_TENTHS: return "012";     // PRE
@@ -302,7 +304,7 @@ void drawUtilityWater(uint16_t ml, PhaseTag tag, bool redrawTag, uint8_t progres
   itoa(ml, number, 10);
   bool moved;
   const int16_t xEnd = drawCounter(number, tag, redrawTag, progress, moved);
-  if (moved) {
+  if (moved && ml < 1000) {   // (four digits leave no room for the unit before the ring)
     putText(FONT_UNIT, xEnd + VOLUME_UNIT_DX, UTILITY_ML_BASELINE, COLOR_TEXT, F("21"));
   }
 }

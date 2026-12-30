@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Converts GaggiMate-format profiles (docs/profiles/*.json) into the constant tables of src/common/model/Profiles.h.
 
-    python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/adaptive.json docs/profiles/manual.json docs/profiles/time.json docs/profiles/bloom.json docs/profiles/flat.json docs/profiles/clean.json > src/common/model/Profiles.h
+    python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/adaptive.json docs/profiles/manual.json docs/profiles/time.json docs/profiles/bloom.json docs/profiles/flat.json docs/profiles/clean.json docs/profiles/descale.json > src/common/model/Profiles.h
 
 One constant per file, named PROFILE_<ID> (the "id" of the JSON in capitals, or the name of the file without .json), then
 PROFILE_LIST: the profiles the user chooses with the encoder, the coffees in alphabetical order of their short names, then the
@@ -24,7 +24,8 @@ kind, else (as with "time") as long as the phase (core/control/PhaseSetpoint.h).
 water that starts from a setpoint of 0: the pump would give no water, so the ramp would never move (check_ramp_start()). For the same reason
 a profile with "menu": true has none.
 "utility": true (GaggiMate too) marks a programme that is not a coffee ("Clean"): the machine keeps nothing of it (no journal, nothing learned, no
-result) and it has no settings, so no slot is needed. It runs on time alone (check_utility()).
+result) and it has no settings, so no slot is needed. Its phases end on their time or on the water pumped, or wait for the start button (check_utility()).
+"temperature": 0 in a utility: the boiler is not heated while it runs ("Descale"). Any other value, or none, is ignored, and so is that of a coffee.
 "adjustable": true in a phase (not GaggiMate) lets the encoder change its pressure while it runs, for that extraction only: refused in a phase whose
 pump does not regulate a pressure. Absent = false.
 Standard library only. Keys that start with "_" are notes and are ignored, and so is the "temperature" of a phase (decided by the user
@@ -199,12 +200,16 @@ def convert_phase(phase, index, before, menu=False):
 
 
 def check_utility(profile, path):
-    """A utility runs on time alone: the arc and the time left are those of the whole programme, and nothing is counted in a cup"""
+    """A phase of a utility ends on its duration, or if its pump runs on the water "pumped", the duration being then the safety. With the pump off and a
+    duration of 0 it waits for the start button: not the last one, nothing would follow. Nothing is counted in a cup"""
     if profile.get("menu", False):
         raise ValueError(f"{path}: a utility has no settings: \"menu\" must be false")
     for index, phase in enumerate(profile["phases"]):
-        if phase.get("duration", 0) == 0 or phase.get("targets"):
-            raise ValueError(f"{path}: phase {index} ({phase.get('name')}): a phase of a utility has a duration and no targets")
+        where = f"{path}: phase {index} ({phase.get('name')})"
+        if phase.get("duration", 0) == 0 and (pump_runs(phase) or index + 1 == len(profile["phases"])):
+            raise ValueError(f"{where}: a phase of a utility has a duration, but one with the pump off that waits for the start button before another phase")
+        if any(t["type"] != "pumped" or not pump_runs(phase) for t in phase.get("targets", [])):
+            raise ValueError(f"{where}: the only target of a utility is 'pumped', in a phase whose pump runs")
 
 
 def profile_id(profile, path):
@@ -239,13 +244,15 @@ def convert_profile(path):
     utility = int(bool(profile.get("utility", False)))
     if utility:
         check_utility(profile, path)
+    temperature = profile.get("temperature")
+    unheated = int(utility and isinstance(temperature, (int, float)) and not isinstance(temperature, bool) and temperature == 0)
     slot = profile.get("slot")
     if slot is None and utility:
         slot = 0
     if not isinstance(slot, int) or isinstance(slot, bool) or not 0 <= slot <= MAX_SLOT:
         raise ValueError(f"{path}: a \"slot\" from 0 to {MAX_SLOT} is needed (its number in the data flash)")
     text = (f"// {path}\nstatic const ShotProfile {name} = {{\n"
-            f"  \"{ident}\", \"{ascii_text(profile['label'])}\", \"{short_name(profile, path)}\", {menu}, {utility}, {slot}, {len(phases)}, {{\n"
+            f"  \"{ident}\", \"{ascii_text(profile['label'])}\", \"{short_name(profile, path)}\", {menu}, {utility}, {unheated}, {slot}, {len(phases)}, {{\n"
             + ",\n".join(rows) + "\n  }\n};\n")
     return name, ident, utility, text, menu, slot, short_name(profile, path)
 

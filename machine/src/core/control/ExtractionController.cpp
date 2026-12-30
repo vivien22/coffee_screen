@@ -146,25 +146,29 @@ void ExtractionController::startManual(uint32_t pressTime, const ShotProfile &pr
 
   manual_ = true;
   profile_ = profile;
+  descaling_ = profile.unheated;
   enterProfilePhase(0, millis());
 }
 
 float ExtractionController::timedProgress(uint32_t now) const {
-  if (state_ != EXTRACTION_MANUAL || countedLimitMs() == 0) {
+  if (state_ != EXTRACTION_MANUAL || (countedLimitMs() == 0 && !profile_.utility)) {
     return -1.0f;
   }
   if (profile_.utility) {
-    return phaseLimitMs() == 0 ? -1.0f : timePartClosed(phaseMs(now), phaseLimitMs(), ARC_CLOSED_MS);
+    if (const ProfileTarget *pumped = phase().find(PROFILE_TARGET_PUMPED)) {
+      return constrain((cup_.source().waterMl() - phaseStartWaterMl_) / pumped->value, 0.0f, 1.0f);
+    }
+    return phaseLimitMs() == 0 ? 0.0f : timePartClosed(phaseMs(now), phaseLimitMs(), ARC_CLOSED_MS);   // (0: it waits for the start button)
   }
   return timePart(countedMs(now), countedLimitMs());
 }
 
 uint32_t ExtractionController::countedMs(uint32_t now) const {
-  return phaseMs(now) + (state_ == EXTRACTION_MANUAL ? profile_.secondsBefore(phaseIndex_) * 1000UL : 0);
+  return phaseMs(now) + (countsProgramme() ? profile_.secondsBefore(phaseIndex_) * 1000UL : 0);
 }
 
 uint32_t ExtractionController::countedLimitMs() const {
-  return state_ == EXTRACTION_MANUAL ? profile_.secondsBefore(profile_.phaseCount) * 1000UL : phaseLimitMs();
+  return countsProgramme() ? profile_.secondsBefore(profile_.phaseCount) * 1000UL : phaseLimitMs();
 }
 
 // The reason why the extraction ended, with the phase it was in: the first reason is kept
@@ -183,6 +187,9 @@ void ExtractionController::pressureFault() {
 
 void ExtractionController::pumpFault(EndReason reason) {
   if (pump_.level() == 0) {
+    return;
+  }
+  if (descaling_ && pauseProgramme(millis(), reason == END_BUTTONS ? PAUSE_NO_BUTTONS : PAUSE_NO_DIMMER)) {
     return;
   }
   if (isActive()) {
@@ -224,6 +231,7 @@ void ExtractionController::endAndCountDrops(uint32_t now, bool teaches) {
 // 2026-12-29), but it teaches nothing: an extraction that stops on the time probably had a problem (decided by the user 2026-12-24).
 // "Manual", "Time" and a utility (EXTRACTION_MANUAL) have no drops to count.
 void ExtractionController::endOnDuration(uint32_t now) {
+  descaling_ = false;   // (its last phase ends here once it has its water, else it pauses: waterTooSlow())
   endedBy(END_TIMER);
   endAndCountDrops(now, false);
 }
@@ -361,7 +369,7 @@ void ExtractionController::enterProfilePhase(uint8_t index, uint32_t now) {
 }
 
 // One pass, in this order: the source of the volume, the pause, the pump regulation, the duration, the no-flow safety (waterMissing()), the end of
-// the phase (phaseOver(), puckTimedOut(), nextPhaseOrEnd()), the countdowns for the screen, the warm up and the target volume
+// the phase (phaseOver(), puckTimedOut(), waterTooSlow(), nextPhaseOrEnd()), the countdowns for the screen, the warm up and the target volume
 // (targetVolumeReached()), the volume, the maximum duration (tooLong()). A step that ends the extraction returns true: the pass is over.
 void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   // The source of the volume follows the scale (the flow sensor was read by the machine at the start of the pass). Then, while
@@ -380,6 +388,10 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
     return;
   }
   if (pauseExpired(now)) {
+    return;
+  }
+  if (wandClosed()) {   // the pump would climb to the OPV, near the overpressure lock
+    pauseProgramme(now, PAUSE_WAND_CLOSED);
     return;
   }
 
@@ -408,7 +420,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   if (puckTimedOut(now, flags, phaseEnded)) {
     return;
   }
-  if (nextPhaseOrEnd(now, flags, phaseEnded)) {
+  if (waterTooSlow(now, phaseEnded) || nextPhaseOrEnd(now, flags, phaseEnded)) {
     return;
   }
 
@@ -438,13 +450,13 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
 }
 
 // The pause for lack of water, or by the hand: nothing runs and nothing counts until resume(), so the pass is over (true). A pause nobody ends stops
-// the extraction after NO_WATER_PAUSE_MAX_MS.
+// the extraction after NO_WATER_PAUSE_MAX_MS, but where the programme of a utility waits for the owner, and never "Descale".
 bool ExtractionController::pauseExpired(uint32_t now) {
   if (!paused_) {
     return false;
   }
-  if ((uint32_t)(now - pausedAt_) >= NO_WATER_PAUSE_MAX_MS) {
-    if (pausedByHand_) {
+  if (!descaling_ && pauseReason_ != PAUSE_FILL_TANK && (uint32_t)(now - pausedAt_) >= NO_WATER_PAUSE_MAX_MS) {
+    if (pauseReason_ != PAUSE_NO_WATER) {
       endedBy(END_USER);
       stop(EXTRACTION_FINISHED);
       return true;
@@ -470,8 +482,8 @@ bool ExtractionController::waterMissing(uint32_t now) {
     return false;
   }
 
-  if (state_ == EXTRACTION_PREINFUSION || state_ == EXTRACTION_RUNNING) {
-    pause(now);   // AUTO / profile: waits for the start button (not MANUAL, the flush, the warm up: they stop)
+  if (state_ == EXTRACTION_PREINFUSION || state_ == EXTRACTION_RUNNING || wandPhase()) {
+    pause(now);   // AUTO / profile: waits for the start button (not MANUAL, the flush, the warm up: they stop), and "Descale", whose acid is in the boiler
     return true;
   }
   endedBy(END_NO_WATER);
@@ -536,14 +548,29 @@ bool ExtractionController::puckTimedOut(uint32_t now, uint8_t &flags, bool &phas
   return false;
 }
 
+// A phase of a utility that reaches its duration before its water (a tap of the wand half closed, a tired pump): the programme does not go on without it, it
+// pauses. The start button gives a whole duration to what is left; the time already used is taken off the duration of the programme (tooLong()).
+bool ExtractionController::waterTooSlow(uint32_t now, bool phaseEnded) {
+  if (!phaseEnded || state_ != EXTRACTION_MANUAL || !profile_.utility) {
+    return false;
+  }
+  const ProfileTarget *pumped = phase().find(PROFILE_TARGET_PUMPED);
+  if (!pumped || targetReached(*pumped, cup_.source().waterMl() - phaseStartWaterMl_)) {
+    return false;
+  }
+  startedAt_ += (uint32_t)(now - phaseStartedAt_);
+  phaseStartedAt_ = now;
+  return pauseProgramme(now, PAUSE_LOW_FLOW);
+}
+
 // The phase is over: the next phase of the profile, or the end of the extraction (true) for the last phase and for the flush.
 bool ExtractionController::nextPhaseOrEnd(uint32_t now, uint8_t &flags, bool phaseEnded) {
   if (!phaseEnded) {
     return false;
   }
   // The blind basket was forgotten: the water of this phase went straight to the tray, so would the next ones. A phase cut by a pause may have had no
-  // time to build its pressure again: the next one tells
-  if (!(flags & PHASE_FLUSH) && profile_.utility && phase().pumpRuns() && !phaseCut_ && !basketHolds()) {
+  // time to build its pressure again: the next one tells. With the valve closed nothing goes to the basket
+  if (!(flags & PHASE_FLUSH) && profile_.utility && phase().valve && phase().pumpRuns() && !phaseCut_ && !basketHolds()) {
     endedBy(END_NO_BASKET);
     stop(EXTRACTION_ERROR);
     return true;
@@ -569,6 +596,9 @@ void ExtractionController::updateCountdowns(uint32_t now, uint8_t flags) {
   preinfusionTenths_ = 0;
   if (state_ == EXTRACTION_PREINFUSION) {
     preinfusionTenths_ = preinfusionTenthsShown(phase(), cup_.source().waterMl() - phaseStartWaterMl_);   // "Auto": the water sent, counting up
+  } else if (state_ == EXTRACTION_MANUAL && phase().find(PROFILE_TARGET_PUMPED)) {   // a utility: as the pre-infusion, the time passes
+    preinfusionTenths_ = preinfusionTenthsShown(phase(), cup_.source().waterMl() - phaseStartWaterMl_);
+    phaseSecondsLeft_ = (uint16_t)(phaseMs(now) / 1000UL);
   } else if (flags & PHASE_COUNTDOWN) {
     phaseSecondsLeft_ = secondsLeftRoundedUp(countedLimitMs(), countedMs(now));
   }
@@ -600,9 +630,15 @@ bool ExtractionController::targetVolumeReached(uint32_t now, uint16_t targetVolu
   return false;
 }
 
-// ----- Maximum extraction duration guard -----
+// ----- Maximum extraction duration guard: of a utility, its own duration -----
+// Each phase of "Descale" ends or pauses on its own duration: only a loop that hung could come here. It pauses, for a whole duration more.
 bool ExtractionController::tooLong(uint32_t elapsedSeconds) {
-  if (elapsedSeconds > (uint32_t)DURATION_MAX) {
+  const bool programme = state_ == EXTRACTION_MANUAL && profile_.utility;
+  if (elapsedSeconds > (uint32_t)(programme ? profile_.secondsBefore(profile_.phaseCount) + UTILITY_TIME_MARGIN_S : DURATION_MAX)) {
+    if (descaling_) {
+      startedAt_ = millis();
+      return pauseProgramme(startedAt_);
+    }
     endedBy(END_MAX_TIME);
     stop(EXTRACTION_ERROR);
     return true;
@@ -700,6 +736,9 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
     startPhasePump(phase, now, valveOpen, false);
   } else {
     pump_.run(valveOpen, 0);   // PREINFUSION_WAIT keeps it open: the pressure is held in the puck
+    if (phase == EXTRACTION_MANUAL && phaseLimitMs() == 0) {
+      pauseProgramme(now, PAUSE_FILL_TANK);   // a phase of a utility that waits for the start button (does nothing for another profile)
+    }
   }
 
   if (phase == EXTRACTION_PREINFUSION) {
@@ -710,6 +749,10 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
 
 // The pump of a phase starts (the valve opened first): its level from the regulation, the profile, or full for the flush and the warm up
 void ExtractionController::startPhasePump(ExtractionState phase, uint32_t now, bool valveOpen, bool resumed) {
+  if (wandClosed()) {   // still, or the pressure of before: paused (again) without the pump
+    pauseProgramme(now, PAUSE_WAND_CLOSED);
+    return;
+  }
   if (pumpRegulated()) {
     beginRegulation(now, valveOpen, resumed);   // the level of the pump comes from the regulation from now on
   } else if (phase == EXTRACTION_FLUSHING || phase == EXTRACTION_WARMING) {
@@ -723,19 +766,26 @@ void ExtractionController::startPhasePump(ExtractionState phase, uint32_t now, b
 // the valve stays as it is, nothing else changes. The drop blinks (hasNoWaterError()) until resume() (the start button).
 void ExtractionController::pause(uint32_t now) {
   paused_ = true;
-  pausedByHand_ = false;
+  pauseReason_ = PAUSE_NO_WATER;
   pausedAt_ = now;
   waterEnd_.reset();   // judged afresh after it
   outcome_.degraded = true;   // its loss is not a normal one: no CAL
   pump_.stopPump();
 }
 
-// The programme of a utility paused by the start button (the header says how)
-bool ExtractionController::pauseProgramme(uint32_t now) {
-  if (state_ != EXTRACTION_MANUAL || !profile_.utility || paused_) {
+// The programme of a utility paused, by the start button or by itself (the header says how)
+bool ExtractionController::pauseProgramme(uint32_t now, PauseReason reason) {
+  if (state_ != EXTRACTION_MANUAL || !profile_.utility) {
     return false;
   }
-  paused_ = pausedByHand_ = phaseCut_ = true;
+  if (paused_) {
+    if (pauseReason_ == PAUSE_BY_HAND) {
+      pauseReason_ = reason;   // a fault came meanwhile: said until the resume
+    }
+    return false;
+  }
+  paused_ = phaseCut_ = true;
+  pauseReason_ = reason;
   pausedAt_ = now;
   waterEnd_.reset();
   pump_.run(false, 0);   // the pump first, then the valve: as at the end of a phase that pushes
@@ -743,9 +793,10 @@ bool ExtractionController::pauseProgramme(uint32_t now) {
 }
 
 // The extraction goes on where it stopped, in the same phase: its time, the duration and the maximum duration do not count the pause,
-// the water already sent counts. The no-flow safety watches again from now. Returns the length of the pause (0: not paused).
+// the water already sent counts. The no-flow safety watches again from now. A phase that waited for this push gives its place to the next one. Returns the length of the pause (0: not paused,
+// or too soon in that wait).
 uint32_t ExtractionController::resume(uint32_t now) {
-  if (!paused_) {
+  if (!paused_ || (descaling_ && pauseReason_ == PAUSE_FILL_TANK && (uint32_t)(now - pausedAt_) < FILL_TANK_PUSH_IGNORED_MS)) {
     return 0;
   }
   paused_ = false;
@@ -756,6 +807,10 @@ uint32_t ExtractionController::resume(uint32_t now) {
   noFlow_.restart(flow_.getVolumeIn(), now);
   if (state_ == EXTRACTION_PREINFUSION) {
     puck_.begin(now);   // "Auto": the pump starts again, the puck is judged afresh
+  }
+  if (pauseReason_ == PAUSE_FILL_TANK) {
+    enterProfilePhase(phaseIndex_ + 1, now);   // (never the last one: ProfileReader::checkUtility())
+    return pausedMs;
   }
   startPhasePump(state_, now, (flagsOf(state_) & PHASE_VALVE) != 0, true);   // (level 0 in the WAIT of a utility: it stays off)
   return pausedMs;

@@ -5,6 +5,7 @@
 #include "FakeFlash.h"
 #include "src/core/storage/FlashXiao.cpp"   // (included: a new board empties its copy)
 #include "src/core/storage/ProfileFilesXiao.h"
+#include "PlaceOf.h"
 
 static std::string profile(const char *id, const char *name, int slot, int volume = 33) {
   char text[400];
@@ -166,7 +167,7 @@ static void neverInUse() {
   }
   {
     Rig r;   // "Clean" is chosen: it stays chosen
-    setDraft(r.m, &Settings::utility, profileCount() - 1);
+    setDraft(r.m, &Settings::utility, profilePlace("clean"));
     uiOf(r.m).validateDraft();
     r.send(profile("flat", "Mine", 6));
     CHECK(inForce(r.m).utility && r.waits(8000));

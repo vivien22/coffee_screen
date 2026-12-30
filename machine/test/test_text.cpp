@@ -267,6 +267,15 @@ int main() {
       CHECK(farFromTheRing());
     }
   }
+  // The water left of a phase ("Descale"), up to four digits, over the seconds up to three, with the tag of the steps
+  for (int value : {1, 88, 300, 888, 1000}) {
+    for (const PhaseTag tag : {PHASE_TAG_WATER_PUMP, PHASE_TAG_WATER_PAUSE}) {
+      beginDisplay(); drawIcons(true); drawDrop(true, DROP_NUMBER, 100, true);
+      drawUtilityWater((uint16_t)value, tag, true); drawUtilityTime((uint16_t)min(value, 600));
+      CHECK(farFromTheRing());
+      CHECK(inkIn(0, UTILITY_TAG_ZONE_Y, 240, UTILITY_TAG_ZONE_Y + UTILITY_TAG_ZONE_HEIGHT).valid);
+    }
+  }
   // The water of a flush, "38 ml", over the time, up to three digits (small ones then), with the icons: each in its zone, nothing touches
   for (int value : {0, 7, 44, 88, 99, 100, 188}) {
     beginDisplay(); drawIcons(true); drawDrop(true, DROP_NUMBER, 100, true);

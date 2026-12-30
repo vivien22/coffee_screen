@@ -46,6 +46,7 @@ coffees stay from one run to the next, in a file of the temporary folder; "resta
 The buttons also put the scale and the water on or off, take the cup with its coffee off the scale or put an empty one there ("cup on it":
 while the scale is on, the screen shows its weight, so a coffee left on it stays shown; a push of the encoder tares), heat or cool the boiler at once, choose the level of the tank, run
 a whole coffee, slow the time down to a tenth or speed it up ten times. "3 past coffees" makes three at once, for the recall.
+The tap of the steam wand, closed at the start, has no button: the order `wand open` or `wand closed`, sent by a script (`simulator_client.py`), for the descaling program.
 The line at the bottom is the console of the machine: the same letters as over USB (`p`, `v`, `s volume 40`...).
 
 ## The time a drawing takes

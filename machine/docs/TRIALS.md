@@ -110,6 +110,22 @@ The 33 scripted trials pass (`--trials`). Tried besides, by hand:
 - `g start` sent twice stops nothing; `g steam 1` during a coffee waits for its end; `g flush` in the settings mode does not run the pump;
 - a `g start` sent during the welcome picture is kept: the extraction starts when the picture ends.
 
+## The descaling program (none done)
+
+"Descale" is tried on the PC only. All of these are **not done**:
+
+- **not done:** first, a full run with **CLEAR WATER, no descaler**;
+- **not done:** the pressure with the wand open and the pump at 100 %: it must stay under 5 bar (`UTILITY_PRESSURE_BAR`);
+- **not done:** the real flow: 1 l in the 300 s of the rinse needs 3.4 ml/s, else "Low flow";
+- **not done:** the wand closed ("Open wand", then open it and push);
+- **not done:** the transducer unplugged in a phase that pumps ("Error", the pump off), plugged in again, then one push: it goes on for what is left;
+- **not done:** the tank removed (the drop blinks, then put it back and push);
+- **not done:** in "Fill tank", wait more than 5 min, then one push: the rinse starts;
+- **not done:** a pause in the middle, more than 5 min, then a push: it goes on;
+- **not done:** locked in it: the encoder, the select button and the steam switch do nothing, the heater stays off;
+- **not done:** switched off and on in the middle (clear water): the coffee profile and the heating are back;
+- **not done:** the heating is back at the end of a full run.
+
 ## Left
 
 - The trace of the boiler with the hood closed, the temperature of the room noted: full cold start and 30 min of rest, steps of the setpoint without water (95, 98, 95 C), a blank shot, a coffee.

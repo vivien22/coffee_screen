@@ -19,3 +19,17 @@ enum ExtractionState : uint8_t {
   EXTRACTION_ERROR,              // extraction too long
   EXTRACTION_ERROR_NO_WATER      // no water entering the boiler: kept until clearError()
 };
+
+// Why an extraction is paused. The start button resumes it, whatever the reason; all but the first are of the programme of a utility
+enum PauseReason : uint8_t {
+  PAUSE_NONE,
+  PAUSE_NO_WATER,      // the pump runs and no water comes in (an AUTO / profile extraction too)
+  PAUSE_BY_HAND,       // the start button
+  PAUSE_WAND_CLOSED,   // the pressure climbs: the steam wand, the only way out, is closed
+  PAUSE_LOW_FLOW,      // the phase has reached its duration before its water
+  PAUSE_FILL_TANK,     // a phase of the programme that waits for the owner, without a time limit
+  // A fault while the machine is locked in "Descale" (ExtractionController::descaling()): nothing resumes while it is there
+  PAUSE_NO_SENSOR,     // no pressure to trust
+  PAUSE_NO_DIMMER,     // the pump dimmer does not answer
+  PAUSE_NO_BUTTONS     // the buttons are not read
+};
