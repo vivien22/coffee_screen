@@ -78,6 +78,11 @@ Adaptive, weighed: 50.2 g for 50 g asked, in 38 s, found good.
 | Last phase | two jumps of the pump of 11 % (0.3 bar): the time of the volumes went back by 1 ms, corrected since (`FlowSensor::volumeAt()`, `a62f91d`, on the R4 since that day), not tried on a coffee yet |
 | OPV | still leaks: 1.4 ml/s through Out at 8.7 bar, 0.8 at 2.8 bar. It had been opened, cleaned and set again that morning; `c opv` then gave 10.71 bar, stored |
 
+## The trace of the boiler (2026-12-30, R4 and bridge `6d7e643`)
+
+At rest, boiler off, no water. `t 1`, some 23 s, `t 0`: 3168 bytes at `/temp`, one line every 250 ms, none of them in `/console`; `h` and `t` answered as usual meanwhile. The
+bridge has 5.2 MB of PSRAM left. The journal was still there after the update.
+
 ## On the simulator
 
 The 33 scripted trials pass (`--trials`). Tried besides, by hand:
@@ -91,6 +96,8 @@ The 33 scripted trials pass (`--trials`). Tried besides, by hand:
 
 ## Left
 
+- The trace of the boiler with the boiler on, then during a coffee (with the samples `S`): lines lost, gap while the journal is read after it. Then the records for a new
+  identification, hood closed: full cold start and 30 min of rest, steps of the setpoint without water (90, 93, 90 C), a blank shot, a coffee.
 - The warm up to its end, and a flush stopped by hand, with water in the tank. The number of the flush: is its water right against a weighed glass, does it move well.
 - A weighed Adaptive coffee with the held flow of 1.0 ml/s at least: its duration, the pressure at its end (after a dip it may pass 9 bar for 3 to 4 s, 10.4 bar at most on the
   simulator), and by eye the arc that closes. In the same coffee: no more jump of the pump in the last phase (coffee #10).

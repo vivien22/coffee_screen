@@ -126,7 +126,7 @@ dated notes, no history here.
 - The line `g` makes the gestures of the user (`g start`, `g stop`, `g turn 3`...), without a password (decided by the user). It goes through the `UserEvent`s of the
   hand: a rule of a gesture is never written a second time for the console. `g start` never stops and `g stop` never starts anything: neither may
   become a toggle. Its answer says what the machine is after it. Only an exact, whole line acts: nothing may start the pump on noise.
-- The format of the lines (`j`, `s`, `v`, `TARE`, `NEWSHOT`, the samples `S ...`, `VERSION <v>` and `COFFEE_VERSION=<v>` in the image) is read by the
+- The format of the lines (`j`, `s`, `v`, `TARE`, `NEWSHOT`, the samples `S ...`, the trace of the boiler `T ...` (also read by `tools/mpc/fetch_trace.py`), `VERSION <v>` and `COFFEE_VERSION=<v>` in the image) is read by the
   bridge, the journal page (`../web/journal_viewer.html`) and the app: change every side in the same commit. A change of the `j` or
   `s` answers or of the page needs the app rebuilt (`./gradlew assembleDebug` in `../app`, `JAVA_HOME` = the `jbr` of Android
   Studio); a debug APK built elsewhere needs the app uninstalled first.

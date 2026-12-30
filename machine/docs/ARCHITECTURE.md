@@ -644,6 +644,8 @@ it has run on a board. The Nano R4, which its switch cuts, never sees a move.
   (`bridge/test/test_header_wait.cpp`, the timing rules): never run on a board on the machine side.
 - *A limit of this core:* the body of a POST is read whole in memory before any handler is called, for every route but the uploads, whatever its `Content-Length`. No early refusal is possible
   without changing the core. A huge one ends in a failed allocation (in the PSRAM) and a closed connection: to try on the board.
+- *Not written: the trace of the boiler.* `t 1` answers `TRACE on`, but `LinkXiao::boilerStep()` keeps nothing and there is no route `/temp` (the list of the commands, shared
+  with the bridge, names it). To do: a ring in the PSRAM, as `bridge/src/bridge/TraceRing.h`.
 - *What the console says* goes to the USB port and to the ring (`ConsoleTee`). A USB reader that stalls is waited for 50 ms, then left behind.
 - *The routes* are those of the bridge (`WebXiao.h`), with its checks (`X-Coffee`, the names in `Host`), its formats and the keys of its `/state`, plus
   `machineOff`. `h`, asked every 2 s, is answered from the word of state with the text of the console (`console/HeatLine.h`). `/log` gives the causes of the starts
