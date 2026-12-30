@@ -148,6 +148,9 @@ void TimemoreDot::update() {
         log("Link lost");
         cleanupClient();
         setState(STATE_RETRY_WAIT);
+      } else if (muteGuard_.shouldLeave(millis())) {
+        log("Nothing from the scale for %lu s: disconnecting", (unsigned long)(MuteGuard::MUTE_MS / 1000));
+        client_->disconnect();   // the end of the link is seen above; asked again if it does not come
       } else if (unitGuard_.shouldSendGram(millis())) {
         log("The scale is not in grams: asking for grams");
         sendGram();
@@ -282,6 +285,7 @@ bool TimemoreDot::connectToScale() {
   reading_ = Reading();   // a new session: sequence 0 until the first sample
   takenSequence_ = 0;
   portEXIT_CRITICAL(&lock_);
+  muteGuard_.heard(millis());
   return true;
 }
 
@@ -327,6 +331,7 @@ bool TimemoreDot::sendGram() {
 
 // Bluetooth task
 void TimemoreDot::onNotify(const uint8_t *data, size_t length) {
+  muteGuard_.heard(millis());
   parser_.feed(data, length);
   Frame frame;
   while (parser_.next(frame)) {

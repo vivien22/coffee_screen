@@ -143,6 +143,7 @@ class TimemoreDot {
     NimBLERemoteCharacteristic *commandCharacteristic_ = nullptr;
     timemore_dot::FrameParser parser_;
     timemore_dot::UnitGuard unitGuard_;
+    timemore_dot::MuteGuard muteGuard_;
 
     mutable portMUX_TYPE lock_ = portMUX_INITIALIZER_UNLOCKED;
     Reading reading_;

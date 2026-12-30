@@ -144,6 +144,25 @@ class UnitGuard {
     uint32_t sentMs_ = 0;
 };
 
+// A link that is still open but says nothing any more: the Dot sends some 10 weights a second, also at rest (9.5 measured, 2026-12-30).
+// Without it a scale that hangs stayed "connected" for ever, with its last weight, and the scale was no longer looked for.
+class MuteGuard {
+  public:
+    static const uint32_t MUTE_MS = 10000;
+    void heard(uint32_t nowMs) { heardMs_ = nowMs; }   // anything received (Bluetooth task), and the start of the link
+    // True once every MUTE_MS of silence. Signed: heard() can come from the other task with a later time than nowMs
+    bool shouldLeave(uint32_t nowMs) {
+      if ((int32_t)(nowMs - heardMs_) < (int32_t)MUTE_MS) {
+        return false;
+      }
+      heardMs_ = nowMs;
+      return true;
+    }
+
+  private:
+    volatile uint32_t heardMs_ = 0;
+};
+
 // The name that the Dot advertises: "TIMEMORE_Dot..." (any case), or the model code "TES017" somewhere in it
 bool isDotName(const char *name);
 

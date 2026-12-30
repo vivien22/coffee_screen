@@ -158,6 +158,16 @@ int main() {
         isBasic3Name("TIMEMORE basic"));
   CHECK(!isBasic3Name("TIMEMORE_Dot") && !isBasic3Name("Basic") && !isBasic3Name("") && !isBasic3Name(nullptr) && !isBasic3Name("Timemore Scale"));
 
+  // 8. a link that is open but mute
+  { MuteGuard mute;
+    mute.heard(1000);
+    CHECK(!mute.shouldLeave(10999) && mute.shouldLeave(11000));
+    CHECK(!mute.shouldLeave(11001) && !mute.shouldLeave(20999) && mute.shouldLeave(21000));   // asked again if the link stays
+    mute.heard(25000);
+    CHECK(!mute.shouldLeave(24999) && !mute.shouldLeave(34999) && mute.shouldLeave(35000));   // heard just after the time was read
+    mute.heard(0xFFFFFF00u);
+    CHECK(!mute.shouldLeave(100) && mute.shouldLeave(0xFFFFFF00u + 10000)); }                 // millis() goes back to 0
+
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
   return fails != 0;
 }
