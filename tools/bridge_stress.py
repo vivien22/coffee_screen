@@ -9,8 +9,8 @@ The load runs by blocks of LOAD_S, then stops for CALM_S: the free memory of the
 It also stops while the scale is connected or an update runs (somebody uses the machine), and PAUSE_AFTER_USE_S after.
 
 --fake-scale COM<n>: a false Timemore Dot (tools/fake_dot, on a spare ESP32-S3) comes and goes meanwhile, all the time, the calm periods
-included, and is tared by POST /tare. Its weights go to the R4 as those of the real scale: better with the machine off. It disappears 90 s after the end of this
-script. It needs pyserial (the Python of PlatformIO has it). The real scale is still seen, and still pauses the load.
+included, and is tared by POST /tare. Its weights go to the R4 as those of the real scale: better with the machine off. It disappears at the end of this
+script (or 90 s after, if it is killed). It needs pyserial (the Python of PlatformIO has it). The real scale is still seen, and still pauses the load.
 
 --wake: the R4 is left alone until its standby (its setting `standby`), then woken, again and again, half of the times with the weights
 of the false scale, half without it, and once in three long enough for its screen to be off. This one sends lines to the R4: `h`, `s`, `p` (they read), and
@@ -363,6 +363,7 @@ class FakeScale(threading.Thread):
                             line.write(b"k")
                             asked = time.monotonic()
                         self.take(line.readline().decode("ascii", "replace").strip())
+                    line.write(b"d")
             except Exception as e:    # the port goes at each restart of the false scale
                 self.take(f"PORT {type(e).__name__}")
                 self.set_linked(False)

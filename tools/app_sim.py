@@ -21,12 +21,15 @@ NAME = "coffee-screen.local"
 POLL_S, HEAT_S, CHECK_S, COMMAND_S, FAILURES_MAX = 0.5, 2, 2, 20, 6
 FROZEN_S = 5      # a weight that old is seen as frozen
 
+CALM_SURE_S = 8 * 60   # of the 10 min of a calm phase, seen from its first line: after, the load may have started again
+
 folder = sys.argv[1]
 path = lambda name: os.path.join(folder, name)
 address = socket.gethostbyname(NAME)
 stats = collections.defaultdict(collections.Counter)     # by phase
 waits = collections.defaultdict(list)
 longest = collections.defaultdict(float)
+last_phase, phase_since = None, 0.0
 
 
 def over():
@@ -36,9 +39,14 @@ def over():
 def phase():
     try:
         with open(path("samples.csv"), encoding="utf-8") as f:
-            return collections.deque(f, 1)[0].split(",")[1]
+            now = collections.deque(f, 1)[0].split(",")[1]
     except (OSError, IndexError):
         return "load"
+    # A line is written at the end of its minute: around a change, the phase is only known a minute later
+    global last_phase, phase_since
+    if now != last_phase:
+        last_phase, phase_since = now, time.monotonic()
+    return now if now != "calm" or time.monotonic() - phase_since < CALM_SURE_S else "calm or load"
 
 
 def event(text):
@@ -99,6 +107,7 @@ def session(seconds):
             longest[now] = max(longest[now], age)
             if age >= FROZEN_S:
                 stats[now][f"weight frozen {FROZEN_S} s or more"] += 1
+                event(f"weight frozen {age:.1f} s, phase {now}")
         except Exception:
             failures += 1
             stats[now]["state failed"] += 1

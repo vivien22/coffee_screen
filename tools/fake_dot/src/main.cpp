@@ -1,6 +1,6 @@
 // A false Timemore Dot (see platformio.ini). It advertises the name and the service of the scale, streams weights to the bridge, then
 // goes away in one of several ways, and comes back, for as long as the PC sends the line `k` on the serial line. Without it for
-// KEEP_MS it disappears: the bridge must find the real scale in the morning.
+// KEEP_MS, or at once with the line `d`, it disappears: the bridge must find the real scale in the morning.
 // It checks how the bridge lives with links that come and go; it does not prove anything about the timing or the pairing of a real Dot.
 #include <Arduino.h>
 #include <NimBLEDevice.h>
@@ -133,9 +133,21 @@ static void stopAdvertising() {
   }
 }
 
+static void go(const char *why) {
+  kept = false;
+  stopAdvertising();
+  if (linked) {
+    server->disconnect(linkHandle);
+  }
+  Serial.println(why);
+}
+
 static void readPc() {
   while (Serial.available() > 0) {
-    if (Serial.read() == 'k') {
+    const int asked = Serial.read();
+    if (asked == 'd') {
+      go("GONE the PC asked for it");
+    } else if (asked == 'k') {
       if (!kept) {
         Serial.println("KEPT the scale is there");
         leaveFor(0);
@@ -145,12 +157,7 @@ static void readPc() {
     }
   }
   if (kept && millis() - keptMs > KEEP_MS) {
-    kept = false;
-    stopAdvertising();
-    if (linked) {
-      server->disconnect(linkHandle);
-    }
-    Serial.println("GONE the PC no longer asks for the scale");
+    go("GONE the PC no longer asks for the scale");
   }
 }
 
@@ -224,7 +231,9 @@ static void runSession() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.setTxTimeoutMs(0);   // never wait for a PC that does not listen
+  // Hardly wait for a PC that does not listen. Not 0: the core counts its tries down from this value, so 0 became 2^32 tries and loop()
+  // hung for ever once the PC had closed the port, the link still open (2026-12-30)
+  Serial.setTxTimeoutMs(20);
   randomSeed(esp_random());
   NimBLEDevice::init("TIMEMORE_Dot_FAKE");
   NimBLEDevice::setSecurityAuth(true, false, true);
