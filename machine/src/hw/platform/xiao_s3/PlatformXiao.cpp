@@ -10,8 +10,11 @@
 #include "UsbConsoleXiao.h"
 #include <SPI.h>
 #include <driver/gpio.h>
+#include <esp_ipc.h>
 #include <esp_system.h>
 #include <esp_task_wdt.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 // ---------- The three SSRs, off ----------
 // By hand (SsrPins.h: why, and how), at a crash and at a restart, and again as early as the program can.
@@ -80,6 +83,19 @@ bool platformWatchdogStart() {
 
 void platformWatchdogKick() {
   esp_task_wdt_reset();
+}
+
+// gpio_install_isr_service() registers its interrupt through the IPC task of the core, whose stack is 1 KB in the libraries of the Arduino core (it is not a
+// setting of ours): GaggiMate had it overflow there, now and then, at a start (its GM-324). A task that asks for its own core, and cannot leave it, runs the
+// function itself, on its own stack; the other core still goes through the IPC task.
+// Linked in place of the original by -Wl,--wrap=esp_ipc_call_blocking (platformio.ini), so for every library.
+extern "C" esp_err_t __real_esp_ipc_call_blocking(uint32_t core, esp_ipc_func_t function, void *argument);
+extern "C" esp_err_t __wrap_esp_ipc_call_blocking(uint32_t core, esp_ipc_func_t function, void *argument) {
+  if (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING && xTaskGetAffinity(nullptr) == (BaseType_t)core) {
+    function(argument);
+    return ESP_OK;
+  }
+  return __real_esp_ipc_call_blocking(core, function, argument);
 }
 
 bool gpioInterruptsBegin() {
