@@ -323,7 +323,7 @@ def explain_slow():
         near = [t for t in lost if start - 2 <= t <= end]
         kind = "no connection" if connect_ms is None else "slow connection" if connect_ms >= SLOW_S * 1000 / 2 else "slow answer"
         causes[kind + (", 2 pings lost or more" if len(near) > 1 else ", pings answered")] += 1
-        # Who may have held the server: a request cut in its headers holds it about 10 s (the core waits for the rest, 2026-12-30)
+        # Who may have held the server: a request cut in its headers held it about 10 s until 7554537, a silent one 5 s until c460fca (2026-12-30)
         until = start + first_ms / 1000 if first_ms else end
         held = [k for k in ("half_request", "half_body", "silent_long", "says_nothing", "in_two_pieces", "reads_slowly", "leaves_early", "journal", "r4_line") if any(start - 11 <= t <= until for t in began[k])]
         during[held[0] if held else "NONE OF THEM"] += 1

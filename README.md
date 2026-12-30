@@ -45,6 +45,8 @@ run -e esp32s3_bridge`); `app/` is a Gradle project (`cd app && ./gradlew assemb
   last commit of the repository): a change of the bridge alone does not make the Nano R4 look out of date.
 - **One check.** [`tools/check.sh`](tools/check.sh) runs the tests and builds of both parts; `versions` compares what the machine and
   the bridge run to what the tree builds; `deploy` updates only what differs.
+- **One load test.** [`tools/bridge_stress.py`](tools/bridge_stress.py) loads the bridge and the Nano R4 for hours, with a false scale if
+  wanted ([`tools/fake_dot`](tools/fake_dot)), and writes a report (see [bridge/README.md](bridge/README.md)).
 
 The bridge was a repository of its own until 2026-12-09 (github.com/vivien22/esp32_bridge, archived); its history is kept under
 `bridge/`.

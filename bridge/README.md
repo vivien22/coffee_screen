@@ -9,9 +9,9 @@ A Bluetooth LE client for the **Timemore Dot** (TES017) coffee scale, for the ES
   the serial line, as soon as the board is plugged into the PC. It also takes one-letter commands (tare, timer, power off).
 - **A library** (`lib/TimemoreDot`) that does the work, to be used in another project.
 
-> Status: the code builds and the protocol layer is tested on the PC. The protocol comes from published sources (below) that were
-> run against real scales. This project has **not been run against a real Dot yet**: if something does not connect, see
-> [Troubleshooting](#troubleshooting) and tell me what the log says.
+> Status: in use with a real Dot, on the bridge of the coffee machine; the protocol layer is tested on the PC. The protocol comes from
+> published sources (below). What has not been tried on the real scale is said where it is described. If something does not connect,
+> see [Troubleshooting](#troubleshooting).
 
 ## Quick start
 
@@ -121,6 +121,9 @@ void loop() {
 
 The readings are copied under a lock, so `loop()` can read them while the Bluetooth task receives. The library reconnects by
 itself when the link is lost (the scale switched off, out of range...): the scan starts again after one second.
+A link that stays open but says nothing for 10 s is closed too, and the scale looked for again (`MuteGuard`; a real Dot sends 9.5 to 9.6
+weights a second, also at rest). Without it a scale that hangs stayed "connected" for ever, with its last weight. Measured
+2026-12-30 with a false scale: left 10.0 and 10.1 s after its last weight. The real Dot ended its link by itself after 10 min 25 s at rest.
 
 ## How it works
 
@@ -288,6 +291,13 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
 - **Cut request:** a request is given to the web server of the core only once its headers are all there, and a client that sends
   nothing more for 2 s is dropped, so a phone that leaves the Wi-Fi does not hold the others (`src/bridge/HeaderWait.h`,
   `test/test_header_wait.cpp`).
+- **Silent connection:** the server answers one client at a time. A connection that has sent nothing (browsers open some in advance)
+  leaves its place after 1 s when another client waits; alone, it keeps the 5 s of the core. Known and left: a POST whose body does not
+  come holds the server 5 s.
+- **Load test:** `tools/bridge_stress.py` at the root loads the bridge for hours (reading only) and reports restarts, silences, memory
+  and slow requests; `--fake-scale COM<n>` adds a false Dot on a spare ESP32-S3 (`tools/fake_dot`), `--wake` the standby of the R4;
+  `tools/app_sim.py` asks beside it what the phone app asks. Night of 2026-12-30: 7.6 h, 68863 requests, no restart, no leak (158 to
+  159 KB free in each calm period), no ping lost, 94 connections refused by the full queue, 10 wakings of the R4 out of 10.
 - **R4 update over the Wi-Fi:** send the `firmware.bin` of the machine (`machine/.pio/build/nano_r4/firmware.bin`), from the page (user
   `admin`, the OTA password) or with
   `curl --digest -u admin:<OTA password> -F firmware=@.pio/build/nano_r4/firmware.bin http://coffee-screen.local/update`

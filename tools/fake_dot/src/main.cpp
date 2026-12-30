@@ -14,7 +14,9 @@ static const uint32_t SAMPLE_MS = 100;
 static const uint32_t STATUS_MS = 10000;
 static const uint32_t NEVER_FOUND_MS = 180000;   // advertising, and the bridge does not come: said once
 
-enum End { DISCONNECT, SILENT_THEN_DISCONNECT, RESTART, END_COUNT };   // RESTART: the link is lost without a word, as a flat battery
+// SILENT_THEN_DISCONNECT: the bridge leaves by itself after 10 s since 2026-12-30, then said "left by the bridge", as it should.
+// RESTART: the link is lost without a word, as a flat battery
+enum End { DISCONNECT, SILENT_THEN_DISCONNECT, RESTART, END_COUNT };
 static const char *END_NAMES[] = {"disconnect", "silent 20 s, then disconnect", "restart without a word"};
 
 static NimBLEServer *server = nullptr;
