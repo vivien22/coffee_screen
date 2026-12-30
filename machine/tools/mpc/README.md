@@ -500,10 +500,25 @@ flow, the start 15 s before the water at the probe temperature and in balance, `
 - The ripple is confirmed: 44 and 36 W sd, probe 0.15 and 0.16 C sd, 86 and 58 % of the variance of the power between 20 and 60 s (before the flush, from 2 min after it).
 - Computed again with `q` 0.75: the flush does not change, the coffee #12 comes back 1 to 2 s later with 0.1 C less overshoot and 0.1 C more drop, the ripple before the flush goes from 44 to 37 W. The recommendation stays: no change.
 
-### What this record cannot tell
+### Steps of the setpoint, without water (`trace_steps.py`)
+Same day, 12:57 to 13:24, `trace_2026-12-30_132300`: 95 to 98 and back to 95 C at the probe, twice, 6 min each. Measured: overshoot 0.88, 0.28, 0.49, 0.18 C (up, down, up, down), within 0.3 C
+after 74 to 120 s. The two steps up differ: 15.0 and 10.3 kJ in the first 60 s for the same step.
+
+| Boiler, dynamics not fitted again (start fitted) | rms C, mean of the four |
+|---|---|
+| in use | 0.73, and only with a slow mass 30 C colder than the block before the steps up, which cannot be at rest |
+| old ones of `plants.py` | 0.68 to 0.87 |
+| no dead time / 4 s / 8.5 s | 0.57 / 0.50 / 0.42 |
+
+- **Here the new boilers are better than the one in use**, with heat alone: the inertia near the setpoint is above the 1001 J/K in use. Fitted on the four steps, C is 1440 to 1470 J/K whatever the dead time.
+- **The rest stays open.** Dead time: 6 s is the best, 2 to 8 s nearly as good (cost 536 to 565, 610 at 0 s). The element share goes to its limit. A fit on one half of the steps moves C from 1150 to 1670 and
+  can miss the other half by 0.5 to 0.7 C.
+- **Gains, computed again on the steps** (the present ones give the record back: 0.87, 0.30, 0.48, 0.20 C): those of the new boilers take at most 0.2 C off the first overshoot, nothing off the second.
+  With less ripple (`q` 0.4: 44 to 50 W for 60) they are the softened gains that came back later after water. No change.
+
+### What these records cannot tell
 - One day, one coffee, one warm up, hood open, room not measured. Heat and water come together in each water event: the dead time of the heat, C and `eff` share the same errors.
-- What would decide: hot and without water, **steps of the setpoint** (95 to 92 and back to 95 C, 5 min each, two or three times): heat alone, large against the disturbances, so dead time and C near
-  the setpoint. Then the same record with the hood closed (losses, and whether the ripple falls: draughts or not), with the temperature of the room noted.
+- Left: the same with the hood closed (losses, and whether the ripple falls: draughts or not), with the temperature of the room noted.
 
 
 ## Limits
