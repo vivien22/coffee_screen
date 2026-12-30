@@ -529,12 +529,36 @@ function waterChart(entries) {
 const STEPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200, 250, 300];
 function niceStep(v) { return STEPS.find((s) => s >= v) || Math.ceil(v / 100) * 100; }
 
+// The volumes of a fast curve move by steps, every 250 ms (FLOW_UPDATE_MS of the machine), so every 2 or 3 samples of 100 ms. Each step is
+// spread over the time since the one before: else a mean over 1.5 s holds 6 steps, but at times 5, and the flow drawn falls by 1/6
+// (coffee #13, 2026-12-30). The moment of a step is only known to 100 ms, so it is a mean over the steps around it, 2 on each side.
+// No water is lost. Over STEP_MAX_MS at most: a longer time without a step is a flow that stopped.
+const STEP_MAX_MS = 400;
+function spreadSteps(a, ms) {
+  const most = Math.floor(STEP_MAX_MS / ms);
+  if (most < 2) return a;
+  const at = [];   // the end of each sample with water, in samples
+  a.forEach((v, i) => { if (v) at.push(i + 1); });
+  const near = (k) => k > 0 && k < at.length && at[k] - at[k - 1] <= most;   // the step k follows the one before
+  const when = at.map((t, k) => {
+    let side = 0, sum = t;
+    while (side < 2 && near(k - side) && near(k + side + 1)) { side++; sum += at[k - side] + at[k + side]; }
+    return sum / (2 * side + 1);
+  });
+  const out = Array(a.length).fill(0);
+  at.forEach((t, k) => {
+    const to = when[k], from = near(k) ? when[k - 1] : Math.max(0, to - most, k ? when[k - 1] : 0);
+    for (let i = Math.floor(from); i < to; i++) out[i] += (a[t - 1] * (Math.min(i + 1, to) - Math.max(i, from))) / (to - from);
+  });
+  return out;
+}
+
 // the series of a curve: times (s), flows (ml/s) In and Out, and the volume Out (ml). The flows are a mean over 1.5 s when smoothed, else over
 // 0.5 s at least (the volumes of a fast curve only move every 250 ms)
 function curveSeries(c, smooth) {
   const dt = c.ms / 1000, n = c.inn.length;
   const flow = (a) => a.map((v) => v / 10 / dt);
-  let fin = flow(c.inn), fout = flow(c.out);
+  let fin = flow(spreadSteps(c.inn, c.ms)), fout = flow(spreadSteps(c.out, c.ms));
   const half = Math.round(((smooth ? 1.5 : 0.5) / dt - 1) / 2);   // samples on each side
   if (half > 0) {
     const mean = (a) => a.map((_, i) => { const lo = Math.max(0, i - half), hi = Math.min(a.length - 1, i + half); let s = 0; for (let k = lo; k <= hi; k++) s += a[k]; return s / (hi - lo + 1); });
@@ -2143,9 +2167,15 @@ async function selfTest() {
   if (!sameCoffee(parseFast(lines(10000, 20), 5), coarse, of5)) fails.push("same coffee");
   if (sameCoffee(parseFast(lines(10000, 25), 5), coarse, of5) || sameCoffee(parseFast(lines(6000, 20), 5), coarse, of5) || sameCoffee(parseFast(lines(20000, 20), 5), coarse, of5) || sameCoffee(null, coarse, of5)) fails.push("another coffee");
   // the smoothing is the same time: 1.5 s; without it the flows are over 0.5 s
+  // (a step alone is spread over 4 samples first: 3 more)
   const steps = { ms: 100, inn: Array.from({ length: 40 }, (_, i) => (i === 20 ? 15 : 0)), out: Array(40).fill(0) };
   const spread = (smooth) => curveSeries(steps, smooth).fin.filter((v) => v > 0).length;
-  if (spread(true) !== 15 || spread(false) !== 5) fails.push("fast smoothing " + spread(true) + " " + spread(false));
+  if (spread(true) !== 18 || spread(false) !== 8) fails.push("fast smoothing " + spread(true) + " " + spread(false));
+  // a steady flow of 1.8 ml/s counted every 250 ms, one step a sample late (3 + 3 samples): no hole in the smoothed curve, no water lost
+  const late = { ms: 100, inn: Array(60).fill(0), out: Array(60).fill(0) };
+  for (let i = 2, k = 0; i < 60; k++, i += k === 11 ? 3 : k % 2 ? 2 : 3) late.inn[i] = 4.5;
+  const lowest = Math.min(...curveSeries(late, true).fin.slice(8, 50));
+  if (lowest < 1.65 || Math.abs(sum(spreadSteps(late.inn, 100)) - sum(late.inn)) > 1e-9) fails.push("hole in the smoothed flow " + lowest);
   // shown in place of the curve of the journal, whose figures stay in the table
   showCurves([of5].map((x) => ({ ...e[0], ...x })), { 5: coarse });
   allCurves = { 5: coarse }; show(e);
