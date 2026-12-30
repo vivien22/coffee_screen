@@ -94,3 +94,20 @@ def runs(record, before=15.0, after=110.0):
         out.append(Record("%s/%d" % (record.name, j + 1), record.duty[a:b], record.flow[a:b], record.t_obs[keep] - a, record.y[keep],
                           record.sigma))
     return out
+
+
+def trace_record(name="trace_2026-12-30_121239"):
+    """A trace of the regulator (fetch_trace.py): 4 Hz, 0.01 C, on the grid of the steps. extra holds every column on that grid, "known"
+    (False: the step is not in the trace) and "t", the seconds from the first heat. In a gap the measures are left out, the power really
+    applied is not known: the one asked is taken instead."""
+    about, c = read_csv(name + ".csv")
+    at = np.round((c["ms"] - c["ms"][0]) / 1000.0 / DT).astype(int)
+    n = at[-1] + 1
+    row = np.searchsorted(at, np.arange(n))             # a line stands for the steps that end with it
+    lines = {k: v[row] for k, v in c.items()}
+    known = np.arange(n) > at[row] - np.maximum(c["steps"][row], 1)
+    before = np.searchsorted(at, np.arange(n), side="right") - 1
+    duty = np.where(known, lines["applied"], c["asked"][before])
+    lines.update(known=known, t=(np.arange(n) - np.argmax(duty > 0)) * DT, asked_before=c["asked"][before])
+    return Record(name, duty, np.where(known, lines["flow_ml_s"], 0.0), at, c["probe_c"], 0.05,
+                  {**lines, "Tin": USUAL_TANK if about["tank_c"] == "unknown" else float(about["tank_c"])})
