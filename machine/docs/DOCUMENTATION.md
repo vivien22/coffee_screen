@@ -632,8 +632,8 @@ this way of descaling. **Not tried on the machine yet** ([the trials to do](TRIA
 3. The machine pumps 650 ml, lets them soak for 10 min, pumps 650 ml more and lets them soak for 10 min.
 4. **"Fill tank"**: it waits for you, without a time limit. Empty the tank, rinse it, fill it with clear water (the rinse takes 1.8 l: a full tank), empty the container.
 5. Push the start button (not in the first 1.5 s of "Fill tank": that push is ignored): the machine rinses with 900 ml, lets the pump
-   rest for 1 min, rinses with 900 ml more by itself, then stops. Close the wand.
-6. **Rinse the grouphead**, which the program never does (its valve stays closed): choose a coffee profile and run 200 to 300 ml of clear water through it, before the first coffee.
+   rest for 1 min (WAIT: it is not over, **leave the wand open**), rinses with 900 ml more by itself, then stops. Close the wand.
+6. **Fill the tank again** (the rinse has emptied it), then **rinse the grouphead**, which the program never does (its valve stays closed): choose a coffee profile and run 200 to 300 ml of clear water through it, before the first coffee.
 
 The volumes are for the boiler of the machine, about 325 ml (figure of the sellers, not measured): twice the boiler for each volume of descaler, 5.5 times for the rinse. If the water mixes
 well in it, 98 % of what is in the boiler is descaler after the second volume, and about 0.4 % of it is left after the rinse.
