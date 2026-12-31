@@ -15,6 +15,7 @@ static const ShotProfile PROFILE_CURRENT_AUTO = {
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }
   }
 };
@@ -30,6 +31,7 @@ static const ShotProfile PROFILE_ADAPTIVE = {
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }
   }
 };
@@ -38,6 +40,7 @@ static const ShotProfile PROFILE_ADAPTIVE = {
 static const ShotProfile PROFILE_MANUAL = {
   "manual", "Ascaso MANUAL", "Manual", 0, 0, 0, 2, 1, {
     { "Manual", PROFILE_KIND_BREW, 1, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
@@ -60,6 +63,7 @@ static const ShotProfile PROFILE_TIME = {
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }
   }
 };
@@ -70,6 +74,7 @@ static const ShotProfile PROFILE_BLOOM = {
     { "Pre-infusion douce", PROFILE_KIND_PREINFUSION, 1, 30, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 50, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 10.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Bloom", PROFILE_KIND_PREINFUSION, 1, 30, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Extraction", PROFILE_KIND_BREW, 1, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_VOLUMETRIC, PROFILE_OP_GTE, 40.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
@@ -90,6 +95,7 @@ static const ShotProfile PROFILE_FLAT = {
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }
   }
 };
@@ -105,13 +111,14 @@ static const ShotProfile PROFILE_CLEAN = {
     { "Release", PROFILE_KIND_BREW, 0, 10, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Pressurise", PROFILE_KIND_BREW, 1, 10, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_PRESSURE, 0, 0.0f, 9.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Release", PROFILE_KIND_BREW, 0, 10, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
-    { "Pressurise", PROFILE_KIND_BREW, 1, 10, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_PRESSURE, 0, 0.0f, 9.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }
+    { "Pressurise", PROFILE_KIND_BREW, 1, 10, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_PRESSURE, 0, 0.0f, 9.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }
   }
 };
 
 // docs/profiles/descale.json
 static const ShotProfile PROFILE_DESCALE = {
-  "descale", "Descaling", "Descale", 0, 1, 1, 0, 8, {
+  "descale", "Descaling", "Descale", 0, 1, 1, 0, 10, {
     { "Descaler", PROFILE_KIND_BREW, 0, 200, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 650.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Soak", PROFILE_KIND_BREW, 0, 600, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Descaler", PROFILE_KIND_BREW, 0, 200, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 650.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
@@ -120,7 +127,8 @@ static const ShotProfile PROFILE_DESCALE = {
     { "Rinse", PROFILE_KIND_BREW, 0, 300, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 900.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Rest", PROFILE_KIND_BREW, 0, 60, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Rinse", PROFILE_KIND_BREW, 0, 300, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 900.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
-    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }
+    { "Close the wand", PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { "Grouphead", PROFILE_KIND_BREW, 1, 90, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0, 0.0f, { PROFILE_PUMP_PRESSURE, 0, 0.0f, 4.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 150.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }
   }
 };
 

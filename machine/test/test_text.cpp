@@ -319,6 +319,10 @@ int main() {
       CHECK(farFromTheRing());
     }
   }
+  // The longest of what a utility says in place of its name
+  { beginDisplay(); drawTopName("Close wand", false, true);
+    const Ink top = inkIn();
+    CHECK(top.valid && top.x0 >= TOP_ZONE_X && top.x1 <= TOP_ZONE_X + TOP_ZONE_WIDTH && farFromTheRing() && onlyColorsOf(COLOR_TAG)); }
   // The two lines over a past coffee: centred, one colour, inside their zones (so another text leaves nothing of them), over the graph and
   // clear of the ring; the longest name is replaced by a short one, then by none
   {

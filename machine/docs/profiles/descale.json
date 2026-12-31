@@ -3,7 +3,7 @@
   "label": "Descaling",
   "shortName": "Descale",
   "type": "pro",
-  "description": "Descale the boiler through the steam wand, opened by hand before the start; the grouphead stays closed and the boiler is not heated. Twice 650 ml of descaler (two boilers of 325 ml) and 10 min of soak; then the tank is rinsed and filled with clear water, and the start button rinses with twice 900 ml, the pump resting 1 min in between. The duration of a phase that pumps is only its safety.",
+  "description": "Descale the boiler through the steam wand, opened by hand before the start; the boiler is not heated. Twice 650 ml of descaler (two boilers of 325 ml) and 10 min of soak; then the tank is rinsed and filled with clear water, and the start button rinses with twice 900 ml, the pump resting 1 min in between. The wand is then closed, and the start button rinses the grouphead with 150 ml, at 4 bar at most: a blind basket left there does not take the pump to the OPV. The duration of a phase that pumps is only its safety.",
   "temperature": 0,
   "utility": true,
   "phases": [
@@ -82,6 +82,25 @@
       "transition": { "type": "instant", "duration": 0, "adaptive": false },
       "pump": 100,
       "targets": [ { "type": "pumped", "operator": "gte", "value": 900 } ]
+    },
+    {
+      "name": "Close the wand",
+      "phase": "brew",
+      "valve": 0,
+      "duration": 0,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 0
+    },
+    {
+      "name": "Grouphead",
+      "phase": "brew",
+      "valve": 1,
+      "duration": 90,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": { "target": "pressure", "pressure": 4, "flow": 0 },
+      "targets": [ { "type": "pumped", "operator": "gte", "value": 150 } ]
     }
   ]
 }

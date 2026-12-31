@@ -101,7 +101,7 @@ without water (95 to 98 C and back, twice). The first has two gaps of 7 steps. W
 
 ## On the simulator
 
-The 33 scripted trials pass (`--trials`). Tried besides, by hand:
+The 34 scripted trials pass (`--trials`). Tried besides, by hand:
 
 - the progress arc never goes back, stands still in WAIT and closes to the top (Ascaso and Adaptive with and without the scale, Bloom with it);
 - Flat follows the encoder from 1 to 9 bar and stops at both limits; Adaptive ignores it;
@@ -119,6 +119,7 @@ The 33 scripted trials pass (`--trials`). Tried besides, by hand:
 - **not done:** the real flow: 650 ml in 200 s needs 3.3 ml/s, 900 ml in 300 s needs 3 ml/s, else "Low flow";
 - **not done:** the pump after 900 ml in one go: not too hot, and the rest of 1 min enough;
 - **not done:** the 1.8 l of the rinse out of one full tank, without the drop that blinks;
+- **not done:** the end: "Close wand", the wand closed, a push: 150 ml by the grouphead in less than 90 s, at 4 bar at most, then the heating is back;
 - **not done:** the wand closed ("Open wand", then open it and push);
 - **not done:** the transducer unplugged in a phase that pumps ("Error", the pump off), plugged in again, then one push: it goes on for what is left;
 - **not done:** the tank removed (the drop blinks, then put it back and push);

@@ -253,7 +253,7 @@ static void checkLimits() {
   const auto phases = [&](unsigned count) {
     return "{\"slot\": 1, \"label\": \"a\", \"phases\": [" + phase + repeat(", " + phase, count - 1) + "]}";
   };
-  CHECK(taken(phases(1)) && taken(phases(9)) && refused(phases(10), "phases") && refused(with(phase, "", phases(1)), "phases"));
+  CHECK(taken(phases(1)) && taken(phases(10)) && refused(phases(11), "phases") && refused(with(phase, "", phases(1)), "phases"));
   const std::string target = "{\"type\": \"volumetric\", \"operator\": \"gte\", \"value\": 40}", more = ", {\"type\": \"flow\", \"operator\": \"lte\", \"value\": 1}";
   CHECK(taken(with(target, target + repeat(more, 2))) && refused(with(target, target + repeat(more, 3)), "phases.1.targets"));
 

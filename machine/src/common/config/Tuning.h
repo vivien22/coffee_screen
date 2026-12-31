@@ -517,7 +517,7 @@
 // The programme of a utility ends in error this long (s) after the sum of the durations of its phases, in place of DURATION_MAX
 #define UTILITY_TIME_MARGIN_S        10
 // "Descale" begins to wait for the start button ("Fill tank"): a push this soon was meant to pause the soak that has just ended, and it would start the
-// rinse with the descaler that is still in the tank. It does nothing.
+// rinse with the descaler that is still in the tank. It does nothing. The same when it begins to wait for the wand to be closed ("Close wand").
 #define FILL_TANK_PUSH_IGNORED_MS    1500
 // A flush with a utility chosen (none starts then: a backstop, SafetyRules::utilityFault()) stops when the pressure climbs this fast over UTILITY_PRESSURE_BAR: the blind basket is still in place, and the pump
 // at full power would go up to the overpressure lock. The climb and not the pressure alone: the boiler side keeps the one of the programme

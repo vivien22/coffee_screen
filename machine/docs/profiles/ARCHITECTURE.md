@@ -30,7 +30,7 @@ src/core/volume/Volume (interface) water, cup, stop before the target
 
 The R4 has no JSON parser: the converter writes C++ tables, and `test/run.sh` checks that `Profiles.h` is up to date (when
 `python3` is usable). The ESP32 (port in progress) has these tables too, and reads the files kept on the board over them with the same rules
-(`ProfileReader`; [`../ARCHITECTURE.md`](../ARCHITECTURE.md), section 7). A profile has 1 to 9 phases, a phase 3 targets at most.
+(`ProfileReader`; [`../ARCHITECTURE.md`](../ARCHITECTURE.md), section 7). A profile has 1 to 10 phases, a phase 3 targets at most.
 
 - **Phase:** `preinfusion` or `brew`, valve, duration (0 = no limit), transition (`instant`, `linear`, `ease-in`, `ease-out`,
   `ease-in-out`; `adaptive` = from the measured value), pump, targets.
@@ -59,8 +59,8 @@ The R4 has no JSON parser: the converter writes C++ tables, and `test/run.sh` ch
   notch, for the extraction in progress only. Accepted only when the pump holds a `pressure`; `true` or `false`, absent = `false`. Used by `flat.json` alone.
 - **`"utility": true`** (a key of GaggiMate): this is **not a coffee**. Everything follows from this one flag: listed after the coffees, no `slot` and no settings
   (never written in the data flash), no journal, curve, tare, stop on the weight or the volume, last drops, learning, CAL nor result, no settings mode, no flush and no warm up while it is chosen. A phase needs a
-  `duration`; `"duration": 0` = it waits for the start button, without a time limit (only with the pump off, and not in the last phase). The only target is `pumped`, in a phase whose pump runs: the
-  `duration` is then its safety (the program pauses). `"menu": true` is refused. With the valve open, a phase whose pump runs must end at `UTILITY_PRESSURE_BAR` (5 bar) or more, else the program ends
+  `duration`; `"duration": 0` = it waits for the start button, without a time limit (only with the pump off, and not in the last phase); the screen says "Close wand" when the next phase opens the valve, else "Fill tank". The only target is `pumped`, in a phase whose pump runs: the
+  `duration` is then its safety (the program pauses). `"menu": true` is refused. With the valve open, a phase whose pump runs, without a target, must end at `UTILITY_PRESSURE_BAR` (5 bar) or more, else the program ends
   ("No basket"); with the valve closed, that pressure pauses it (the steam wand is closed). It needs the pressure transducer. Used by `clean.json` and `descale.json`.
 - **`"temperature": 0`** of a `utility` profile: once started, the machine is locked in it, the boiler not heated, until its last phase is done or the machine is switched off (`descale.json`).
 - **Our extensions of the format:** `slot`, `menu`, `adjustable`, the pump `constant-flow`, the target `resistance`. A GaggiMate file needs none but the

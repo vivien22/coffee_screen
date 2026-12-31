@@ -1233,7 +1233,7 @@ $("choose").addEventListener("click", async () => {
 
 // ==== PROFILE LOGIC: the JSON of a profile, read, checked and written. Nothing of the page in this part: web/test_profile_editor.js
 // runs it alone and compares it with machine/tools/profile_to_header.py, whose limits these are (to be changed on both sides).
-const PROFILE_LIMITS = { phases: 9, targets: 3, slot: 8, id: 31, shortName: 11, bar: 11, seconds: 600 };
+const PROFILE_LIMITS = { phases: 10, targets: 3, slot: 8, id: 31, shortName: 11, bar: 11, seconds: 600 };
 const EXTRACTION_MAX_S = 120;   // DURATION_MAX of the firmware: an error after that
 const OPEN_PHASE_S = 30;        // how long a phase without a duration is drawn
 const PUMP_MODES = { level: "Power (%)", pressure: "Pressure (bar)", flow: "Flow (ml/s)", "held-flow": "Flow of the phase before", "constant-flow": "Constant flow (measured)" };

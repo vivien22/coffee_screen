@@ -69,14 +69,15 @@ int main() {
     CHECK(adaptive.phases[4].pump.pressureBar == 9.0f);   // the pressure limit
     CHECK(profileStyle(6) == PROFILE_STYLE_UTILITY && strcmp(profileAt(6).shortName, "Clean") == 0);
     CHECK(!profileAt(6).unheated && !profileAt(6).pumpsVolumes() && profileAt(6).secondsBefore(9) == 90);
-    // "Descale": no heat, the valve closed throughout, twice 650 ml of descaler, a phase that waits for the start button, then twice 900 ml with a rest of the pump in between
+    // "Descale": no heat, the valve closed until the last phase, twice 650 ml of descaler, a phase that waits for the start button, then twice 900 ml with a rest of the pump in between,
+    // another wait, then 150 ml by the grouphead
     const ShotProfile &descale = profileAt(7);
     CHECK(profileStyle(7) == PROFILE_STYLE_UTILITY && strcmp(descale.shortName, "Descale") == 0 && descale.unheated && descale.pumpsVolumes());
-    CHECK(descale.phaseCount == 8 && descale.pumpPhasesBefore(8) == 4 && descale.secondsBefore(8) == 2260);
-    for (uint8_t i = 0; i < 8; i++) {
+    CHECK(descale.phaseCount == 10 && descale.pumpPhasesBefore(10) == 5 && descale.secondsBefore(10) == 2350);
+    for (uint8_t i = 0; i < 10; i++) {
       const ProfileTarget *pumped = descale.phases[i].find(PROFILE_TARGET_PUMPED);
-      CHECK(!descale.phases[i].valve && descale.phases[i].pumpRuns() == (pumped != 0) && (descale.phases[i].durationSeconds == 0) == (i == 4));
-      if (pumped) CHECK(pumped->value == (i > 4 ? 900.0f : 650.0f));
+      CHECK((descale.phases[i].valve != 0) == (i == 9) && descale.phases[i].pumpRuns() == (pumped != 0) && (descale.phases[i].durationSeconds == 0) == (i == 4 || i == 8));
+      if (pumped) CHECK(pumped->value == (i == 9 ? 150.0f : i > 4 ? 900.0f : 650.0f));
     }
     for (uint8_t i = 0; i < 6; i++) CHECK(!profileAt(i).unheated);
     CHECK(strcmp(profileAt(8).id, "current_auto") == 0);
@@ -389,10 +390,10 @@ int main() {
     CHECK(fabsf(e.pumpSetpoint(now) - before) < 0.01f);
   }
 
-  // ---- 9 phases, all that a profile may have: they run in order, the 7th, 8th and 9th included, and the last one ends the extraction
+  // ---- 9 phases (a profile may have 10): they run in order, the 7th, 8th and 9th included, and the last one ends the extraction
   // on its duration or on its volume, as it says
   for (int onVolume = 0; onVolume <= 1; onVolume++) {
-    CHECK(PROFILE_MAX_PHASES == 9);
+    CHECK(PROFILE_MAX_PHASES == 10);
     ShotProfile nine = ninePhases();
 
     // The volume target is the one of the 9th phase, for the main phase and for every pre-infusion phase before it

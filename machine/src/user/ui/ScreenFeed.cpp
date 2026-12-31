@@ -10,6 +10,7 @@ static ScreenController::UtilityAlert alertOfPause(PauseReason reason) {
     case PAUSE_WAND_CLOSED: return ScreenController::UTILITY_OPEN_WAND;
     case PAUSE_LOW_FLOW:    return ScreenController::UTILITY_LOW_FLOW;
     case PAUSE_FILL_TANK:   return ScreenController::UTILITY_FILL_TANK;
+    case PAUSE_CLOSE_WAND:  return ScreenController::UTILITY_CLOSE_WAND;
     default:                return reason >= PAUSE_NO_SENSOR ? ScreenController::UTILITY_ERROR : ScreenController::UTILITY_READY;
   }
 }

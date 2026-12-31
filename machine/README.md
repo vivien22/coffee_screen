@@ -52,7 +52,7 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
   journal page, phase by phase, with a chart of the setpoints.
 - **Cleaning program**: "Clean", the last profile of the list, does a backflush with a blind basket, five times 10 s at 9 bar
   ([how to use it](docs/DOCUMENTATION.md#the-cleaning-program)).
-- **Descaling program**: "Descale", after "Clean", passes the descaler and then clear water through the boiler and out by the steam wand
+- **Descaling program**: "Descale", after "Clean", passes the descaler and then clear water through the boiler and out by the steam wand, then rinses the grouphead
   ([how to use it](docs/DOCUMENTATION.md#the-descaling-program)). Once started, the machine is locked in it until the end of the rinse, or until it is switched off and on.
 - **The pressure of "Flat" changed while it brews**: a turn of the knob moves it by 0.5 bar, for that coffee only.
 

@@ -314,6 +314,9 @@ class ExtractionController {
     // ...and the same pressure says that the wand is closed
     bool wandClosed() const { return wandPhase() && pressureValid_ && pressureBar_ >= UTILITY_PRESSURE_BAR; }
 
+    // The programme of a utility waits for the owner (a phase without a duration): the start button gives its place to the next phase
+    bool waitsForOwner() const { return pauseReason_ == PAUSE_FILL_TANK || pauseReason_ == PAUSE_CLOSE_WAND; }
+
     // Duration (ms) of the phase in progress, from the profile; 0 = no time limit
     uint32_t phaseLimitMs() const;
 

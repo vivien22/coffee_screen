@@ -370,7 +370,7 @@ read on the machine after it: `OK <what the machine does now>` or `ERR <why not>
   `last drops counted`, `steaming, steamtemp 135`, `cooldown`, `calibration`, `no water error, volume 40`, `pressure lock, volume 40`, `standby`.
 - `g stop`: `OK stopped: <...>`, or `OK nothing to stop: <...>`; `OK paused, Descale, <...>` for a phase of "Descale", which it only pauses.
 - Refusals: `ERR busy: <what runs>`, `ERR last drops counted` (start and warm up), `ERR tank empty`, `ERR steaming`, `ERR settings mode` (warm up), `ERR no warm up with a cleaning program`,
-  `ERR no flush with a cleaning program`, `ERR no warm up with a cleaning program`, `ERR no pressure to trust for a cleaning program` (start), `ERR descaling: switch off and on to leave` ("Descale", from its start to the end of its rinse; also the lines `s`, `c` and `o`), `ERR no water error: g start clears it`, `ERR no water error cleared, nothing started`, `ERR pressure lock: restart the machine`,
+  `ERR no flush with a cleaning program`, `ERR no warm up with a cleaning program`, `ERR no pressure to trust for a cleaning program` (start), `ERR descaling: switch off and on to leave` ("Descale", from its start to the end of the rinse of the grouphead; also the lines `s`, `c` and `o`), `ERR no water error: g start clears it`, `ERR no water error cleared, nothing started`, `ERR pressure lock: restart the machine`,
   `ERR pressure lost: check the transducer` (start), `ERR probe fault: restart the machine` (start, but for a cleaning program),
   `ERR standby: woken, nothing else done`, `ERR nothing changed: <...>` (a turn at the limit of a value, a push with nothing to do),
   `ERR syntax: ...`, and `ERR not started` for anything else.
@@ -623,8 +623,8 @@ pump holds 9 bar against the blind basket for 10 s, then the valve lets that wat
 
 ### The descaling program
 
-"Descale" comes after "Clean" at the end of the list: it descales the boiler. The water goes out by the **steam wand, opened by hand**; the valve of the grouphead stays
-closed and **the boiler is not heated** from the start to the end. Follow the notices of the machine and of the descaler: nothing here says that the maker of the machine approves
+"Descale" comes after "Clean" at the end of the list: it descales the boiler. The water goes out by the **steam wand, opened by hand**, the valve of the grouphead
+closed; the last 150 ml rinse the grouphead, the wand closed. **The boiler is not heated** from the start to the end. Follow the notices of the machine and of the descaler: nothing here says that the maker of the machine approves
 this way of descaling. **Not tried on the machine yet** ([the trials to do](TRIALS.md#the-descaling-program-none-done)).
 
 1. Fill the tank with the descaler (**at least 1.4 l**: the program takes 1.3 l), turn the encoder to the right to the end of the list ("Descale") and push it.
@@ -632,33 +632,37 @@ this way of descaling. **Not tried on the machine yet** ([the trials to do](TRIA
 3. The machine pumps 650 ml, lets them soak for 10 min, pumps 650 ml more and lets them soak for 10 min.
 4. **"Fill tank"**: it waits for you, without a time limit. Empty the tank, rinse it, fill it with clear water (the rinse takes 1.8 l: a full tank), empty the container.
 5. Push the start button (not in the first 1.5 s of "Fill tank": that push is ignored): the machine rinses with 900 ml, lets the pump
-   rest for 1 min (WAIT: it is not over, **leave the wand open**), rinses with 900 ml more by itself, then stops. Close the wand.
-6. **Fill the tank again** (the rinse has emptied it), then **rinse the grouphead**, which the program never does (its valve stays closed): choose a coffee profile and run 200 to 300 ml of clear water through it, before the first coffee.
+   rest for 1 min (WAIT: it is not over, **leave the wand open**), rinses with 900 ml more by itself, then waits again.
+6. **"Close wand"**: it waits for you, without a time limit. **Close the wand**, put clear water in the tank again (the rinse has emptied it), leave the grouphead free (no blind basket)
+   with a container under it.
+7. Push the start button (not in the first 1.5 s either): the valve opens, 150 ml rinse the grouphead, then the program stops by itself. The machine cannot tell a wand left open here: part
+   of the water would go out by it.
 
 The volumes are for the boiler of the machine, about 325 ml (figure of the sellers, not measured): twice the boiler for each volume of descaler, 5.5 times for the rinse. If the water mixes
 well in it, 98 % of what is in the boiler is descaler after the second volume, and about 0.4 % of it is left after the rinse.
 
 > [!WARNING]
-> Once started, **the machine is locked in "Descale" until the rinse has passed its 1.8 l**: descaler is in the boiler. The only other way out is to switch the machine off and on, which
+> Once started, **the machine is locked in "Descale" until the grouphead is rinsed**: descaler is in the boiler, then in the grouphead. The only other way out is to switch the machine off and on, which
 > **leaves descaler in the boiler**: run the whole program again, or at least rinse well, before a coffee or steam.
 
-- **On the screen:** the layout of "Clean". While it pumps, **the ml left** with the tag **PUMP** and the time that has passed in the phase; during a soak or the rest of the pump, the steps ("1/4",
-  "2/4", then "3/4") with **WAIT** and the time left of it. The arc makes a circle for each phase, after the water or the time. How long the whole program lasts is not shown.
+- **On the screen:** the layout of "Clean". While it pumps, **the ml left** with the tag **PUMP** and the time that has passed in the phase; during a soak or the rest of the pump, the steps ("1/5",
+  "2/5", then "3/5") with **WAIT** and the time left of it. The arc makes a circle for each phase, after the water or the time. How long the whole program lasts is not shown.
 - **Pauses.** The pump stops and the program waits; a push of the start button makes it go on where it was, and the water already pumped counts.
   - **"Open wand"**: the pressure has reached 5 bar (`UTILITY_PRESSURE_BAR`), the wand is closed. Open it, then push. Still closed, the program pauses again at once.
-  - **"Low flow"**: the time of a phase that pumps (200 s for 650 ml, 300 s for 900 ml) is over before its water. A push gives a whole time again for what is left.
+  - **"Low flow"**: the time of a phase that pumps (200 s for 650 ml, 300 s for 900 ml, 90 s for the 150 ml of the grouphead) is over before its water. A push gives a whole time again for what is left.
   - **Empty tank**: the drop blinks, the name stays. Fill the tank, then push.
+  - **A blind basket left in the grouphead**: the pump holds 4 bar at most there, no water goes through, and it pauses as for an empty tank or a low flow. Take it out, then push.
   - **By hand**: the start button, at any time, as with "Clean".
-- **A pause waits as long as needed**, as "Fill tank": the 5 min of "Clean" do not apply, and the standby does not come.
+- **A pause waits as long as needed**, as "Fill tank" and "Close wand": the 5 min of "Clean" do not apply, and the standby does not come.
 - **While it is locked, only the start button does something**: pause, resume, start of the rinse. No other profile, flush, warm up, steam, setting, calibration nor valve by hand; the steam
   switch moved meanwhile is ignored (move it again after the end). The screen does not say why. The console does: `ERR descaling: switch off and on to leave`; `g stop` pauses a phase that runs.
 - **"Error"**: a fault (transducer lost, pump dimmer silent, buttons lost). In any phase, a soak too, the program is **paused where it was**: the pump stops, the water already pumped
-  counts. Nothing starts again by itself: once the fault is gone, push the start button; until then the push does nothing. "Error" stays until that push; in "Fill tank" it stays only as
-  long as the fault, then "Fill tank" is back. Which fault: `g stop` or `g start` on the console ("transducer fault").
+  counts. Nothing starts again by itself: once the fault is gone, push the start button; until then the push does nothing. "Error" stays until that push; in "Fill tank" and "Close wand" it stays only as
+  long as the fault, then they are back. Which fault: `g stop` or `g start` on the console ("transducer fault").
 - **An overpressure** (12 bar) ends the program: nothing starts until the machine is switched off and on, as ever.
 - **Never update the Nano R4 during a descale**: it restarts, which releases the lock.
 - **Do not start it just after steaming**: let the boiler cool first.
-- **Released** at the end of the rinse: everything is as before, the heater too. The lock is in the RAM only: any restart releases it (the switch, a new firmware sent to the Nano R4, the
+- **Released** at the end of the rinse of the grouphead: everything is as before, the heater too. The lock is in the RAM only: any restart releases it (the switch, a new firmware sent to the Nano R4, the
   watchdog). On the ESP32 board a restart asked by the network waits for the end of the lock.
 - **As "Clean"** for the rest: it needs the pressure transducer ("No sensor"), it is not a coffee (nothing kept or learned, the scale unused), it has no settings, no flush and
   no warm up. Before its first start, leave it as any profile.
@@ -1156,7 +1160,7 @@ purpose: an extraction that stops on the time probably had a problem. The curve 
 the fall of the pressure. The screen says how it ended by [the tag TIME](#the-tag-time). "Manual", "Time" and "Clean" have no drops counted, nor has an end within the pre-infusion.
 
 A phase whose setting is 0 is skipped. The valve is opened **before** the pump starts and closed **after**
-it stops: the pump never pushes against a closed valve (but in ["Descale"](#the-descaling-program), where the water goes out by the steam wand).
+it stops: the pump never pushes against a closed valve (but in ["Descale"](#the-descaling-program), where the water goes out by the steam wand until its last phase).
 
 ---
 
@@ -1486,7 +1490,7 @@ Where each one is in the code: the header of `src/core/control/SafetyRules.h`.
 | **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the pump stops and the drop blinks. A pump that the regulation of a profile phase has stopped itself (the pressure over the setpoint or the limit of the phase: a choked puck) does not run: that time is not counted, the 5 s start again when the pump runs again (review 2026-12-21; `DURATION_MAX` still ends a shot that stays choked). **AUTO / profile extraction** (pre-infusion or main phase, asked 2026-12-06): it is only **paused**, the valve stays as it was and the phase is kept; after refilling the tank, a push of the start button makes it **go on where it stopped** (the pause counts neither in the duration nor in the curve, nor for `DURATION_MAX`), up to the target; a second push ends it as usual. Nobody comes back: after **5 min** (`NO_WATER_PAUSE_MAX_MS`) the extraction ends in the no-water error (the valve closes) and the standby can come. No CAL is offered after it and the scale does not correct the loss. **["Descale"](#the-descaling-program)** is paused as a coffee is. **MANUAL, the cup warming and the [cleaning program](#the-cleaning-program)** stop (against its blind basket no flow is normal while the pressure is 5 bar or more: that time is not counted): a push of the start button clears the error (the only way) |
 | **Overpressure** (with `PRESSURE_SENSOR`) | 5 windows of 20 ms in a row (100 ms; 3 until 2026-12-23) at **12 bar** or more (`PRESSURE_MAX_BAR`, the top of the range of the transducer; 11 bar until 2026-12-11), or over the range (over 4.8 V, about 12.9 bar) **while the pump runs** (a pressure the transducer cannot read; pump off it is only a fault: a short to the 5 V), stop the pump **whatever runs**: extraction, MANUAL, flush, warm up, cooldown, or even nothing (the boiler under pressure). The drop blinks as for the no-flow error, but the start button does NOT clear it: **only a reboot** does. Written in the journal with the reason `OVERPRESSURE` and the phase it stopped (`RUN`, `FLUSH`, `WARM`, `MANUAL`, `IDLE` = nothing ran, or only the drops after a stop were counted: that extraction keeps its own line) |
 | **[Cleaning program](#the-cleaning-program)** | Without a pressure to trust it does not start, and stops if it runs ("No sensor"). No flush can be started while "Clean" is chosen. With another profile nothing but the overpressure safety stops a flush against the blind basket: take it out first |
-| **[Descaling program](#the-descaling-program)** | The same need of a pressure to trust and no flush. At 5 bar the pump stops: the steam wand is closed ("Open wand"). The machine is locked in it, the boiler not heated, until the end of its rinse, whatever stops the program before (`ExtractionController::descaling()`). A fault of the transducer, of the pump dimmer or of the buttons pauses it where it is ("Error"), an overpressure ends it |
+| **[Descaling program](#the-descaling-program)** | The same need of a pressure to trust and no flush. At 5 bar the pump stops: the steam wand is closed ("Open wand"). The machine is locked in it, the boiler not heated, until the end of the rinse of its grouphead, whatever stops the program before (`ExtractionController::descaling()`). A fault of the transducer, of the pump dimmer or of the buttons pauses it where it is ("Error"), an overpressure ends it |
 | **Pressure lost** (with `PRESSURE_SENSOR`) | The transducer worked since the start and is now out of range (5 windows, 100 ms: unplugged, cut wire). The extraction that runs goes on to its end; no other starts, and "No sensor" is in place of the name, until the pressure is back or the board restarts (the machine switched off and on). A flush and a warm up still start. A transducer that never answered since the start blocks nothing |
 | **Probe fault** | One faulty reading of the temperature probe: the heater is off and "ERR" is in place of the temperature (not with ["Clean"](#the-cleaning-program) chosen). The coffee in progress goes to its end, also after a pause for lack of water; no other starts, "Manual" and "Time" included, until the board restarts (the machine switched off and on). "Clean", "Descale", a flush and a warm up still start, they need no heat (no flush nor warm up with "Clean" or "Descale" chosen) |
 | **Buttons lost** (ESP32 board only) | The chip that reads the buttons has not answered for 0.5 s: the pump stops, the boiler does not heat, nothing that needs water starts, and "No button" is in place of the name, until it answers |

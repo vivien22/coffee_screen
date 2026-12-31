@@ -53,7 +53,7 @@ void ScreenController::drawFixedParts() {
 // profile: the pressure was lost since the start, or the buttons are not read any more: nothing starts.
 void ScreenController::drawTop(bool erase) const {
   const bool alert = utilityAlert_ >= ANY_PRESSURE_LOST || (utilityAlert_ != UTILITY_READY && draft_->utility());
-  static const char *const REASONS[] = {"", "No basket", "No sensor", "Open wand", "Low flow", "Fill tank", "Error", "No sensor", "No button"};   // in the order of UtilityAlert
+  static const char *const REASONS[] = {"", "No basket", "No sensor", "Open wand", "Low flow", "Fill tank", "Close wand", "Error", "No sensor", "No button"};   // in the order of UtilityAlert
   drawTopName(alert ? REASONS[utilityAlert_] : profileAt(settings().chosenProfile()).shortName, erase, alert);
 }
 

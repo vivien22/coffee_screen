@@ -27,7 +27,8 @@ enum PauseReason : uint8_t {
   PAUSE_BY_HAND,       // the start button
   PAUSE_WAND_CLOSED,   // the pressure climbs: the steam wand, the only way out, is closed
   PAUSE_LOW_FLOW,      // the phase has reached its duration before its water
-  PAUSE_FILL_TANK,     // a phase of the programme that waits for the owner, without a time limit
+  PAUSE_FILL_TANK,     // a phase of the programme that waits for the owner, without a time limit: the tank to fill...
+  PAUSE_CLOSE_WAND,    // ...or, before a phase with the valve open, the steam wand to close
   // A fault while the machine is locked in "Descale" (ExtractionController::descaling()): nothing resumes while it is there
   PAUSE_NO_SENSOR,     // no pressure to trust
   PAUSE_NO_DIMMER,     // the pump dimmer does not answer

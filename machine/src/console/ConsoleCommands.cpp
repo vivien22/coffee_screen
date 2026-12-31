@@ -475,7 +475,7 @@ void ConsoleCommands::sayGesture() {
 
 // What the programme of a utility waits for (from PAUSE_WAND_CLOSED on)
 static const char *pauseText(PauseReason reason) {
-  static const char *const WAITS[] = {"open the wand", "low flow", "fill the tank",   // in the order of PauseReason
+  static const char *const WAITS[] = {"open the wand", "low flow", "fill the tank", "close the wand",   // in the order of PauseReason
                                       "transducer fault", "pump dimmer fault", "buttons fault"};
   return WAITS[reason - PAUSE_WAND_CLOSED];
 }

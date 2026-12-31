@@ -1105,6 +1105,62 @@ def first_drop(sim, images):
 
 
 # The cup touched in a weighed coffee: a hand on it, then lifted and put back
+# The whole programme, with the real regulation of the pump against the model of the water
+def descale(sim, images):
+    fresh(sim)
+    lines_before = journal(sim)[0]
+    sim.do("puck 0.02", "wand open", "turn 1")
+    for _ in range(12):   # to the last profile of the menu
+        sim.go(200)
+        if "profile Descale" in sim.ask("g turn 1"):
+            break
+    sim.go(4000)
+    check("UTILITY Descale" in sim.ask("s"), "Descale is not chosen")
+    sim.trace()
+
+    def pumps_then_stops(what, seconds):
+        check(sim.go_until(lambda now: now["pump"], 2), "%s: the pump does not start" % what)
+        stopped = sim.go_until(lambda now: not now["pump"], seconds, 100)
+        check(stopped and stopped["active"], "%s: the pump does not stop, or the programme does" % what)
+
+    def waits_for(what):
+        sim.go(2000)
+        answer = sim.ask("g flush")
+        check("ERR descaling" in answer and not sim.go(0)["pump"], "%s: %s" % (what, answer))
+
+    sim.do("start short")
+    for what in ("the first descaler", "the second descaler"):
+        pumps_then_stops(what, 200)
+        sim.go(595000)
+        check(not sim.go(0)["pump"], "%s: no soak" % what)
+        sim.go(6000)
+    waits_for("fill the tank")
+    sim.do("start short")
+    pumps_then_stops("the first rinse", 300)
+    sim.go(61000)
+    pumps_then_stops("the second rinse", 300)
+    waits_for("close the wand")
+    trace = sim.trace()
+    check(not any(line["valve"] for line in trace), "the valve opens before the wand is closed")
+
+    # A blind basket was left: a pause, far from the overpressure lock; without it the water goes through
+    sim.do("wand closed", "puck 1000", "start short")
+    pumps_then_stops("the blind basket", 95)
+    highest = max(line["bar"] for line in sim.trace())
+    check(highest < 6, "the blind basket: %.1f bar" % highest)
+    sim.do("puck 0.02", "start short")
+    began = sim.go_until(lambda now: now["pump"] and now["valve"], 2)
+    check(began, "the grouphead: no water")
+    ended = sim.go_until(lambda now: not now["active"], 95, 100)
+    check(ended and not ended["noWater"], "the grouphead: it does not end")
+    trace += sim.trace()
+    check(not any(line["heater"] for line in trace if line["active"]), "the boiler is heated")
+    check(sim.go_until(lambda now: now["heater"], 60), "the heating does not come back")
+    check(journal(sim)[0] == lines_before, "a line in the journal")
+    return "the valve closed until the wand is; a blind basket there: %.1f bar, a pause; then the water of the grouphead in %.0f s; no heat before the end" % (
+        highest, (ended["ms"] - began["ms"]) / 1000)
+
+
 def cup_moved(sim, images):
     out = []
     for name, hand, seconds in (("pressed", 45, 3), ("lifted", -150, 3), ("pressed long", 45, 12)):
@@ -1174,7 +1230,7 @@ TRIALS = [
     ("new", adaptive_holds_the_flow),
     ("new", flat_turned),
     ("2.5", curves_kept), ("new", tail_of_the_graph), ("new", settings_end_the_result), ("3.1", quick_turn), ("3.2", quick_exit), ("3.3", recall_with_the_scale), ("3.4", recall_without_the_scale),
-    ("new", recall_of_the_complete_coffees), ("new", clean_twice), ("new", flush_shows_its_water), ("new", held_for_the_defaults),
+    ("new", recall_of_the_complete_coffees), ("new", clean_twice), ("new", descale), ("new", flush_shows_its_water), ("new", held_for_the_defaults),
     ("3.5", err), ("3.6", power_up), ("4.1", right_profile), ("old", auto_preinfusion), ("old", bloom), ("old", first_drop),
     ("old", cup_moved), ("old", cup_lifted_after_the_stop), ("old", level_sensor),
 ]

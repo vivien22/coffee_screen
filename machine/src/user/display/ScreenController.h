@@ -244,6 +244,7 @@ class ScreenController {
     // Why a utility ended, waits or cannot start, or why no profile can (the last two), said in place of its name. Call it on every pass: it only acts when
     // it changes.
     enum UtilityAlert : uint8_t { UTILITY_READY, UTILITY_NO_BASKET, UTILITY_NO_SENSOR, UTILITY_OPEN_WAND, UTILITY_LOW_FLOW, UTILITY_FILL_TANK,
+                                  UTILITY_CLOSE_WAND,
                                   UTILITY_ERROR,
                                   ANY_PRESSURE_LOST, ANY_BUTTONS_LOST };
     void showUtilityAlert(UtilityAlert alert);

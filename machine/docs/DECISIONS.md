@@ -470,7 +470,13 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-31, decided by the owner: the volumes of "Descale" follow the size of the boiler.** Twice 650 ml of descaler (300 before), then twice 900 ml of rinse with a rest of the pump of
   1 min in between (1 l in one go before). The boiler of this machine is a real one (told by the owner), about 325 ml by the sellers, not measured; the boiler of a Gaggia Classic, whose manual
   takes 300 ml at a time, is 74 ml. With a perfect mix, 300 ml left 40 % of water in the boiler for the first soak, and 1 l of rinse left 4 % of the descaler; now 14 %, then 0.4 %.
-  The 1 min of rest is a guess: a vibration pump is not made to run for minutes on end. The grouphead is still not rinsed by the program: the documentation says to do it by hand.
+  The 1 min of rest is a guess: a vibration pump is not made to run for minutes on end. The grouphead is still not rinsed by the program: the documentation says to do it by hand
+  (superseded the same day, below).
+- **2026-12-31, asked by the owner: "Descale" ends with a rinse of the grouphead, the wand closed, of 100 ml at least.** The program waits for the start button ("Close wand"), then 150 ml go
+  out by the open valve; the lock and the cold boiler last until then. Choices of the assistant: 150 ml; the pump holds 4 bar at most instead of 100 %, so that a blind basket left there
+  makes a pause and not the overpressure lock; what a wait is for is read from the valve of the next phase (closed: "Fill tank", open: "Close wand"), without a new key in the JSON. A profile may
+  now have 10 phases (9 before): `ShotProfile` 520 to 576 B, so the ceilings of the three functions that hold one in `check_stack.sh` go up by 56 B (two of them call each other: 112 B
+  more at most, for 7.7 KB never touched on the board on 2026-12-24).
 - **2026-12-30, asked by the owner:** a push in the first 1.5 s of the wait before the rinse is ignored (`FILL_TANK_PUSH_IGNORED_MS`): it was meant to pause the soak.
 
 ## 3. Extraction, pre-infusion, flush and warm up
