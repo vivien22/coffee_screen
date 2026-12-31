@@ -116,7 +116,9 @@ The 33 scripted trials pass (`--trials`). Tried besides, by hand:
 
 - **not done:** first, a full run with **CLEAR WATER, no descaler**;
 - **not done:** the pressure with the wand open and the pump at 100 %: it must stay under 5 bar (`UTILITY_PRESSURE_BAR`);
-- **not done:** the real flow: 1 l in the 300 s of the rinse needs 3.4 ml/s, else "Low flow";
+- **not done:** the real flow: 650 ml in 200 s needs 3.3 ml/s, 900 ml in 300 s needs 3 ml/s, else "Low flow";
+- **not done:** the pump after 900 ml in one go: not too hot, and the rest of 1 min enough;
+- **not done:** the 1.8 l of the rinse out of one full tank, without the drop that blinks;
 - **not done:** the wand closed ("Open wand", then open it and push);
 - **not done:** the transducer unplugged in a phase that pumps ("Error", the pump off), plugged in again, then one push: it goes on for what is left;
 - **not done:** the tank removed (the drop blinks, then put it back and push);

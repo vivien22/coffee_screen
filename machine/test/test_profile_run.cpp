@@ -69,14 +69,14 @@ int main() {
     CHECK(adaptive.phases[4].pump.pressureBar == 9.0f);   // the pressure limit
     CHECK(profileStyle(6) == PROFILE_STYLE_UTILITY && strcmp(profileAt(6).shortName, "Clean") == 0);
     CHECK(!profileAt(6).unheated && !profileAt(6).pumpsVolumes() && profileAt(6).secondsBefore(9) == 90);
-    // "Descale": no heat, the valve closed throughout, 300 ml, 300 ml and 1 l, and a phase that waits for the start button before the last one
+    // "Descale": no heat, the valve closed throughout, twice 650 ml of descaler, a phase that waits for the start button, then twice 900 ml with a rest of the pump in between
     const ShotProfile &descale = profileAt(7);
     CHECK(profileStyle(7) == PROFILE_STYLE_UTILITY && strcmp(descale.shortName, "Descale") == 0 && descale.unheated && descale.pumpsVolumes());
-    CHECK(descale.phaseCount == 6 && descale.pumpPhasesBefore(6) == 3 && descale.secondsBefore(6) == 1680);
-    for (uint8_t i = 0; i < 6; i++) {
+    CHECK(descale.phaseCount == 8 && descale.pumpPhasesBefore(8) == 4 && descale.secondsBefore(8) == 2260);
+    for (uint8_t i = 0; i < 8; i++) {
       const ProfileTarget *pumped = descale.phases[i].find(PROFILE_TARGET_PUMPED);
       CHECK(!descale.phases[i].valve && descale.phases[i].pumpRuns() == (pumped != 0) && (descale.phases[i].durationSeconds == 0) == (i == 4));
-      if (pumped) CHECK(pumped->value == (i == 5 ? 1000.0f : 300.0f));
+      if (pumped) CHECK(pumped->value == (i > 4 ? 900.0f : 650.0f));
     }
     for (uint8_t i = 0; i < 6; i++) CHECK(!profileAt(i).unheated);
     CHECK(strcmp(profileAt(8).id, "current_auto") == 0);

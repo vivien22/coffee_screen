@@ -13,7 +13,12 @@ extern int stubRestarts;
 
 static const unsigned long HOUR = 3600000UL;
 static const unsigned long SOAK_MS = 600000UL;
-enum Phase { FIRST, SOAK, SECOND, SOAK_AGAIN, FILL_TANK, RINSE };
+static const unsigned long REST_MS = 60000UL;
+static const double DESCALER = 650.0, ALL_DESCALER = 2 * DESCALER;   // (ml)
+static const double RINSED = 900.0, WHOLE = ALL_DESCALER + 2 * RINSED;
+enum Phase { FIRST, SOAK, SECOND, SOAK_AGAIN, FILL_TANK, RINSE, REST, RINSE_AGAIN };
+
+static bool pumpsIn(int phase) { return phase == FIRST || phase == SECOND || phase == RINSE || phase == RINSE_AGAIN; }
 
 // A machine at rest on "Descale", the wand open
 struct Machine {
@@ -53,7 +58,7 @@ struct Machine {
       else if (bar < 10.0f) { bar += 0.05f; ml = 0.02f; }
     } else if (wandOpen) bar = 0.0f;
     pumped += ml;
-    flowOf(m).in += ml;
+    flowOf(m).in = (float)pumped;    // (not += ml: over 3 l the roundings of a float would add up to 1 ml)
     flowOf(m).rate = ml * 3000.0f;
     pressureWindows(m, sensor ? bar : -1.4f, 1);
     heated = heated || (HEATERON && m.snapshot().descaling);   // (back in the very pass of the end)
@@ -77,15 +82,16 @@ struct Machine {
   void to(int wanted) {
     start();
     for (int i = 1; i <= wanted && i <= FILL_TANK; i++) CHECK(until(i));
-    if (wanted == RINSE) { wait(2000); push(); }
+    if (wanted >= RINSE) { wait(2000); push(); }
+    for (int i = REST; i <= wanted; i++) CHECK(until(i));
     CHECK(phase() == wanted);
     wait(2000);
   }
   bool allOff() { return !PUMPON && pins[PIN_VALVE_RELAY] == 0; }
-  // The rinse, to its end
+  // The rinse, both halves, to its end
   void rinse() {
     const unsigned long from = t;
-    while (runs() && t - from < 300000) pass();
+    while (runs() && t - from < 500000) pass();
   }
   // Ended by a fault, and still locked in it: nothing on, the heater neither
   bool endedLocked() {
@@ -123,7 +129,7 @@ static void wholeProgramme() {
   r.start();
   CHECK(PUMPON);
   for (int phase = FIRST; phase <= SOAK_AGAIN; phase++) {
-    const bool pumps = phase == FIRST || phase == SECOND;
+    const bool pumps = pumpsIn(phase);
     CHECK(r.until(phase));
     const double before = r.pumped;
     const unsigned long from = t;
@@ -131,14 +137,14 @@ static void wholeProgramme() {
     const MachineSnapshot &s = r.m.snapshot();
     CHECK(PUMPON == pumps && !s.programmePaused);
     if (pumps) {   // the ml left, the seconds that pass, the arc of the volume
-      CHECK(abs((int)s.preinfusionTenths - 2400) <= 5 && s.phaseSecondsLeft == 10 && fabsf(s.phaseProgress - 0.2f) < 0.01f);
-      CHECK(volumeTagShown(screenOf(r.m)) == PHASE_TAG_WATER_PUMP && abs((int)volumeShown(screenOf(r.m)) - 240) <= 1 && durationShown(screenOf(r.m)) == 10);
+      CHECK(abs((int)s.preinfusionTenths - 5900) <= 5 && s.phaseSecondsLeft == 10 && fabsf(s.phaseProgress - 60.0f / 650) < 0.01f);
+      CHECK(volumeTagShown(screenOf(r.m)) == PHASE_TAG_WATER_PUMP && abs((int)volumeShown(screenOf(r.m)) - 590) <= 1 && durationShown(screenOf(r.m)) == 10);
     } else {       // the time left of the soak, the step it follows
       CHECK(s.preinfusionTenths == 0 && abs((int)s.phaseSecondsLeft - 590) <= 1 && fabsf(s.phaseProgress - 10.0f / 600) < 0.002f);
-      CHECK(volumeTagShown(screenOf(r.m)) == PHASE_TAG_STEPS_WAIT && s.step == (phase == SOAK ? 1 : 2) && s.stepCount == 3);
+      CHECK(volumeTagShown(screenOf(r.m)) == PHASE_TAG_STEPS_WAIT && s.step == (phase == SOAK ? 1 : 2) && s.stepCount == 4);
     }
     CHECK(r.until(phase + 1));
-    if (pumps) CHECK(fabs(r.pumped - before - 300.0) < 0.5 && t - from < 51000);   // on the volume, long before its 90 s
+    if (pumps) CHECK(fabs(r.pumped - before - DESCALER) < 0.5 && t - from < 110000);   // on the volume, long before its 200 s
     else CHECK(r.pumped == before && labs((long)(t - from - SOAK_MS)) < 60);
   }
 
@@ -160,9 +166,17 @@ static void wholeProgramme() {
   r.wait(1000);
   SAYS_LINE(topName(), "topName(Descale,0)");
   CHECK(!dropBlinking(screenOf(r.m)) && volumeTagShown(screenOf(r.m)) == PHASE_TAG_WATER_PUMP);
+  CHECK(r.until(REST) && fabs(r.pumped - before - RINSED) < 0.5);
+
+  // The pump rests between the two halves of the rinse, which goes on by itself: the machine is still locked in it
   const unsigned long from = t;
-  while (r.runs() && t - from < 200000) r.pass();
-  CHECK(fabs(r.pumped - before - 1000.0) < 0.5);
+  r.wait(10000);
+  const MachineSnapshot &s = r.m.snapshot();
+  CHECK(r.allOff() && !s.programmePaused && s.descaling && abs((int)s.phaseSecondsLeft - 50) <= 1);
+  CHECK(volumeTagShown(screenOf(r.m)) == PHASE_TAG_STEPS_WAIT && s.step == 3 && s.stepCount == 4);
+  CHECK(r.until(RINSE_AGAIN) && PUMPON && labs((long)(t - from - REST_MS)) < 60);
+  r.rinse();
+  CHECK(fabs(r.pumped - before - 2 * RINSED) < 0.5);
   CHECK(!r.heated && !r.opened);         // neither the heater nor the valve, from the start to the end
   CHECK(r.over(END_TIMER) && heaterSetpoint(r.m) == setpoint);
   CHECK(!r.m.snapshot().noWaterError && !r.m.snapshot().basketMissing && !resultShown(r.m) && !journal.read(0, e));
@@ -173,8 +187,8 @@ static void wholeProgramme() {
 static void leakDoesNotCount() {
   Machine r;
   r.start();
-  while (r.phase() == FIRST && r.pumped < 400.0) { flowOf(r.m).out += 0.012f; r.pass(); }   // 0.6 ml/s of 6
-  CHECK(r.phase() == SOAK && fabs(r.pumped - 300.0 / 0.9) < 2.0);
+  while (r.phase() == FIRST && r.pumped < 800.0) { flowOf(r.m).out += 0.012f; r.pass(); }   // 0.6 ml/s of 6
+  CHECK(r.phase() == SOAK && fabs(r.pumped - DESCALER / 0.9) < 2.0);
   printf("the leak: ok\n");
 }
 
@@ -191,7 +205,7 @@ static void pausedInAVolume() {
   SAYS_LINE(gesture(r, "g warm\n"), LOCKED_IN);
   r.push();
   CHECK(PUMPON && !r.m.snapshot().programmePaused);
-  CHECK(r.until(SOAK) && fabs(r.pumped - 300.0) < 0.5);
+  CHECK(r.until(SOAK) && fabs(r.pumped - DESCALER) < 0.5);
   // and in a soak: its time stands still
   r.wait(100000);
   r.push(); r.wait(200000);
@@ -228,7 +242,7 @@ static void wandClosed() {
   CHECK(r.m.snapshot().programmePaused);   // it waits for the push
   r.push(); r.wait(200);
   CHECK(PUMPON && r.why() == PAUSE_NONE);
-  CHECK(r.until(SOAK) && fabs(r.pumped - 300.0) < 0.5 && !r.heated);
+  CHECK(r.until(SOAK) && fabs(r.pumped - DESCALER) < 0.5 && !r.heated);
 
   // Closed during the soak: said when the pump starts again, and in the rinse
   r.wandOpen = false;
@@ -247,7 +261,7 @@ static void wandClosed() {
   s.push(); s.wait(100);
   CHECK(s.why() == PAUSE_WAND_CLOSED && s.pumped == 0.0);
   s.wandOpen = true; s.wait(1000); s.push();
-  CHECK(s.until(SOAK) && fabs(s.pumped - 300.0) < 0.5);
+  CHECK(s.until(SOAK) && fabs(s.pumped - DESCALER) < 0.5);
   printf("the wand closed: ok\n");
 }
 
@@ -255,8 +269,8 @@ static void slowFlow() {
   Machine r;
   r.mlPerSec = 2.0f;
   r.start();
-  r.wait(90200);
-  CHECK(r.why() == PAUSE_LOW_FLOW && r.allOff() && r.phase() == FIRST && fabs(r.pumped - 180.0) < 1.0);
+  r.wait(200200);
+  CHECK(r.why() == PAUSE_LOW_FLOW && r.allOff() && r.phase() == FIRST && fabs(r.pumped - 400.0) < 1.0);
   SAYS_LINE(topName(), "topName(Low flow,1)");
   SAYS_LINE(gesture(r, "g warm\n"), LOCKED_IN);
   r.wait(HOUR);
@@ -264,19 +278,18 @@ static void slowFlow() {
   r.push();                              // a whole duration for what is left
   r.wait(50000);
   CHECK(r.runs() && !r.m.snapshot().programmePaused);
-  CHECK(r.until(SOAK) && fabs(r.pumped - 300.0) < 0.5);
+  CHECK(r.until(SOAK) && fabs(r.pumped - DESCALER) < 0.5);
   // So slow that every phase takes several goes: the guard of the whole time never cuts it
   r.mlPerSec = 0.5f;
   CHECK(r.until(SECOND));
   int goes = 0;
   while (r.phase() == SECOND && goes < 20) { r.wait(1000); if (r.why() == PAUSE_LOW_FLOW) { goes++; r.push(); } }
-  CHECK(goes == 6 && r.runs() && r.phase() == SOAK_AGAIN && fabs(r.pumped - 600.0) < 1.0);
+  CHECK(goes == 6 && r.runs() && r.phase() == SOAK_AGAIN && fabs(r.pumped - ALL_DESCALER) < 1.0);
   r.mlPerSec = 6.0f;
   CHECK(r.until(FILL_TANK));
   r.wait(2000); r.push();
-  const unsigned long from = t;
-  while (r.runs() && t - from < 200000) r.pass();
-  CHECK(r.over(END_TIMER) && fabs(r.pumped - 1600.0) < 1.5);
+  r.rinse();
+  CHECK(r.over(END_TIMER) && fabs(r.pumped - WHOLE) < 1.5);
   printf("a slow flow: ok\n");
 }
 
@@ -292,7 +305,7 @@ static void emptyTank() {
   r.wait(60000);
   r.push();
   CHECK(PUMPON && !r.m.snapshot().noWaterError);
-  CHECK(r.until(SOAK) && fabs(r.pumped - 300.0) < 0.5 && !r.heated);
+  CHECK(r.until(SOAK) && fabs(r.pumped - DESCALER) < 0.5 && !r.heated);
   CHECK(r.until(SECOND));
   r.water = false;
   r.wait(30000 + HOUR);
@@ -353,7 +366,7 @@ static void locked() {
     turnActive(r.m, 1); turnActive(r.m, 1); r.wait(5000);
     CHECK(inForce(r.m).utility == 0 && !r.m.snapshot().descaling && HEATERON);
   }
-  for (int phase : {(int)FIRST, (int)SOAK, (int)RINSE}) {
+  for (int phase : {(int)FIRST, (int)SOAK, (int)RINSE, (int)REST, (int)RINSE_AGAIN}) {
     Machine r;
     r.to(phase);
     everythingRefused(r, "a phase");
@@ -361,7 +374,7 @@ static void locked() {
     CHECK(said.compare(0, 19, "OK paused, Descale,") == 0 && r.why() == PAUSE_BY_HAND && r.allOff());
     everythingRefused(r, "a pause");
     r.push();
-    CHECK(r.why() == PAUSE_NONE && (PUMPON != 0) == (phase != SOAK) && r.phase() == phase);
+    CHECK(r.why() == PAUSE_NONE && (PUMPON != 0) == pumpsIn(phase) && r.phase() == phase);
   }
   {
     Machine r;
@@ -396,14 +409,14 @@ static void pausedByAFault() {
   const PauseReason REASON[] = {PAUSE_NO_SENSOR, PAUSE_NO_DIMMER, PAUSE_NO_BUTTONS};
   const char *const SAID[] = {"transducer fault", "pump dimmer fault", "buttons fault"};
   for (int which = SENSOR_LOST; which <= BUTTONS_LOST; which++) {
-    for (int phase = FIRST; phase <= RINSE; phase++) {
+    for (int phase = FIRST; phase <= RINSE_AGAIN; phase++) {
       if (phase == SECOND || phase == SOAK_AGAIN) continue;
       Machine r;
-      const bool pumps = phase == FIRST || phase == RINSE;
+      const bool pumps = pumpsIn(phase), rinses = phase == RINSE || phase == RINSE_AGAIN;
       r.to(phase);
-      const double before = phase == FIRST ? 0.0 : phase == RINSE ? 600.0 : r.pumped;
+      const double before = phase == FIRST ? 0.0 : phase == RINSE ? ALL_DESCALER : phase == RINSE_AGAIN ? ALL_DESCALER + RINSED : r.pumped;
       if (phase == FIRST) while (r.pumped < 100.0) r.pass();
-      if (phase == RINSE) while (r.pumped - before < (which == DIMMER_SILENT ? 965.0 : 990.0)) r.pass();   // (3 s make a silence)
+      if (rinses) while (r.pumped - before < RINSED - (which == DIMMER_SILENT ? 35.0 : 10.0)) r.pass();   // (3 s make a silence)
       if (phase == SOAK) r.wait(98000);
       calls.clear();
       fault(r, which, true); r.wait(5000);
@@ -411,8 +424,8 @@ static void pausedByAFault() {
       SAYS_LINE(topName(), "topName(Error,1)");
       const double pumped = r.pumped;
       const MachineSnapshot at = r.m.snapshot();
-      CHECK(at.step == (phase == RINSE ? 3 : phase == FILL_TANK ? 2 : 1) && at.stepCount == 3);
-      if (pumps) CHECK(at.preinfusionTenths > 0 && abs((int)at.preinfusionTenths - (int)((phase == FIRST ? 300.0 : 1000.0) - (pumped - before)) * 10) <= 15);
+      CHECK(at.step == (phase == RINSE_AGAIN ? 4 : phase >= RINSE ? 3 : phase == FILL_TANK ? 2 : 1) && at.stepCount == 4);
+      if (pumps) CHECK(at.preinfusionTenths > 0 && abs((int)at.preinfusionTenths - (int)((phase == FIRST ? DESCALER : RINSED) - (pumped - before)) * 10) <= 15);
 
       r.push(); r.wait(500);                 // refused while it is there
       CHECK(r.runs() && r.phase() == phase && r.why() == REASON[which] && r.allOff());
@@ -436,17 +449,17 @@ static void pausedByAFault() {
 
       calls.clear();
       r.push();
-      CHECK(!r.m.snapshot().programmePaused && r.phase() == (phase == FILL_TANK ? RINSE : phase) && (PUMPON != 0) == (phase != SOAK));
+      CHECK(!r.m.snapshot().programmePaused && r.phase() == (phase == FILL_TANK ? RINSE : phase) && (PUMPON != 0) == (pumps || phase == FILL_TANK));
       r.wait(500);
       SAYS_LINE(topName(), "topName(Descale,0)");
-      if (phase == FIRST) CHECK(r.until(SOAK) && fabs(r.pumped - 300.0) < 0.5);
+      if (phase == FIRST) CHECK(r.until(SOAK) && fabs(r.pumped - DESCALER) < 0.5);
       if (phase == SOAK) {                   // its time stood still
         const unsigned long from = t;
         CHECK(r.until(SECOND) && abs((int)at.phaseSecondsLeft - (int)((t - from) / 1000)) <= 2 && at.phaseSecondsLeft > 490);
       }
-      if (phase == FILL_TANK || phase == RINSE) {
+      if (phase >= FILL_TANK) {
         r.rinse();
-        CHECK(fabs(r.pumped - 1600.0) < 0.5 && !r.heated && r.over(END_TIMER));
+        CHECK(fabs(r.pumped - WHOLE) < 0.5 && !r.heated && r.over(END_TIMER));
       }
       stubDimmer = StubDimmer();
     }
@@ -487,14 +500,14 @@ static void faultDuringAPause() {
     CHECK(r.why() == (how == 0 ? PAUSE_NO_SENSOR : how == 1 ? PAUSE_WAND_CLOSED : PAUSE_NO_WATER) && r.pumped == before);
     SAYS_LINE(topName(), how == 0 ? "topName(Error,1)" : how == 1 ? "topName(Open wand,1)" : "topName(Descale,0)");
     r.push();
-    CHECK(PUMPON && r.until(SOAK) && fabs(r.pumped - 300.0) < 0.5);
+    CHECK(PUMPON && r.until(SOAK) && fabs(r.pumped - DESCALER) < 0.5);
   }
   printf("a fault during a pause: ok\n");
 }
 
 // The overpressure keeps its own rule: everything stopped until the machine restarts
 static void overpressureEndsIt() {
-  for (int phase : {(int)SOAK, (int)FILL_TANK, (int)RINSE}) {
+  for (int phase : {(int)SOAK, (int)FILL_TANK, (int)RINSE, (int)REST}) {
     Machine r;
     r.to(phase);
     r.wandOpen = false; r.bar = PRESSURE_MAX_BAR + 0.3f; r.wait(1000);
@@ -514,9 +527,9 @@ static void neverTooLong() {
   t += 3000000UL; r.pass();
   CHECK(r.runs() && r.phase() == SECOND && r.why() == PAUSE_BY_HAND && r.allOff() && r.m.snapshot().step == 2);
   r.push();
-  CHECK(PUMPON && r.until(SOAK_AGAIN) && r.until(FILL_TANK) && fabs(r.pumped - 600.0) < 1.0);
+  CHECK(PUMPON && r.until(SOAK_AGAIN) && r.until(FILL_TANK) && fabs(r.pumped - ALL_DESCALER) < 1.0);
   r.wait(2000); r.push(); r.rinse();
-  CHECK(fabs(r.pumped - 1600.0) < 1.0 && r.over(END_TIMER));
+  CHECK(fabs(r.pumped - WHOLE) < 1.0 && r.over(END_TIMER));
   printf("too long: ok\n");
 }
 
@@ -552,8 +565,8 @@ static void waitForTheOwner() {
     r.wait(1000);
     r.push(); r.wait(1000);
     CHECK(PUMPON && r.phase() == RINSE);
-    while (r.runs() && r.pumped < before + 1100) r.pass();
-    CHECK(r.over(END_TIMER) && fabs(r.pumped - before - 1000.0) < 0.5);
+    r.rinse();
+    CHECK(r.over(END_TIMER) && fabs(r.pumped - before - 2 * RINSED) < 0.5);
   }
   {   // the console: what it waits for, and its start
     Machine r;
@@ -561,7 +574,7 @@ static void waitForTheOwner() {
     SAYS_LINE(gesture(r, "g warm\n"), LOCKED_IN);
     SAYS_LINE(gesture(r, "g flush\n"), LOCKED_IN);
     CHECK(r.why() == PAUSE_FILL_TANK && r.allOff());
-    CHECK(gesture(r, "g start\n").compare(0, 14, "OK Descale, 10") == 0 && r.phase() == RINSE && PUMPON);
+    CHECK(gesture(r, "g start\n").compare(0, 14, "OK Descale, 90") == 0 && r.phase() == RINSE && PUMPON);
   }
   printf("the wait for the owner: ok\n");
 }

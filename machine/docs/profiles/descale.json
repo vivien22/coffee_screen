@@ -3,7 +3,7 @@
   "label": "Descaling",
   "shortName": "Descale",
   "type": "pro",
-  "description": "Descale the boiler through the steam wand, opened by hand before the start; the grouphead stays closed and the boiler is not heated. Twice 300 ml of descaler and 10 min of soak; then the tank is rinsed and filled with clear water, and the start button rinses with 1 l. The duration of a phase that pumps is only its safety.",
+  "description": "Descale the boiler through the steam wand, opened by hand before the start; the grouphead stays closed and the boiler is not heated. Twice 650 ml of descaler (two boilers of 325 ml) and 10 min of soak; then the tank is rinsed and filled with clear water, and the start button rinses with twice 900 ml, the pump resting 1 min in between. The duration of a phase that pumps is only its safety.",
   "temperature": 0,
   "utility": true,
   "phases": [
@@ -11,11 +11,11 @@
       "name": "Descaler",
       "phase": "brew",
       "valve": 0,
-      "duration": 90,
+      "duration": 200,
       "temperature": 0,
       "transition": { "type": "instant", "duration": 0, "adaptive": false },
       "pump": 100,
-      "targets": [ { "type": "pumped", "operator": "gte", "value": 300 } ]
+      "targets": [ { "type": "pumped", "operator": "gte", "value": 650 } ]
     },
     {
       "name": "Soak",
@@ -30,11 +30,11 @@
       "name": "Descaler",
       "phase": "brew",
       "valve": 0,
-      "duration": 90,
+      "duration": 200,
       "temperature": 0,
       "transition": { "type": "instant", "duration": 0, "adaptive": false },
       "pump": 100,
-      "targets": [ { "type": "pumped", "operator": "gte", "value": 300 } ]
+      "targets": [ { "type": "pumped", "operator": "gte", "value": 650 } ]
     },
     {
       "name": "Soak",
@@ -62,7 +62,26 @@
       "temperature": 0,
       "transition": { "type": "instant", "duration": 0, "adaptive": false },
       "pump": 100,
-      "targets": [ { "type": "pumped", "operator": "gte", "value": 1000 } ]
+      "targets": [ { "type": "pumped", "operator": "gte", "value": 900 } ]
+    },
+    {
+      "name": "Rest",
+      "phase": "brew",
+      "valve": 0,
+      "duration": 60,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 0
+    },
+    {
+      "name": "Rinse",
+      "phase": "brew",
+      "valve": 0,
+      "duration": 300,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 100,
+      "targets": [ { "type": "pumped", "operator": "gte", "value": 900 } ]
     }
   ]
 }

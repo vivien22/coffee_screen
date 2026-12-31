@@ -467,6 +467,10 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-30, asked by the owner:** the screen says "Error" for all these faults, until the resume; which one is said by the console only.
 - **2026-12-30, refused by the owner:** a limit on the temperature of the boiler at the start of "Descale"; the refusal by the bridge of an update of the Nano R4 during a descale. The
   documentation says not to do either.
+- **2026-12-31, decided by the owner: the volumes of "Descale" follow the size of the boiler.** Twice 650 ml of descaler (300 before), then twice 900 ml of rinse with a rest of the pump of
+  1 min in between (1 l in one go before). The boiler of this machine is a real one (told by the owner), about 325 ml by the sellers, not measured; the boiler of a Gaggia Classic, whose manual
+  takes 300 ml at a time, is 74 ml. With a perfect mix, 300 ml left 40 % of water in the boiler for the first soak, and 1 l of rinse left 4 % of the descaler; now 14 %, then 0.4 %.
+  The rest is a guess: a vibration pump is not made to run for minutes on end. The grouphead is still not rinsed by the program: the documentation says to do it by hand.
 - **2026-12-30, asked by the owner:** a push in the first 1.5 s of the wait before the rinse is ignored (`FILL_TANK_PUSH_IGNORED_MS`): it was meant to pause the soak.
 
 ## 3. Extraction, pre-infusion, flush and warm up

@@ -627,21 +627,26 @@ pump holds 9 bar against the blind basket for 10 s, then the valve lets that wat
 closed and **the boiler is not heated** from the start to the end. Follow the notices of the machine and of the descaler: nothing here says that the maker of the machine approves
 this way of descaling. **Not tried on the machine yet** ([the trials to do](TRIALS.md#the-descaling-program-none-done)).
 
-1. Fill the tank with the descaler, turn the encoder to the right to the end of the list ("Descale") and push it.
-2. Put a large container under the steam wand, **open the wand**, and push the start button.
-3. The machine pumps 300 ml, lets them soak for 10 min, pumps 300 ml more and lets them soak for 10 min.
-4. **"Fill tank"**: it waits for you, without a time limit. Empty the tank, rinse it, fill it with clear water (the rinse takes 1 l), empty the container.
-5. Push the start button (not in the first 1.5 s of "Fill tank": that push is ignored): the machine rinses with 1 l, then stops by itself. Close the wand.
+1. Fill the tank with the descaler (**at least 1.4 l**: the program takes 1.3 l), turn the encoder to the right to the end of the list ("Descale") and push it.
+2. Put a container of 2 l or more under the steam wand, **open the wand**, and push the start button.
+3. The machine pumps 650 ml, lets them soak for 10 min, pumps 650 ml more and lets them soak for 10 min.
+4. **"Fill tank"**: it waits for you, without a time limit. Empty the tank, rinse it, fill it with clear water (the rinse takes 1.8 l: a full tank), empty the container.
+5. Push the start button (not in the first 1.5 s of "Fill tank": that push is ignored): the machine rinses with 900 ml, lets the pump
+   rest for 1 min, rinses with 900 ml more by itself, then stops. Close the wand.
+6. **Rinse the grouphead**, which the program never does (its valve stays closed): choose a coffee profile and run 200 to 300 ml of clear water through it, before the first coffee.
+
+The volumes are for the boiler of the machine, about 325 ml (figure of the sellers, not measured): twice the boiler for each volume of descaler, 5.5 times for the rinse. If the water mixes
+well in it, 98 % of what is in the boiler is descaler after the second volume, and about 0.4 % of it is left after the rinse.
 
 > [!WARNING]
-> Once started, **the machine is locked in "Descale" until the rinse has passed its 1 l**: descaler is in the boiler. The only other way out is to switch the machine off and on, which
+> Once started, **the machine is locked in "Descale" until the rinse has passed its 1.8 l**: descaler is in the boiler. The only other way out is to switch the machine off and on, which
 > **leaves descaler in the boiler**: run the whole program again, or at least rinse well, before a coffee or steam.
 
-- **On the screen:** the layout of "Clean". While it pumps, **the ml left** with the tag **PUMP** and the time that has passed in the phase; during a soak, the steps ("1/3", then
-  "2/3") with **WAIT** and the time left of the soak. The arc makes a circle for each phase, after the water or the time. How long the whole program lasts is not shown.
+- **On the screen:** the layout of "Clean". While it pumps, **the ml left** with the tag **PUMP** and the time that has passed in the phase; during a soak or the rest of the pump, the steps ("1/4",
+  "2/4", then "3/4") with **WAIT** and the time left of it. The arc makes a circle for each phase, after the water or the time. How long the whole program lasts is not shown.
 - **Pauses.** The pump stops and the program waits; a push of the start button makes it go on where it was, and the water already pumped counts.
   - **"Open wand"**: the pressure has reached 5 bar (`UTILITY_PRESSURE_BAR`), the wand is closed. Open it, then push. Still closed, the program pauses again at once.
-  - **"Low flow"**: the time of a phase that pumps (90 s for 300 ml, 300 s for 1 l) is over before its water. A push gives a whole time again for what is left.
+  - **"Low flow"**: the time of a phase that pumps (200 s for 650 ml, 300 s for 900 ml) is over before its water. A push gives a whole time again for what is left.
   - **Empty tank**: the drop blinks, the name stays. Fill the tank, then push.
   - **By hand**: the start button, at any time, as with "Clean".
 - **A pause waits as long as needed**, as "Fill tank": the 5 min of "Clean" do not apply, and the standby does not come.
