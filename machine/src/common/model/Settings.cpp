@@ -26,10 +26,9 @@ MenuValues Settings::menuValues() const {
                     (uint16_t)preinfusionTimeout, (float)usedPressure());
 }
 
-// (the menu adds no need of a pressure: the copy is made only for a profile that has one)
 bool Settings::needsPressure() const {
   const ShotProfile &source = profileAt(chosenProfile());
-  return source.needsPressure() && (!source.menu || makeMenuProfile(source, menuValues()).needsPressure());
+  return source.menu ? menuProfileNeedsPressure(source, menuValues()) : source.needsPressure();
 }
 
 bool usesFirstDrop(const Settings &view) {

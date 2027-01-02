@@ -39,62 +39,76 @@ ShotProfile makeAutoProfile(const MenuValues &values) {
   return makeMenuProfile(autoProfile(), values);
 }
 
+// The settings of the menu put in one phase (a copy). False: the phase is not done with them
+static bool applyMenu(ProfilePhase &phase, const MenuValues &values) {
+  // No pre-infusion volume: no pre-infusion, and no wait after it either
+  if ((isPreinfusion(phase) || isWait(phase)) && values.preinfusionMl == 0) {
+    return false;
+  }
+  if (isWait(phase) && values.waitSeconds == 0) {
+    return false;
+  }
+
+  if (isPreinfusion(phase)) {
+    ProfileTarget *end = const_cast<ProfileTarget *>(preinfusionEnd(phase));   // (the phase is a copy)
+    if (values.preinfusionMl == PREINFUSION_AUTO) {
+      // "Auto": no volume, the puck tells when it is full
+      phase.targetCount = 1;
+      phase.targets[0].type = PROFILE_TARGET_RESISTANCE;
+      phase.targets[0].op = PROFILE_OP_GTE;
+      phase.targets[0].value = 0.0f;
+    } else if (end) {
+      end->type = PROFILE_TARGET_PUMPED;
+      end->value = (float)values.preinfusionMl;
+    }
+    if (values.timeoutSeconds > 0) {    // the timeout chosen on the phone
+      phase.durationSeconds = values.timeoutSeconds;
+    }
+    if (values.preinfusionPump > 0) {   // the level chosen on the phone
+      phase.pump.mode = PROFILE_PUMP_LEVEL;
+      phase.pump.level = values.preinfusionPump;
+    }
+  }
+  if (isWait(phase)) {
+    phase.durationSeconds = values.waitSeconds;
+  }
+  // The pressure chosen by the user replaces the one the main extraction holds. Before the flow limit, which keeps it as its limit
+  // of pressure.
+  if (phase.kind == PROFILE_KIND_BREW && values.pressureBar > 0.0f && phase.pump.mode == PROFILE_PUMP_PRESSURE) {
+    phase.pump.pressureBar = values.pressureBar;
+  }
+  // The flow limit applies to the main extraction only. A constant flow keeps its own regulation: the limit caps what it measures.
+  if (phase.kind == PROFILE_KIND_BREW && values.flowLimitMlPerS > 0.0f && phase.pump.mode == PROFILE_PUMP_CONSTANT_FLOW) {
+    phase.pump.flowMlPerS = values.flowLimitMlPerS;
+  } else if (phase.kind == PROFILE_KIND_BREW && values.flowLimitMlPerS > 0.0f) {
+    phase.pump.mode = PROFILE_PUMP_FLOW;
+    phase.pump.flowMlPerS = values.flowLimitMlPerS;
+    phase.adjustable = 0;   // its pressure is now a ceiling that is usually not reached: a turn would do nothing that shows
+  }
+  return true;
+}
+
 ShotProfile makeMenuProfile(const ShotProfile &source, const MenuValues &values) {
   ShotProfile profile = source;
   profile.phaseCount = 0;
-
   for (uint8_t i = 0; i < source.phaseCount; i++) {
     ProfilePhase phase = source.phases[i];
-
-    // No pre-infusion volume: no pre-infusion, and no wait after it either
-    if ((isPreinfusion(phase) || isWait(phase)) && values.preinfusionMl == 0) {
-      continue;
+    if (applyMenu(phase, values)) {
+      profile.phases[profile.phaseCount++] = phase;
     }
-    if (isWait(phase) && values.waitSeconds == 0) {
-      continue;
-    }
-
-    if (isPreinfusion(phase)) {
-      ProfileTarget *end = const_cast<ProfileTarget *>(preinfusionEnd(phase));   // (the phase is a copy)
-      if (values.preinfusionMl == PREINFUSION_AUTO) {
-        // "Auto": no volume, the puck tells when it is full
-        phase.targetCount = 1;
-        phase.targets[0].type = PROFILE_TARGET_RESISTANCE;
-        phase.targets[0].op = PROFILE_OP_GTE;
-        phase.targets[0].value = 0.0f;
-      } else if (end) {
-        end->type = PROFILE_TARGET_PUMPED;
-        end->value = (float)values.preinfusionMl;
-      }
-      if (values.timeoutSeconds > 0) {    // the timeout chosen on the phone
-        phase.durationSeconds = values.timeoutSeconds;
-      }
-      if (values.preinfusionPump > 0) {   // the level chosen on the phone
-        phase.pump.mode = PROFILE_PUMP_LEVEL;
-        phase.pump.level = values.preinfusionPump;
-      }
-    }
-    if (isWait(phase)) {
-      phase.durationSeconds = values.waitSeconds;
-    }
-    // The pressure chosen by the user replaces the one the main extraction holds. Before the flow limit, which keeps it as its limit
-    // of pressure.
-    if (phase.kind == PROFILE_KIND_BREW && values.pressureBar > 0.0f && phase.pump.mode == PROFILE_PUMP_PRESSURE) {
-      phase.pump.pressureBar = values.pressureBar;
-    }
-    // The flow limit applies to the main extraction only. A constant flow keeps its own regulation: the limit caps what it measures.
-    if (phase.kind == PROFILE_KIND_BREW && values.flowLimitMlPerS > 0.0f && phase.pump.mode == PROFILE_PUMP_CONSTANT_FLOW) {
-      phase.pump.flowMlPerS = values.flowLimitMlPerS;
-    } else if (phase.kind == PROFILE_KIND_BREW && values.flowLimitMlPerS > 0.0f) {
-      phase.pump.mode = PROFILE_PUMP_FLOW;
-      phase.pump.flowMlPerS = values.flowLimitMlPerS;
-      phase.adjustable = 0;   // its pressure is now a ceiling that is usually not reached: a turn would do nothing that shows
-    }
-
-    profile.phases[profile.phaseCount++] = phase;
   }
-
   return profile;
+}
+
+// (one phase at a time: a whole profile would be a large frame on the stack)
+bool menuProfileNeedsPressure(const ShotProfile &source, const MenuValues &values) {
+  for (uint8_t i = 0; i < source.phaseCount; i++) {
+    ProfilePhase phase = source.phases[i];
+    if (applyMenu(phase, values) && (phase.requiredSensors() & PROFILE_SENSOR_PRESSURE)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 uint16_t profileVolumeMl() {

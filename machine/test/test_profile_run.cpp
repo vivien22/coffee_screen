@@ -97,6 +97,16 @@ int main() {
     CHECK(soaked.phaseCount == 3 && soaked.phases[0].find(PROFILE_TARGET_PUMPED)->value == 12.0f && soaked.phases[1].durationSeconds == 5);
     CHECK(soaked.phases[2].pump.pressureBar == 6.0f && !soaked.countsFirstDrop());
 
+    // who needs the pressure, with the settings of the menu: a limit keeps the one of "Flat" as its ceiling
+    ShotProfile filled = profileAt(1);   // (its pre-infusion alone regulates a pressure)
+    filled.phases[0].pump.mode = PROFILE_PUMP_PRESSURE;
+    filled.phases[0].pump.pressureBar = 3.0f;
+    for (const int pre : {0, 12, PREINFUSION_AUTO}) for (const float limit : {0.0f, 2.0f}) {
+      const MenuValues values = menu(pre, 5, limit, 0, 0);
+      CHECK(menuProfileNeedsPressure(flat, values) && !menuProfileNeedsPressure(bloom, values) && !menuProfileNeedsPressure(profileAt(1), values));
+      CHECK(menuProfileNeedsPressure(filled, values) == (pre != 0) && makeMenuProfile(filled, values).needsPressure() == (pre != 0));
+    }
+
     const ShotProfile automatic = makeMenuProfile(flat, menu(PREINFUSION_AUTO, 0, 0.0f, 0, 0));   // "Auto", no wait
     CHECK(automatic.phaseCount == 2 && automatic.phases[0].find(PROFILE_TARGET_RESISTANCE) != 0);
 

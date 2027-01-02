@@ -266,6 +266,7 @@ float transitionProgress(uint8_t transition, float fraction);
 // "values" says what each setting does to it. The volume target of the main phase is the one of the settings, given on every pass (see
 // ExtractionController::update()).
 ShotProfile makeMenuProfile(const ShotProfile &source, const MenuValues &values);
+bool menuProfileNeedsPressure(const ShotProfile &source, const MenuValues &values);   // ShotProfile::needsPressure() of makeMenuProfile()
 ShotProfile makeAutoProfile(const MenuValues &values);   // makeMenuProfile() of the AUTO profile
 
 // The values of the AUTO profile that are the defaults of the settings (blank EEPROM): the volume in the cup of the main phase,

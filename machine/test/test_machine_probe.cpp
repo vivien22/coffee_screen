@@ -198,13 +198,13 @@ static void noOtherCoffee() {
   printf("no other coffee: ok\n");
 }
 
-// What a refused start leaves as it is: the same as after the refusal that was there before it, the pressure lost
+// What a refused start leaves as it is: the same as after the refusal that was there before it, the pressure lost for a profile that needs it ("Flat")
 static void refusedAsBefore() {
   enum Over { RESULT, PAST_COFFEE, SETTINGS_MODE, STANDBY, OVERS };
   for (int over = 0; over < OVERS; over++) {
     std::string left[2];
     for (int probe = 0; probe < 2; probe++) {
-      Rig r(profileIndexOfSlot(AUTO));
+      Rig r(profileIndexOfSlot(6));
       r.push();
       r.toItsEnd();
       r.wait(5000);
