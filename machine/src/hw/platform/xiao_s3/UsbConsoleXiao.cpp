@@ -32,6 +32,6 @@ ConsoleDestination &usbConsole() {
 void usbConsoleBegin() {
   Serial.setRxBufferSize(RECEIVE_BYTES);
   Serial.setTxBufferSize(SEND_BYTES);
-  Serial.setTxTimeoutMs(0);
+  Serial.setTxTimeoutMs(1);   // (never 0: write() could then never return, see UsbConsoleXiao.h)
   consoleSetDestination(&usb);
 }
