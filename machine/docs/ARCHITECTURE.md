@@ -535,7 +535,8 @@ decided on 2026-12-28 (end of this section).
   by those of 20 ms earlier plus what the pressure has moved by since (`PressureWindows.h`). Both windows stay good.
 - *What the ADC cannot hide* (worst times on the PC, for the module, then for a genuine chip): it converts no more: 127 and 298 ms (values that repeat themselves start an excursion at once,
   which a quiet chip at rest does too); its input does not change any more: 600 ms, the pressure itself being right meanwhile; it has restarted: its configuration is read back in each window
-  and written again, one window lost at most, no fault. An overpressure is seen in 142 and 140 ms at worst, for 5 windows in a row.
+  and written again, one window lost at most, no fault. An overpressure is seen in 142 and 140 ms at worst, for 5 windows in a row
+  (from 12.2 bar; the ripple that is left can break the row just over the limit: 181 ms at worst at 12.1 bar, and a steady 12.0 to 12.05 bar may not be seen: on the PC, a ripple of 1 bar).
 - *A sensor that is silent is a fault, never an old value:* an ADC that does not answer, a rail out of 4.5 to 5.5 V or a stuck task give windows with a
   ratio of 0, which `PressureSensor` already takes as a fault after 5 windows.
 - *An expander that restarts alone reads as "start pushed, steam on"* (its pins come back as outputs at 0). Its configuration is read with the levels, and

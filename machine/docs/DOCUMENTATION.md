@@ -632,8 +632,8 @@ pump holds 9 bar against the blind basket for 10 s, then the valve lets that wat
   ends once the basket holds, after its 10 s at least. Meanwhile the time left stands still and the circle is closed. "No basket" comes after 30 s. "Descale": "Low flow" under about 1 ml/s and no longer 3.
 - **Lost in the middle**, the program goes on in this way; back, a phase that regulates the pressure does so again, and a phase at a fixed level keeps 60 % to its end.
 - **An empty tank** looks like a closed way, In and Out both at 0. Empty when the pump starts, it is the no-water error or the blinking drop, as usual. Emptied while the pump runs: "Clean" takes it for the basket and
-  finds it at its next PUMP; "Descale" says "Open wand", and the drop after the next push. The other way round, with an OPV that lets nothing back, a wand still closed at the push after "Open wand" gives the
-  drop: the pressure is held, no water goes in. The pump is off in each case.
+  finds it at its next PUMP (the pump runs dry until then, about 10 s); "Descale" says "Open wand", and the drop after the next push. The other way round, with an OPV that lets nothing back, a wand still closed at the push after "Open wand" gives the
+  drop: the pressure is held, no water goes in. In the rinse of the grouphead ("Descale") the drop blinks after 5 s at most, as with the transducer.
 
 ### The descaling program
 

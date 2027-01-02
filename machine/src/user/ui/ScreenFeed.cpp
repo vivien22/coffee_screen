@@ -209,7 +209,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   // (the fault that pauses "Descale" is "Error", whichever it is: the console says it)
   screen_.showUtilityAlert(pausedByFault(s.pauseReason) ? alertOfPause(s.pauseReason) :
                            s.contactsLost ? ScreenController::ANY_BUTTONS_LOST :
-                           s.pressureLost && editor_.settings().needsPressure() ? ScreenController::ANY_PRESSURE_LOST :
+                           s.pressureGone && editor_.settings().needsPressure() ? ScreenController::PROFILE_NO_PRESSURE :
                            s.basketMissing ? ScreenController::UTILITY_NO_BASKET : alertOfPause(s.pauseReason));
 
   // An extraction that ended: its values stay EXTRACTION_RESULT_DISPLAY_MS, those of before a flush too. The water of a warm up is not a

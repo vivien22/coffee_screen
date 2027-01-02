@@ -276,7 +276,7 @@ static void restart() {
     stubRestarts = 0;
     Rig blind;
     pressureWindows(blind.m, -1.5f, PRESSURE_FAULT_WINDOWS);   // (a ratio of 0)
-    CHECK(blind.m.snapshot().pressureLost);
+    CHECK(blind.m.snapshot().pressureGone);
     blind.link.restart = true;
     blind.wait(2 * RESTART_IDLE_MS);
     CHECK(stubRestarts > 0);

@@ -1030,7 +1030,10 @@ entries: add the new one and mark the old one superseded.
     the end of a program that was blind once, so a transducer that comes back does not say "No basket" on a basket that was filling slowly.
   - *No longer hold once the basket holds:* the phase ends there, after its own duration at least. The 9 bar of the first cycle last no longer with the transducer.
   - *Blocked only after 2 ml of In:* an empty tank gives In = Out = 0 as well, and stays with the no-water safety. What is left cannot be told apart by these sensors: a tank that empties while the pump runs is taken for a
-    closed way until the next start of the pump, and with an OPV that lets nothing back a wand still closed after a push is taken for an empty tank. The pump stops in each case.
+    closed way until the next start of the pump, and with an OPV that lets nothing back a wand still closed after a push is taken for an empty tank. The wand pauses "Descale"; a phase of
+    "Clean" goes to its end, the pump dry for about 10 s.
+  - *Not in a phase that ends on its water* (the rinse of the grouphead, the review of 2027-01-02): a basket that holds does not silence the no-water safety there. Before, a tank that emptied in it
+    left the pump dry for up to 84 s (host test); now under 5 s, as with the transducer. Left there with an OPV that lets nothing back, a blind basket is then said as no water, not as "Low flow".
   - *Out is not asked:* the OPV leaks today and may be replaced by one that lets nothing back at 8 bar.
   - *The stop of a flush against the blind basket stays* on the pressure alone: a backstop, no flush starts with a utility.
 - **2026-12-22, asked by the user.** The In sensor is corrected by a straight line of its flow plus a term of the pressure

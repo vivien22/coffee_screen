@@ -137,8 +137,7 @@ class PressureSampler {
       if (guard_ > 0 && windows_.overRange(raw)) {
         guard_--;
         if (guard_ > 0) {
-          lost(raw);
-          held_++;
+          hold(raw);
           return;
         }
         windows_.accept(held_);   // it does not go away: it is the pressure
@@ -196,8 +195,14 @@ class PressureSampler {
       lost();
     }
 
-    void lost(int16_t raw = 0) {
-      if (raw == 0) held_ = 0;   // what was held is no longer just before the next one
+    void lost() {
+      held_ = 0;   // what was held is no longer just before the next one
+      add(false, 0);
+    }
+
+    // Lost for now: kept for accept()
+    void hold(int16_t raw) {
+      held_++;
       add(false, raw);
     }
 

@@ -493,7 +493,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
 
   s.pressurePresent = pressure_.present();
   s.pressureValid = pressure_.valid();
-  s.pressureLost = pressure_.gone();
+  s.pressureGone = pressure_.gone();
   s.bar = pressure_.bar();
   s.pressureAdjustable = extraction_.pressureAdjustable();
   s.pressureTargetBar = s.pressureAdjustable ? extraction_.pressureTargetBar() : 0.0f;

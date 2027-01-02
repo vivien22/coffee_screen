@@ -266,7 +266,7 @@ static void pressureGone() {
     Remote r(slot);
     windows(r, wasGood ? AT_REST : 0.0f, 20);
     windows(r, 0.0f, 20);
-    CHECK(r.m.snapshot().pressureLost && !r.m.snapshot().pressureValid);
+    CHECK(r.m.snapshot().pressureGone && !r.m.snapshot().pressureValid);
     calls.clear();
     const bool refused = needsPressure(slot);
     SAYS(r.now("g start"), refused ? PRESSURE_GONE : "OK extraction");
@@ -287,7 +287,7 @@ static void pressureGone() {
       windows(r, 0.0f, 20);
     }
     windows(r, AT_REST, 20);
-    CHECK(!r.m.snapshot().pressureLost);
+    CHECK(!r.m.snapshot().pressureGone);
     SAYS(r.now("g start"), slot == 6 ? "OK extraction, pressure 6.0 bar" : "OK extraction");
     windows(r, AT_REST, 10);   // ("Flat" climbs from 0 bar)
     CHECK(PUMPON);
@@ -310,7 +310,7 @@ static void pressureLostInACoffee() {
       windows(r, AT_REST, 20);
     }
     windows(r, 0.0f, 100);
-    CHECK(r.m.snapshot().pressureLost && r.m.snapshot().active && PUMPON && extractionOf(r.m).pumpLevel() == PUMP_LEVEL_FULL);
+    CHECK(r.m.snapshot().pressureGone && r.m.snapshot().active && PUMPON && extractionOf(r.m).pumpLevel() == PUMP_LEVEL_FULL);
     CHECK(!r.m.snapshot().pressureAdjustable);
     if (slot == 6) {
       const uint8_t turns = r.m.snapshot().pressureTurns;
@@ -335,13 +335,13 @@ static void startBeforeTheVerdict() {
     const bool needed = needsPressure(slot);
     Remote r(slot);
     windows(r, 0.0f, before);
-    CHECK(!r.m.snapshot().pressureLost);
+    CHECK(!r.m.snapshot().pressureGone);
     CHECK(startsWith(r.now("g start"), "OK extraction"));
     CHECK(PUMPON);
     windows(r, 0.0f, PRESSURE_FAULT_WINDOWS - before - 1);
     CHECK(PUMPON);
     windows(r, 0.0f, 1);
-    CHECK(r.m.snapshot().pressureLost && PUMPON == !needed && r.m.snapshot().active == !needed && (pins[PIN_VALVE_RELAY] != 0) == !needed);
+    CHECK(r.m.snapshot().pressureGone && PUMPON == !needed && r.m.snapshot().active == !needed && (pins[PIN_VALVE_RELAY] != 0) == !needed);
     if (needed) {
       windows(r, 0.0f, 400);
       SAYS(r.now("g start"), PRESSURE_GONE);
@@ -360,7 +360,7 @@ static void startBeforeTheVerdict() {
     windows(late, 0.0f, PRESSURE_FAULT_WINDOWS - before - 1);
     windows(late, AT_REST, 20);
     windows(late, 0.0f, 20);
-    CHECK(late.m.snapshot().pressureLost && late.m.snapshot().active);
+    CHECK(late.m.snapshot().pressureGone && late.m.snapshot().active);
     late.now("g stop");
   }
 
@@ -369,7 +369,7 @@ static void startBeforeTheVerdict() {
     stubPressureBegins = false;
     Remote r(slot);
     SAYS(r.now("g start"), needsPressure(slot) ? PRESSURE_GONE : "OK extraction");
-    CHECK(PUMPON == !needsPressure(slot) && r.m.snapshot().pressureLost);
+    CHECK(PUMPON == !needsPressure(slot) && r.m.snapshot().pressureGone);
     r.now("g stop");
     stubPressureBegins = true;
   }
@@ -378,7 +378,7 @@ static void startBeforeTheVerdict() {
   {
     Remote r;
     windows(r, 0.99f, 20);
-    CHECK(r.m.snapshot().pressureLost && !r.m.snapshot().pressureLocked);
+    CHECK(r.m.snapshot().pressureGone && !r.m.snapshot().pressureLocked);
     r.now("g start");
     windows(r, 0.99f, 1);
     CHECK(!PUMPON && r.m.snapshot().pressureLocked);

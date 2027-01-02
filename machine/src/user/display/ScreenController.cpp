@@ -52,7 +52,7 @@ void ScreenController::drawFixedParts() {
 // start or another profile: the user who comes back later still reads it); what "Descale" waits for. Of any
 // profile: it needs the pressure and the transducer gives nothing, or the buttons are not read any more: it does not start.
 void ScreenController::drawTop(bool erase) const {
-  const bool alert = utilityAlert_ >= ANY_PRESSURE_LOST || (utilityAlert_ != UTILITY_READY && draft_->utility());
+  const bool alert = utilityAlert_ >= PROFILE_NO_PRESSURE || (utilityAlert_ != UTILITY_READY && draft_->utility());
   static const char *const REASONS[] = {"", "No basket", "Open wand", "Low flow", "Fill tank", "Close wand", "Error", "No sensor", "No button"};   // in the order of UtilityAlert
   drawTopName(alert ? REASONS[utilityAlert_] : profileAt(settings().chosenProfile()).shortName, erase, alert);
 }

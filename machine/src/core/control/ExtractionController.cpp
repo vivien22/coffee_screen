@@ -479,8 +479,10 @@ bool ExtractionController::waterMissing(uint32_t now) {
 
   // A regulated pump held at 0 by its own regulation is not "no water". Only the regulated phases: a pump off by the profile has no
   // flow check, and MANUAL, the warm up and the levels of a profile never give 0 while they run. Nor is a blind basket that holds:
-  // hardly any water has to flow for that.
-  const bool pumpHeld = pumpRegulated() && (pump_.level() == 0 || basketHolds());
+  // hardly any water has to flow for that. But not in a phase that ends on its water: no basket belongs there, and without a pressure to trust a tank
+  // that empties looks like one (BlockedWay.h).
+  const bool basketKeepsIt = basketHolds() && !phase().find(PROFILE_TARGET_PUMPED);
+  const bool pumpHeld = pumpRegulated() && (pump_.level() == 0 || basketKeepsIt);
   if (!noFlow_.missing(flow_.getVolumeInPulsed(), now, pumpHeld)) {
     return false;
   }

@@ -246,7 +246,7 @@ class ScreenController {
     enum UtilityAlert : uint8_t { UTILITY_READY, UTILITY_NO_BASKET, UTILITY_OPEN_WAND, UTILITY_LOW_FLOW, UTILITY_FILL_TANK,
                                   UTILITY_CLOSE_WAND,
                                   UTILITY_ERROR,
-                                  ANY_PRESSURE_LOST, ANY_BUTTONS_LOST };
+                                  PROFILE_NO_PRESSURE, ANY_BUTTONS_LOST };
     void showUtilityAlert(UtilityAlert alert);
 
   private:

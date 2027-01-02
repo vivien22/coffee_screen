@@ -343,6 +343,26 @@ static void basketLeftInDescale() {
   printf("descale, a basket left: ok\n");
 }
 
+// The tank empties in the rinse of the grouphead: the water is missing, at once and not at the end of the 90 s of the phase
+static void tankEmptyInTheGrouphead() {
+  Machine r("descale");
+  r.basket = false; r.wandOpen = true;
+  r.push();
+  for (int stops = 0; r.runs() && r.phase() < GROUP && stops < 20; stops++) {
+    r.phaseLasts();
+    if (r.why() == PAUSE_CLOSE_WAND) r.wandOpen = false;
+    if (r.m.snapshot().programmePaused) { r.wait(2000); r.push(); }
+  }
+  CHECK(r.phase() == GROUP);
+  r.wait(6000);
+  r.tank = false;
+  CHECK(r.phaseLasts() <= NO_FLOW_TIMEOUT_MS + 100 && r.why() == PAUSE_NO_WATER && !PUMPON);
+  r.tank = true;
+  r.push(); r.toItsEnd();
+  CHECK(r.complete() && r.overLevel == 0);
+  printf("descale, no water for the grouphead: ok\n");
+}
+
 int main() {
   SPI.hook = answer;
   cleanWithItsBasket();
@@ -355,6 +375,7 @@ int main() {
   descaleWithoutWater();
   descaleLostInTheMiddle();
   basketLeftInDescale();
+  tankEmptyInTheGrouphead();
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
   return fails != 0;
 }

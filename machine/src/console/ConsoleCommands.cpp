@@ -518,7 +518,7 @@ const char *ConsoleCommands::refusal(RemoteGesture gesture, Doing now) const {
   if (m_.snapshot.contactsLost) {
     return "the buttons do not answer";
   }
-  if (gesture == REMOTE_START && m_.snapshot.pressureLost && m_.host.interfaceState().draft.needsPressure()) {
+  if (gesture == REMOTE_START && m_.snapshot.pressureGone && m_.host.interfaceState().draft.needsPressure()) {
     return "pressure lost: check the transducer";
   }
   if (gesture == REMOTE_START && !m_.snapshot.temperatureValid && !m_.host.interfaceState().draft.utility) {

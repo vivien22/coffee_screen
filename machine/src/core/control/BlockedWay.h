@@ -4,9 +4,10 @@
   falls to about 0.
 
   Blocked: no BLOCKED_NET_ML more of In - Out for BLOCKED_MS, once the pump has taken NO_FLOW_MIN_ML from the tank. Before that water it is not said:
-  an empty tank gives In = Out = 0 too, and is left to NoFlowWatch.h. A tank that empties later in the same run of the pump is taken for a closed way;
-  the next time the pump starts, no water comes and NoFlowWatch says so. And a way that still holds its pressure when the pump starts, behind an OPV that
-  lets nothing back, takes no water either: it is taken for an empty tank. The pump is off in every case.
+  an empty tank gives In = Out = 0 too, and is left to NoFlowWatch.h. A tank that empties later in the same run of the pump is taken for a closed way:
+  the wand pauses "Descale", and a phase of "Clean" goes to its end, the pump dry for its 10 s at most; the next time the pump starts, no water comes and
+  NoFlowWatch says so. A phase that ends on its water does not wait for that: NoFlowWatch watches it all along (ExtractionController::waterMissing()). And a
+  way that still holds its pressure when the pump starts, behind an OPV that lets nothing back, takes no water either: it is taken for an empty tank.
 
   Pure logic (no Arduino): the time and the volumes are given by the caller (test/test_blocked_way.cpp).
 */
