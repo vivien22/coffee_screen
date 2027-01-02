@@ -1006,7 +1006,7 @@ entries: add the new one and mark the old one superseded.
     given a window of 0 and up to 100 ms more before the lock.
   - *The resistors of the dividers* are the measured ones (9980, 12000, 9970, 12000 ohm): their ratio is 0.05 % from the nominal one. Do `c zero` again after this firmware.
 - **2027-01-02, decided by the owner: without the pressure transducer the machine still works, but for the profiles based on the pressure.** Lost, or never good since the start, alike,
-  on both boards: "Flat" and "Adaptive" are refused ("No sensor"), "Clean" and "Descale" as before; Auto, "Bloom", "Manual", "Time", a flush, a warm up and the steam start. It
+  on both boards: "Flat" and "Adaptive" are refused ("No sensor"), "Clean" and "Descale" too until later that day (below); Auto, "Bloom", "Manual", "Time", a flush, a warm up and the steam start. It
   replaces the rule of 2026-12-28 (pressure lost: no other coffee), and one of the same morning that refused every coffee on a transducer never good. Kept from 2026-12-28: the coffee
   that runs when the transducer is lost goes on, at full power where it regulated the pressure. **What it means: the overpressure safety sees nothing in this state, only the OPV limits
   the pressure.** Choices of the assistant:
@@ -1019,6 +1019,20 @@ entries: add the new one and mark the old one superseded.
   - *A transducer over its range (a short to the 5 V) is still an overpressure as soon as the pump runs* (2026-12-11: it cannot be told from a pressure beyond the range): a coffee
     started then locks the machine. A cut wire reads 0 V and does not.
   - *A restart asked by the network* is still refused with a lost transducer and not with one that never was good, which a new firmware may cure.
+- **2027-01-02, decided by the owner: "Clean" and "Descale" work without the pressure transducer too, on the flow** (the owner's idea: the way closed, the water comes back through the OPV and In - Out falls to
+  about 0). It replaces the refusal of 2026-12-27 and the pause of "Descale" on a lost transducer (2026-12-30). With a good transducer nothing changes. Measured that day, cold, valve closed: In - Out
+  -0.35 ml/s at 50 % (4.1 to 4.7 bar), -0.13 at 60 % (8.0 to 8.2), -0.12 at 65 % (9.8 to 10.1); on a blind basket at 60 %: 1.1 bar at 7 s, 5.4 at 14.7 s, 8.6 to 8.8 from 18.5 s. Choices of the assistant:
+  - *One question, `ExtractionController::wayBlocked()`:* the pressure answers when it can be trusted, else `BlockedWay` (under 0.5 ml/s over 2 s). "No basket", "Open wand" and the no-water safety ask it
+    without knowing which one answers.
+  - *The pump at 60 % at most* (`UTILITY_BLIND_LEVEL`), in the phases at 100 % too: at 65 % 10 bar are reached and the overpressure safety sees nothing. A pump at a fixed level keeps it to the end of its phase if
+    the transducer comes back: no jump.
+  - *Three times the duration, for every phase that pumps* (`UTILITY_BLIND_STRETCH`), and not a time for "Clean" and others for "Descale": the first filling needs 20 s for 10, 900 ml need 450 s for 300. It holds to
+    the end of a program that was blind once, so a transducer that comes back does not say "No basket" on a basket that was filling slowly.
+  - *No longer hold once the basket holds:* the phase ends there, after its own duration at least. The 9 bar of the first cycle last no longer with the transducer.
+  - *Blocked only after 2 ml of In:* an empty tank gives In = Out = 0 as well, and stays with the no-water safety. What is left cannot be told apart by these sensors: a tank that empties while the pump runs is taken for a
+    closed way until the next start of the pump, and with an OPV that lets nothing back a wand still closed after a push is taken for an empty tank. The pump stops in each case.
+  - *Out is not asked:* the OPV leaks today and may be replaced by one that lets nothing back at 8 bar.
+  - *The stop of a flush against the blind basket stays* on the pressure alone: a backstop, no flush starts with a utility.
 - **2026-12-22, asked by the user.** The In sensor is corrected by a straight line of its flow plus a term of the pressure
   (`FlowInCorrection.h`: real = 0.906 x read + 0.266 ml/s + 0.0159 ml/s per bar over 5 bar, while it gives pulses), from 21 points
   weighed the same day. Everything that reads In gets it (volume, journal, flow limit, model of the boiler, no-flow safety). Out

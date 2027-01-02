@@ -177,7 +177,7 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 <g class="b ctl" data-n="hea" tabindex="0"><rect x="188.83333333333326" y="189" width="154" height="48" rx="6"/><text class="bt" x="265.8" y="210">HeaterController</text><text class="bs" x="265.8" y="227">relais, puissance</text></g>
 <g class="b ctl" data-n="boi" tabindex="0"><rect x="76.5" y="397" width="205" height="48" rx="6"/><text class="bt" x="179.0" y="418">BoilerControl</text><text class="bs" x="179.0" y="435">régulateur LQG, BoilerModel</text></g>
 <g class="b ctl" data-n="ext" tabindex="0"><rect x="1286.8809523809523" y="189" width="186" height="48" rx="6"/><text class="bt" x="1379.9" y="210">ExtractionController</text><text class="bs" x="1379.9" y="227">séquence des phases</text></g>
-<g class="b ctl" data-n="seq" tabindex="0"><rect x="864.1666666666665" y="277" width="306" height="80" rx="6"/><text class="bt" x="1017.2" y="298">Aides du séquenceur</text><text class="bs" x="1017.2" y="315">NoFlowWatch, PhaseSetpoint, OnDemandWater,</text><text class="bs" x="1017.2" y="331">PuckResistance, WaterEnd, PhaseProgress,</text><text class="bs" x="1017.2" y="347">ExtractionOutcome</text></g>
+<g class="b ctl" data-n="seq" tabindex="0"><rect x="864.1666666666665" y="277" width="306" height="80" rx="6"/><text class="bt" x="1017.2" y="298">Aides du séquenceur</text><text class="bs" x="1017.2" y="315">NoFlowWatch, PhaseSetpoint, OnDemandWater,</text><text class="bs" x="1017.2" y="331">PuckResistance, BlockedWay, WaterEnd,</text><text class="bs" x="1017.2" y="347">PhaseProgress, ExtractionOutcome</text></g>
 <g class="b ctl" data-n="pum" tabindex="0"><rect x="1314.1666666666665" y="397" width="158" height="48" rx="6"/><text class="bt" x="1393.2" y="418">PumpController</text><text class="bs" x="1393.2" y="435">pompe, vanne, verrou</text></g>
 <g class="b ctl" data-n="reg" tabindex="0"><rect x="1276.4999999999998" y="501" width="286" height="48" rx="6"/><text class="bt" x="1419.5" y="522">Régulation de la pompe</text><text class="bs" x="1419.5" y="539">PressureControl, FlowLimit, HoldMeasure</text></g>
 <g class="b ctl" data-n="cal" tabindex="0"><rect x="443.33333333333326" y="189" width="179" height="48" rx="6"/><text class="bt" x="532.8" y="210">PressureCalibration</text><text class="bs" x="532.8" y="227">étapes de la commande c</text></g>
@@ -610,60 +610,60 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 <defs><marker id="ar-hardware" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 1 10 5 0 9z"/></marker></defs></svg></div>
 <h3>8. Les sécurités</h3>
 <p>Les règles que MachineControl applique sont dans SafetyRules, dont l’en-tête liste toutes les sécurités. Les autres gardent un état ou un délai : elles restent dans leur module. Aucune ne remplace un fusible thermique indépendant.</p>
-<div class="scroll"><svg class="detail" style="width:2110px" viewBox="0 0 2110 727" role="img" aria-label="8. Les sécurités">
-<rect class="g ctl" x="189" y="179" width="1051" height="108" rx="10"/><polyline class="e" data-a="pre" data-b="over" points="670,58 670,74 350,74 350,221" marker-end="url(#ar-safety)"/>
-<polyline class="e" data-a="pre" data-b="bas" points="716,58 716,221" marker-end="url(#ar-safety)"/>
-<polyline class="e" data-a="wat" data-b="tan" points="1153,58 1153,221" marker-end="url(#ar-safety)"/>
-<polyline class="e" data-a="dim" data-b="mut" points="1002,58 1001.5,174 1001.5,221" marker-end="url(#ar-safety)"/>
-<polyline class="e" data-a="over" data-b="mc" points="350,269 350,308 573,308 573,358 693,358 693,396" marker-end="url(#ar-safety)"/>
-<polyline class="e" data-a="bas" data-b="mc" points="716,269 716,396" marker-end="url(#ar-safety)"/>
-<polyline class="e" data-a="tan" data-b="mc" points="1153,269 1153,308 1129,308 1129,369 762,369 762,396" marker-end="url(#ar-safety)"/>
-<polyline class="e" data-a="mut" data-b="mc" points="1001.5,269 1002,292 1002,308 792,308 792,358 739,358 739,396" marker-end="url(#ar-safety)"/>
+<div class="scroll"><svg class="detail" style="width:1999px" viewBox="0 0 1999 727" role="img" aria-label="8. Les sécurités">
+<rect class="g ctl" x="299" y="179" width="830" height="108" rx="10"/><polyline class="e" data-a="pre" data-b="over" points="625,58 625,74 460,74 460,221" marker-end="url(#ar-safety)"/>
+<polyline class="e" data-a="pre" data-b="bas" points="671,58 671,156 716,156 715.5,174 715.5,221" marker-end="url(#ar-safety)"/>
+<polyline class="e" data-a="wat" data-b="tan" points="1042,58 1042,221" marker-end="url(#ar-safety)"/>
+<polyline class="e" data-a="dim" data-b="mut" points="891,58 890.5,174 890.5,221" marker-end="url(#ar-safety)"/>
+<polyline class="e" data-a="over" data-b="mc" points="460,269 460,358 693,358 693,396" marker-end="url(#ar-safety)"/>
+<polyline class="e" data-a="bas" data-b="mc" points="715.5,269 716,292 716,396" marker-end="url(#ar-safety)"/>
+<polyline class="e" data-a="tan" data-b="mc" points="1042,269 1042,308 1018,308 1018,369 762,369 762,396" marker-end="url(#ar-safety)"/>
+<polyline class="e" data-a="mut" data-b="mc" points="890.5,269 891,292 891,308 792,308 792,358 739,358 739,396" marker-end="url(#ar-safety)"/>
 <polyline class="e" data-a="mc" data-b="loc" points="762,444 762,537" marker-end="url(#ar-safety)"/>
 <polyline class="e" data-a="mc" data-b="ext" points="716,444 716,460 656,460 656,521 566,521 566,537" marker-end="url(#ar-safety)"/>
 <polyline class="e" data-a="loc" data-b="pum" points="762,585 762,669" marker-end="url(#ar-safety)"/>
-<polyline class="e" data-a="flo" data-b="nof" points="111,287 111,308 334,308 334,396" marker-end="url(#ar-safety)"/>
+<polyline class="e" data-a="flo" data-b="nof" points="221,287 221,308 334,308 334,396" marker-end="url(#ar-safety)"/>
 <polyline class="e" data-a="nof" data-b="ext" points="334,444 334,510 491,510 491,537" marker-end="url(#ar-safety)"/>
 <polyline class="e" data-a="lon" data-b="ext" points="113,444 113,521 454,521 454,537" marker-end="url(#ar-safety)"/>
 <polyline class="e" data-a="ext" data-b="pum" points="510,585 510,651 716,651 716,669" marker-end="url(#ar-safety)"/>
-<polyline class="e" data-a="cal" data-b="mc" points="1355,287 1355,380 785,380 785,396" marker-end="url(#ar-safety)"/>
+<polyline class="e" data-a="cal" data-b="mc" points="1244,287 1244,380 785,380 785,396" marker-end="url(#ar-safety)"/>
 <polyline class="e" data-a="coo" data-b="ext" points="575,444 575,510 529,510 529,537" marker-end="url(#ar-safety)"/>
-<polyline class="e" data-a="tem" data-b="pro" points="1925,58 1925,209" marker-end="url(#ar-safety)"/>
-<polyline class="e" data-a="pro" data-b="hea" points="1925,257 1925,396" marker-end="url(#ar-safety)"/>
-<polyline class="e" data-a="mod" data-b="hea" points="1613,287 1613,358 1835,358 1835,396" marker-end="url(#ar-safety)"/>
-<polyline class="e" data-a="hea" data-b="relay" points="1880,444 1880,537" marker-end="url(#ar-safety)"/>
-<polyline class="e" data-a="dog" data-b="rst" points="1746,58 1746,92" marker-end="url(#ar-safety)"/>
-<g class="b ctl" data-n="over" tabindex="0"><rect x="207" y="221" width="286" height="48" rx="6"/><text class="bt" x="350.0" y="242">Surpression</text><text class="bs" x="350.0" y="259">12 bar, ou hors échelle pompe en marche</text></g>
-<g class="b ctl" data-n="bas" tabindex="0"><rect x="513" y="221" width="406" height="48" rx="6"/><text class="bt" x="716.0" y="242">Panier aveugle</text><text class="bs" x="716.0" y="259">utilitaire sans pression fiable, rinçage contre le panier</text></g>
-<g class="b ctl" data-n="tan" tabindex="0"><rect x="1084" y="221" width="138" height="48" rx="6"/><text class="bt" x="1153.0" y="242">Réservoir vide</text><text class="bs" x="1153.0" y="259">rien ne démarre</text></g>
-<g class="b ctl" data-n="mut" tabindex="0"><rect x="939" y="221" width="125" height="48" rx="6"/><text class="bt" x="1001.5" y="242">Dimmer muet</text><text class="bs" x="1001.5" y="259">pompe en marche</text></g>
-<g class="b hw ref" data-n="pre" tabindex="0"><rect x="624" y="10" width="138" height="48" rx="6"/><text class="bt" x="693.0" y="31">PressureSensor</text><text class="bs" x="693.0" y="48">planche 7</text></g>
-<g class="b hw ref" data-n="wat" tabindex="0"><rect x="1100" y="10" width="105" height="48" rx="6"/><text class="bt" x="1152.5" y="31">WaterLevel</text><text class="bs" x="1152.5" y="48">planche 7</text></g>
-<g class="b hw ref" data-n="dim" tabindex="0"><rect x="949" y="10" width="105" height="48" rx="6"/><text class="bt" x="1001.5" y="31">PumpDimmer</text><text class="bs" x="1001.5" y="48">planche 7</text></g>
-<g class="b hw ref" data-n="flo" tabindex="0"><rect x="58" y="239" width="105" height="48" rx="6"/><text class="bt" x="110.5" y="260">FlowSensor</text><text class="bs" x="110.5" y="277">planche 7</text></g>
-<g class="b hw ref" data-n="tem" tabindex="0"><rect x="1844" y="10" width="162" height="48" rx="6"/><text class="bt" x="1925.0" y="31">TemperatureSensor</text><text class="bs" x="1925.0" y="48">planche 7</text></g>
+<polyline class="e" data-a="tem" data-b="pro" points="1814,58 1814,209" marker-end="url(#ar-safety)"/>
+<polyline class="e" data-a="pro" data-b="hea" points="1814,257 1814,396" marker-end="url(#ar-safety)"/>
+<polyline class="e" data-a="mod" data-b="hea" points="1502,287 1502,358 1724,358 1724,396" marker-end="url(#ar-safety)"/>
+<polyline class="e" data-a="hea" data-b="relay" points="1769,444 1769,537" marker-end="url(#ar-safety)"/>
+<polyline class="e" data-a="dog" data-b="rst" points="1193,58 1193,92" marker-end="url(#ar-safety)"/>
+<g class="b ctl" data-n="over" tabindex="0"><rect x="317" y="221" width="286" height="48" rx="6"/><text class="bt" x="460.0" y="242">Surpression</text><text class="bs" x="460.0" y="259">12 bar, ou hors échelle pompe en marche</text></g>
+<g class="b ctl" data-n="bas" tabindex="0"><rect x="623" y="221" width="185" height="48" rx="6"/><text class="bt" x="715.5" y="242">Panier aveugle</text><text class="bs" x="715.5" y="259">rinçage contre le panier</text></g>
+<g class="b ctl" data-n="tan" tabindex="0"><rect x="973" y="221" width="138" height="48" rx="6"/><text class="bt" x="1042.0" y="242">Réservoir vide</text><text class="bs" x="1042.0" y="259">rien ne démarre</text></g>
+<g class="b ctl" data-n="mut" tabindex="0"><rect x="828" y="221" width="125" height="48" rx="6"/><text class="bt" x="890.5" y="242">Dimmer muet</text><text class="bs" x="890.5" y="259">pompe en marche</text></g>
+<g class="b hw ref" data-n="pre" tabindex="0"><rect x="579" y="10" width="138" height="48" rx="6"/><text class="bt" x="648.0" y="31">PressureSensor</text><text class="bs" x="648.0" y="48">planche 7</text></g>
+<g class="b hw ref" data-n="wat" tabindex="0"><rect x="989" y="10" width="105" height="48" rx="6"/><text class="bt" x="1041.5" y="31">WaterLevel</text><text class="bs" x="1041.5" y="48">planche 7</text></g>
+<g class="b hw ref" data-n="dim" tabindex="0"><rect x="838" y="10" width="105" height="48" rx="6"/><text class="bt" x="890.5" y="31">PumpDimmer</text><text class="bs" x="890.5" y="48">planche 7</text></g>
+<g class="b hw ref" data-n="flo" tabindex="0"><rect x="168" y="239" width="105" height="48" rx="6"/><text class="bt" x="220.5" y="260">FlowSensor</text><text class="bs" x="220.5" y="277">planche 7</text></g>
+<g class="b hw ref" data-n="tem" tabindex="0"><rect x="1733" y="10" width="162" height="48" rx="6"/><text class="bt" x="1814.0" y="31">TemperatureSensor</text><text class="bs" x="1814.0" y="48">planche 7</text></g>
 <g class="b ctl ref" data-n="mc" tabindex="0"><rect x="670" y="396" width="138" height="48" rx="6"/><text class="bt" x="739.0" y="417">MachineControl</text><text class="bs" x="739.0" y="434">planche 1</text></g>
 <g class="b ctl ref" data-n="ext" tabindex="0"><rect x="417" y="537" width="186" height="48" rx="6"/><text class="bt" x="510.0" y="558">ExtractionController</text><text class="bs" x="510.0" y="575">planche 2</text></g>
 <g class="b ctl" data-n="nof" tabindex="0"><rect x="241" y="396" width="185" height="48" rx="6"/><text class="bt" x="333.5" y="417">Pas d’eau</text><text class="bs" x="333.5" y="434">NoFlowWatch, 2 ml en 5 s</text></g>
 <g class="b ctl" data-n="lon" tabindex="0"><rect x="10" y="396" width="205" height="48" rx="6"/><text class="bt" x="112.5" y="417">Extraction trop longue</text><text class="bs" x="112.5" y="434">DURATION_MAX, panier oublié</text></g>
 <g class="b ctl" data-n="loc" tabindex="0"><rect x="629" y="537" width="266" height="48" rx="6"/><text class="bt" x="762.0" y="558">Verrou de la pompe</text><text class="bs" x="762.0" y="575">PumpController, jusqu’au redémarrage</text></g>
-<g class="b ctl ref" data-n="cal" tabindex="0"><rect x="1266" y="239" width="178" height="48" rx="6"/><text class="bt" x="1355.0" y="260">PressureCalibration</text><text class="bs" x="1355.0" y="277">planche 2</text></g>
+<g class="b ctl ref" data-n="cal" tabindex="0"><rect x="1155" y="239" width="178" height="48" rx="6"/><text class="bt" x="1244.0" y="260">PressureCalibration</text><text class="bs" x="1244.0" y="277">planche 2</text></g>
 <g class="b ctl ref" data-n="coo" tabindex="0"><rect x="506" y="396" width="138" height="48" rx="6"/><text class="bt" x="575.0" y="417">BoilerCooldown</text><text class="bs" x="575.0" y="434">planche 2</text></g>
-<g class="b hw" data-n="pro" tabindex="0"><rect x="1782" y="209" width="286" height="48" rx="6"/><text class="bt" x="1925.0" y="230">Défaut de sonde</text><text class="bs" x="1925.0" y="247">une seule lecture, jusqu’au redémarrage</text></g>
-<g class="b ctl" data-n="hea" tabindex="0"><rect x="1744" y="396" width="272" height="48" rx="6"/><text class="bt" x="1880.0" y="417">Chauffe coupée</text><text class="bs" x="1880.0" y="434">HeaterController : sonde, dépassement</text></g>
-<g class="b ctl" data-n="mod" tabindex="0"><rect x="1470" y="239" width="286" height="48" rx="6"/><text class="bt" x="1613.0" y="260">Machine oubliée</text><text class="bs" x="1613.0" y="277">MachineModes : veille, fin de la vapeur</text></g>
+<g class="b hw" data-n="pro" tabindex="0"><rect x="1671" y="209" width="286" height="48" rx="6"/><text class="bt" x="1814.0" y="230">Défaut de sonde</text><text class="bs" x="1814.0" y="247">une seule lecture, jusqu’au redémarrage</text></g>
+<g class="b ctl" data-n="hea" tabindex="0"><rect x="1633" y="396" width="272" height="48" rx="6"/><text class="bt" x="1769.0" y="417">Chauffe coupée</text><text class="bs" x="1769.0" y="434">HeaterController : sonde, dépassement</text></g>
+<g class="b ctl" data-n="mod" tabindex="0"><rect x="1359" y="239" width="286" height="48" rx="6"/><text class="bt" x="1502.0" y="260">Machine oubliée</text><text class="bs" x="1502.0" y="277">MachineModes : veille, fin de la vapeur</text></g>
 <g class="b ctl ref" data-n="pum" tabindex="0"><rect x="670" y="669" width="138" height="48" rx="6"/><text class="bt" x="739.0" y="690">PumpController</text><text class="bs" x="739.0" y="707">planche 2</text></g>
-<g class="b ctl ref" data-n="relay" tabindex="0"><rect x="1803" y="537" width="154" height="48" rx="6"/><text class="bt" x="1880.0" y="558">HeaterController</text><text class="bs" x="1880.0" y="575">planche 2</text></g>
-<g class="b hw" data-n="dog" tabindex="0"><rect x="1673" y="10" width="145" height="48" rx="6"/><text class="bt" x="1745.5" y="31">Chien de garde</text><text class="bs" x="1745.5" y="48">boucle figée 5,6 s</text></g>
-<g class="b app" data-n="rst" tabindex="0"><rect x="1656" y="92" width="179" height="48" rx="6"/><text class="bt" x="1745.5" y="113">Redémarrage</text><text class="bs" x="1745.5" y="130">sorties coupées d’abord</text></g>
-<text class="gt" x="203" y="203">core/control/SafetyRules.h</text>
-<g data-a="pre" data-b="over"><text class="l" x="272.5" y="120.5" text-anchor="middle">5 fenêtres de suite</text></g>
-<g data-a="pre" data-b="bas"><text class="l" x="790.5" y="120.5" text-anchor="middle">bar, bar/s, fiable</text></g>
-<g data-a="wat" data-b="tan"><text class="l" x="1135.5" y="120.5" text-anchor="middle">0 %</text></g>
-<g data-a="dim" data-b="mut"><text class="l" x="969.5" y="120.5" text-anchor="middle">silence</text></g>
-<g data-a="over" data-b="mc"><text class="l" x="522.0" y="338.5" text-anchor="middle">tout arrêter</text></g>
+<g class="b ctl ref" data-n="relay" tabindex="0"><rect x="1692" y="537" width="154" height="48" rx="6"/><text class="bt" x="1769.0" y="558">HeaterController</text><text class="bs" x="1769.0" y="575">planche 2</text></g>
+<g class="b hw" data-n="dog" tabindex="0"><rect x="1120" y="10" width="145" height="48" rx="6"/><text class="bt" x="1192.5" y="31">Chien de garde</text><text class="bs" x="1192.5" y="48">boucle figée 5,6 s</text></g>
+<g class="b app" data-n="rst" tabindex="0"><rect x="1103" y="92" width="179" height="48" rx="6"/><text class="bt" x="1192.5" y="113">Redémarrage</text><text class="bs" x="1192.5" y="130">sorties coupées d’abord</text></g>
+<text class="gt" x="313" y="203">core/control/SafetyRules.h</text>
+<g data-a="pre" data-b="over"><text class="l" x="382.5" y="120.5" text-anchor="middle">5 fenêtres de suite</text></g>
+<g data-a="pre" data-b="bas"><text class="l" x="745.5" y="120.5" text-anchor="middle">bar, bar/s, fiable</text></g>
+<g data-a="wat" data-b="tan"><text class="l" x="1024.5" y="120.5" text-anchor="middle">0 %</text></g>
+<g data-a="dim" data-b="mut"><text class="l" x="858.5" y="120.5" text-anchor="middle">silence</text></g>
+<g data-a="over" data-b="mc"><text class="l" x="409.0" y="338.5" text-anchor="middle">tout arrêter</text></g>
 <g data-a="bas" data-b="mc"><text class="l" x="650.0" y="338.5" text-anchor="middle">arrêter, refuser</text></g>
-<g data-a="tan" data-b="mc"><text class="l" x="1059.0" y="338.5" text-anchor="middle">refuser le départ</text></g>
+<g data-a="tan" data-b="mc"><text class="l" x="948.0" y="338.5" text-anchor="middle">refuser le départ</text></g>
 <g data-a="mut" data-b="mc"><text class="l" x="759.5" y="338.5" text-anchor="middle">arrêter</text></g>
 <g data-a="mc" data-b="loc"><text class="l" x="714.5" y="490.5" text-anchor="middle">surpression</text></g>
 <g data-a="mc" data-b="ext"><text class="l" x="631.0" y="490.5" text-anchor="middle">arrêt</text></g>
@@ -672,12 +672,12 @@ button{font:600 16px inherit;font-family:inherit;min-height:44px;padding:0 18px;
 <g data-a="nof" data-b="ext"><text class="l" x="271.5" y="490.5" text-anchor="middle">pause ou erreur</text></g>
 <g data-a="lon" data-b="ext"><text class="l" x="84.5" y="490.5" text-anchor="middle">erreur</text></g>
 <g data-a="ext" data-b="pum"><text class="l" x="485.0" y="631.5" text-anchor="middle">arrêt</text></g>
-<g data-a="cal" data-b="mc"><text class="l" x="1247.5" y="338.5" text-anchor="middle">11,5 bar, sans eau, capteur</text></g>
+<g data-a="cal" data-b="mc"><text class="l" x="1136.5" y="338.5" text-anchor="middle">11,5 bar, sans eau, capteur</text></g>
 <g data-a="coo" data-b="ext"><text class="l" x="460.0" y="490.5" text-anchor="middle">sans eau, sans sonde, limites</text></g>
-<g data-a="tem" data-b="pro"><text class="l" x="2014.5" y="120.5" text-anchor="middle">défaut, valeur absurde</text></g>
-<g data-a="pro" data-b="hea"><text class="l" x="1907.5" y="338.5" text-anchor="middle">ERR</text></g>
-<g data-a="mod" data-b="hea"><text class="l" x="1550.5" y="338.5" text-anchor="middle">ne pas chauffer</text></g>
-<g data-a="hea" data-b="relay"><text class="l" x="1825.0" y="490.5" text-anchor="middle">relais ouvert</text></g>
+<g data-a="tem" data-b="pro"><text class="l" x="1903.5" y="120.5" text-anchor="middle">défaut, valeur absurde</text></g>
+<g data-a="pro" data-b="hea"><text class="l" x="1796.5" y="338.5" text-anchor="middle">ERR</text></g>
+<g data-a="mod" data-b="hea"><text class="l" x="1439.5" y="338.5" text-anchor="middle">ne pas chauffer</text></g>
+<g data-a="hea" data-b="relay"><text class="l" x="1714.0" y="490.5" text-anchor="middle">relais ouvert</text></g>
 <defs><marker id="ar-safety" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 1 10 5 0 9z"/></marker></defs></svg></div>
 <h3>9. Le pont ESP32</h3>
 <p>La réception USB, la balance, les poids, la mise à jour du R4 et la surveillance ont leur tâche. Le serveur web et le reste tournent dans loop().</p>

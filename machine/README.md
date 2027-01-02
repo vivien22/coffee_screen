@@ -133,7 +133,7 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 | **Input** | CJMCU-111 rotary encoder, a select push button (A5) and a push button to start / stop |
 | **Temperature** | MAX31865 amplifier + PT100 probe |
 | **Water** | pump relay, 3-way valve relay, two flow sensors (In, and Out on the return of the OPV valve) |
-| **Pressure** | transducer 0-12 bar, 0.5-4.5 V (optional: without it no graph, and no "Adaptive", "Flat", "Clean" nor "Descale") |
+| **Pressure** | transducer 0-12 bar, 0.5-4.5 V (optional: without it no graph, and no "Adaptive" nor "Flat") |
 | **Heating** | boiler relay, driven by a model of the boiler |
 | **Power** | everything is powered by the external 5 V 2 A supply (the Nano, the screen, the sensors, the probe board) |
 

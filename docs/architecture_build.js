@@ -33,7 +33,7 @@ const PANELS = [
   text: "Ces modules reçoivent aussi leurs ordres et leurs mesures de MachineControl : ces liens sont dans la planche 1.",
   nodes: {
     ext: ["ctl", "ExtractionController", "séquence des phases"],
-    seq: ["ctl", "Aides du séquenceur", "NoFlowWatch, PhaseSetpoint, OnDemandWater,", "PuckResistance, WaterEnd, PhaseProgress,", "ExtractionOutcome"],
+    seq: ["ctl", "Aides du séquenceur", "NoFlowWatch, PhaseSetpoint, OnDemandWater,", "PuckResistance, BlockedWay, WaterEnd,", "PhaseProgress, ExtractionOutcome"],
     pum: ["ctl", "PumpController", "pompe, vanne, verrou"], reg: ["ctl", "Régulation de la pompe", "PressureControl, FlowLimit, HoldMeasure"],
     cal: ["ctl", "PressureCalibration", "étapes de la commande c"],
     mod: ["ctl", "MachineModes", "vapeur, veille"], coo: ["ctl", "BoilerCooldown", "refroidissement"],
@@ -123,7 +123,7 @@ const PANELS = [
   text: "Les règles que MachineControl applique sont dans SafetyRules, dont l’en-tête liste toutes les sécurités. Les autres gardent un état ou un délai : elles restent dans leur module. Aucune ne remplace un fusible thermique indépendant.",
   nodes: {
     pre: ["hw+ref", "PressureSensor"], wat: ["hw+ref", "WaterLevel"], dim: ["hw+ref", "PumpDimmer"], flo: ["hw+ref", "FlowSensor"], tem: ["hw+ref", "TemperatureSensor"],
-    over: ["ctl", "Surpression", "12 bar, ou hors échelle pompe en marche"], bas: ["ctl", "Panier aveugle", "utilitaire sans pression fiable, rinçage contre le panier"],
+    over: ["ctl", "Surpression", "12 bar, ou hors échelle pompe en marche"], bas: ["ctl", "Panier aveugle", "rinçage contre le panier"],
     tan: ["ctl", "Réservoir vide", "rien ne démarre"], mut: ["ctl", "Dimmer muet", "pompe en marche"],
     mc: ["ctl+ref", "MachineControl"], ext: ["ctl+ref", "ExtractionController"], nof: ["ctl", "Pas d’eau", "NoFlowWatch, 2 ml en 5 s"], lon: ["ctl", "Extraction trop longue", "DURATION_MAX, panier oublié"],
     loc: ["ctl", "Verrou de la pompe", "PumpController, jusqu’au redémarrage"], cal: ["ctl+ref", "PressureCalibration"], coo: ["ctl+ref", "BoilerCooldown"],

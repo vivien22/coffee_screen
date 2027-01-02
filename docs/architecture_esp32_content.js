@@ -712,7 +712,7 @@ esp_restart()`],
   {id: "securites", title: "Les sécurités", items: [
     ["table", ["Défaut", "Café en cours", "Café suivant", "Chauffe", "Écran", "Ce qui l'efface"], [
       ["run", "Surpression : 12 bar pendant 100 ms", "Tout s'arrête", "Refusé", "Inchangée", "Goutte qui clignote", "ON/OFF"],
-      ["run", "Capteur de pression perdu, ou muet depuis le démarrage", "Continue, à fond là où le profil règle la pression : l'OPV limite. Clean s'arrête", "Flat, Adaptive, Clean et Descale refusés. Les autres partent : seule l'OPV limite alors la pression. Rinçage permis", "Inchangée", "« No sensor » sur un profil refusé", "Le retour du capteur"],
+      ["run", "Capteur de pression perdu, ou muet depuis le démarrage", "Continue, à fond là où le profil règle la pression : l'OPV limite. Clean et Descale continuent sur le débit, pompe à 60 % au plus", "Flat et Adaptive refusés. Les autres partent : seule l'OPV limite alors la pression. Rinçage permis", "Inchangée", "« No sensor » sur un profil refusé", "Le retour du capteur"],
       ["run", "Sonde en défaut, une lecture suffit", "Va à sa fin", "Refusé. Rinçage et Clean permis", "Coupée", "« ERR » (rien si Clean est choisi)", "ON/OFF"],
       ["pc", "Sonde pas lue depuis plus de 1 s", "Continue", "Permis", "Coupée", "Rien, pas de « ERR »", "La lecture suivante, seule"],
       ["run", "Plus de 10 °C au-dessus de la consigne", "Continue", "Permis", "Coupée", "Température", "Le retour sous le seuil"],

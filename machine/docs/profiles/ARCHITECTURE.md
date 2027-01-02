@@ -61,7 +61,7 @@ The R4 has no JSON parser: the converter writes C++ tables, and `test/run.sh` ch
   (never written in the data flash), no journal, curve, tare, stop on the weight or the volume, last drops, learning, CAL nor result, no settings mode, no flush and no warm up while it is chosen. A phase needs a
   `duration`; `"duration": 0` = it waits for the start button, without a time limit (only with the pump off, and not in the last phase); the screen says "Close wand" when the next phase opens the valve, else "Fill tank". The only target is `pumped`, in a phase whose pump runs: the
   `duration` is then its safety (the program pauses). `"menu": true` is refused. With the valve open, a phase whose pump runs, without a target, must end at `UTILITY_PRESSURE_BAR` (5 bar) or more, else the program ends
-  ("No basket"); with the valve closed, that pressure pauses it (the steam wand is closed). It needs the pressure transducer. Used by `clean.json` and `descale.json`.
+  ("No basket"); with the valve closed, that pressure pauses it (the steam wand is closed). Without the pressure transducer the flow sensors take its place, the pump stays at 60 % and a phase that pumps may last three times its `duration`. Used by `clean.json` and `descale.json`.
 - **`"temperature": 0`** of a `utility` profile: once started, the machine is locked in it, the boiler not heated, until its last phase is done or the machine is switched off (`descale.json`).
 - **Our extensions of the format:** `slot`, `menu`, `adjustable`, the pump `constant-flow`, the target `resistance`. A GaggiMate file needs none but the
   `slot`; a file that uses the last two does not load on a GaggiMate.

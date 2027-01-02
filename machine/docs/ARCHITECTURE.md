@@ -247,11 +247,12 @@ the sensors started under it (ending with the first snapshot), the first screen.
 The list with one line for each, and who carries it out, is the header of `control/SafetyRules.h`: start there. In short:
 
 - **`control/SafetyRules`** (pure functions, one per rule, tested alone by `test_safety_rules`): the overpressure and the transducer over its range
-  while the pump runs, a transducer that gives nothing (a profile that needs the pressure refused, or stopped when it was started before that was known), a utility on a pressure that cannot be trusted (running, or refused at its start), a flush against the blind basket (a backstop: none starts with a utility), the empty
+  while the pump runs, a transducer that gives nothing (a profile that needs the pressure refused, or stopped when it was started before that was known), a flush against the blind basket (a backstop: none starts with a utility), the empty
   tank, the dimmer that is silent, the probe that is not read any more. `MachineControl` gives the measures at the place of each in the pass and carries the verdict out: `checkPressure()` and
-  `checkUtilityPressure()`, `checkBlindStart()` in step 3 (every mode), `checkDimmerFault()` in step 4, the two others where something starts.
+  `checkUtility()`, `checkBlindStart()` in step 3 (every mode), `checkDimmerFault()` in step 4, the two others where something starts.
 - **Left where they are**, because each has a state or a time of its own, or is a step of a sequence: `NoFlowWatch` and the steps of
-  `ExtractionController` (no water, pause, `DURATION_MAX`, basket forgotten, steam wand closed), the lock of `PumpController`, `PressureSensor` (how many windows make an
+  `ExtractionController` (no water, pause, `DURATION_MAX`, basket forgotten, steam wand closed; the last two ask `wayBlocked()`, answered by the pressure or, without one to trust, by the
+  flow: `BlockedWay`; `limitBlindPump()` then keeps the pump of a utility under the OPV), the lock of `PumpController`, `PressureSensor` (how many windows make an
   overpressure or a fault), `PumpDimmer::silent()`, `PressureCalibration`, `BoilerCooldown`, `TemperatureSensor::fail()`, `HeaterController`, the standby and the
   steaming timeout of `MachineModes`, the watchdog.
 
@@ -359,7 +360,7 @@ Facts about the code as it stands, what the target board changes, then a propose
 
 - `storage/Flash` is the only file that includes `<EEPROM.h>`, reads included: another storage changes this module only (`FlashXiao.cpp` on the ESP32);
 - board specific code is only in `platform/`;
-- the modules of pure logic (`BoilerControl`, `PressureFilter`, `PressureControl`, `FlowLimit`, `HoldMeasure`, `PuckResistance`, `SafetyRules`, `NoFlowWatch`, `PhaseSetpoint`, `OnDemandWater`, `PhaseProgress`, `FirstDrop`,
+- the modules of pure logic (`BoilerControl`, `PressureFilter`, `PressureControl`, `FlowLimit`, `HoldMeasure`, `PuckResistance`, `SafetyRules`, `NoFlowWatch`, `BlockedWay`, `PhaseSetpoint`, `OnDemandWater`, `PhaseProgress`, `FirstDrop`,
   `StopDelay`, `ScaleVolume`, `LossCalibration`...) use no Arduino call beyond the types.
 
 **The seams that become queues or copies between tasks:**
@@ -554,7 +555,7 @@ decided on 2026-12-28 (end of this section).
   the phase holds a pressure (the OPV limits it). The next ones, changed by
   the owner 2027-01-02 (no other extraction started before): only the profiles that need the pressure are refused, "No sensor", until it is back ("Flat", "Adaptive":
   `Settings::needsPressure()`), and the same whether the transducer is lost or never was good since the start (`PressureSensor::gone()`). The overpressure safety then sees
-  nothing: only the OPV limits the pressure.
+  nothing: only the OPV limits the pressure. "Clean" and "Descale" work on the flow then (the owner, the same day).
 - *The timer of the task keeps its phase* after a long stop: it reloads itself, its interrupt is in IRAM and goes on during a write of the flash, and the slots are counted by its
   ticks (`SlotClock.h`). Readings shifted out of their slot would lose the pressure, and its overpressure safety with it.
 - *Known, to do:* `analogWrite()` sets its timer again at each call, the fades of the
@@ -602,7 +603,7 @@ addresses of the settings, of the learned values and of the starts, and all that
   the owner 2026-12-29).
 - *Before the first flash of the board:* the table of the partitions goes by the USB. An update over the Wi-Fi does not change it.
 - *To measure on the board:* the longest write in NVS and in LittleFS (both cores stop), above all `saveSettingsNow()` and the line of the journal before the pump
-  starts: 100 ms of stop read as a pressure fault, which ends "Clean" in error when it starts right after a change; that the pressure comes back
+  starts: 100 ms of stop read as a pressure fault, which makes "Clean" start blind (its phases may last longer) right after a change; that the pressure comes back
   after a write; the first start, which formats LittleFS with the screen still dark; 30 power cuts during writes.
 
 **Step 3, what is written** (2026-12-28, `control/MachineSwitch.h`, `MachineControl::checkMachineSwitch()`; `test/test_machine_switch.cpp`). Nothing of

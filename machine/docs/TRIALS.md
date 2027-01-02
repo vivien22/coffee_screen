@@ -121,7 +121,7 @@ The 34 scripted trials pass (`--trials`). Tried besides, by hand:
 - **not done:** the 1.8 l of the rinse out of one full tank, without the drop that blinks;
 - **not done:** the end: "Close wand", the wand closed, a push: 150 ml by the grouphead in less than 90 s, at 4 bar at most, then the heating is back;
 - **not done:** the wand closed ("Open wand", then open it and push);
-- **not done:** the transducer unplugged in a phase that pumps ("Error", the pump off), plugged in again, then one push: it goes on for what is left;
+- **not done:** the transducer unplugged in a phase that pumps: the pump goes down to 60 % and the program goes on; the real flow then, over 1.1 ml/s (else "Low flow"); the wand closed there ("Open wand" in about 3 s);
 - **not done:** the tank removed (the drop blinks, then put it back and push);
 - **not done:** in "Fill tank", wait more than 5 min, then one push: the rinse starts;
 - **not done:** a pause in the middle, more than 5 min, then a push: it goes on;
@@ -141,6 +141,8 @@ The 34 scripted trials pass (`--trials`). Tried besides, by hand:
 - With Clean chosen, the select button (short, double, long) and `g flush` start nothing. With another profile chosen nothing stops a flush against the blind basket: at 100 % the pump may reach the 12 bar of the overpressure safety, which only a restart clears.
 - The cleaning program, with the blind basket: the time to reach 9 bar, the pressure held and the water that goes through the OPV, the release by the valve; then
   without the basket ("No basket" expected after 10 s: the pressure of the open grouphead must stay under the 5 bar of `UTILITY_PRESSURE_BAR`); then with the tank empty.
+- The same **without the transducer** (2027-01-02, on the PC only): with the basket (the first PUMP about 20 s, the time left still meanwhile; five cycles), without it ("No basket" after 30 s), with the
+  tank empty. Again after a change of the OPV.
 - The select button held 3 s in the settings mode (defaults of the profile): the look of the ring that fills, and whether an ordinary push is sometimes long enough
   (400 ms after its debounce) to show it, which starts no edit. The values can be put back from the console.
 - The scale of a coffee on the ring (2026-12-29, on the PC only): the brightness of the two parts that are not lit and the word, read from the usual distance; its arrival after the full circle; quick clicks in the
