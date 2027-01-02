@@ -19,6 +19,7 @@ static const double STEP_S = 0.001;
 
 static bool waterThere = true;
 static bool wandOpen = false;
+static bool transducerThere = true;
 
 // ---------- The water ----------
 
@@ -154,7 +155,7 @@ static void stepTransducer() {
   }
   readings = 0;
   if (stubPressureCount < 16) {
-    const double ratio = PRESSURE_ZERO_RATIO + bar * PRESSURE_SPAN_RATIO / PRESSURE_FULL_SCALE_BAR;
+    const double ratio = transducerThere ? PRESSURE_ZERO_RATIO + bar * PRESSURE_SPAN_RATIO / PRESSURE_FULL_SCALE_BAR : 0;
     stubPressureWindows[stubPressureCount++] = {(uint32_t)(ratio * PRESSURE_ADC_FULL * PRESSURE_WINDOW_SAMPLES), PRESSURE_WINDOW_SAMPLES};
   }
 }
@@ -301,6 +302,7 @@ void plantSetPuck(double factor, double erosion) {
   puckErosion = erosion;
 }
 void plantSetWand(bool open) { wandOpen = open; }
+void plantSetTransducer(bool there) { transducerThere = there; }
 void plantSetWater(bool on) { waterThere = on; }
 bool plantWater() { return waterThere; }
 

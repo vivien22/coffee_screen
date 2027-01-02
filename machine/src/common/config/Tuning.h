@@ -514,12 +514,26 @@
 #define UTILITY_PRESSURE_BAR         5.0f
 // Where the pump of a utility runs with the valve closed ("Descale"), the water goes out by the steam wand, opened by hand: the same pressure says that
 // it is closed, and the programme pauses long before the OPV and the overpressure lock.
-// The programme of a utility ends in error this long (s) after the sum of the durations of its phases, in place of DURATION_MAX
+//
+// Without a pressure to trust, a utility works on the flow (the owner, 2027-01-02). The values are from the measurements of that day, cold:
+// - the pump never runs over this level (%): against a closed way it gives 8.6 to 8.8 bar, under the opening of the OPV (at 65 % 10 bar). The overpressure
+//   safety sees nothing then
+#define UTILITY_BLIND_LEVEL          60
+// - a phase that pumps may last this many times its duration, as the pump is slower: the first 10 s of "Clean" need about 20 (40 ml fill the grouphead and
+//   press its air), the 900 ml of "Descale" about 450 s at 2 ml/s for 300
+#define UTILITY_BLIND_STRETCH        3
+// - the way out is closed (control/BlockedWay.h) when In - Out does not grow by BLOCKED_NET_ML in BLOCKED_MS, i.e. under 0.5 ml/s: between the -0.35 to 0
+//   of a closed way and the 1.5 to 2 of one that fills or is open. 2 s are 8 counts of the flow sensors, and 1 ml about 12 pulses of In
+#define BLOCKED_NET_ML               1.0f
+#define BLOCKED_MS                   2000UL
+//
+// The programme of a utility ends in error this long (s) after the sum of the durations of its phases, in place of DURATION_MAX (blind: UTILITY_BLIND_STRETCH
+// times both)
 #define UTILITY_TIME_MARGIN_S        10
 // "Descale" begins to wait for the start button ("Fill tank"): a push this soon was meant to pause the soak that has just ended, and it would start the
 // rinse with the descaler that is still in the tank. It does nothing. The same when it begins to wait for the wand to be closed ("Close wand").
 #define FILL_TANK_PUSH_IGNORED_MS    1500
-// A flush with a utility chosen (none starts then: a backstop, SafetyRules::utilityFault()) stops when the pressure climbs this fast over UTILITY_PRESSURE_BAR: the blind basket is still in place, and the pump
+// A flush with a utility chosen (none starts then: a backstop, SafetyRules::flushOnBasket()) stops when the pressure climbs this fast over UTILITY_PRESSURE_BAR: the blind basket is still in place, and the pump
 // at full power would go up to the overpressure lock. The climb and not the pressure alone: the boiler side keeps the one of the programme
 // that has just ended, and lets it go when the valve opens.
 #define UTILITY_FLUSH_RISE_BAR_S     1.0f

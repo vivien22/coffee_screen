@@ -24,33 +24,23 @@ static void overpressure() {
     CHECK(!SafetyRules::overpressure(over, saturated, level, true));
 }
 
-static void utility() {
+static void flushOnBasket() {
   const float bar = UTILITY_PRESSURE_BAR, rise = UTILITY_FLUSH_RISE_BAR_S;
   const float underBar = std::nextafter(bar, 0.0f), underRise = std::nextafter(rise, 0.0f);
 
-  // the programme (MANUAL): only on a pressure to trust, however high it is (the overpressure is another rule)
-  CHECK(SafetyRules::utilityFault(true, EXTRACTION_MANUAL, false, 0, 0) == UTILITY_BLIND);
-  CHECK(SafetyRules::utilityFault(true, EXTRACTION_MANUAL, true, 0, 0) == UTILITY_OK);
-  CHECK(SafetyRules::utilityFault(true, EXTRACTION_MANUAL, true, bar + 6, rise + 20) == UTILITY_OK);
-
-  // the flush: the pressure AND its climb, each from its threshold on
-  CHECK(SafetyRules::utilityFault(true, EXTRACTION_FLUSHING, true, bar, rise) == UTILITY_BASKET_IN);
-  CHECK(SafetyRules::utilityFault(true, EXTRACTION_FLUSHING, true, underBar, rise) == UTILITY_OK);
-  CHECK(SafetyRules::utilityFault(true, EXTRACTION_FLUSHING, true, bar, underRise) == UTILITY_OK);
-  CHECK(SafetyRules::utilityFault(true, EXTRACTION_FLUSHING, true, bar + 3, -rise) == UTILITY_OK);    // what is left of the programme falls
-  CHECK(SafetyRules::utilityFault(true, EXTRACTION_FLUSHING, true, bar + 3, rise + 5) == UTILITY_BASKET_IN);
-  CHECK(SafetyRules::utilityFault(true, EXTRACTION_FLUSHING, false, bar + 3, rise + 5) == UTILITY_OK);   // a flush does not need the transducer
+  // the pressure AND its climb, each from its threshold on
+  CHECK(SafetyRules::flushOnBasket(true, EXTRACTION_FLUSHING, true, bar, rise));
+  CHECK(!SafetyRules::flushOnBasket(true, EXTRACTION_FLUSHING, true, underBar, rise));
+  CHECK(!SafetyRules::flushOnBasket(true, EXTRACTION_FLUSHING, true, bar, underRise));
+  CHECK(!SafetyRules::flushOnBasket(true, EXTRACTION_FLUSHING, true, bar + 3, -rise));    // what is left of the programme falls
+  CHECK(SafetyRules::flushOnBasket(true, EXTRACTION_FLUSHING, true, bar + 3, rise + 5));
+  CHECK(!SafetyRules::flushOnBasket(true, EXTRACTION_FLUSHING, false, bar + 3, rise + 5));   // a flush does not need the transducer
 
   // no other state is concerned, and nothing is without a utility
   for (ExtractionState state : STATES) for (int valid = 0; valid < 2; valid++) {
-    if (state != EXTRACTION_MANUAL && state != EXTRACTION_FLUSHING)
-      CHECK(SafetyRules::utilityFault(true, state, valid, bar + 3, rise + 5) == UTILITY_OK);
-    CHECK(SafetyRules::utilityFault(false, state, valid, bar + 3, rise + 5) == UTILITY_OK);
+    if (state != EXTRACTION_FLUSHING) CHECK(!SafetyRules::flushOnBasket(true, state, valid, bar + 3, rise + 5));
+    CHECK(!SafetyRules::flushOnBasket(false, state, valid, bar + 3, rise + 5));
   }
-
-  // the start of the programme
-  CHECK(SafetyRules::utilityRefused(true, false) && !SafetyRules::utilityRefused(true, true));
-  CHECK(!SafetyRules::utilityRefused(false, false) && !SafetyRules::utilityRefused(false, true));   // a coffee starts without the transducer
 }
 
 static void tankAndDimmer() {
@@ -81,6 +71,6 @@ static void tankAndDimmer() {
 }
 
 int main() {
-  overpressure(); utility(); tankAndDimmer();
+  overpressure(); flushOnBasket(); tankAndDimmer();
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails); return fails != 0;
 }

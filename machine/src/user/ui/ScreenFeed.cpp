@@ -11,7 +11,7 @@ static ScreenController::UtilityAlert alertOfPause(PauseReason reason) {
     case PAUSE_LOW_FLOW:    return ScreenController::UTILITY_LOW_FLOW;
     case PAUSE_FILL_TANK:   return ScreenController::UTILITY_FILL_TANK;
     case PAUSE_CLOSE_WAND:  return ScreenController::UTILITY_CLOSE_WAND;
-    default:                return reason >= PAUSE_NO_SENSOR ? ScreenController::UTILITY_ERROR : ScreenController::UTILITY_READY;
+    default:                return pausedByFault(reason) ? ScreenController::UTILITY_ERROR : ScreenController::UTILITY_READY;
   }
 }
 
@@ -207,10 +207,9 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   screen_.showNoWater(s.noWaterError || s.tankEmpty || s.pauseReason == PAUSE_FILL_TANK);
 
   // (the fault that pauses "Descale" is "Error", whichever it is: the console says it)
-  screen_.showUtilityAlert(s.pauseReason >= PAUSE_NO_SENSOR ? alertOfPause(s.pauseReason) :
+  screen_.showUtilityAlert(pausedByFault(s.pauseReason) ? alertOfPause(s.pauseReason) :
                            s.contactsLost ? ScreenController::ANY_BUTTONS_LOST :
                            s.pressureLost && editor_.settings().needsPressure() ? ScreenController::ANY_PRESSURE_LOST :
-                           !s.pressureValid ? ScreenController::UTILITY_NO_SENSOR :
                            s.basketMissing ? ScreenController::UTILITY_NO_BASKET : alertOfPause(s.pauseReason));
 
   // An extraction that ended: its values stay EXTRACTION_RESULT_DISPLAY_MS, those of before a flush too. The water of a warm up is not a

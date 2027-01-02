@@ -164,7 +164,7 @@ float ExtractionController::timedProgress(uint32_t now) const {
 }
 
 uint32_t ExtractionController::countedMs(uint32_t now) const {
-  return phaseMs(now) + (countsProgramme() ? profile_.secondsBefore(phaseIndex_) * 1000UL : 0);
+  return min(phaseMs(now), phaseLimitMs()) + (countsProgramme() ? profile_.secondsBefore(phaseIndex_) * 1000UL : 0);
 }
 
 uint32_t ExtractionController::countedLimitMs() const {
@@ -284,6 +284,7 @@ void ExtractionController::stop(ExtractionState finalState) {
   }
 
   state_ = finalState;
+  blind_ = false;
   phaseSecondsLeft_ = 0;
   preinfusionTenths_ = 0;
 
@@ -390,6 +391,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   if (pauseExpired(now)) {
     return;
   }
+  blockedWay_.tick(now, flow_.getVolumeInPulsed(), flow_.getVolumeOut());
   if (wandClosed()) {   // the pump would climb to the OPV, near the overpressure lock
     pauseProgramme(now, PAUSE_WAND_CLOSED);
     return;
@@ -401,6 +403,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
     }
     pump_.step(pumpCommand(now), pumpMeasures(), now);   // the level that holds the flow or the pressure of the phase
   }
+  limitBlindPump();
 
   uint8_t flags = flagsOf(state_);
   const uint32_t elapsedSeconds = (uint32_t)(now - startedAt_) / 1000UL;
@@ -475,8 +478,8 @@ bool ExtractionController::waterMissing(uint32_t now) {
   }
 
   // A regulated pump held at 0 by its own regulation is not "no water". Only the regulated phases: a pump off by the profile has no
-  // flow check, and MANUAL, the warm up and the levels of a profile never give 0 while they run. Nor is a blind basket that holds the
-  // pressure: hardly any water has to flow for that.
+  // flow check, and MANUAL, the warm up and the levels of a profile never give 0 while they run. Nor is a blind basket that holds:
+  // hardly any water has to flow for that.
   const bool pumpHeld = pumpRegulated() && (pump_.level() == 0 || basketHolds());
   if (!noFlow_.missing(flow_.getVolumeInPulsed(), now, pumpHeld)) {
     return false;
@@ -493,8 +496,9 @@ bool ExtractionController::waterMissing(uint32_t now) {
 
 // ----- End of the phase: its duration has elapsed (profile), or its pumped volume is reached (the pre-infusion) -----
 // Only reads: true when the phase is over by its duration or by one of its targets (not the volume target, see targetVolumeReached()).
+// In a programme that is blind the pump is slower: the phase gets more time for its water or its pressure, but not once the basket holds.
 bool ExtractionController::phaseOver(uint32_t now, uint8_t flags) const {
-  const uint32_t limitMs = phaseLimitMs();
+  const uint32_t limitMs = basketHolds() ? phaseLimitMs() : phaseLongestMs();
   bool over = (flags & PHASE_TIMED) && limitMs > 0 && (uint32_t)(now - phaseStartedAt_) >= limitMs;
   if (!(flags & PHASE_FLUSH) && !isWarming()) {
     // "pumped": the water that went into the boiler (In - Out) since the start of THIS phase, as in GaggiMate
@@ -631,11 +635,12 @@ bool ExtractionController::targetVolumeReached(uint32_t now, uint16_t targetVolu
   return false;
 }
 
-// ----- Maximum extraction duration guard: of a utility, its own duration -----
+// ----- Maximum extraction duration guard: of a utility, its own duration (the longest it may last when it is blind) -----
 // Each phase of "Descale" ends or pauses on its own duration: only a loop that hung could come here. It pauses, for a whole duration more.
 bool ExtractionController::tooLong(uint32_t elapsedSeconds) {
   const bool programme = state_ == EXTRACTION_MANUAL && profile_.utility;
-  if (elapsedSeconds > (uint32_t)(programme ? profile_.secondsBefore(profile_.phaseCount) + UTILITY_TIME_MARGIN_S : DURATION_MAX)) {
+  const uint32_t programmeSeconds = (profile_.secondsBefore(profile_.phaseCount) + UTILITY_TIME_MARGIN_S) * (blind_ ? UTILITY_BLIND_STRETCH : 1UL);
+  if (elapsedSeconds > (programme ? programmeSeconds : (uint32_t)DURATION_MAX)) {
     if (descaling_) {
       startedAt_ = millis();
       return pauseProgramme(startedAt_);
@@ -753,6 +758,7 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
 
 // The pump of a phase starts (the valve opened first): its level from the regulation, the profile, or full for the flush and the warm up
 void ExtractionController::startPhasePump(ExtractionState phase, uint32_t now, bool valveOpen, bool resumed) {
+  blockedWay_.restart(now, flow_.getVolumeInPulsed(), flow_.getVolumeOut());
   if (wandClosed()) {   // still, or the pressure of before: paused (again) without the pump
     pauseProgramme(now, PAUSE_WAND_CLOSED);
     return;
@@ -763,6 +769,19 @@ void ExtractionController::startPhasePump(ExtractionState phase, uint32_t now, b
     pump_.run(valveOpen, PUMP_LEVEL_FULL);
   } else {
     pump_.run(valveOpen, profile_.phases[phaseIndex_].pump.level);
+  }
+  limitBlindPump();
+}
+
+// On every pass, as the transducer may be lost in the middle of a phase. Once it is back, a pump that regulates a pressure holds it again, another one
+// keeps this level to the end of its phase.
+void ExtractionController::limitBlindPump() {
+  if (pressureValid_ || state_ != EXTRACTION_MANUAL || !profile_.utility || !phase().pumpRuns()) {
+    return;
+  }
+  blind_ = true;
+  if (pump_.level() > UTILITY_BLIND_LEVEL) {
+    pump_.run(phase().valve, UTILITY_BLIND_LEVEL);
   }
 }
 

@@ -236,10 +236,13 @@ struct ShotProfile {
     return count;
   }
 
-  // The sensors the profile needs (ProfileSensor bits), read from what its phases do: nothing to declare in the JSON. A utility never starts
-  // without the transducer (SafetyRules::utilityRefused())
+  // The sensors the profile needs (ProfileSensor bits), read from what its phases do: nothing to declare in the JSON. A utility does without the
+  // transducer, whatever its phases regulate: the flow sensors take its place (ExtractionController::wayBlocked())
   uint8_t requiredSensors() const {
-    uint8_t sensors = utility ? PROFILE_SENSOR_PRESSURE : 0;
+    if (utility) {
+      return PROFILE_SENSOR_FLOW_OUT;
+    }
+    uint8_t sensors = 0;
     for (uint8_t i = 0; i < phaseCount; i++) {
       sensors |= phases[i].requiredSensors();
     }

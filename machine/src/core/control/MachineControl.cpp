@@ -78,7 +78,7 @@ void MachineControl::updatePressure(uint32_t now) {
   pressure_.update();   // the windows of 20 ms read since the last pass, filtered
   flow_.setPressureBar(pressure_.bar());   // In reads less against the pressure (0 while it cannot be trusted: no correction for it)
   checkPressure(now);
-  checkUtilityPressure();
+  checkUtility();
   checkBlindStart();
 
   // The ONE place where the pulses become volumes, on every pass and in every mode (the steaming mode and the standby too). The sensor
@@ -347,20 +347,18 @@ PauseReason MachineControl::descaleFault() const {
   if (!extraction_.descaling()) {
     return PAUSE_NONE;
   }
-  return platformContactsLost() ? PAUSE_NO_BUTTONS : !pressure_.valid() ? PAUSE_NO_SENSOR : dimmer_.silent() ? PAUSE_NO_DIMMER : PAUSE_NONE;
+  return platformContactsLost() ? PAUSE_NO_BUTTONS : dimmer_.silent() ? PAUSE_NO_DIMMER : PAUSE_NONE;
 }
 
-// "Descale" is paused by a fault. Another utility without a pressure to trust ends in error, a flush against the blind basket (none should run) just ends (SafetyRules::utilityFault())
-void MachineControl::checkUtilityPressure() {
+// "Descale" is paused by a fault; a flush against the blind basket (none should run) ends (SafetyRules::flushOnBasket())
+void MachineControl::checkUtility() {
   const PauseReason descale = descaleFault();
   if (descale != PAUSE_NONE) {
     extraction_.pauseProgramme(millis(), descale);
     return;
   }
-  const UtilityFault fault =
-    SafetyRules::utilityFault(settings_.utility, extraction_.state(), pressure_.valid(), pressure_.bar(), pressure_.rate());
-  if (fault != UTILITY_OK) {
-    extraction_.stop(fault == UTILITY_BLIND ? EXTRACTION_ERROR : EXTRACTION_FINISHED);
+  if (SafetyRules::flushOnBasket(settings_.utility, extraction_.state(), pressure_.valid(), pressure_.bar(), pressure_.rate())) {
+    extraction_.stop(EXTRACTION_FINISHED);
   }
 }
 
@@ -718,9 +716,6 @@ void MachineControl::handleExtractionPush() {
 // Starts the extraction of the profile in force with the settings in force, after writing them (only if they changed): what was just set was validated by
 // the interface before the push. Used by the start / stop button.
 void MachineControl::startExtraction(uint32_t pressTime) {
-  if (SafetyRules::utilityRefused(settings_.utility, pressure_.valid())) {
-    return;
-  }
   saveSettingsNow();   // before the pump starts: it will not be written during the extraction
   const Settings &settings = settings_;
   slowPassUs_ = 0;     // the longest pass with the pump of this extraction (journal)

@@ -43,7 +43,7 @@ def fresh(sim, *lines):
     sim.do("speed 0", "pause")
     # To the end of a pass, the board restarts from there; and not in the first minute of its clock, where the waits counted from 0 are not over
     sim.go(max(1, 60000 - sim.state()["ms"]))
-    sim.do("hand 0", "puck 1", "water on", "scale off", "steam off", "tank -1", "boiler 98", "blank")
+    sim.do("hand 0", "puck 1", "water on", "scale off", "steam off", "tank -1", "transducer on", "boiler 98", "blank")
     sim.go(5000)
     for line in lines:
         answer = sim.ask(line)
@@ -1050,6 +1050,31 @@ def clean_twice(sim, images):
     return "2 x 5 cycles at %.1f bar at most, nothing in the journal; without the basket it ends after 10 s; the coffee is back after the standby" % highest
 
 
+# The same without the pressure transducer: the flow sensors tell the blind basket, the pump stays under the OPV
+def blind_clean(sim, images):
+    fresh(sim)
+    sim.do("puck 1000", "transducer off", "turn 1")
+    for _ in range(12):
+        sim.go(200)
+        if "profile Clean" in sim.ask("g turn 1"):
+            break
+    sim.go(4000)
+    sim.trace()
+    sim.do("start short")
+    check(sim.go_until(running, 2), "it does not start")
+    ended = sim.go_until(lambda now: not running(now), 200, 100)
+    check(ended and not ended["noWater"] and "no basket" not in sim.ask("g stop"), "it does not go to its end")
+    ran = [line for line in sim.trace() if line["active"]]
+    level = max(line["level"] for line in ran)
+    check(level == 60, "the pump at %d %%" % level)
+    sim.do("puck 0.02", "start short")
+    check(sim.go(25000)["active"], "it ended before the time of a slow first filling")
+    sim.go(7000)
+    check("no basket" in sim.ask("g stop"), "the console does not say that there is no basket")
+    sim.do("transducer on")
+    return "to its end in %d s, the pump at %d %% at most; without the basket it ends after 30 s" % (ended["seconds"], level)
+
+
 # ---------- The older ones ----------
 
 def auto_preinfusion(sim, images):
@@ -1230,7 +1255,7 @@ TRIALS = [
     ("new", adaptive_holds_the_flow),
     ("new", flat_turned),
     ("2.5", curves_kept), ("new", tail_of_the_graph), ("new", settings_end_the_result), ("3.1", quick_turn), ("3.2", quick_exit), ("3.3", recall_with_the_scale), ("3.4", recall_without_the_scale),
-    ("new", recall_of_the_complete_coffees), ("new", clean_twice), ("new", descale), ("new", flush_shows_its_water), ("new", held_for_the_defaults),
+    ("new", recall_of_the_complete_coffees), ("new", clean_twice), ("new", blind_clean), ("new", descale), ("new", flush_shows_its_water), ("new", held_for_the_defaults),
     ("3.5", err), ("3.6", power_up), ("4.1", right_profile), ("old", auto_preinfusion), ("old", bloom), ("old", first_drop),
     ("old", cup_moved), ("old", cup_lifted_after_the_stop), ("old", level_sensor),
 ]

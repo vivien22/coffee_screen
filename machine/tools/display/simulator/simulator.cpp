@@ -306,6 +306,8 @@ static HttpReply answerJournals(const std::string &path, const std::string &body
 //   scale on|off       the scale is there, or gone
 //   cup on|off         an empty cup is put on the scale, or the cup is taken with its coffee
 //   water on|off       the pump finds water, or not
+//   wand open|closed   the tap of the steam wand
+//   transducer on|off  the pressure transducer answers, or its wire is cut
 //   boiler <celsius>   the boiler is at that temperature now
 //   probe <celsius>    the probe stays at that one, whatever the heater does (0: it follows the boiler again)
 //   hand <grams>       a hand on the cup: the scale reads that much more (less than 0: the cup is lifted), until "hand 0"
@@ -345,6 +347,10 @@ static bool obey(const std::string &words) {
   }
   if (what == "wand") {
     plantSetWand(value == "open");
+    return true;
+  }
+  if (what == "transducer") {
+    plantSetTransducer(value == "on");
     return true;
   }
   if (what == "water") {

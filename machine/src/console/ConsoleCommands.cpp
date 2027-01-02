@@ -381,7 +381,7 @@ void ConsoleCommands::handleGestureLine(const char *line) {
   const bool runs = before_ >= DOING_PAUSED;
   const bool goesOn = (gesture == REMOTE_START && before_ == DOING_PAUSED) ||   // the coffee that waits for water is resumed
                       (gesture == REMOTE_WARM && before_ == DOING_FLUSH);       // the flush becomes a warm up, as under a long push
-  if (gesture == REMOTE_STOP && m_.snapshot.pauseReason >= PAUSE_NO_SENSOR) {
+  if (gesture == REMOTE_STOP && pausedByFault(m_.snapshot.pauseReason)) {
     answer("OK ", textBefore_);   // which fault, also once it is over: the screen only says "Error"
   } else if (m_.snapshot.descaling && gesture != REMOTE_START && !(gesture == REMOTE_STOP && before_ == DOING_EXTRACTION)) {
     answer("", busyAnswer());
@@ -476,7 +476,7 @@ void ConsoleCommands::sayGesture() {
 // What the programme of a utility waits for (from PAUSE_WAND_CLOSED on)
 static const char *pauseText(PauseReason reason) {
   static const char *const WAITS[] = {"open the wand", "low flow", "fill the tank", "close the wand",   // in the order of PauseReason
-                                      "transducer fault", "pump dimmer fault", "buttons fault"};
+                                      "pump dimmer fault", "buttons fault"};
   return WAITS[reason - PAUSE_WAND_CLOSED];
 }
 
@@ -506,11 +506,8 @@ const char *ConsoleCommands::refusal(RemoteGesture gesture, Doing now) const {
   if (gesture == REMOTE_FLUSH && m_.host.interfaceState().draft.utility) {
     return "no flush with a cleaning program";   // (MachineControl::startFlush())
   }
-  if (gesture == REMOTE_START && m_.snapshot.pauseReason >= PAUSE_NO_SENSOR) {
+  if (gesture == REMOTE_START && pausedByFault(m_.snapshot.pauseReason)) {
     return pauseText(m_.snapshot.pauseReason);
-  }
-  if (gesture == REMOTE_START && m_.host.interfaceState().draft.utility && !m_.snapshot.pressureValid) {
-    return "no pressure to trust for a cleaning program";   // (MachineControl::startExtraction())
   }
   if (gesture != REMOTE_FLUSH && m_.snapshot.settlePending) {
     return "last drops counted";   // (a flush may start then)

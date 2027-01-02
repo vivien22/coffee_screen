@@ -288,12 +288,7 @@ static void cleaningAndWater() {
   c.toItsEnd();
   CHECK(c.m.snapshot().durationSeconds == 90 && !c.m.snapshot().basketMissing);
 
-  // Its own refusal is the one said, and the coffee under it stays refused once it is chosen again
-  c.transducer = false;
-  c.wait(1000);
-  SAYS(c.say("g start"), "ERR no pressure to trust for a cleaning program");
-  c.transducer = true;
-  c.wait(1000);
+  // The coffee under it stays refused once it is chosen again
   calls.clear();
   c.wait(1000);
   CHECK(!has("temperr(0,0,0,0)"));   // "Clean" says nothing of it...

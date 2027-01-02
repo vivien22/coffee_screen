@@ -1,5 +1,6 @@
 // "Descale" (docs/profiles/descale.json), a utility, on the whole machine: no heat, the valve closed, the water out by the steam wand, phases that end
-// on their volume, one that waits for the owner, what pauses it, and the machine locked in it until its rinse is done.
+// on their volume, one that waits for the owner, what pauses it, and the machine locked in it until its rinse is done. With its pressure
+// transducer: without it, test_machine_blind.cpp.
 #include "MachineRig.h"
 #include "PlaceOf.h"
 #include "src/hw/platform/Contacts.h"
@@ -28,7 +29,6 @@ struct Machine {
   bool wandOpen = true;
   bool blind = false;            // a blind basket at the grouphead
   bool water = true;
-  bool sensor = true;            // false: the wire of the transducer is off
   float mlPerSec = 6.0f;
   float bar = 0.0f;
   double pumped = 0.0;           // the water the pump has sent (ml)
@@ -64,7 +64,7 @@ struct Machine {
     pumped += ml;
     flowOf(m).in = (float)pumped;    // (not += ml: over 3 l the roundings of a float would add up to 1 ml)
     flowOf(m).rate = ml * 3000.0f;
-    pressureWindows(m, sensor ? bar : -1.4f, 1);
+    pressureWindows(m, bar, 1);
     heated = heated || (HEATERON && m.snapshot().descaling);   // (back in the very pass of the end)
     opened = opened || pins[PIN_VALVE_RELAY] == 1;
     highest = max(highest, bar);
@@ -360,14 +360,14 @@ static void everythingRefused(Machine &r, const char *where) {
   for (const char *line : {"g flush\n", "g warm\n", "g turn 1\n", "g turn -2\n", "g push\n", "g long\n", "g defaults\n", "g steam 1\n", "g steam 0\n",
                            "s volume 33\n", "s @1 temp 95\n", "s boiler 0\n", "o 1\n", "c zero\n", "c flow\n"}) {
     const std::string reply = gesture(r, line);
-    if (r.sensor || line[0] != 'c') SAYS_LINE(reply, LOCKED_IN);   // (without the transducer c says that first)
+    SAYS_LINE(reply, LOCKED_IN);
     r.wait(100);
     CHECK(same() && inForce(r.m).volume == volume && inForce(r.m).boiler);
   }
   if (why != PAUSE_NONE || !active) {      // else it pauses: below
-    static const char *const FAULTS[] = {"transducer", "pump dimmer", "buttons"};
-    SAYS_LINE(gesture(r, "g stop\n"), why < PAUSE_NO_SENSOR ? std::string(LOCKED_IN) :
-                                      std::string("OK paused, Descale, ") + FAULTS[why - PAUSE_NO_SENSOR] + " fault\n");
+    static const char *const FAULTS[] = {"pump dimmer", "buttons"};
+    SAYS_LINE(gesture(r, "g stop\n"), !pausedByFault(why) ? std::string(LOCKED_IN) :
+                                      std::string("OK paused, Descale, ") + FAULTS[why - PAUSE_NO_DIMMER] + " fault\n");
     CHECK(same());
   }
   CHECK(!controlOf(r.m).profilesFree(t + PROFILE_CHANGE_IDLE_MS));
@@ -417,19 +417,18 @@ static void locked() {
   printf("locked in it: ok\n");
 }
 
-enum Fault { SENSOR_LOST, DIMMER_SILENT, BUTTONS_LOST };
+enum Fault { DIMMER_SILENT, BUTTONS_LOST };
 
 static void fault(Machine &r, int which, bool there) {
-  if (which == SENSOR_LOST) r.sensor = !there;
   if (which == DIMMER_SILENT) stubDimmer.present = !there;
   if (which == BUTTONS_LOST) stubContactsLost = there;
 }
 
 // A fault pauses the programme where it is, wherever it is; the start button resumes it, only once the fault is over
 static void pausedByAFault() {
-  const PauseReason REASON[] = {PAUSE_NO_SENSOR, PAUSE_NO_DIMMER, PAUSE_NO_BUTTONS};
-  const char *const SAID[] = {"transducer fault", "pump dimmer fault", "buttons fault"};
-  for (int which = SENSOR_LOST; which <= BUTTONS_LOST; which++) {
+  const PauseReason REASON[] = {PAUSE_NO_DIMMER, PAUSE_NO_BUTTONS};
+  const char *const SAID[] = {"pump dimmer fault", "buttons fault"};
+  for (int which = DIMMER_SILENT; which <= BUTTONS_LOST; which++) {
     for (int phase = FIRST; phase <= GROUP; phase++) {
       if (phase == SECOND || phase == SOAK_AGAIN) continue;
       Machine r;
@@ -494,11 +493,6 @@ static void pausedByAFault() {
 
 // The pump stops in the pass that finds the fault, as before
 static void pumpOffInThePass() {
-  Machine r;
-  r.to(FIRST);
-  r.sensor = false;
-  while (r.m.snapshot().pressureValid) { CHECK(PUMPON); r.pass(); }
-  CHECK(r.allOff() && r.why() == PAUSE_NO_SENSOR);
   Machine b;
   b.to(FIRST);
   stubContactsLost = true; b.pass();
@@ -516,13 +510,13 @@ static void faultDuringAPause() {
     if (how == 1) { r.wandOpen = false; r.wait(5000); CHECK(r.why() == PAUSE_WAND_CLOSED); }
     if (how == 2) { r.water = false; r.wait(10000); CHECK(r.why() == PAUSE_NO_WATER); }
     const double before = r.pumped;
-    r.sensor = false; r.wait(5000);
-    CHECK(r.why() == PAUSE_NO_SENSOR && r.phase() == FIRST && r.allOff());
+    fault(r, DIMMER_SILENT, true); r.wait(5000);
+    CHECK(r.why() == PAUSE_NO_DIMMER && r.phase() == FIRST && r.allOff());
     SAYS_LINE(topName(), "topName(Error,1)");
     r.push(); r.wait(500);
     CHECK(r.m.snapshot().programmePaused);
-    r.wandOpen = r.water = r.sensor = true; r.wait(5000);
-    CHECK(r.why() == (how == 0 ? PAUSE_NO_SENSOR : how == 1 ? PAUSE_WAND_CLOSED : PAUSE_NO_WATER) && r.pumped == before);
+    r.wandOpen = r.water = true; fault(r, DIMMER_SILENT, false); r.wait(5000);
+    CHECK(r.why() == (how == 0 ? PAUSE_NO_DIMMER : how == 1 ? PAUSE_WAND_CLOSED : PAUSE_NO_WATER) && r.pumped == before);
     SAYS_LINE(topName(), how == 0 ? "topName(Error,1)" : how == 1 ? "topName(Open wand,1)" : "topName(Descale,0)");
     r.push();
     CHECK(PUMPON && r.until(SOAK) && fabs(r.pumped - DESCALER) < 0.5);
@@ -563,7 +557,7 @@ static void switchedOffAndOn() {
   for (int how = 0; how < 3; how++) {      // in a phase, in the wait, after a fault
     Machine r;
     r.to(how == 1 ? FILL_TANK : FIRST);
-    if (how == 2) { r.sensor = false; r.wait(5000); CHECK(r.why() == PAUSE_NO_SENSOR); r.sensor = true; }
+    if (how == 2) { fault(r, DIMMER_SILENT, true); r.wait(5000); CHECK(r.why() == PAUSE_NO_DIMMER); fault(r, DIMMER_SILENT, false); }
     stubRestarts = 0;
     controlOf(r.m).askRestart();
     if (how != 0) r.wait(HOUR);
@@ -672,7 +666,7 @@ static void groupheadRinse() {
   printf("the grouphead: ok\n");
 }
 
-// As "Clean": not without a pressure to trust, no flush nor warm up
+// As "Clean": no flush nor warm up
 static void refusals() {
   Machine r;
   select(r, 100);
@@ -680,10 +674,6 @@ static void refusals() {
   CHECK(!r.runs() && r.pumped == 0.0);
   SAYS_LINE(gesture(r, "g flush\n"), "ERR no flush with a cleaning program\n");
   SAYS_LINE(gesture(r, "g warm\n"), "ERR no warm up with a cleaning program\n");
-  r.sensor = false;
-  r.wait(5000);
-  r.push(); r.wait(1000);
-  CHECK(!r.runs() && r.pumped == 0.0 && r.allOff());
   printf("refused: ok\n");
 }
 

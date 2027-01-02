@@ -1,5 +1,5 @@
 // "Clean" (docs/profiles/clean.json), a utility, on the whole machine: its cycles, that nothing of it is kept, what stops it, and the coffee that comes
-// back after it.
+// back after it. With its pressure transducer: without it, test_machine_blind.cpp.
 #include "MachineRig.h"
 #include "src/hw/platform/Contacts.h"
 #include "PlaceOf.h"
@@ -19,7 +19,6 @@ struct Machine {
   CoffeeMachine m;
   Basket basket = BLIND;
   bool water = true;
-  bool sensor = true;     // false: the wire of the transducer is off
   float bar = 0.0f;
 
   Machine() {
@@ -57,7 +56,7 @@ struct Machine {
     flowOf(m).in += ml;
     flowOf(m).rate = ml * 3000.0f;
     if (weights) Serial.in += "w 12.0\n";
-    pressureWindows(m, sensor ? bar : -1.4f, 1);
+    pressureWindows(m, bar, 1);
   }
   void wait(unsigned long ms) { for (unsigned long i = 0; i < ms / 20; i++) pass(); }
 
@@ -279,26 +278,6 @@ static void safeties() {
     r.wait(5000);
     Journal journal; JournalEntry e;
     CHECK(journal.read(0, e) && e.reason == END_OVERPRESSURE);
-  }
-  {   // the transducer cannot be trusted: it does not start, and says so; lost during the programme: the pump stops at once, never at full power
-    Machine r;
-    r.chooseClean();
-    r.sensor = false;
-    r.wait(1000);
-    CHECK(!r.m.snapshot().pressureValid);
-    Serial.out.clear(); Serial.in = "g start\n"; r.wait(100);
-    SAYS_LINE(said(), "ERR no pressure to trust for a cleaning program\n");
-    r.push(); r.wait(100);
-    CHECK(!PUMPON && !r.runs() && pins[PIN_VALVE_RELAY] == 0 && has("topName(No sensor,1)"));
-    r.sensor = true;
-    r.wait(2000);
-    CHECK(r.m.snapshot().pressureValid);
-    r.push(); r.wait(5000);
-    CHECK(r.runs());
-    r.sensor = false;
-    int full = 0;
-    while (r.runs()) { r.pass(); full += PUMPON && r.m.snapshot().pressureValid == false; }
-    CHECK(full == 0 && !PUMPON && pins[PIN_VALVE_RELAY] == 0 && !r.m.snapshot().basketMissing && !r.m.snapshot().noWaterError);
   }
   printf("safeties: ok\n");
 }
@@ -701,13 +680,6 @@ static void waysOut() {
 
 static void faultsInThePause() {
   for (unsigned long at : {5000UL, 15000UL}) {
-    {   // the transducer: it ends, as while it runs
-      Machine r;
-      pausedAt(r, at);
-      r.sensor = false;
-      r.wait(5000);
-      CHECK(!r.runs() && allOff() && !r.m.snapshot().programmePaused && !r.m.snapshot().noWaterError);
-    }
     {   // the overpressure lock
       Machine r;
       pausedAt(r, at);
@@ -943,13 +915,12 @@ static void otherProfileInThePause() {
     }
 
     // Ended by something else while another profile is on the screen: that one is chosen
-    for (int how = 0; how < 3; how++) {
+    for (int how = 0; how < 2; how++) {
       Machine r;
       pausedAt(r, at);
       CHECK(lookedAt(r, "Ascaso"));
       if (how == 0) gesture(r, "g stop\n");
-      if (how == 1) r.sensor = false;
-      if (how == 2) { stubMachineOff = true; r.wait(MACHINE_SWITCH_HOLD_MS + 100); stubMachineOff = false; }
+      if (how == 1) { stubMachineOff = true; r.wait(MACHINE_SWITCH_HOLD_MS + 100); stubMachineOff = false; }
       r.wait(1000);
       CHECK(!r.runs() && allOff() && !r.m.snapshot().programmePaused && inForce(r.m).utility == 0);
     }

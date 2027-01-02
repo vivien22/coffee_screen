@@ -7,8 +7,8 @@
 
   It is the SEQUENCER: the states, the starts and the stops, and the steps of a pass in their order (update()). What it sequences is
   in small files beside it, which know nothing of the states: the classes NoFlowWatch.h (the no-flow safety), PhaseSetpoint.h (the
-  setpoint of a regulated pump, its transition), OnDemandWater.h (what the flush and the warm up count), PuckResistance.h and
-  WaterEnd.h; the data of ExtractionOutcome.h (what the extraction gave and how it ended); the functions of PhaseProgress.h (the
+  setpoint of a regulated pump, its transition), OnDemandWater.h (what the flush and the warm up count), PuckResistance.h,
+  BlockedWay.h and WaterEnd.h; the data of ExtractionOutcome.h (what the extraction gave and how it ended); the functions of PhaseProgress.h (the
   countdowns and the progress for the screen).
 
   Phases of an extraction (the pre-infusion is optional, see Config.h):
@@ -63,6 +63,7 @@
 #include "../volume/CupCounter.h"           // the sources of the volume (flow sensors, scale), owned by the machine
 #include "../../common/model/ShotProfile.h"           // the phases of the extraction (profile in the GaggiMate format)
 #include "PuckResistance.h"        // the end of the "Auto" pre-infusion
+#include "BlockedWay.h"            // the way out of the water is closed, told by the flow
 #include "WaterEnd.h"              // the water is about to stop: the heater is told
 #include "PhaseSetpoint.h"         // the setpoint of a regulated pump, with the transition of its phase
 #include "OnDemandWater.h"         // what the flush and the warm up count
@@ -94,7 +95,7 @@ class ExtractionController {
     // The pressure of the transducer (drivers/PressureSensor.h), given by the machine on every pass before update(): filtered (bar),
     // its rate (bar/s), and whether it can be trusted (read, not faulty). Without it the pressure targets are never reached (the
     // phases end on their duration), an "Auto" pre-infusion is judged by the flow (PuckResistance.h), a PRESSURE pump runs at PUMP_LEVEL_FULL (the OPV limits the pressure, as on a machine without the transducer)
-    // and the pressure limit of a FLOW pump is not applied.
+    // and the pressure limit of a FLOW pump is not applied. The programme of a utility has its own rules: BlockedWay.h, limitBlindPump().
     void setPressure(float bar, float rateBarPerS, bool valid) {
       pressureBar_ = bar;
       pressureRate_ = rateBarPerS;
@@ -308,18 +309,24 @@ class ExtractionController {
     uint32_t countedMs(uint32_t now) const;
     uint32_t countedLimitMs() const;
 
-    // A utility whose pressure is up: the blind basket is there and holds it (UTILITY_PRESSURE_BAR)
-    bool basketHolds() const { return profile_.utility && phase().valve && pressureValid_ && pressureBar_ >= UTILITY_PRESSURE_BAR; }
+    // The way out of the water is closed: the pressure says so when it can be trusted, else the flow. The ONE place that chooses
+    bool wayBlocked() const { return pressureValid_ ? pressureBar_ >= UTILITY_PRESSURE_BAR : blockedWay_.blocked(); }
+    // In a utility with the valve open: the blind basket is there and holds
+    bool basketHolds() const { return profile_.utility && phase().valve && wayBlocked(); }
     // The pump of a utility runs with the valve closed: nothing reaches the basket, the water goes out by the steam wand...
     bool wandPhase() const { return state_ == EXTRACTION_MANUAL && profile_.utility && !phase().valve && phase().pumpRuns(); }
-    // ...and the same pressure says that the wand is closed
-    bool wandClosed() const { return wandPhase() && pressureValid_ && pressureBar_ >= UTILITY_PRESSURE_BAR; }
+    // ...unless the wand is closed
+    bool wandClosed() const { return wandPhase() && wayBlocked(); }
+    // Without a pressure to trust, the pump of a utility never runs over UTILITY_BLIND_LEVEL, whatever asked for more; its phases may then last longer
+    void limitBlindPump();
 
     // The programme of a utility waits for the owner (a phase without a duration): the start button gives its place to the next phase
     bool waitsForOwner() const { return pauseReason_ == PAUSE_FILL_TANK || pauseReason_ == PAUSE_CLOSE_WAND; }
 
     // Duration (ms) of the phase in progress, from the profile; 0 = no time limit
     uint32_t phaseLimitMs() const;
+    // The same, or the longest it may last with the slower pump of a programme that is blind (UTILITY_BLIND_STRETCH)
+    uint32_t phaseLongestMs() const { return phaseLimitMs() * (blind_ && phase().pumpRuns() ? UTILITY_BLIND_STRETCH : 1); }
 
     // What the phase in progress does, from the profile (the flush and the warm up have their own): the PHASE_* flags of the .cpp,
     // the duration in seconds
@@ -391,6 +398,8 @@ class ExtractionController {
     float pressureBar_ = 0.0f;
     float pressureRate_ = 0.0f;
     bool pressureValid_ = false;
+    BlockedWay blockedWay_;
+    bool blind_ = false;            // the programme of a utility that runs has pumped without a pressure to trust, until its end
     PhaseSetpoint setpoint_;
     uint8_t pressureTurns_ = 0;     // see pressureTurns()
 
