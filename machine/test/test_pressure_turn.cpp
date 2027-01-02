@@ -22,6 +22,7 @@ struct Shot {
 
   Shot() : cup(f), e(4, 16, f, cup) {
     e.begin();
+    e.setPressure(0.0f, 0.0f, true);
     t = 1000;
   }
 
@@ -125,6 +126,21 @@ int main() {
     CHECK(s.e.pressureAdjustable() && s.setpoint() == 7.0f);
     s.run(1000);
     CHECK(s.setpoint() == 7.0f);
+  }
+
+  // ---- without a pressure to trust the pump is at full power whatever the setpoint: a turn does nothing. The one made before is held again after it
+  {
+    Shot s;
+    s.e.start(t, menu(0, 0, 0.0f), &flat());
+    s.run(4000);
+    s.turn(-4); s.run(2000);
+    CHECK(s.e.pressureAdjustable() && s.setpoint() == 4.0f && s.e.pressureTurns() == 1);
+    s.e.setPressure(0.0f, 0.0f, false);
+    CHECK(!s.e.pressureAdjustable());
+    s.turn(6);
+    CHECK(s.e.pressureTargetBar() == 4.0f && s.e.pressureTurns() == 1);
+    s.run(1000);
+    CHECK(s.e.pressureAdjustable() && s.setpoint() == 4.0f && s.e.isActive());
   }
 
   // ---- a flow limit makes it hold a flow, "Adaptive" says nothing: a turn does nothing in any phase

@@ -839,7 +839,7 @@ float ExtractionController::pressureSetpoint(uint32_t now) const {
 }
 
 bool ExtractionController::pressureAdjustable() const {
-  return pumpRegulated() && !paused_ && phase().adjustable && PhaseSetpoint::holdsPressure(phase());
+  return pumpRegulated() && !paused_ && pressureValid_ && phase().adjustable && PhaseSetpoint::holdsPressure(phase());
 }
 
 void ExtractionController::turnPressure(int16_t steps, uint32_t now) {

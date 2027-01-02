@@ -119,7 +119,8 @@ class ExtractionController {
 
     // The user changes the pressure while the extraction runs (asked by the user 2026-12-26), PRESSURE_TURN_STEP_BAR per notch between
     // PRESSURE_TARGET_MIN_BAR and PRESSURE_TARGET_MAX_BAR: in the copy of the profile of this extraction only, the settings and the next
-    // coffee are not concerned. Only while pressureAdjustable(): a phase that says so (ProfilePhase::adjustable), not in a pause.
+    // coffee are not concerned. Only while pressureAdjustable(): a phase that says so (ProfilePhase::adjustable), not in a pause, nor
+    // without a pressure to trust (the pump is then at full power whatever the setpoint).
     bool pressureAdjustable() const;
     void turnPressure(int16_t steps, uint32_t now);
     float pressureTargetBar() const { return phase().pump.pressureBar; }   // what the setpoint goes to; only meaningful while adjustable

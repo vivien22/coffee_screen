@@ -1005,12 +1005,20 @@ entries: add the new one and mark the old one superseded.
   - *A value at the top of the range just after an excursion* (the rail still, or a real pressure beyond the range?) is held back 3 readings, then counted in its place: refusing it, as in the study, would have
     given a window of 0 and up to 100 ms more before the lock.
   - *The resistors of the dividers* are the measured ones (9980, 12000, 9970, 12000 ohm): their ratio is 0.05 % from the nominal one. Do `c zero` again after this firmware.
-- **2027-01-02, decided by the user: a transducer that is fitted (`PRESSURE_SENSOR`) and never gave one good window since the start refuses a coffee,** as a lost one does (before, "a
-  transducer that never answered blocks nothing": a machine whose ADC was dead since the power-up made coffees without the overpressure safety). Both boards. Choices of the assistant:
-  - *The start button still acts at once.* The verdict needs 5 windows (100 ms): a start before it is accepted, and the extraction ends in the pass where the verdict is "never good"
-    (`SafetyRules::blindStart()`), without a line in the journal. One whose transducer was good, even once, goes on to its end, as decided on 2026-12-28.
-  - *The flush, the warm up, the steam and its cooldown start as before,* like with a lost transducer: they have no puck, the OPV limits them. "Clean" and "Descale" already needed a good pressure.
-  - *A restart asked by the network is not refused* (it is with a lost transducer, whose fault it would hide): this fault is back 100 ms after any restart, and the new firmware may be its cure.
+- **2027-01-02, decided by the owner: without the pressure transducer the machine still works, but for the profiles based on the pressure.** Lost, or never good since the start, alike,
+  on both boards: "Flat" and "Adaptive" are refused ("No sensor"), "Clean" and "Descale" as before; Auto, "Bloom", "Manual", "Time", a flush, a warm up and the steam start. It
+  replaces the rule of 2026-12-28 (pressure lost: no other coffee), and one of the same morning that refused every coffee on a transducer never good. Kept from 2026-12-28: the coffee
+  that runs when the transducer is lost goes on, at full power where it regulated the pressure. **What it means: the overpressure safety sees nothing in this state, only the OPV limits
+  the pressure.** Choices of the assistant:
+  - *The need is the one of the profile as it would run*, with the settings of the menu (`Settings::needsPressure()`), one rule: `SafetyRules::pressureRefused()`.
+  - *The start button still acts at once.* The verdict needs 5 windows (100 ms): a start before it is accepted, and the extraction ends in the pass where the verdict is "never good" only
+    if its profile needs the pressure (`SafetyRules::blindStart()`), without a line in the journal.
+  - *"No sensor" follows the choice:* it is in place of the name of a profile that would be refused, and of no other.
+  - *The encoder does not change the pressure of "Flat" while it cannot be trusted:* the pump is at full power, the setpoint shown would do nothing. The one asked before is held again if
+    the pressure comes back.
+  - *A transducer over its range (a short to the 5 V) is still an overpressure as soon as the pump runs* (2026-12-11: it cannot be told from a pressure beyond the range): a coffee
+    started then locks the machine. A cut wire reads 0 V and does not.
+  - *A restart asked by the network* is still refused with a lost transducer and not with one that never was good, which a new firmware may cure.
 - **2026-12-22, asked by the user.** The In sensor is corrected by a straight line of its flow plus a term of the pressure
   (`FlowInCorrection.h`: real = 0.906 x read + 0.266 ml/s + 0.0159 ml/s per bar over 5 bar, while it gives pulses), from 21 points
   weighed the same day. Everything that reads In gets it (volume, journal, flow limit, model of the boiler, no-flow safety). Out

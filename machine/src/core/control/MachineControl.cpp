@@ -364,10 +364,10 @@ void MachineControl::checkUtilityPressure() {
   }
 }
 
-// An extraction asked before the transducer had its time (SafetyRules::blindStart()): it has run for 100 ms or so, nothing has reached the cup. It is not a
-// coffee: no line in the journal. The screen says "No sensor", as for the starts that follow.
+// An extraction that needs the pressure, asked before the transducer had its time (SafetyRules::blindStart()): it has run for 100 ms or so, nothing has
+// reached the cup. It is not a coffee: no line in the journal. The screen says "No sensor", as for the starts of that profile that follow.
 void MachineControl::checkBlindStart() {
-  if (SafetyRules::blindStart(pressure_.neverGood(), extraction_.state())) {
+  if (SafetyRules::blindStart(extraction_.profile().needsPressure(), pressure_.neverGood(), extraction_.state())) {
     extraction_.stop(EXTRACTION_ERROR);
     journal_.forget();
   }
@@ -495,7 +495,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
 
   s.pressurePresent = pressure_.present();
   s.pressureValid = pressure_.valid();
-  s.pressureLost = SafetyRules::pressureLostRefused(pressure_.lost(), pressure_.neverGood());
+  s.pressureLost = pressure_.gone();
   s.bar = pressure_.bar();
   s.pressureAdjustable = extraction_.pressureAdjustable();
   s.pressureTargetBar = s.pressureAdjustable ? extraction_.pressureTargetBar() : 0.0f;
@@ -763,7 +763,7 @@ void MachineControl::startExtraction(uint32_t pressTime) {
 //   something else is running: it is ended (extraction, MANUAL, flush, warm up);
 //   after a no-water error: the error is cleared, nothing is started;
 //   nothing is running and the tank is empty, the buttons are lost or the machine is off: nothing (waterRefused());
-//   nothing is running and the pressure was lost since the start, or never was good: nothing (SafetyRules::pressureLostRefused());
+//   nothing is running and the transducer gives nothing: nothing for a profile that needs the pressure (SafetyRules::pressureRefused());
 //   nothing is running and the probe failed: nothing, but for a utility (SafetyRules::probeFaultRefused());
 //   nothing is running: an extraction starts, in this very pass (what was being set was validated by the interface, before the push).
 void MachineControl::startPushed() {
@@ -806,7 +806,7 @@ void MachineControl::startPushed() {
   if (extraction_.settlePending()) {
     return;
   }
-  if (waterRefused() || SafetyRules::pressureLostRefused(pressure_.lost(), pressure_.neverGood()) ||
+  if (waterRefused() || SafetyRules::pressureRefused(settings_.needsPressure(), pressure_.gone()) ||
       SafetyRules::probeFaultRefused(temperature_.isValid(), settings_.utility)) {
     return;   // before the tare: nothing is asked for a start that does not come
   }

@@ -63,11 +63,12 @@ static void tankAndDimmer() {
   CHECK(!SafetyRules::dimmerFault(false, 0) && !SafetyRules::dimmerFault(false, 100));
 
   CHECK(SafetyRules::contactsFault(true, 1) && !SafetyRules::contactsFault(true, 0) && !SafetyRules::contactsFault(false, 100));
-  CHECK(SafetyRules::pressureLostRefused(true, false) && SafetyRules::pressureLostRefused(false, true) && !SafetyRules::pressureLostRefused(false, false));
+  CHECK(SafetyRules::pressureRefused(true, true) && !SafetyRules::pressureRefused(true, false) && !SafetyRules::pressureRefused(false, true) && !SafetyRules::pressureRefused(false, false));
   for (int s = EXTRACTION_IDLE; s <= EXTRACTION_ERROR_NO_WATER; s++) {   // the coffees only
     const ExtractionState state = (ExtractionState)s;
     const bool coffee = state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT || state == EXTRACTION_RUNNING || state == EXTRACTION_MANUAL;
-    CHECK(SafetyRules::blindStart(true, state) == coffee && !SafetyRules::blindStart(false, state));
+    CHECK(SafetyRules::blindStart(true, true, state) == coffee && !SafetyRules::blindStart(true, false, state));
+    CHECK(!SafetyRules::blindStart(false, true, state) && !SafetyRules::blindStart(false, false, state));
   }
   CHECK(SafetyRules::probeFaultRefused(false, false) && !SafetyRules::probeFaultRefused(false, true));   // a utility needs no heat
   CHECK(!SafetyRules::probeFaultRefused(true, false) && !SafetyRules::probeFaultRefused(true, true));

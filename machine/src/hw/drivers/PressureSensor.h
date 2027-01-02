@@ -53,6 +53,8 @@ class PressureSensor {
     // It is fitted (PRESSURE_SENSOR) and is known to have given nothing good since the start: a fault before the first good window, or nothing to
     // read it with. False until that is known (PRESSURE_FAULT_WINDOWS windows), and for good after one good window: a later fault is lost().
     bool neverGood() const { return !wasGood_ && (faulty_ || unread_); }
+    // Either of them: no pressure to trust now, and that is known (not the moment before the first verdict, nor after a new zero)
+    bool gone() const { return lost() || neverGood(); }
 
     // PRESSURE_MAX_WINDOWS windows in a row at or over PRESSURE_MAX_BAR (never while faulty): the machine stops the pump for good
     bool overLimit() const { return overWindows_ >= PRESSURE_MAX_WINDOWS; }

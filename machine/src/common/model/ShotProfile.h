@@ -245,6 +245,7 @@ struct ShotProfile {
     }
     return sensors;
   }
+  bool needsPressure() const { return (requiredSensors() & PROFILE_SENSOR_PRESSURE) != 0; }
 };
 
 // Is the target reached by this value (ml, bar, ml/s)?

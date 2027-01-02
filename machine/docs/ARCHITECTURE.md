@@ -247,7 +247,7 @@ the sensors started under it (ending with the first snapshot), the first screen.
 The list with one line for each, and who carries it out, is the header of `control/SafetyRules.h`: start there. In short:
 
 - **`control/SafetyRules`** (pure functions, one per rule, tested alone by `test_safety_rules`): the overpressure and the transducer over its range
-  while the pump runs, a transducer lost or that never was good (a coffee refused, or stopped when it was started before that was known), a utility on a pressure that cannot be trusted (running, or refused at its start), a flush against the blind basket (a backstop: none starts with a utility), the empty
+  while the pump runs, a transducer that gives nothing (a profile that needs the pressure refused, or stopped when it was started before that was known), a utility on a pressure that cannot be trusted (running, or refused at its start), a flush against the blind basket (a backstop: none starts with a utility), the empty
   tank, the dimmer that is silent, the probe that is not read any more. `MachineControl` gives the measures at the place of each in the pass and carries the verdict out: `checkPressure()` and
   `checkUtilityPressure()`, `checkBlindStart()` in step 3 (every mode), `checkDimmerFault()` in step 4, the two others where something starts.
 - **Left where they are**, because each has a state or a time of its own, or is a step of a sequence: `NoFlowWatch` and the steps of
@@ -382,7 +382,7 @@ returns at once (accepted / refused, saved / not saved, the zero of the transduc
 - **A reboot is no longer implied by the ON/OFF switch.** Four states last until a reboot, which today is the machine switched off and
   on: the probe fault (`TemperatureSensor::fail()`), the overpressure lock (`ExtractionController::pressureFault()`,
   `PumpController::lock()`), the detection of the water level sensor, tried at the start only (`WaterLevel::update()`), and the pressure lost for
-  good (`PressureSensor::lost()`: no other extraction starts; `neverGood()`, the one that was never good, ends with its first good window). The spec
+  good (`PressureSensor::lost()`: a profile that needs it does not start; the one that was never good, `neverGood()`, is refused alike). The spec
   keeps the ESP32 powered with the machine off, and gives it a contact of the switch (AW9523 P0_3, closed = on).
   - **OPEN 1, answered 2026-12-24, confirmed 2026-12-28:** the electronics stay powered with the machine off; the ESP32 switches the screen
     off according to the state of the ON/OFF switch.
@@ -551,8 +551,10 @@ decided on 2026-12-28 (end of this section).
   the pump stops (`checkContactsFault()`, reason `BUTTONS` in the journal), nothing that needs water starts, the screen says "No button". The
   heater is off too, whatever runs, until the buttons are back (`contactsHeaterOff()`, decided the same day). Never on the R4.
 - **OPEN 9, decided by the owner 2026-12-28, coded for both boards:** the pressure is lost in the middle of a coffee: it goes on, as before, at full power where
-  the phase holds a pressure (the OPV limits it). No OTHER extraction starts until the pressure is back or the machine restarted ("No sensor"; a flush does). Since
-  2027-01-02 a transducer that never was good since the start refuses a coffee too, on both boards (`PressureSensor::neverGood()`).
+  the phase holds a pressure (the OPV limits it). The next ones, changed by
+  the owner 2027-01-02 (no other extraction started before): only the profiles that need the pressure are refused, "No sensor", until it is back ("Flat", "Adaptive":
+  `Settings::needsPressure()`), and the same whether the transducer is lost or never was good since the start (`PressureSensor::gone()`). The overpressure safety then sees
+  nothing: only the OPV limits the pressure.
 - *The timer of the task keeps its phase* after a long stop: it reloads itself, its interrupt is in IRAM and goes on during a write of the flash, and the slots are counted by its
   ticks (`SlotClock.h`). Readings shifted out of their slot would lose the pressure, and its overpressure safety with it.
 - *Known, to do:* `analogWrite()` sets its timer again at each call, the fades of the

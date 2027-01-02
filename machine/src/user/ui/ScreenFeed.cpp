@@ -209,7 +209,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   // (the fault that pauses "Descale" is "Error", whichever it is: the console says it)
   screen_.showUtilityAlert(s.pauseReason >= PAUSE_NO_SENSOR ? alertOfPause(s.pauseReason) :
                            s.contactsLost ? ScreenController::ANY_BUTTONS_LOST :
-                           s.pressureLost ? ScreenController::ANY_PRESSURE_LOST :
+                           s.pressureLost && editor_.settings().needsPressure() ? ScreenController::ANY_PRESSURE_LOST :
                            !s.pressureValid ? ScreenController::UTILITY_NO_SENSOR :
                            s.basketMissing ? ScreenController::UTILITY_NO_BASKET : alertOfPause(s.pauseReason));
 

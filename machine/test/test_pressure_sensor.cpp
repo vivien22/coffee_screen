@@ -68,15 +68,15 @@ int main() {
   // ---- lost() and neverGood(): one good window makes the difference, for good
   {
     PressureSensor s;
-    CHECK(!s.lost() && !s.neverGood());   // nothing known yet
+    CHECK(!s.lost() && !s.neverGood() && !s.gone());   // nothing known yet
     hold(s, 0.0f, PRESSURE_FAULT_WINDOWS - 1);
     CHECK(!s.neverGood());
     hold(s, 0.0f, 1);
-    CHECK(s.neverGood() && !s.lost());
+    CHECK(s.neverGood() && !s.lost() && s.gone());
     hold(s, PRESSURE_ZERO_RATIO, 1);
-    CHECK(!s.neverGood() && !s.lost());
+    CHECK(!s.neverGood() && !s.lost() && !s.gone());
     hold(s, 0.0f, PRESSURE_FAULT_WINDOWS);
-    CHECK(!s.neverGood() && s.lost());
+    CHECK(!s.neverGood() && s.lost() && s.gone());
 
     extern bool stubPressureBegins;
     stubPressureBegins = false;   // nothing to read it with

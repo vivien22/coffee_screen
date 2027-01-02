@@ -241,7 +241,7 @@ class ScreenController {
     static const int8_t NO_BATTERY = -1;
     void showScaleBattery(int8_t percent);
 
-    // Why a utility ended, waits or cannot start, or why no profile can (the last two), said in place of its name. Call it on every pass: it only acts when
+    // Why a utility ended, waits or cannot start, or why a profile that needs the pressure, or any one, cannot (the last two), said in place of its name. Call it on every pass: it only acts when
     // it changes.
     enum UtilityAlert : uint8_t { UTILITY_READY, UTILITY_NO_BASKET, UTILITY_NO_SENSOR, UTILITY_OPEN_WAND, UTILITY_LOW_FLOW, UTILITY_FILL_TANK,
                                   UTILITY_CLOSE_WAND,

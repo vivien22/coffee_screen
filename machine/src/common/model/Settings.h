@@ -97,6 +97,9 @@ struct Settings {
   int16_t usedPressure() const { return profileAt((uint8_t)profile).takesPressure() ? pressureBar : 0; }   // 0: the profile's own
   int16_t usedFlowLimit() const { return profileAt((uint8_t)profile).takesFlowLimit() ? flowLimit : 0; }
 
+  // What the start button runs needs the pressure transducer, with the settings of the menu in it (without its pre-infusion a profile may need it no more)
+  bool needsPressure() const;
+
   // All that the menu puts in the profile when an extraction starts: the only place where they are gathered
   MenuValues menuValues() const;
 };

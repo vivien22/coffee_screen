@@ -712,7 +712,7 @@ esp_restart()`],
   {id: "securites", title: "Les sécurités", items: [
     ["table", ["Défaut", "Café en cours", "Café suivant", "Chauffe", "Écran", "Ce qui l'efface"], [
       ["run", "Surpression : 12 bar pendant 100 ms", "Tout s'arrête", "Refusé", "Inchangée", "Goutte qui clignote", "ON/OFF"],
-      ["run", "Capteur de pression perdu", "Continue, à fond là où le profil règle la pression : l'OPV limite. Clean s'arrête", "Refusé, Clean aussi. Rinçage permis", "Inchangée", "« No sensor »", "Le retour du capteur, ou ON/OFF"],
+      ["run", "Capteur de pression perdu, ou muet depuis le démarrage", "Continue, à fond là où le profil règle la pression : l'OPV limite. Clean s'arrête", "Flat, Adaptive, Clean et Descale refusés. Les autres partent : seule l'OPV limite alors la pression. Rinçage permis", "Inchangée", "« No sensor » sur un profil refusé", "Le retour du capteur"],
       ["run", "Sonde en défaut, une lecture suffit", "Va à sa fin", "Refusé. Rinçage et Clean permis", "Coupée", "« ERR » (rien si Clean est choisi)", "ON/OFF"],
       ["pc", "Sonde pas lue depuis plus de 1 s", "Continue", "Permis", "Coupée", "Rien, pas de « ERR »", "La lecture suivante, seule"],
       ["run", "Plus de 10 °C au-dessus de la consigne", "Continue", "Permis", "Coupée", "Température", "Le retour sous le seuil"],
@@ -794,7 +794,7 @@ sinon si ++muet >= 400 :                        // 400 passages de 2,5 ms = 1 s
       ["28 décembre", "Contrôle et affichage en deux tâches, avec copies, une file, un verrou SPI. Une seule boucle d'abord."],
       ["28 décembre", "Bouton marche lu par le contrôle."],
       ["28 décembre", "Boutons perdus : pompe et chauffe coupées."],
-      ["28 décembre", "Pression perdue : le café continue, aucun autre ne part."],
+      ["28 décembre", "Pression perdue : le café en cours continue. Pour les suivants, voir le 2 janvier."],
       ["28 décembre", "Sonde en défaut : le café va à sa fin, aucun autre ne part."],
       ["28 décembre", "Chauffe coupée après 1 s sans lecture de la sonde. Elle revient seule."],
       ["28 décembre", "Attendre quelques semaines de journal du pont avant de choisir : aucun plantage venu tout seul, tout sur l'ESP32 ; sinon, le pont reste d'abord. Avec un seul XIAO, « reste d'abord » veut dire attendre, ou garder le NANO comme pont ({D:onechip})."],
@@ -818,6 +818,7 @@ sinon si ++muet >= 400 :                        // 400 passages de 2,5 ms = 1 s
       ["29 décembre", "Le XIAO du pont devient l'ESP32 de la machine. Il n'y a pas de deuxième XIAO ; l'ancienne carte du pont, le NANO, le remplace sans doute un temps."],
       ["29 décembre", "Sonde qui trouve le bus SPI occupé : un drapeau « sonde en attente ». L'affichage le voit entre deux bandes et laisse le bus libre jusqu'à la lecture, 6 ms au plus. Écrit le même jour."],
       ["29 décembre", "Plantage et blocage provoqués par un programme d'essai à part, jamais dans celui de la machine."],
+      ["2 janvier", "Sans pression fiable, capteur perdu ou muet depuis le démarrage : seuls les profils qui en ont besoin sont refusés. La surpression n'est alors plus vue, seule l'OPV limite."],
     ]],
   ]},
 ];

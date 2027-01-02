@@ -226,8 +226,9 @@ static void pressureLock() {
   printf("pressure lock: ok\n");
 }
 
-// The transducer is unplugged in the middle of a coffee (a ratio of 0): the coffee goes on to its end, no other starts, a flush does. It comes
-// back: they start again.
+static bool startsWith(const std::string &text, const char *start) { return text.compare(0, strlen(start), start) == 0; }
+
+// The transducer gives a ratio of the 5 V (0: unplugged, 0.99: a short to the 5 V)
 static void windows(Remote &r, float ratio, int passes) {
   for (int i = 0; i < passes; i++) {
     stubPressureCount = 1;
@@ -238,102 +239,224 @@ static void windows(Remote &r, float ratio, int passes) {
   }
 }
 
-static void pressureLost() {
-  const float AT_REST = PRESSURE_ZERO_RATIO;
-  Remote r;
-  windows(r, AT_REST, 20);
-  SAYS(r.now("g start"), "OK extraction");
-  windows(r, AT_REST, 50);
-  windows(r, 0.0f, 100);
-  CHECK(r.m.snapshot().pressureLost && r.m.snapshot().active && PUMPON);   // it goes on
-  r.now("g stop");
-  CHECK(!PUMPON);
-  windows(r, 0.0f, (int)(STOP_SETTLE_MS / 20) + 50);
-  SAYS(r.now("g start"), "ERR pressure lost: check the transducer");
-  CHECK(!PUMPON && !r.m.snapshot().active);
-  SAYS(r.now("g flush"), "OK flush");
-  r.now("g stop");
-  windows(r, AT_REST, 20);
-  CHECK(!r.m.snapshot().pressureLost);
-  SAYS(r.now("g start"), "OK extraction");
-  r.now("g stop");
+static const float AT_REST = PRESSURE_ZERO_RATIO;
+static const char *const PRESSURE_GONE = "ERR pressure lost: check the transducer";
+
+// "Adaptive" and "Flat"; not Auto (0), "Manual" (2), "Time" (3), "Bloom" (5)
+static bool needsPressure(int slot) { return slot == 1 || slot == 6; }
+
+// What is in place of the name of the profile, the last time it was drawn
+static std::string topName() {
+  for (size_t i = calls.size(); i-- > 0;) if (startsWith(calls[i], "topName(")) return calls[i];
+  return "";
+}
+static std::string nameOfSlot(int slot) { return std::string("topName(") + profileNameOfSlot(slot) + ",0)"; }
+
+static void startButton(Remote &r, float ratio) {   // the one of the hand
+  pins[PIN_START_BUTTON] = 0;
+  windows(r, ratio, 10);
+  pins[PIN_START_BUTTON] = 1;
+  windows(r, ratio, 10);
+}
+
+// Without a pressure to trust, lost or never good since the start, only the profiles that need it are refused, by the button as from afar (the owner,
+// 2027-01-02). A flush and a warm up start. It comes back: every profile starts again.
+static void pressureGone() {
+  for (const bool wasGood : {true, false}) for (const int slot : {0, 1, 2, 3, 5, 6}) {
+    Remote r(slot);
+    windows(r, wasGood ? AT_REST : 0.0f, 20);
+    windows(r, 0.0f, 20);
+    CHECK(r.m.snapshot().pressureLost && !r.m.snapshot().pressureValid);
+    calls.clear();
+    const bool refused = needsPressure(slot);
+    SAYS(r.now("g start"), refused ? PRESSURE_GONE : "OK extraction");
+    CHECK(PUMPON == !refused && r.m.snapshot().active == !refused);
+    windows(r, 0.0f, 50);
+    CHECK(r.m.snapshot().active == !refused);   // it goes on
+    r.now("g stop");
+    windows(r, 0.0f, (int)(STOP_SETTLE_MS / 20) + 50);
+    startButton(r, 0.0f);
+    CHECK(PUMPON == !refused && r.m.snapshot().active == !refused);
+    r.now("g stop");
+    windows(r, 0.0f, (int)(STOP_SETTLE_MS / 20) + 50);
+    for (const char *what : {"flush", "warm"}) {
+      CHECK(startsWith(r.now(std::string("g ") + what), "OK "));
+      windows(r, 0.0f, 20);
+      CHECK(PUMPON);   // nothing stops them
+      r.now("g stop");
+      windows(r, 0.0f, 20);
+    }
+    windows(r, AT_REST, 20);
+    CHECK(!r.m.snapshot().pressureLost);
+    SAYS(r.now("g start"), slot == 6 ? "OK extraction, pressure 6.0 bar" : "OK extraction");
+    windows(r, AT_REST, 10);   // ("Flat" climbs from 0 bar)
+    CHECK(PUMPON);
+    r.now("g stop");
+  }
+  stubPressureCount = 0;
+  printf("no pressure, each profile: ok\n");
+}
+
+// Unplugged in the middle of a coffee: it goes on, at full power where the pressure was regulated, turned by the encoder or not; the encoder then offers
+// nothing, and the pressure asked before is held again if the transducer comes back.
+static void pressureLostInACoffee() {
+  for (const int slot : {0, 6}) {
+    Remote r(slot);
+    windows(r, AT_REST, 20);
+    r.now("g start");
+    windows(r, AT_REST, 50);
+    if (slot == 6) {
+      SAYS(r.after("g turn -4"), "OK extraction, pressure 4.0 bar");
+      windows(r, AT_REST, 20);
+    }
+    windows(r, 0.0f, 100);
+    CHECK(r.m.snapshot().pressureLost && r.m.snapshot().active && PUMPON && extractionOf(r.m).pumpLevel() == PUMP_LEVEL_FULL);
+    CHECK(!r.m.snapshot().pressureAdjustable);
+    if (slot == 6) {
+      const uint8_t turns = r.m.snapshot().pressureTurns;
+      turnActive(r.m, 2);
+      windows(r, 0.0f, 20);
+      CHECK(r.m.snapshot().pressureTurns == turns && extractionOf(r.m).pressureTargetBar() == 4.0f && extractionOf(r.m).pumpLevel() == PUMP_LEVEL_FULL);
+      windows(r, AT_REST, 10);
+      CHECK(r.m.snapshot().pressureAdjustable && r.m.snapshot().pressureTargetBar == 4.0f && r.m.snapshot().active);
+    }
+    r.now("g stop");
+    CHECK(!PUMPON);
+  }
   stubPressureCount = 0;
   printf("pressure lost in a coffee: ok\n");
 }
 
-// A transducer that is fitted and never gave one good window since the start refuses a coffee as a lost one does (the owner, 2027-01-02): the
-// overpressure safety would see nothing. A flush and a warm up start. Good at last: the refusal is over.
+// A start before the verdict (fewer than PRESSURE_FAULT_WINDOWS windows): the button acts at once. Then the transducer turns out to give nothing: the
+// extraction that needs it ends in that pass, without a line in the journal; any other goes on.
 extern bool stubPressureBegins;
-static void neverGood() {
-  const float AT_REST = PRESSURE_ZERO_RATIO;
-  const char *const LOST = "ERR pressure lost: check the transducer";
-  for (const int slot : {0, 2}) {   // (2: "Manual")
-    for (const float ratio : {0.0f, 0.99f}) {   // unplugged, or a short to the 5 V
-      Remote r(slot);
-      windows(r, ratio, 20);
-      CHECK(r.m.snapshot().pressureLost && !r.m.snapshot().pressureValid);
-      SAYS(r.now("g start"), LOST);
-      CHECK(!PUMPON && !r.m.snapshot().active);
-      pins[PIN_START_BUTTON] = 0;   // the button of the hand
-      r.wait(200);
-      pins[PIN_START_BUTTON] = 1;
-      r.wait(200);
-      CHECK(!PUMPON && !r.m.snapshot().active);
-      for (const char *line : {"g flush", "g warm"}) {
-        if (ratio > 0.9f) continue;   // (over the range with the pump on: the overpressure, as before)
-        SAYS(r.now(line), std::string("OK ") + (line + 2 == std::string("flush") ? "flush" : "warm up"));
-        windows(r, ratio, 20);
-        CHECK(PUMPON);   // nothing stops them either
-        r.now("g stop");
-        windows(r, ratio, 20);
-      }
-      windows(r, AT_REST, 1);
-      CHECK(!r.m.snapshot().pressureLost);
-      SAYS(r.now("g start"), "OK extraction");
-      windows(r, AT_REST, 20);
-      windows(r, ratio == 0.0f ? ratio : AT_REST, 20);   // lost from now on, and no longer "never good": this coffee goes on
-      CHECK(PUMPON && r.m.snapshot().active);
-      r.now("g stop");
-    }
-  }
-
-  // Before the verdict (fewer than PRESSURE_FAULT_WINDOWS windows): the button acts at once. Then the transducer turns out to give nothing: the pump
-  // stops in the pass of the verdict, no line in the journal, nothing starts any more.
-  for (const int slot : {0, 2}) for (int before = 0; before < PRESSURE_FAULT_WINDOWS; before++) {
+static void startBeforeTheVerdict() {
+  for (const int slot : {0, 1, 2, 3, 5, 6}) for (int before = 0; before < PRESSURE_FAULT_WINDOWS; before++) {
+    const bool needed = needsPressure(slot);
     Remote r(slot);
     windows(r, 0.0f, before);
     CHECK(!r.m.snapshot().pressureLost);
-    SAYS(r.now("g start"), "OK extraction");
+    CHECK(startsWith(r.now("g start"), "OK extraction"));
     CHECK(PUMPON);
     windows(r, 0.0f, PRESSURE_FAULT_WINDOWS - before - 1);
     CHECK(PUMPON);
     windows(r, 0.0f, 1);
-    CHECK(!PUMPON && !r.m.snapshot().active && pins[PIN_VALVE_RELAY] == 0 && r.m.snapshot().pressureLost);
-    windows(r, 0.0f, 400);
-    SAYS(r.now("g start"), LOST);
-    Journal journal; JournalEntry e;
-    CHECK(!journal.read(0, e));
+    CHECK(r.m.snapshot().pressureLost && PUMPON == !needed && r.m.snapshot().active == !needed && (pins[PIN_VALVE_RELAY] != 0) == !needed);
+    if (needed) {
+      windows(r, 0.0f, 400);
+      SAYS(r.now("g start"), PRESSURE_GONE);
+      Journal journal; JournalEntry e;
+      CHECK(!journal.read(0, e));
+    } else {
+      windows(r, 0.0f, 50);
+      CHECK(r.m.snapshot().active);
+      r.now("g stop");
+    }
 
-    // it was only late: the coffee goes on
+    // it was only late: the coffee goes on, also if it is lost afterwards
     Remote late(slot);
     windows(late, 0.0f, before);
-    SAYS(late.now("g start"), "OK extraction");
+    late.now("g start");
     windows(late, 0.0f, PRESSURE_FAULT_WINDOWS - before - 1);
-    windows(late, AT_REST, 50);
-    CHECK(PUMPON && late.m.snapshot().active);
+    windows(late, AT_REST, 20);
+    windows(late, 0.0f, 20);
+    CHECK(late.m.snapshot().pressureLost && late.m.snapshot().active);
     late.now("g stop");
   }
 
   // Nothing to read it with (no timer, no task): no window will come to say it
-  {
+  for (const int slot : {0, 6}) {
     stubPressureBegins = false;
-    Remote r;
-    SAYS(r.now("g start"), LOST);
-    CHECK(!PUMPON && r.m.snapshot().pressureLost);
+    Remote r(slot);
+    SAYS(r.now("g start"), needsPressure(slot) ? PRESSURE_GONE : "OK extraction");
+    CHECK(PUMPON == !needsPressure(slot) && r.m.snapshot().pressureLost);
+    r.now("g stop");
     stubPressureBegins = true;
   }
+
+  // Over the range (a short to the 5 V) is not told from a pressure that the transducer cannot read: whatever pumps ends in the overpressure lock
+  {
+    Remote r;
+    windows(r, 0.99f, 20);
+    CHECK(r.m.snapshot().pressureLost && !r.m.snapshot().pressureLocked);
+    r.now("g start");
+    windows(r, 0.99f, 1);
+    CHECK(!PUMPON && r.m.snapshot().pressureLocked);
+  }
   stubPressureCount = 0;
-  printf("transducer never good: ok\n");
+  printf("start before the verdict: ok\n");
+}
+
+// A whole coffee on a transducer that never was good: "Auto" ends its pre-infusion on the drop of the flow, or goes on at its timeout; the flow limit holds
+// the pump; the cup is counted from the start, less the loss, up to its target; the line goes to the journal.
+static void wholeCoffeeWithoutPressure() {
+  for (const int slot : {0, 5}) for (const bool resists : {true, false}) {
+    Remote r(slot);
+    Settings &s = mutableInForce(r.m);
+    s.preinfusion = PREINFUSION_AUTO; s.preinfusionWait = 3; s.flowLimit = 20; s.volume = 30; s.loss = 8;
+    setDraft(r.m, &Settings::preinfusion, PREINFUSION_AUTO); setDraft(r.m, &Settings::preinfusionWait, 3);
+    setDraft(r.m, &Settings::flowLimit, 20); setDraft(r.m, &Settings::volume, 30);
+    windows(r, 0.0f, 20);
+    CHECK(startsWith(r.now("g start"), "OK extraction"));
+    uint8_t lowest = PUMP_LEVEL_FULL;
+    unsigned long runningAt = 0;
+    bool soaked = false;
+    const unsigned long from = t;
+    for (int i = 0; i < 6000 && r.m.snapshot().active; i++) {
+      const float full = !resists ? 2.2f : t - from > 5000 ? 2.5f : 5.0f;   // ml/s at full power
+      const float rate = full * extractionOf(r.m).pumpLevel() / 100.0f * (!resists && !runningAt ? 0.5f : 1.0f);
+      flowOf(r.m).in += rate * 0.02f;
+      flowOf(r.m).rate = rate * 60.0f;
+      stubPressureCount = 1;
+      stubPressureWindows[0].count = PRESSURE_WINDOW_SAMPLES;
+      stubPressureWindows[0].sum = 0;
+      step(r.m, 20);
+      const ExtractionState state = r.m.snapshot().state;
+      soaked = soaked || state == EXTRACTION_PREINFUSION_WAIT;
+      if (state == EXTRACTION_RUNNING) {
+        runningAt = runningAt ? runningAt : t - from;
+        lowest = min(lowest, extractionOf(r.m).pumpLevel());
+      }
+    }
+    CHECK(!r.m.snapshot().active && !PUMPON && extractionOf(r.m).endReason() == END_TARGET);
+    CHECK(soaked == resists && (!resists || lowest < 90));
+    CHECK(resists ? runningAt > 8000 && runningAt < 10000 : runningAt > 29000 && runningAt < 32000);
+    flowOf(r.m).rate = 0;
+    windows(r, 0.0f, 800);
+    const uint16_t cup = r.m.snapshot().volumeTenths;
+    CHECK(cup > 270 && cup < 330);
+    Journal journal; JournalEntry e;
+    CHECK(journal.read(0, e) && e.reason == END_TARGET);
+  }
+  stubPressureCount = 0;
+  printf("a whole coffee without the pressure: ok\n");
+}
+
+// "No sensor" is in place of the name of a profile that would be refused, and of no other: it follows the choice
+static void noSensorOnTheScreen() {
+  for (const bool wasGood : {true, false}) {
+    Remote r(6);
+    windows(r, wasGood ? AT_REST : 0.0f, 20);
+    windows(r, 0.0f, 50);
+    SAYS(topName(), "topName(No sensor,1)");
+    for (int i = 0; i < profileCount() + 1; i++) {
+      r.now("g turn 2");   // (the first detent opens the screen)
+      windows(r, 0.0f, 20);
+      r.now("g push");
+      windows(r, 0.0f, 150);
+      const ShotProfile &chosen = profileAt(settings(r.m).chosenProfile());
+      SAYS(topName(), chosen.needsPressure() ? "topName(No sensor,1)" : std::string("topName(") + chosen.shortName + ",0)");
+    }
+  }
+  Remote r(6);   // it comes back, and goes
+  windows(r, AT_REST, 50);
+  SAYS(topName(), nameOfSlot(6));
+  windows(r, 0.0f, 20);
+  SAYS(topName(), "topName(No sensor,1)");
+  windows(r, AT_REST, 20);
+  SAYS(topName(), nameOfSlot(6));
+  stubPressureCount = 0;
+  printf("no sensor on the screen: ok\n");
 }
 
 // The buttons are not read any more (the expander of the XIAO): what pumps stops at once, nothing starts until they are back
@@ -711,7 +834,7 @@ static void handAfterConsole() {
 
 int main() {
   SPI.hook = answer;
-  startAndStop(); stopJustAfterTheEnd(); linesInARow(); flushAndWarm(); pausedCoffee(); noWaterError(); pressureLock(); emptyTank(); pressureLost(); neverGood(); contactsLost(); standby();
+  startAndStop(); stopJustAfterTheEnd(); linesInARow(); flushAndWarm(); pausedCoffee(); noWaterError(); pressureLock(); emptyTank(); pressureGone(); pressureLostInACoffee(); startBeforeTheVerdict(); wholeCoffeeWithoutPressure(); noSensorOnTheScreen(); contactsLost(); standby();
   settingsMode(); profiles(); linesAfterATurn(); pastCoffees(); tare(); pressureTurned(); steam(); calibration(); garbage(); duringTheJournal();
   handAfterConsole();
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);

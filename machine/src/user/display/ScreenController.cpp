@@ -50,7 +50,7 @@ void ScreenController::drawFixedParts() {
 
 // The profile chosen, or what the machine has to say in its place: "Clean" ended because its blind basket is not there (it stays until the next
 // start or another profile: the user who comes back later still reads it), or cannot run without a pressure to trust; what "Descale" waits for. Of any
-// profile: the pressure was lost since the start, or the buttons are not read any more: nothing starts.
+// profile: it needs the pressure and the transducer gives nothing, or the buttons are not read any more: it does not start.
 void ScreenController::drawTop(bool erase) const {
   const bool alert = utilityAlert_ >= ANY_PRESSURE_LOST || (utilityAlert_ != UTILITY_READY && draft_->utility());
   static const char *const REASONS[] = {"", "No basket", "No sensor", "Open wand", "Low flow", "Fill tank", "Close wand", "Error", "No sensor", "No button"};   // in the order of UtilityAlert
