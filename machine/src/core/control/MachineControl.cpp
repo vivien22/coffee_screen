@@ -79,6 +79,7 @@ void MachineControl::updatePressure(uint32_t now) {
   flow_.setPressureBar(pressure_.bar());   // In reads less against the pressure (0 while it cannot be trusted: no correction for it)
   checkPressure(now);
   checkUtilityPressure();
+  checkBlindStart();
 
   // The ONE place where the pulses become volumes, on every pass and in every mode (the steaming mode and the standby too). The sensor
   // corrects In with the time since its last update: a mode that skipped it would give the next one minutes of that correction at
@@ -151,6 +152,8 @@ void MachineControl::checkMachineSwitch(uint32_t now) {
 
 // What only a restart (or somebody at the machine) clears, of the list of SafetyRules.h: the probe, without which nothing heats; the overpressure; the transducer
 // lost; an extraction that ended in error (no water, dimmer, buttons), which the start button clears: the blinking drop must be seen.
+// Not a transducer that never was good (neverGood()): a restart hides nothing of it, it is back 100 ms later, and the new firmware that is asked for may be
+// the one that reads it.
 bool MachineControl::faultLatched() const {
   return !temperature_.isValid() || extraction_.pressureLocked() || extraction_.hasNoWaterError() || pressure_.lost();
 }
@@ -361,6 +364,15 @@ void MachineControl::checkUtilityPressure() {
   }
 }
 
+// An extraction asked before the transducer had its time (SafetyRules::blindStart()): it has run for 100 ms or so, nothing has reached the cup. It is not a
+// coffee: no line in the journal. The screen says "No sensor", as for the starts that follow.
+void MachineControl::checkBlindStart() {
+  if (SafetyRules::blindStart(pressure_.neverGood(), extraction_.state())) {
+    extraction_.stop(EXTRACTION_ERROR);
+    journal_.forget();
+  }
+}
+
 // The line for the journal of the last extractions (EEPROM, see Journal.h) is made when its values are final, and written by
 // storage_ when the extraction (its flush) is over: the data flash is never written while the pump may have to stop.
 void MachineControl::captureJournal() {
@@ -483,7 +495,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
 
   s.pressurePresent = pressure_.present();
   s.pressureValid = pressure_.valid();
-  s.pressureLost = pressure_.lost();
+  s.pressureLost = SafetyRules::pressureLostRefused(pressure_.lost(), pressure_.neverGood());
   s.bar = pressure_.bar();
   s.pressureAdjustable = extraction_.pressureAdjustable();
   s.pressureTargetBar = s.pressureAdjustable ? extraction_.pressureTargetBar() : 0.0f;
@@ -751,7 +763,7 @@ void MachineControl::startExtraction(uint32_t pressTime) {
 //   something else is running: it is ended (extraction, MANUAL, flush, warm up);
 //   after a no-water error: the error is cleared, nothing is started;
 //   nothing is running and the tank is empty, the buttons are lost or the machine is off: nothing (waterRefused());
-//   nothing is running and the pressure was lost since the start: nothing (SafetyRules::pressureLostRefused());
+//   nothing is running and the pressure was lost since the start, or never was good: nothing (SafetyRules::pressureLostRefused());
 //   nothing is running and the probe failed: nothing, but for a utility (SafetyRules::probeFaultRefused());
 //   nothing is running: an extraction starts, in this very pass (what was being set was validated by the interface, before the push).
 void MachineControl::startPushed() {
@@ -794,7 +806,7 @@ void MachineControl::startPushed() {
   if (extraction_.settlePending()) {
     return;
   }
-  if (waterRefused() || SafetyRules::pressureLostRefused(pressure_.lost()) ||
+  if (waterRefused() || SafetyRules::pressureLostRefused(pressure_.lost(), pressure_.neverGood()) ||
       SafetyRules::probeFaultRefused(temperature_.isValid(), settings_.utility)) {
     return;   // before the tare: nothing is asked for a start that does not come
   }

@@ -227,7 +227,7 @@ static void pressureLock() {
 }
 
 // The transducer is unplugged in the middle of a coffee (a ratio of 0): the coffee goes on to its end, no other starts, a flush does. It comes
-// back: they start again. A transducer that never gave anything refuses nothing.
+// back: they start again.
 static void windows(Remote &r, float ratio, int passes) {
   for (int i = 0; i < passes; i++) {
     stubPressureCount = 1;
@@ -240,13 +240,6 @@ static void windows(Remote &r, float ratio, int passes) {
 
 static void pressureLost() {
   const float AT_REST = PRESSURE_ZERO_RATIO;
-  {
-    Remote r;
-    windows(r, 0.0f, 20);
-    CHECK(!r.m.snapshot().pressureValid && !r.m.snapshot().pressureLost);
-    SAYS(r.now("g start"), "OK extraction");
-    r.now("g stop");
-  }
   Remote r;
   windows(r, AT_REST, 20);
   SAYS(r.now("g start"), "OK extraction");
@@ -266,6 +259,81 @@ static void pressureLost() {
   r.now("g stop");
   stubPressureCount = 0;
   printf("pressure lost in a coffee: ok\n");
+}
+
+// A transducer that is fitted and never gave one good window since the start refuses a coffee as a lost one does (the owner, 2027-01-02): the
+// overpressure safety would see nothing. A flush and a warm up start. Good at last: the refusal is over.
+extern bool stubPressureBegins;
+static void neverGood() {
+  const float AT_REST = PRESSURE_ZERO_RATIO;
+  const char *const LOST = "ERR pressure lost: check the transducer";
+  for (const int slot : {0, 2}) {   // (2: "Manual")
+    for (const float ratio : {0.0f, 0.99f}) {   // unplugged, or a short to the 5 V
+      Remote r(slot);
+      windows(r, ratio, 20);
+      CHECK(r.m.snapshot().pressureLost && !r.m.snapshot().pressureValid);
+      SAYS(r.now("g start"), LOST);
+      CHECK(!PUMPON && !r.m.snapshot().active);
+      pins[PIN_START_BUTTON] = 0;   // the button of the hand
+      r.wait(200);
+      pins[PIN_START_BUTTON] = 1;
+      r.wait(200);
+      CHECK(!PUMPON && !r.m.snapshot().active);
+      for (const char *line : {"g flush", "g warm"}) {
+        if (ratio > 0.9f) continue;   // (over the range with the pump on: the overpressure, as before)
+        SAYS(r.now(line), std::string("OK ") + (line + 2 == std::string("flush") ? "flush" : "warm up"));
+        windows(r, ratio, 20);
+        CHECK(PUMPON);   // nothing stops them either
+        r.now("g stop");
+        windows(r, ratio, 20);
+      }
+      windows(r, AT_REST, 1);
+      CHECK(!r.m.snapshot().pressureLost);
+      SAYS(r.now("g start"), "OK extraction");
+      windows(r, AT_REST, 20);
+      windows(r, ratio == 0.0f ? ratio : AT_REST, 20);   // lost from now on, and no longer "never good": this coffee goes on
+      CHECK(PUMPON && r.m.snapshot().active);
+      r.now("g stop");
+    }
+  }
+
+  // Before the verdict (fewer than PRESSURE_FAULT_WINDOWS windows): the button acts at once. Then the transducer turns out to give nothing: the pump
+  // stops in the pass of the verdict, no line in the journal, nothing starts any more.
+  for (const int slot : {0, 2}) for (int before = 0; before < PRESSURE_FAULT_WINDOWS; before++) {
+    Remote r(slot);
+    windows(r, 0.0f, before);
+    CHECK(!r.m.snapshot().pressureLost);
+    SAYS(r.now("g start"), "OK extraction");
+    CHECK(PUMPON);
+    windows(r, 0.0f, PRESSURE_FAULT_WINDOWS - before - 1);
+    CHECK(PUMPON);
+    windows(r, 0.0f, 1);
+    CHECK(!PUMPON && !r.m.snapshot().active && pins[PIN_VALVE_RELAY] == 0 && r.m.snapshot().pressureLost);
+    windows(r, 0.0f, 400);
+    SAYS(r.now("g start"), LOST);
+    Journal journal; JournalEntry e;
+    CHECK(!journal.read(0, e));
+
+    // it was only late: the coffee goes on
+    Remote late(slot);
+    windows(late, 0.0f, before);
+    SAYS(late.now("g start"), "OK extraction");
+    windows(late, 0.0f, PRESSURE_FAULT_WINDOWS - before - 1);
+    windows(late, AT_REST, 50);
+    CHECK(PUMPON && late.m.snapshot().active);
+    late.now("g stop");
+  }
+
+  // Nothing to read it with (no timer, no task): no window will come to say it
+  {
+    stubPressureBegins = false;
+    Remote r;
+    SAYS(r.now("g start"), LOST);
+    CHECK(!PUMPON && r.m.snapshot().pressureLost);
+    stubPressureBegins = true;
+  }
+  stubPressureCount = 0;
+  printf("transducer never good: ok\n");
 }
 
 // The buttons are not read any more (the expander of the XIAO): what pumps stops at once, nothing starts until they are back
@@ -643,7 +711,7 @@ static void handAfterConsole() {
 
 int main() {
   SPI.hook = answer;
-  startAndStop(); stopJustAfterTheEnd(); linesInARow(); flushAndWarm(); pausedCoffee(); noWaterError(); pressureLock(); emptyTank(); pressureLost(); contactsLost(); standby();
+  startAndStop(); stopJustAfterTheEnd(); linesInARow(); flushAndWarm(); pausedCoffee(); noWaterError(); pressureLock(); emptyTank(); pressureLost(); neverGood(); contactsLost(); standby();
   settingsMode(); profiles(); linesAfterATurn(); pastCoffees(); tare(); pressureTurned(); steam(); calibration(); garbage(); duringTheJournal();
   handAfterConsole();
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);

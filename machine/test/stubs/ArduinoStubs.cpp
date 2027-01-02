@@ -131,7 +131,8 @@ PressureWindow stubPressureWindows[16];
 int stubPressureCount = 0;
 bool stubContactsLost = false;   // platform/Contacts.h
 bool stubMachineOff = false;
-bool platformPressureBegin() { return true; }
+bool stubPressureBegins = true;   // false: no timer is free, or no task
+bool platformPressureBegin() { return stubPressureBegins; }
 bool platformPressureTake(PressureWindow &window) {
   if (stubPressureCount == 0) return false;
   window = stubPressureWindows[0];

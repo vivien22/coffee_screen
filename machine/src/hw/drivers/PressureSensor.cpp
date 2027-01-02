@@ -16,6 +16,7 @@ PressureSensor::PressureSensor()
 bool PressureSensor::begin() {
 #ifdef PRESSURE_SENSOR
   started_ = platformPressureBegin();
+  unread_ = !started_;
 #else
   started_ = false;   // not fitted (Config.h): nothing is read
 #endif

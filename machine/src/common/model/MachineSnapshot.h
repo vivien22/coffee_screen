@@ -32,7 +32,7 @@ struct MachineSnapshot {
   // ----- Pressure -----
   bool pressurePresent = false;     // the transducer is read (PRESSURE_SENSOR)
   bool pressureValid = false;       // its value can be trusted
-  bool pressureLost = false;        // it was good and is faulty: no other extraction starts (SafetyRules::pressureLostRefused())
+  bool pressureLost = false;        // it was good and is faulty, or never was good: no other extraction starts (SafetyRules::pressureLostRefused())
   float bar = 0.0f;                 // filtered; 0 while it cannot be trusted
   // The phase that runs lets the encoder change its pressure, now (not in a pause): what it aims at (where its setpoint goes, not where it is on
   // the way), and a count of the turns taken in this phase, 0 before the first one (the screen then shows the target for a moment)

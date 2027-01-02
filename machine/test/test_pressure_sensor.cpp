@@ -65,6 +65,26 @@ int main() {
     CHECK(fabsf(s.bar() - 3.0f) < 1e-4f);
   }
 
+  // ---- lost() and neverGood(): one good window makes the difference, for good
+  {
+    PressureSensor s;
+    CHECK(!s.lost() && !s.neverGood());   // nothing known yet
+    hold(s, 0.0f, PRESSURE_FAULT_WINDOWS - 1);
+    CHECK(!s.neverGood());
+    hold(s, 0.0f, 1);
+    CHECK(s.neverGood() && !s.lost());
+    hold(s, PRESSURE_ZERO_RATIO, 1);
+    CHECK(!s.neverGood() && !s.lost());
+    hold(s, 0.0f, PRESSURE_FAULT_WINDOWS);
+    CHECK(!s.neverGood() && s.lost());
+
+    extern bool stubPressureBegins;
+    stubPressureBegins = false;   // nothing to read it with
+    PressureSensor unread;
+    CHECK(!unread.begin() && unread.neverGood());
+    stubPressureBegins = true;
+  }
+
   // ---- overpressure: PRESSURE_MAX_WINDOWS windows in a row at or over PRESSURE_MAX_BAR, then kept; a fault never counts
   {
     const float over = PRESSURE_ZERO_RATIO + (PRESSURE_MAX_BAR + 0.2f) * PRESSURE_SPAN_RATIO / PRESSURE_FULL_SCALE_BAR;

@@ -271,6 +271,16 @@ static void restart() {
     dry.wait(2 * RESTART_IDLE_MS);
     CHECK(stubRestarts > 0);
   }
+  // a transducer that never was good since the start: the restart hides nothing of it, and a new firmware may be the one that reads it
+  {
+    stubRestarts = 0;
+    Rig blind;
+    pressureWindows(blind.m, -1.5f, PRESSURE_FAULT_WINDOWS);   // (a ratio of 0)
+    CHECK(blind.m.snapshot().pressureLost);
+    blind.link.restart = true;
+    blind.wait(2 * RESTART_IDLE_MS);
+    CHECK(stubRestarts > 0);
+  }
   // nobody for weeks: the time since the last action, signed, is negative from 24.8 days on. And the first action counts again
   for (int days : {20, 26, 45, 52}) {
     stubRestarts = 0;

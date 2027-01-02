@@ -14,6 +14,7 @@
     contactsFault()      checkContactsFault(), after the dimmer       the same, and nothing that needs water starts (waterRefused())
     contactsHeaterOff()  updateHeater(), every pass                   the heater is off until the buttons are read again
     pressureLostRefused()   startPushed()                             no other extraction starts; the one that runs goes on
+    blindStart()         checkBlindStart(), every pass                the extraction started before the first verdict on the transducer ends in error
     probeFaultRefused()     startPushed()                             the same, until a reboot; a utility starts
     probeSilentHeaterOff()  updateHeater(), every pass                the heater is off until the probe is read again; nothing else changes. A chip that
                                                                       lost its configuration counts as not read (TemperatureSensor::sample())
@@ -112,7 +113,18 @@ class SafetyRules {
 
     // The transducer was good and is lost (PressureSensor::lost()). The coffee that runs goes on, at full power where it regulated the pressure (the OPV
     // limits it); no other starts until the pressure is back or the machine restarted (the owner, 2026-12-28). A flush and a warm up do: they have no puck.
-    static bool pressureLostRefused(bool lost) { return lost; }
+    // The same for a transducer that is fitted and never gave one good window since the start (PressureSensor::neverGood(); the owner, 2027-01-02): without
+    // it the overpressure safety sees nothing. A machine built without a transducer (PRESSURE_SENSOR) is never refused.
+    static bool pressureLostRefused(bool lost, bool neverGood) { return lost || neverGood; }
+
+    // The start button acts at once, also in the first 100 ms or so, before the transducer had the time to be good or faulty: the start is not refused
+    // then. If the verdict is "never good", that extraction ends: unlike the one of lost(), it has not been under the overpressure safety for one
+    // moment. Not a flush nor a warm up (they start without the transducer too), nor a utility (it needs a good window to start).
+    static bool blindStart(bool neverGood, ExtractionState state) {
+      const bool coffee = state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT || state == EXTRACTION_RUNNING ||
+                          state == EXTRACTION_MANUAL;
+      return neverGood && coffee;
+    }
 
     // The probe failed: the heater is off until a reboot (TemperatureSensor::fail()). The coffee in progress goes to its end, a pause included; no other
     // starts (the owner, 2026-12-28). A utility, a flush and a warm up do: they need no heat.

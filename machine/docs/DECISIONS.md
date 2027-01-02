@@ -995,6 +995,12 @@ entries: add the new one and mark the old one superseded.
   stop the pump EVERYWHERE and lock it until a reboot; journalled. The limit is 12 bar (11 until 2026-12-11, asked by the user); since 2026-12-11 (asked) a reading
   over the range while the pump runs counts too.
 - **2026-12-11, asked by the user.** The OPV step of the calibration stops at 11.5 bar (10.5 before).
+- **2027-01-02, decided by the user: a transducer that is fitted (`PRESSURE_SENSOR`) and never gave one good window since the start refuses a coffee,** as a lost one does (before, "a
+  transducer that never answered blocks nothing": a machine whose ADC was dead since the power-up made coffees without the overpressure safety). Both boards. Choices of the assistant:
+  - *The start button still acts at once.* The verdict needs 5 windows (100 ms): a start before it is accepted, and the extraction ends in the pass where the verdict is "never good"
+    (`SafetyRules::blindStart()`), without a line in the journal. One whose transducer was good, even once, goes on to its end, as decided on 2026-12-28.
+  - *The flush, the warm up, the steam and its cooldown start as before,* like with a lost transducer: they have no puck, the OPV limits them. "Clean" and "Descale" already needed a good pressure.
+  - *A restart asked by the network is not refused* (it is with a lost transducer, whose fault it would hide): this fault is back 100 ms after any restart, and the new firmware may be its cure.
 - **2026-12-22, asked by the user.** The In sensor is corrected by a straight line of its flow plus a term of the pressure
   (`FlowInCorrection.h`: real = 0.906 x read + 0.266 ml/s + 0.0159 ml/s per bar over 5 bar, while it gives pulses), from 21 points
   weighed the same day. Everything that reads In gets it (volume, journal, flow limit, model of the boiler, no-flow safety). Out
