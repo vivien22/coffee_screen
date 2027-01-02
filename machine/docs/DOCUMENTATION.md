@@ -370,7 +370,7 @@ read on the machine after it: `OK <what the machine does now>` or `ERR <why not>
   `last drops counted`, `steaming, steamtemp 135`, `cooldown`, `calibration`, `no water error, volume 40`, `pressure lock, volume 40`, `standby`.
 - `g stop`: `OK stopped: <...>`, or `OK nothing to stop: <...>`; `OK paused, Descale, <...>` for a phase of "Descale", which it only pauses.
 - Refusals: `ERR busy: <what runs>`, `ERR last drops counted` (start and warm up), `ERR tank empty`, `ERR steaming`, `ERR settings mode` (warm up), `ERR no warm up with a cleaning program`,
-  `ERR no flush with a cleaning program`, `ERR no warm up with a cleaning program`, `ERR descaling: switch off and on to leave` ("Descale", from its start to the end of the rinse of the grouphead; also the lines `s`, `c` and `o`), `ERR no water error: g start clears it`, `ERR no water error cleared, nothing started`, `ERR pressure lock: restart the machine`,
+  `ERR no flush with a cleaning program`, `ERR no warm up with a cleaning program`, `ERR no steam with a cleaning program`, `ERR descaling: switch off and on to leave` ("Descale", from its start to the end of the rinse of the grouphead; also the lines `s`, `c` and `o`), `ERR no water error: g start clears it`, `ERR no water error cleared, nothing started`, `ERR pressure lock: restart the machine`,
   `ERR pressure lost: check the transducer` (start of a profile that needs the pressure), `ERR probe fault: restart the machine` (start, but for a cleaning program),
   `ERR standby: woken, nothing else done`, `ERR nothing changed: <...>` (a turn at the limit of a value, a push with nothing to do),
   `ERR syntax: ...`, and `ERR not started` for anything else.
@@ -433,6 +433,7 @@ The **steam switch** (two positions, between A6 and GND) selects it: closed = st
   again. Opening it then only counts as an action.
 - **In standby** a move wakes the machine; closing it also enters the mode.
 - **With an empty tank** (0 % on the water level sensor) closing it does nothing, and leaving the mode runs no cooldown.
+- **With "Clean" or "Descale" chosen** closing it does nothing; once a coffee profile is chosen, open it and close it again.
 - The level has to stay 30 ms to count (`STEAM_SWITCH_DEBOUNCE_MS`).
 
 In the steaming mode the machine only regulates the boiler at the **steaming temperature**
@@ -605,7 +606,7 @@ pump holds 9 bar against the blind basket for 10 s, then the valve lets that wat
   The start button on that screen resumes Clean, or starts the profile shown; the select button ends the program and sends no water. A turn to the left does nothing in the pause. While the
   program runs, the select button and the encoder do nothing.
 - **A pause nobody ends** ends the program after 5 min (`NO_WATER_PAUSE_MAX_MS`), without an error; then the standby comes as usual. In the pause an overpressure and the
-  ON/OFF switch end it too; the steam switch and a restart asked by the network wait for its end.
+  ON/OFF switch end it too; a restart asked by the network waits for its end.
 - **A fault of the temperature probe** is not said on this screen, cleaning needs no heat. "ERR" is there as soon as a coffee profile, a past coffee or the steaming screen is shown.
 - **"No basket"**, in orange in place of the name: the pressure was under 5 bar (`UTILITY_PRESSURE_BAR`) at the end of the 10 s of a pressurise phase. The blind basket was
   forgotten, or it leaks: the program ends there. The words go at the next start, or when another profile is chosen.
@@ -619,6 +620,8 @@ pump holds 9 bar against the blind basket for 10 s, then the valve lets that wat
 - **Settings:** it has none, so the settings mode does not open: a long push of the encoder does nothing, without the arc of the hold. The boiler keeps the temperature of the coffee profile used before.
 - **Select button:** nothing, however it is pushed (short, long or double): no flush and no cup warming with Clean, the blind basket may be in place (decided by the user 2026-12-29). Its only work is to
   end a paused program. `g flush` answers `ERR no flush with a cleaning program`, `g warm` `ERR no warm up with a cleaning program`. Choose a coffee profile to flush.
+- **Steam switch:** nothing either, with Clean or Descale chosen (decided by the owner 2027-01-02): the cooldown that follows the steam runs the pump at full power, against the blind basket if it is in place.
+  `g steam 1` answers `ERR no steam with a cleaning program`. Choose a coffee profile, then move the switch again.
   The line `s` has no profile Clean, but says `UTILITY Clean` while it is chosen.
 
 #### Without the pressure transducer

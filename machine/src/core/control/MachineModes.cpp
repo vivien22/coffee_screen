@@ -24,8 +24,10 @@ void MachineModes::steamSwitched(bool closed) {
 // that comes after the stop counted (in the steaming mode the extraction is not updated any more). Its end is shown because the machine
 // asks this after ScreenFeed::showExtraction() (CoffeeMachine::updateScreen()). True: it has started.
 bool MachineModes::enterSteamingWhenFree(uint32_t now) {
-  if (m_.extraction.descaling()) {
-    steamAsked_ = false;   // dropped, not kept for the end of "Descale": the switch has to be moved again
+  // No steam with a utility (the owner, 2027-01-02): the cooldown that follows it runs the pump at full power with the valve open, and the blind basket may
+  // be in place. Dropped, not kept for the end of the programme or for another profile: the switch has to be moved again
+  if (m_.settings.utility || m_.extraction.descaling()) {
+    steamAsked_ = false;
   }
   if (!steamAsked_ || m_.extraction.isActive() || m_.extraction.settlePending() || m_.calibration.active()) {
     return false;   // a pressure calibration runs the pump, which the steaming mode would leave without its extraction step: it ends first

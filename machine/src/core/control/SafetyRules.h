@@ -27,8 +27,8 @@
                                    the pressure or, without one to trust, the flow (BlockedWay.h)
     a utility without a pressure   ExtractionController::limitBlindPump(): its pump stays at UTILITY_BLIND_LEVEL, under the OPV
     to trust
-    no flush, no warm up with a    MachineControl::startFlush(), startWarm(). What could still start a flush under a utility: a choice of the
-    utility                        utility that crosses its start (the screen one pass behind); flushOnBasket() then keeps the basket safe
+    no flush, warm up nor steam    MachineControl::startFlush(), startWarm(), MachineModes::enterSteamingWhenFree() (the cooldown after the steam runs the pump
+    with a utility                 at full power). What could still start a flush under a utility: a choice of the utility that crosses its start (the screen one pass behind); flushOnBasket() then keeps the basket safe
     descaler in the boiler         ExtractionController::descaling(): locked in "Descale" until its grouphead is rinsed. MachineControl::descaleFault(): the
                                    dimmer or the buttons pause it where it is, the pump off in the same pass; the overpressure ends it, and the lock
                                    stays

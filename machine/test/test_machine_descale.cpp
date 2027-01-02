@@ -404,11 +404,11 @@ static void locked() {
     everythingRefused(r, "the wait for the wand");
     r.rinse();
     CHECK(r.over(END_TIMER));
-    // released: the flush, the profiles, the steam, as before
+    // released: the profiles, then the flush, as before; no steam while it is chosen
     pins[PIN_STEAM_SWITCH] = 0; r.wait(1000);
-    CHECK(r.m.snapshot().steaming);
+    CHECK(!r.m.snapshot().steaming);
     pins[PIN_STEAM_SWITCH] = 1; r.wait(1000);
-    r.push(); r.wait(1000);                // (ends the cooldown)
+    CHECK(!r.m.snapshot().cooldown && !PUMPON);
     turnActive(r.m, 1); turnActive(r.m, 1); r.wait(5000);
     CHECK(inForce(r.m).utility == 0);
     select(r, 100);

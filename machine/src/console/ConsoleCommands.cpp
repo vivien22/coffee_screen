@@ -427,6 +427,8 @@ void ConsoleCommands::sayGesture() {
     case REMOTE_STEAM_ON:
       if (now == DOING_STEAMING) {
         answer("OK ", text);
+      } else if (m_.host.interfaceState().draft.utility) {
+        answer("ERR no steam with a cleaning program");   // (MachineModes::enterSteamingWhenFree())
       } else if (now < DOING_PAUSED && !m_.snapshot.settlePending && m_.snapshot.tankEmpty) {
         answer("ERR tank empty");
       } else if (now < DOING_PAUSED && !m_.snapshot.settlePending && m_.snapshot.contactsLost) {

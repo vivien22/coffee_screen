@@ -701,7 +701,7 @@ static void faultsInThePause() {
       r.push(); r.pass();
       CHECK(r.runs() && !r.m.snapshot().programmePaused);
     }
-    {   // the steam switch waits for the end, the pause included
+    {   // the steam switch does nothing, in the pause or after it, until a coffee is chosen and it is moved again
       Machine r;
       pausedAt(r, at);
       pins[PIN_STEAM_SWITCH] = 0;
@@ -709,7 +709,19 @@ static void faultsInThePause() {
       CHECK(r.m.snapshot().programmePaused && !isSteaming(r.m) && allOff());
       pushSelect(r.m, PUSH_SHORT);
       r.wait(8000);
-      CHECK(isSteaming(r.m) && !r.runs());
+      CHECK(!isSteaming(r.m) && !r.runs() && allOff());
+      pins[PIN_STEAM_SWITCH] = 1; r.wait(500);
+      pins[PIN_STEAM_SWITCH] = 0; r.wait(5000);
+      CHECK(!isSteaming(r.m) && !r.m.snapshot().cooldown && allOff());
+      Serial.out.clear(); Serial.in = "g steam 1\n"; r.wait(1000);
+      CHECK(Serial.out.find("ERR no steam with a cleaning program") != std::string::npos && !isSteaming(r.m));
+      pins[PIN_STEAM_SWITCH] = 1; r.wait(500);
+      CHECK(!r.m.snapshot().cooldown && allOff());
+      for (int i = 0; i < 3; i++) turnActive(r.m, 1);   // (past "Descale")
+      r.wait(5000);
+      CHECK(!inForce(r.m).utility && !isSteaming(r.m));
+      pins[PIN_STEAM_SWITCH] = 0; r.wait(1000);
+      CHECK(isSteaming(r.m));
       pins[PIN_STEAM_SWITCH] = 1;
     }
     {   // the ON/OFF switch

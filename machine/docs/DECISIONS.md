@@ -1036,6 +1036,9 @@ entries: add the new one and mark the old one superseded.
     left the pump dry for up to 84 s (host test); now under 5 s, as with the transducer. Left there with an OPV that lets nothing back, a blind basket is then said as no water, not as "Low flow".
   - *Out is not asked:* the OPV leaks today and may be replaced by one that lets nothing back at 8 bar.
   - *The stop of a flush against the blind basket stays* on the pressure alone: a backstop, no flush starts with a utility.
+- **2027-01-02, decided by the owner after a review: no steam with "Clean" or "Descale" chosen**, as no flush and no warm up. The cooldown after the steam runs the pump at full power with the valve open:
+  against a blind basket it reached the overpressure lock, and without the transducer nothing but the OPV limited it. Not chosen: the steam without its cooldown. The request is dropped, as with an empty tank: the
+  switch has to be moved again.
 - **2026-12-22, asked by the user.** The In sensor is corrected by a straight line of its flow plus a term of the pressure
   (`FlowInCorrection.h`: real = 0.906 x read + 0.266 ml/s + 0.0159 ml/s per bar over 5 bar, while it gives pulses), from 21 points
   weighed the same day. Everything that reads In gets it (volume, journal, flow limit, model of the boiler, no-flow safety). Out
