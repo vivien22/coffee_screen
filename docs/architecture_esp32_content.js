@@ -185,7 +185,7 @@ const DIAGRAMS = {
     text: "Durées calculées à 100 kHz, à mesurer sur la carte. Exemple avec un ordre au dimmer. La boucle n'attend pas : c'est le matériel qui envoie les bits. Huit lectures font une fenêtre de pression de 20 ms, soit une période du secteur.",
     ticks: [[0, "0"], [0.5, "0,5"], [1, "1"], [1.5, "1,5"], [2, "2"], [2.5, "2,5 ms"]],
     lanes: [
-      ["Bus I2C|tâche i2c", [0, 0.38, "pc", "hw", "Lance la|conversion"], [0.38, 0.86, "pc", "hw", "Lit la|précédente"], [0.86, 1.16, "pc", "con", "Ordre au|dimmer"], [1.16, 2.5, "ext", "mat", "Libre"]],
+      ["Bus I2C|tâche i2c", [0, 0.48, "pc", "hw", "Lit la|pression"], [0.48, 0.78, "pc", "con", "Ordre au|dimmer"], [0.78, 2.5, "ext", "mat", "Libre"]],
       ["Boucle", [0, 2.5, "pc", "ctl", "Travaille, interrompue quelques instants entre deux échanges"]],
     ],
   },
@@ -450,8 +450,9 @@ const SECTIONS = [
     ["code", "pc", "Un tour de la tâche i2c", `xTaskNotifyWait(0, tous, &reveil, 10 ms)      // TOP de la minuterie, ou DEMANDE de la boucle
 esp_task_wdt_reset()
 si nouveau créneau :
-    si moins de 1 ms de retard : lance la conversion     // 0,38 ms
-    lit la précédente                                    // 0,48 ms ; jetée si finie après 1,4 ms
+    si moins de 1 ms de retard : lit la dernière conversion   // 0,48 ms ; l'ADS1115 convertit sans arrêt
+        une fois par fenêtre : relit sa configuration         // 0,48 ms de plus
+        deux fois par seconde : va lire le 5 V, puis revient  // 5 lectures perdues sur 2 fenêtres, remplacées
 si une demande attend et que l'expandeur a moins de 10 ms de retard :
     sert la demande                                      // le dimmer, 0,3 ms
 sinon si l'expandeur est dû (borne INT basse, ou 10 ms écoulées) :

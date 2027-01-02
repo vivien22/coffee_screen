@@ -995,6 +995,16 @@ entries: add the new one and mark the old one superseded.
   stop the pump EVERYWHERE and lock it until a reboot; journalled. The limit is 12 bar (11 until 2026-12-11, asked by the user); since 2026-12-11 (asked) a reading
   over the range while the pump runs counts too.
 - **2026-12-11, asked by the user.** The OPV step of the calibration stops at 11.5 bar (10.5 before).
+- **2027-01-02, approved by the user: on the ESP32 the ADS1115 converts all the time** (continuous mode, 860 per second) instead of one conversion ordered per slot. Measured the same day on the board:
+  the module of the carrier takes 6.6 ms for a single conversion (a chip of TI: 1.2), so the code before gave no good window. Continuous, it has a new value every 1.17 to 1.30 ms; after a
+  change of input it gives the old one for 5.5 ms, never a mixture; a step of the pressure is complete after 6.5 ms (7.2 at worst).
+  - *One code for that module and for a genuine chip:* two paths would double the tests, and the one not used would rot.
+  - *The price:* a few % of the ripple of the pump stay in the windows, which single conversions cancelled. How large that ripple is at the transducer is not measured.
+  - *The rail by an excursion across two windows, every 500 ms:* a window given up would put `saturated()` back to 0, hence a later overpressure. It starts at the place 4 of the window and not at 5 as in the
+    study: the second window then has one reading to spare.
+  - *A value at the top of the range just after an excursion* (the rail still, or a real pressure beyond the range?) is held back 3 readings, then counted in its place: refusing it, as in the study, would have
+    given a window of 0 and up to 100 ms more before the lock.
+  - *The resistors of the dividers* are the measured ones (9980, 12000, 9970, 12000 ohm): their ratio is 0.05 % from the nominal one. Do `c zero` again after this firmware.
 - **2027-01-02, decided by the user: a transducer that is fitted (`PRESSURE_SENSOR`) and never gave one good window since the start refuses a coffee,** as a lost one does (before, "a
   transducer that never answered blocks nothing": a machine whose ADC was dead since the power-up made coffees without the overpressure safety). Both boards. Choices of the assistant:
   - *The start button still acts at once.* The verdict needs 5 windows (100 ms): a start before it is accepted, and the extraction ends in the pass where the verdict is "never good"

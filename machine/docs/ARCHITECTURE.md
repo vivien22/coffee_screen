@@ -396,7 +396,8 @@ returns at once (accepted / refused, saved / not saved, the zero of the transduc
   function `platformPressureTake()` stays the seam.
   - **OPEN 3, answered 2026-12-24:** "a few readings per second" is a loose wording of the spec. The ADS1115 converts up to 860 times per
     second, so the port keeps the 20 ms windows of today (50 per second), and with them the delay of the overpressure safety; it reads the
-    5 V rail, which moves slowly, rarely. **To measure on the board.**
+    5 V rail, which moves slowly, rarely. Measured 2027-01-02: the module of the carrier is not a chip of TI, a single conversion takes it 6.6 ms. So it
+    converts all the time (one value every 1.17 to 1.30 ms), and the windows of 20 ms stay: "Step 1, what is written".
 - **One I2C bus for more devices.** `PushButton` and `SteamSwitch` call `digitalRead()` in every pass; the bus carries the dimmer and, at rest,
   the water level sensor, one transaction per pass (`MachineControl::updateDimmer()`). The spec puts the start and select buttons, the
   steam switch and the ON/OFF contact on the AW9523 expander, on the same 100 kHz bus as the dimmer and the ADS1115: the "one
@@ -525,9 +526,15 @@ decided on 2026-12-28 (end of this section).
 **Step 1, what is written** (2026-12-28, env `xiao_s3`, `src/hw/platform/xiao_s3/`; the wiring is in `config/PinsXiao.h`). The R4 does not build any of it.
 
 - *The I2C bus has its own task* (`I2cTask.cpp`), woken by a timer of the chip whose interrupt is on its core, away from the radio; the rest stays in one loop. Every 2.5 ms:
-  a reading of the pressure, then ONE other thing (the dimmer asked by the loop, else the buttons). OPEN 3: 8 single readings started by the
-  ESP32 make a window of 20 ms; readings that run freely would let some of the 50 Hz through, the clock of the ADS1115 being good to 10 % only.
+  a reading of the pressure, then ONE other thing (the dimmer asked by the loop, else the buttons). OPEN 3: the ADS1115 converts all the time, 860 times per second, and
+  8 readings of its last result make a window of 20 ms. Its clock is not the one of the slots, so 3 to 5 % rms of a ripple of 50 or 100 Hz stays in the windows (on the PC; up to 13 % at 150 Hz with
+  a genuine chip at the fast end of its clock): single conversions started by the ESP32 left nothing, but the module of the carrier is too slow for them. One code for it and for a genuine chip.
   OPEN 4: the order is pressure, dimmer, expander, but an expander that is late goes first.
+- *The 5 V rail is read twice a second*, by an excursion of the ADC to its other input across two windows (`PressureSampler.h`): 3 readings are lost in the first and 2 in the second, replaced
+  by those of 20 ms earlier plus what the pressure has moved by since (`PressureWindows.h`). Both windows stay good.
+- *What the ADC cannot hide* (worst times on the PC, for the module, then for a genuine chip): it converts no more: 127 and 298 ms (values that repeat themselves start an excursion at once,
+  which a quiet chip at rest does too); its input does not change any more: 600 ms, the pressure itself being right meanwhile; it has restarted: its configuration is read back in each window
+  and written again, one window lost at most, no fault. An overpressure is seen in 142 and 140 ms at worst, for 5 windows in a row.
 - *A sensor that is silent is a fault, never an old value:* an ADC that does not answer, a rail out of 4.5 to 5.5 V or a stuck task give windows with a
   ratio of 0, which `PressureSensor` already takes as a fault after 5 windows.
 - *An expander that restarts alone reads as "start pushed, steam on"* (its pins come back as outputs at 0). Its configuration is read with the levels, and
@@ -552,7 +559,8 @@ decided on 2026-12-28 (end of this section).
   backlight are to be looked at.
 - *To measure on the board:* that the ticks do go on during a write of the flash; the length of a slot and the jitter of the timer; the ripple with the pump on; how long an SSR stays on after `abort()`;
   the levels of Echo (2.6 V calculated for 2.5 V needed) and of the flow inputs; the encoder during a write of the flash; the screen at 20 MHz (`TFT_SPI_HZ`, the first start), then at 40;
-  R33 to R36, before they are soldered (`PressureWindows.h`).
+  the ripple of the pump that is left in the windows, and the time the ADC takes to change its input at 100 kHz, warm too: 6.0 ms at most, else `SETTLE_US` changes (`PressureSampler.h`); that its
+  configuration reads back as it was written: if not, no window is ever good.
 
 **Step 2, what is written** (2026-12-28, `storage/FlashXiao.cpp`; the curves 2026-12-29, `storage/JournalXiao.cpp`). Nothing of it has run on a board. `Flash.h`, the
 addresses of the settings, of the learned values and of the starts, and all that uses them are those of the R4. The journal is not.

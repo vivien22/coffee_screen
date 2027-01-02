@@ -65,13 +65,26 @@ static uint64_t elapsedUs() { return slots.elapsedUs(esp_timer_get_time); }
 
 // ---------- The pressure (ADS1115) ----------
 struct Ads1115 {
-  // Start (bit 15), A0 or A1 against GND, +/- 4.096 V, one conversion, 860 SPS, comparator off. The whole configuration each time: an ADC that
-  // restarted has it back with the next reading.
-  bool start(PressureWindows::Channel channel) {
+  // A0 or A1 against GND, +/- 4.096 V, converting all the time, 860 SPS, comparator off. Bit 15 (start) is for single conversions only, and read back it
+  // says whether one runs: it is not compared.
+  static uint16_t configOf(PressureWindows::Channel channel) {
     const uint16_t input = channel == PressureWindows::CHANNEL_RAIL ? 5 : 4;
-    const uint16_t config = (uint16_t)(0x8000 | input << 12 | 1 << 9 | 1 << 8 | 7 << 5 | 3);
+    return (uint16_t)(input << 12 | 1 << 9 | 0 << 8 | 7 << 5 | 3);
+  }
+
+  bool select(PressureWindows::Channel channel) {
+    const uint16_t config = configOf(channel);
     const uint8_t data[] = {0x01, (uint8_t)(config >> 8), (uint8_t)config};
     return i2cPortWrite(I2C_ADDRESS_ADC, data, sizeof(data));
+  }
+
+  bool configured(PressureWindows::Channel channel, bool &same) {
+    uint8_t data[2];
+    if (!i2cPortReadRegister(I2C_ADDRESS_ADC, 0x01, data, sizeof(data))) {
+      return false;
+    }
+    same = ((data[0] << 8 | data[1]) & 0x7FFF) == configOf(channel);
+    return true;
   }
 
   bool read(int16_t &raw) {

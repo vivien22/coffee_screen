@@ -1,17 +1,15 @@
 /*
   BusSchedule: the times of the task of the I2C bus (I2cTask.cpp). The clock is cut in slots of 2.5 ms, numbered from the start of the timer:
 
-    | start the conversion of this slot | read the one of the slot before | ONE other thing at most: the loop, else the expander | free |
-      0.38 ms                             0.48 ms                           0.2 to 0.3 ms                0.96 ms
+    | the ADC: its last result read | ONE other thing at most: the loop, else the expander | free |
+      0.48 ms                         0.2 to 0.3 ms                                          1.7 ms
     (calculated from the bits at 100 kHz, without the time of the driver between two transactions: NOT MEASURED)
 
-  THE CONVERSION IS STARTED FIRST, at the beginning of the slot, so that the samples are at even times whatever is done afterwards. Is the result
-  of the slot before still there when it is read just after? One conversion at 860 SPS lasts 1.16 ms, 1.06 to 1.29 ms with the 10 % of the
-  clock of the ADS1115, and starts at the end of its order (0.38 ms):
-    - the one of the slot before is over at 1.7 ms of its slot (2.5 ms): always;
-    - the new one overwrites it 1.44 ms after the beginning of the order at the earliest: a read that ends later than READ_BEFORE_US
-      (the task was held up in the middle) is not used.
-  A slot that begins too late starts nothing (LATE_MAX_US): the next order would come before the end of its conversion.
+  THE ADC IS READ FIRST, at the beginning of the slot, so that the readings are at even times whatever is done afterwards. It converts all the time, on its own clock
+  (PressureSampler.h): nothing has to be started, and no result can be overwritten too early. Some slots do more with it: its configuration read
+  back once per window (0.96 ms in all), the input changed 4 times per second (0.86 ms), or nothing while the new input settles.
+  A slot that begins too late (LATE_MAX_US) reads nothing: its reading would not be on the grid of 2.5 ms that cancels the ripple, and the longest slot
+  would run over the next one.
 
   Pure logic (no Arduino, no state of the hardware): test/test_xiao_bus.cpp.
 */
@@ -22,8 +20,7 @@
 class BusSchedule {
   public:
     static const uint32_t SLOT_US = 2500;          // 8 in a window of 20 ms: every harmonic of the 50 Hz but the 8th (400 Hz) cancels out
-    static const uint32_t LATE_MAX_US = 1000;      // 1.5 ms are left before the next order, for the 1.29 ms of a conversion
-    static const uint32_t READ_BEFORE_US = 1400;   // from the beginning of the order to the end of the read
+    static const uint32_t LATE_MAX_US = 1000;      // 1.5 ms are left: 0.96 for the ADC at most, 0.3 to 0.4 for the other thing
     static const uint32_t REQUEST_US = 600;        // a request of the loop, the driver included (0.3 ms on the bus, 0.4 for the 3 bytes of the level sensor)
     static const uint32_t EXPANDER_LATE_MS = 10;   // the expander due for this long goes before the loop: neither can starve the other
 
@@ -32,7 +29,7 @@ class BusSchedule {
     struct Slot {
       bool isNew;          // false: the task was woken again in a slot already begun
       uint32_t missed;     // the slots that went by since the last one without the task
-      bool onTime;         // a conversion may be started
+      bool onTime;         // the ADC may be read
     };
 
     // elapsedUs: since the timer was started (SlotClock.h)
